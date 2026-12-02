@@ -25,7 +25,7 @@ describe("seed data from the real Excel files", () => {
     const n = Object.fromEntries(Object.entries(committed.entities).map(([k, v]) => [k, v.length]));
     expect(n).toMatchObject({
       classes: 289,
-      suppliers: 3391,
+      suppliers: 3552, // 3391 + 161 numbers with unreadable names (decision 51)
       glossary: 271, // 264 terms + 7 learned
       materialGroups: 8,
       charMap: 9,
@@ -39,7 +39,7 @@ describe("seed data from the real Excel files", () => {
   it("loads completely into an empty database (every record passes the schema checks)", async () => {
     const ds = createLocalDataService(new MemoryDriver(), ctx);
     expect(await ensureSeeded(ds, async () => structuredClone(committed))).toBe("seeded");
-    expect(await ds.repo("suppliers").count()).toBe(3391);
+    expect(await ds.repo("suppliers").count()).toBe(3552);
     const profile = (await ds.repo("sapProfiles").all())[0]!;
     expect(profile.plant).toBe("0230");
     expect((profile.values as Record<string, { value: string }>).storage_loc?.value).toBe("023E");

@@ -19,7 +19,7 @@ import { SCHEMA, type FieldDef } from "../domain/schema";
 import { validateRecord } from "../domain/validate-record";
 import type { DataService } from "./data-service";
 import { readWorkbook } from "./excel-read";
-import { normaliseRef, refProblems } from "./reference-service";
+import { normaliseRef, partUsage, refProblems } from "./reference-service";
 
 type Data = Record<string, unknown>;
 type Stored = Data & { id: string; version: number };
@@ -85,7 +85,10 @@ export interface ImportPreview {
   added: Data[];
   changed: ImportChange[];
   unchanged: number;
+  /** Not in the file and not used by parts: deleted. */
   removed: Stored[];
+  /** Not in the file but used by parts: deactivated instead (decision 50). Already inactive rows are left out. */
+  deactivate: Stored[];
   skipped: string[];
   /** Row problems: nothing can be imported while there are any. Row = line in the file (header = 1). */
   problems: { row: number; field: string; message: string }[];
@@ -100,6 +103,7 @@ export function compareImport(
   existing: Stored[],
   supplierNos?: Set<string>,
 ): Pick<ImportPreview, "added" | "changed" | "unchanged" | "removed" | "problems"> {
+  // (rows used by parts are split off from `removed` in previewImport)
   const kf = keyField(entity);
   const fields = Object.keys(SCHEMA[entity].fields);
   const rows = incoming.map((r) => {
@@ -182,13 +186,20 @@ export async function previewImport(
     entity === "supplierAliases"
       ? new Set((await ds.repo("suppliers").all()).map((s) => s.supplier_no))
       : undefined;
+  const cmp = compareImport(entity, parsed.records, existing, supplierNos);
+  const usage = await partUsage(ds, entity);
+  const kf = keyField(entity);
+  const used = (r: Stored) =>
+    entity !== "toolLines" || r.kind !== "group" ? (usage.get(keyOf(kf, r)) ?? 0) > 0 : false;
   return {
     entity,
     fileName: file.name,
     size: file.bytes.length,
     sha256: await sha256(file.bytes),
     skipped: parsed.skipped,
-    ...compareImport(entity, parsed.records, existing, supplierNos),
+    ...cmp,
+    removed: cmp.removed.filter((r) => !used(r)),
+    deactivate: cmp.removed.filter((r) => used(r) && r.active !== false),
   };
 }
 
@@ -196,6 +207,7 @@ export interface ImportResult {
   added: number;
   changed: number;
   removed: number;
+  deactivated: number;
 }
 
 /**
@@ -213,18 +225,27 @@ export async function applyImport(
   if (p.added.length) await repo.bulkCreate(p.added as never);
   for (const c of p.changed) await repo.update(c.before.id, c.after as never, c.before.version);
   const removed = opts.deleteMissing ? p.removed : [];
+  const deactivate = opts.deleteMissing ? p.deactivate : [];
   for (const r of removed) await repo.remove(r.id, r.version);
-  const result = { added: p.added.length, changed: p.changed.length, removed: removed.length };
+  for (const r of deactivate) await repo.update(r.id, { active: false } as never, r.version);
+  const result = {
+    added: p.added.length,
+    changed: p.changed.length,
+    removed: removed.length,
+    deactivated: deactivate.length,
+  };
   await ds.log({
     entity: p.entity,
     record_id: "*",
     action: "import",
-    summary: `Imported ${p.fileName}: ${result.added} new, ${result.changed} changed, ${result.removed} deleted, ${p.unchanged} unchanged`,
+    summary: `Imported ${p.fileName}: ${result.added} new, ${result.changed} changed, ${result.removed} deleted, ${result.deactivated ? `${result.deactivated} deactivated, ` : ""}${p.unchanged} unchanged`,
     changes: {
       file: [null, p.fileName],
       size: [null, p.size],
       sha256: [null, p.sha256],
-      ...(opts.deleteMissing || !p.removed.length ? {} : { kept_missing: [null, p.removed.length] }),
+      ...(opts.deleteMissing || !(p.removed.length + p.deactivate.length)
+        ? {}
+        : { kept_missing: [null, p.removed.length + p.deactivate.length] }),
     },
   });
   return result;

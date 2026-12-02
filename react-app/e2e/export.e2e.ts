@@ -6,7 +6,7 @@ const ready = (page: Page) =>
 
 for (const [tab, file, rows] of [
   ["toolLines", "Tool_lines.xlsx", 115],
-  ["suppliers", "Supplier_Master_List.xlsx", 3391],
+  ["suppliers", "Supplier_Master_List.xlsx", 3552],
   ["exchangeRates", "exchange_rates.txt", 3],
 ] as const)
   test(`${tab}: export, then import the same file = nothing to import`, async ({ page }) => {

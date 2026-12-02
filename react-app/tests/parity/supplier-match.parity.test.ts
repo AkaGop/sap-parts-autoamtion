@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { UNREADABLE_SUPPLIER } from "../../src/domain/reference-parsers";
 import { nameTokens, SupplierIndex, supplierNumberIn } from "../../src/domain/supplier-match";
 import type { SeedFile } from "../../src/seed/seed-format";
 
@@ -20,8 +21,24 @@ const seed = JSON.parse(
 const index = new SupplierIndex(seed.entities.suppliers as never);
 
 describe("supplier match = Python SupplierMaster", () => {
-  it("indexes the same 3,391 suppliers", () => {
-    expect(index.recs).toHaveLength(3391);
+  it("searches the same 3,391 named suppliers; the 161 unreadable numbers exist but are never offered", () => {
+    expect(index.recs.filter((r) => r.name !== UNREADABLE_SUPPLIER)).toHaveLength(3391);
+    const unreadable = index.recs.filter((r) => r.name === UNREADABLE_SUPPLIER);
+    expect(unreadable).toHaveLength(161);
+    expect(unreadable.every((r) => r.tok.length === 0 && r.st === "")).toBe(true);
+    expect(index.get("365042")?.name).toBe(UNREADABLE_SUPPLIER);
+    expect(index.find("name unreadable export")).toEqual([]);
+  });
+
+  it("a deactivated supplier is found by number, never by name", () => {
+    const rows = [
+      { supplier_no: "1001", name: "OMRON AT", country: "AT", active: false },
+      { supplier_no: "1002", name: "OMRON JP", country: "JP" },
+    ];
+    const ix = new SupplierIndex(rows);
+    expect(ix.get("1001")?.name).toBe("OMRON AT");
+    expect(ix.best(["OMRON JP"]).match?.no).toBe("1002");
+    expect(ix.find("omron").map((c) => c.rec.no)).toEqual(["1002"]);
   });
 
   it.each(fx.cases.filter((c) => c.name !== undefined).map((c) => [c.name!, c.country, c] as const))(

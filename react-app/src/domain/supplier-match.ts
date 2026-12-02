@@ -22,12 +22,15 @@ export function nameTokens(name: string | null | undefined): string[] {
   return t.split(" ").filter((w) => w && !LEGAL.has(w));
 }
 
+import { UNREADABLE_SUPPLIER } from "./reference-parsers";
+
 export interface SupplierRow {
   supplier_no: string;
   name: string;
   search_term?: string | null;
   country?: string | null;
   city?: string | null;
+  active?: boolean | null;
 }
 
 export interface SupplierRec {
@@ -57,14 +60,16 @@ export class SupplierIndex {
     for (const r of rows) {
       const no = String(r.supplier_no ?? "").trim();
       if (!/^\d{4,10}$/.test(no)) continue; // Python: rows without a valid number are left out
-      const st = nameTokens(r.search_term);
+      // Unreadable names and deactivated suppliers exist (get), but the name search never offers them.
+      const searchable = r.name !== UNREADABLE_SUPPLIER && r.active !== false;
+      const st = searchable ? nameTokens(r.search_term) : [];
       const rec: SupplierRec = {
         no,
         name: (r.name ?? "").trim(),
         country: (r.country ?? "").trim().toUpperCase(),
         city: (r.city ?? "").trim(),
         row: r,
-        tok: nameTokens(r.name),
+        tok: searchable ? nameTokens(r.name) : [],
         st: st[0] ?? "",
       };
       this.recs.push(rec);

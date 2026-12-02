@@ -1,5 +1,17 @@
 # Progress
 
+## Open questions 12 + 13 answered - done (2026-12-02)
+
+**12 - rows that parts use are deactivated, not deleted (decision 50)**
+- Delete on a class, material group, tool line or supplier first counts the parts that use it (class, material group, supplier no., the lines in "Use for"). Used -> the dialog says "used by N part(s)" and offers **Deactivate**; already inactive -> it only explains. Unused rows are still deleted.
+- Import: rows missing from the file that parts use are **deactivated instead of deleted** (shown in the preview, counted in the result and the audit entry); importing again does not touch them again.
+- Suppliers got an **Active** field (column in the table, `Active (Y/N)` in the export); deactivated suppliers are not offered by the supplier search.
+
+**13 - the 161 supplier numbers with unreadable names are imported (decision 51)**
+- Read from sheet `Removed_PDF_Artifacts` by the supplier parser, named "(name unreadable in the SAP export)": suppliers now **3,552** (seed rebuilt). They exist (search by number), but the name search never offers them - as in the Python tool. Supplier parity still 434 / 434.
+
+**Gate:** lint passed; 815 unit tests (+ usage counts, delete refused / deactivate audited, import deactivates used rows, unreadable numbers, deactivated supplier not searched, jsdom delete-vs-deactivate flow); build; 57 e2e (+ unreadable number found by number, not by name); 30 screenshots; smoke 3 passed. SharePoint blueprint regenerated (new supplier field).
+
 ## Phase 2 smoke test - passed (2026-12-02)
 
 `e2e/main-flow.smoke.ts` on the **production build**, now with a Phase 2 pass: edit a material group, Try Use for (`dsm; Manual Basket Loader, ecp` -> `DSM, ECP, ELP, ENY`), 3,391 suppliers + clear match for Hirata, export material groups and import the same file -> nothing to import; no console errors. Phase 0 and 1 passes still green. `npm run check` (lint, 810 unit, build, 56 e2e, 30 screenshots, 3 smoke) all passed.

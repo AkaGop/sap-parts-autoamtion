@@ -43,12 +43,12 @@ test("backup download, change, restore: the change is undone", async ({ page }) 
   ]);
   const file = await dl.path();
   const json = JSON.parse(readFileSync(file, "utf8")) as { entities: { suppliers: unknown[] } };
-  expect(json.entities.suppliers).toHaveLength(3391);
+  expect(json.entities.suppliers).toHaveLength(3552);
 
   await changeApproval(page);
   await page.goto("/#/settings/data");
   await page.locator('input[type="file"]').setInputFiles(file);
-  await expect(page.locator('tr[data-entity="suppliers"]')).toContainText("3391");
+  await expect(page.locator('tr[data-entity="suppliers"]')).toContainText("3552");
   page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: en["data.restore"] }).click();
   await expect(page.getByText(/Backup restored/)).toBeVisible({ timeout: 30_000 });

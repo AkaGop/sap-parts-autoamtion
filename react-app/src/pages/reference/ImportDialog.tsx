@@ -50,7 +50,8 @@ export function ImportDialog({
     }
   }
 
-  const total = p ? p.added.length + p.changed.length + (deleteMissing ? p.removed.length : 0) : 0;
+  const missing = p ? p.removed.length + p.deactivate.length : 0;
+  const total = p ? p.added.length + p.changed.length + (deleteMissing ? missing : 0) : 0;
   const canImport = p && !p.problems.length && total > 0;
 
   return (
@@ -63,7 +64,14 @@ export function ImportDialog({
         canImport
           ? async () => {
               const r = await applyImport(ds, p, { deleteMissing });
-              await onDone(t("imp.done", { added: r.added, changed: r.changed, removed: r.removed }));
+              await onDone(
+                t(r.deactivated ? "imp.doneDeactivated" : "imp.done", {
+                  added: r.added,
+                  changed: r.changed,
+                  removed: r.removed,
+                  deactivated: r.deactivated,
+                }),
+              );
             }
           : undefined
       }
@@ -97,7 +105,7 @@ export function ImportDialog({
           <div className="chip-row import-counts">
             <span className="chip ok">{t("imp.added", { count: p.added.length })}</span>
             <span className="chip info">{t("imp.changed", { count: p.changed.length })}</span>
-            <span className="chip warning">{t("imp.removed", { count: p.removed.length })}</span>
+            <span className="chip warning">{t("imp.removed", { count: missing })}</span>
             <span className="chip neutral">{t("imp.unchanged", { count: p.unchanged })}</span>
           </div>
           {p.skipped.length ? (
@@ -155,17 +163,30 @@ export function ImportDialog({
               ) : null}
             </section>
           ) : null}
-          {p.removed.length ? (
+          {missing ? (
             <section aria-label={t("imp.removedTitle")}>
               <h3 className="import-h">{t("imp.removedTitle")}</h3>
-              <p className="import-keys">
-                {p.removed
-                  .slice(0, SHOW)
-                  .map((a) => String(a[kf]))
-                  .join(", ")}
-              </p>
+              {p.removed.length ? (
+                <p className="import-keys">
+                  {p.removed
+                    .slice(0, SHOW)
+                    .map((a) => String(a[kf]))
+                    .join(", ")}
+                </p>
+              ) : null}
               {p.removed.length > SHOW ? (
                 <p className="hint">{t("imp.more", { count: p.removed.length - SHOW })}</p>
+              ) : null}
+              {p.deactivate.length ? (
+                <p className="import-keys" data-testid="import-deactivate">
+                  {t("imp.deactivate", {
+                    count: p.deactivate.length,
+                    list: p.deactivate
+                      .slice(0, SHOW)
+                      .map((a) => String(a[kf]))
+                      .join(", "),
+                  })}
+                </p>
               ) : null}
               <label className="check">
                 <input
@@ -173,7 +194,7 @@ export function ImportDialog({
                   checked={deleteMissing}
                   onChange={(e) => setDeleteMissing(e.target.checked)}
                 />
-                {t("imp.deleteMissing", { count: p.removed.length })}
+                {t(p.deactivate.length ? "imp.deleteMissingUsed" : "imp.deleteMissing", { count: missing })}
               </label>
             </section>
           ) : null}

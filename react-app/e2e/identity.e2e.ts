@@ -24,7 +24,7 @@ test("first start loads the real test data into the browser", async ({ page }) =
       toolLines: await count("toolLines"),
     };
   });
-  expect(counts).toEqual({ suppliers: 3391, classes: 289, toolLines: 115 });
+  expect(counts).toEqual({ suppliers: 3552, classes: 289, toolLines: 115 });
 });
 
 test("act as a test user: roles change and survive a reload", async ({ page }) => {

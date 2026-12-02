@@ -121,19 +121,26 @@ export function parseToolLines(wb: Workbook): { records: NewRecord<"toolLines">[
   return { records, skipped };
 }
 
-/** Supplier_Master_List.xlsx, sheet Supplier_Master_Clean. */
+/** Name given to supplier numbers whose names were unreadable in the SAP export (decision 51). */
+export const UNREADABLE_SUPPLIER = "(name unreadable in the SAP export)";
+
+/**
+ * Supplier_Master_List.xlsx, sheet Supplier_Master_Clean, plus the numbers of sheet Removed_PDF_Artifacts
+ * (names unreadable in the export; the Python tool accepts these numbers too - decision 51).
+ */
 export function parseSuppliers(wb: Workbook): NewRecord<"suppliers">[] {
   const [head = [], ...rows] = sheet(wb, "Supplier_Master_Clean");
   const no = need(col(head, "supplier_number", "supplier no", "number"), "Supplier_Number");
   const name = need(col(head, "supplier_name", "name"), "Supplier_Name");
-  const [st, co, pc, ci, por] = [
+  const [st, co, pc, ci, por, a] = [
     col(head, "searchterm"),
     col(head, "country"),
     col(head, "postal"),
     col(head, "city"),
     col(head, "por"),
+    col(head, "active"),
   ];
-  return rows
+  const out: NewRecord<"suppliers">[] = rows
     .filter((r) => str(r[no]))
     .map((r) => ({
       supplier_no: str(r[no]),
@@ -143,7 +150,31 @@ export function parseSuppliers(wb: Workbook): NewRecord<"suppliers">[] {
       postal_code: str(r[pc]) || null,
       city: str(r[ci]) || null,
       por: str(r[por]) || null,
+      active: yes(r, a),
     }));
+  const [ah = [], ...art] = wb.Removed_PDF_Artifacts ?? [];
+  const an = col(ah, "supplier_number");
+  if (an >= 0) {
+    const known = new Set(out.map((s) => s.supplier_no));
+    const ap = col(ah, "por");
+    for (const r of art) {
+      const n = str(r[an]);
+      if (!/^\d{4,10}$/.test(n) || known.has(n)) continue;
+      known.add(n);
+      const p = str(r[ap]);
+      out.push({
+        supplier_no: n,
+        name: UNREADABLE_SUPPLIER,
+        search_term: null,
+        country: null,
+        postal_code: null,
+        city: null,
+        por: /^\d{4}$/.test(p) ? p : null,
+        active: true,
+      });
+    }
+  }
+  return out;
 }
 
 /** Suppliers.xlsx: Supplier (as in the quotes) | SAP supplier no. | Country | Manufacturer name | Note */

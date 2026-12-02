@@ -126,7 +126,7 @@ export const REF_TABLES: readonly RefTable[] = [
   {
     entity: "suppliers",
     icon: "folder",
-    columns: ["supplier_no", "name", "search_term", "country", "postal_code", "city", "por"],
+    columns: ["supplier_no", "name", "search_term", "country", "postal_code", "city", "por", "active"],
     search: ["supplier_no", "name", "search_term", "city"],
     sort: { field: "name", dir: "asc" },
     upper: ["country"],

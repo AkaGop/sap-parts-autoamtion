@@ -231,6 +231,12 @@ export const en = {
   "ref.saved": "“{name}” saved",
   "ref.added": "“{name}” added",
   "ref.deleted": "“{name}” deleted",
+  "ref.deactivate": "Deactivate",
+  "ref.deactivateTitle": "Deactivate “{name}”?",
+  "ref.deactivated": "“{name}” deactivated",
+  "ref.inUse":
+    "“{name}” is used by {count} part(s), so it cannot be deleted. Deactivate it instead: the parts keep it, but it is no longer offered for new parts.",
+  "ref.alreadyInactive": "It is already deactivated.",
   "ref.deleteRow": "Delete {name}",
   "ref.deleteTitle": "Delete “{name}”?",
   "ref.deleteText":
@@ -258,6 +264,10 @@ export const en = {
   "imp.fieldChange": "{field}: {from} \u2192 {to}",
   "imp.more": "\u2026 and {count} more",
   "imp.deleteMissing": "Delete these {count} row(s) from the list",
+  "imp.deactivate": "Used by parts, so deactivated instead of deleted ({count}): {list}",
+  "imp.deleteMissingUsed": "Remove these {count} row(s) from the list (rows that parts use are deactivated)",
+  "imp.doneDeactivated":
+    "Imported: {added} new, {changed} changed, {removed} deleted, {deactivated} deactivated",
   "imp.apply": "Import {count} change(s)",
   "imp.done": "Imported: {added} new, {changed} changed, {removed} deleted",
   "ref.supTitle": "Find a supplier",

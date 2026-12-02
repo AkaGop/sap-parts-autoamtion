@@ -2,7 +2,15 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ConflictError, ValidationError } from "../../src/repositories/errors";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import type { DataService } from "../../src/services/data-service";
-import { deleteRef, normaliseRef, saveRef } from "../../src/services/reference-service";
+import { applyImport, previewImport } from "../../src/services/import-service";
+import {
+  deactivateRef,
+  deleteRef,
+  InUseError,
+  normaliseRef,
+  refUsage,
+  saveRef,
+} from "../../src/services/reference-service";
 import { createLocalDataService } from "../../src/services/service-factory";
 
 let ds: DataService;
@@ -130,4 +138,78 @@ describe("reference service: suppliers, aliases, glossary", () => {
     const pump = (await ds.repo("glossary").all())[0]!;
     await saveRef(ds, "glossary", { de: "Pumpe (neu)" }, pump);
   });
+});
+
+describe("rows that parts use are deactivated, not deleted (decision 50)", () => {
+  const part = (extra: Record<string, unknown>) =>
+    ds
+      .repo("parts")
+      .create({ status: "to_fill", plant: "0230", sap_system: "C48", de_state: "empty", ...extra } as never);
+
+  it("counts parts per row: class, material group, supplier, Use for line (not groups)", async () => {
+    await ds.repo("classes").create({ class_name: "ECL_B_00000001", keyword: "A", active: true } as never);
+    await part({
+      class_name: "ecl_b_00000001",
+      use_for: "DSM, ECP",
+      manufacturer_no: "467470",
+      material_group: "3601",
+    });
+    await part({ class_name: "ECL_B_00000001", use_for: "DSM" });
+    const cls = (await ds.repo("classes").all())[0]!;
+    const dsm = (await ds.repo("toolLines").all({ code: "DSM" }))[0]!;
+    const group = (await ds.repo("toolLines").all({ code: "Loaders" }))[0]!;
+    expect(await refUsage(ds, "classes", cls)).toBe(2);
+    expect(await refUsage(ds, "toolLines", dsm)).toBe(2);
+    expect(await refUsage(ds, "toolLines", group)).toBe(0);
+    expect(await refUsage(ds, "suppliers", { supplier_no: "467470" })).toBe(1);
+    expect(await refUsage(ds, "materialGroups", { code: "3601" })).toBe(1);
+    expect(await refUsage(ds, "glossary", { en: "x" })).toBe(0);
+  });
+
+  it("delete refuses a used row; deactivate keeps it (audited)", async () => {
+    await ds.repo("classes").create({ class_name: "ECL_B_00000001", keyword: "A", active: true } as never);
+    await part({ class_name: "ECL_B_00000001" });
+    const cls = (await ds.repo("classes").all())[0]!;
+    await expect(deleteRef(ds, "classes", cls)).rejects.toThrow(InUseError);
+    await deactivateRef(ds, "classes", cls);
+    expect((await ds.repo("classes").all())[0]!.active).toBe(false);
+    const log = await ds.repo("audit").all({ entity: "classes", action: "update" });
+    expect(log[0]!.changes).toEqual({ active: [true, false] });
+  });
+
+  it("import: used rows missing from the file are deactivated, unused ones deleted", async () => {
+    await ds.repo("materialGroups").bulkCreate([
+      { code: "3601", meaning: "Drive element", active: true },
+      { code: "3602", meaning: "Machine element", active: true },
+      { code: "3603", meaning: "Line element", active: true },
+    ]);
+    await part({ material_group: "3602" });
+    const p = compareOnly(await previewText());
+    expect(p).toEqual({ removed: ["3603"], deactivate: ["3602"] });
+    const r = await applyImport(ds, await previewText(), { deleteMissing: true });
+    expect(r).toEqual({ added: 0, changed: 0, removed: 1, deactivated: 1 });
+    const rows = await ds.repo("materialGroups").all();
+    expect(rows.map((m) => [m.code, m.active]).sort()).toEqual([
+      ["3601", true],
+      ["3602", false],
+    ]);
+    // importing again: the inactive used row is not "to deactivate" again
+    expect(compareOnly(await previewText())).toEqual({ removed: [], deactivate: [] });
+  });
+});
+
+async function previewText() {
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Material groups");
+  ws.addRow(["Material group", "Meaning"]);
+  ws.addRow(["3601", "Drive element"]);
+  return previewImport(ds, "materialGroups", {
+    name: "mg.xlsx",
+    bytes: new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer),
+  });
+}
+const compareOnly = (p: Awaited<ReturnType<typeof previewText>>) => ({
+  removed: p.removed.map((r) => r.code),
+  deactivate: p.deactivate.map((r) => r.code),
 });

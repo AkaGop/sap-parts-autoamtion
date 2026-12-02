@@ -6,7 +6,7 @@ import { SCHEMA, type FieldDef } from "../../domain/schema";
 import { t } from "../../i18n/t";
 import { ConflictError, ValidationError } from "../../repositories/errors";
 import { exportList } from "../../services/export-service";
-import { deleteRef, saveRef } from "../../services/reference-service";
+import { deactivateRef, deleteRef, refUsage, saveRef } from "../../services/reference-service";
 import { Dialog } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { Empty, Panel } from "../../ui/kit";
@@ -57,7 +57,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState(cfg.sort);
   const [editing, setEditing] = useState<Row | "new" | null>(null);
-  const [deleting, setDeleting] = useState<Row | null>(null);
+  const [deleting, setDeleting] = useState<{ row: Row; used: number } | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const wrap = useRef<HTMLDivElement>(null);
   const [rowH, setRowH] = useState(ROW_H);
@@ -206,7 +206,9 @@ export function RefTab({ entity }: { entity: RefEntity }) {
                           className="btn-icon"
                           title={t("ref.deleteRow", { name: title(r) })}
                           aria-label={t("ref.deleteRow", { name: title(r) })}
-                          onClick={() => setDeleting(r)}
+                          onClick={() =>
+                            void refUsage(ds, entity, r).then((used) => setDeleting({ row: r, used }))
+                          }
                         >
                           <Icon name="trash" size={14} />
                         </button>
@@ -256,15 +258,41 @@ export function RefTab({ entity }: { entity: RefEntity }) {
           }}
         />
       ) : null}
-      {deleting ? (
+      {deleting && deleting.used ? (
         <Dialog
-          title={t("ref.deleteTitle", { name: title(deleting) })}
+          title={t("ref.deactivateTitle", { name: title(deleting.row) })}
+          submitLabel={t("ref.deactivate")}
+          onClose={() => setDeleting(null)}
+          onSubmit={
+            deleting.row.active === false
+              ? undefined
+              : async () => {
+                  try {
+                    await deactivateRef(ds, entity, deleting.row as never);
+                  } catch (e) {
+                    if (e instanceof ConflictError) {
+                      await reload();
+                      return t("common.conflict");
+                    }
+                    return errText(e);
+                  }
+                  toast("success", t("ref.deactivated", { name: title(deleting.row) }));
+                  await reload();
+                }
+          }
+        >
+          <p>{t("ref.inUse", { name: title(deleting.row), count: deleting.used })}</p>
+          {deleting.row.active === false ? <p className="notice">{t("ref.alreadyInactive")}</p> : null}
+        </Dialog>
+      ) : deleting ? (
+        <Dialog
+          title={t("ref.deleteTitle", { name: title(deleting.row) })}
           danger
           submitLabel={t("common.delete")}
           onClose={() => setDeleting(null)}
           onSubmit={async () => {
             try {
-              await deleteRef(ds, entity, deleting as never);
+              await deleteRef(ds, entity, deleting.row as never);
             } catch (e) {
               if (e instanceof ConflictError) {
                 await reload();
@@ -272,11 +300,11 @@ export function RefTab({ entity }: { entity: RefEntity }) {
               }
               return errText(e);
             }
-            toast("success", t("ref.deleted", { name: title(deleting) }));
+            toast("success", t("ref.deleted", { name: title(deleting.row) }));
             await reload();
           }}
         >
-          <p>{t("ref.deleteText", { name: title(deleting), list: def.label })}</p>
+          <p>{t("ref.deleteText", { name: title(deleting.row), list: def.label })}</p>
         </Dialog>
       ) : null}
     </>
@@ -287,8 +315,8 @@ function Cell({ def, value }: { def?: FieldDef; value: unknown }) {
   if (def?.type === "bool")
     return (
       <td>
-        <span className={`chip ${value ? "ok" : "neutral"}`}>
-          {value ? t("common.active") : t("common.inactive")}
+        <span className={`chip ${value !== false ? "ok" : "neutral"}`}>
+          {value !== false ? t("common.active") : t("common.inactive")}
         </span>
       </td>
     );

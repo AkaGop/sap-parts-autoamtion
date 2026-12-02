@@ -125,7 +125,7 @@ describe("Export to Excel: round trip", () => {
     expect(ws.getCell("A1").font?.bold).toBe(true);
     expect(ws.views[0]).toMatchObject({ state: "frozen", ySplit: 1 });
     expect(ws.autoFilter).toBeTruthy();
-    expect(ws.rowCount).toBe(3392);
+    expect(ws.rowCount).toBe(3553);
     const sheets = await readWorkbook(out.bytes);
     expect(sheets.Supplier_Master_Clean![1]![6]).toBe("0200"); // POr keeps its leading zero
     expect(await ds.repo("audit").count({ action: "export", entity: "suppliers" })).toBe(1);

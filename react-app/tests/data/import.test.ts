@@ -132,7 +132,12 @@ describe("import: compare, apply, audit", () => {
     expect(p.changed.map((c) => c.fields)).toEqual([{ rate_to_eur: [0.92, 0.95] }]);
     expect(p.added.map((a) => a.currency)).toEqual(["GBP"]);
     expect(p.removed.map((x) => x.currency).sort()).toEqual(["CHF", "JPY"]);
-    expect(await applyImport(ds, p, { deleteMissing: false })).toEqual({ added: 1, changed: 1, removed: 0 });
+    expect(await applyImport(ds, p, { deleteMissing: false })).toEqual({
+      added: 1,
+      changed: 1,
+      removed: 0,
+      deactivated: 0,
+    });
     expect((await ds.repo("exchangeRates").all()).map((r) => r.currency).sort()).toEqual([
       "CHF",
       "GBP",
@@ -161,7 +166,12 @@ describe("import: compare, apply, audit", () => {
       name: "r.txt",
       bytes: new TextEncoder().encode("USD=0.92"),
     });
-    expect(await applyImport(ds, p, { deleteMissing: true })).toEqual({ added: 0, changed: 0, removed: 2 });
+    expect(await applyImport(ds, p, { deleteMissing: true })).toEqual({
+      added: 0,
+      changed: 0,
+      removed: 2,
+      deactivated: 0,
+    });
     expect(await ds.repo("exchangeRates").count()).toBe(1);
   });
 

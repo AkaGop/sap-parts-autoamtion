@@ -103,6 +103,7 @@ export function buildExport(entity: RefEntity, input: Data[]): ExportOut {
               ["Supplier_Name", 40],
               ["Supplier_Number", 16],
               ["POr", 6],
+              ["Active (Y/N)", 12],
             ],
             rows
               .sort(by("name", "supplier_no"))

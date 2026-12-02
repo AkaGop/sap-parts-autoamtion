@@ -5,10 +5,10 @@ const rowsReady = (page: Page) =>
   page.locator("table.ref-grid tbody tr[data-row]").first().waitFor({ timeout: 30_000 });
 const drawn = (page: Page) => page.locator("table.ref-grid tbody tr[data-row]").count();
 
-test("suppliers: 3,391 rows, only the visible ones drawn; scrolling and search work", async ({ page }) => {
+test("suppliers: 3,552 rows, only the visible ones drawn; scrolling and search work", async ({ page }) => {
   await page.goto("/#/reference/suppliers");
   await rowsReady(page);
-  await expect(page.getByTestId("ref-count")).toHaveText("3391 of 3391");
+  await expect(page.getByTestId("ref-count")).toHaveText("3552 of 3552");
   expect(await drawn(page)).toBeLessThan(60);
   const wrap = page.locator(".table-wrap");
   await wrap.evaluate((el) => (el.scrollTop = el.scrollHeight));
@@ -16,7 +16,7 @@ test("suppliers: 3,391 rows, only the visible ones drawn; scrolling and search w
   expect(await drawn(page)).toBeLessThan(60);
   const t0 = Date.now();
   await page.getByRole("searchbox", { name: "Search Suppliers" }).fill("hirata");
-  await expect(page.getByTestId("ref-count")).not.toHaveText("3391 of 3391");
+  await expect(page.getByTestId("ref-count")).not.toHaveText("3552 of 3552");
   expect(Date.now() - t0).toBeLessThan(2000);
   await expect(page.locator('tr[data-row="HIRATA CORPORATION"]')).toBeVisible();
 });
@@ -46,4 +46,18 @@ test("glossary + suppliers pass axe", async ({ page }) => {
     await rowsReady(page);
     expect((await new AxeBuilder({ page }).analyze()).violations, tab).toEqual([]);
   }
+});
+
+test("a supplier number with an unreadable name exists (search by number) but is never offered by name", async ({
+  page,
+}) => {
+  await page.goto("/#/reference/suppliers");
+  await rowsReady(page);
+  await page.getByRole("searchbox", { name: "Search Suppliers" }).fill("365042");
+  await expect(page.getByTestId("ref-count")).toHaveText("1 of 3552");
+  await expect(page.locator("table.ref-grid tbody tr[data-row]").first()).toContainText(
+    "(name unreadable in the SAP export)",
+  );
+  await page.getByLabel("Supplier name (as in the quote)").fill("name unreadable in the SAP export");
+  await expect(page.getByTestId("sup-try-result")).toContainText("No supplier found");
 });

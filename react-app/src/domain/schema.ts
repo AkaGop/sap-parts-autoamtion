@@ -306,6 +306,9 @@ export const SCHEMA = {
       postal_code: text("Postal code"),
       city: text("City"),
       por: text("POr"),
+      active: bool("Active", {
+        help: "Empty = active. A supplier that parts use is deactivated, not deleted (decision 50)",
+      }),
     },
   },
   supplierAliases: {

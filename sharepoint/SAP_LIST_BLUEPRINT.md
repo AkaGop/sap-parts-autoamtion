@@ -32,7 +32,7 @@ A test fails when this file is out of date.
 | 5 | [SAP_MasterList](#sap_masterlist) | The master spare part list (replaces Spare_Part_Master_List_HTB3.xlsx). | 26 |
 | 6 | [SAP_Classes](#sap_classes) | Allowed classification classes (Material_Code.xlsx). | 5 |
 | 7 | [SAP_ToolLines](#sap_toollines) | Allowed 'Use for' entries: lines, names for several lines, groups, N/A (Tool_lines.xlsx). | 5 |
-| 8 | [SAP_Suppliers](#sap_suppliers) | SAP supplier master (Supplier_Master_List.xlsx). | 7 |
+| 8 | [SAP_Suppliers](#sap_suppliers) | SAP supplier master (Supplier_Master_List.xlsx). | 8 |
 | 9 | [SAP_SupplierAliases](#sap_supplieraliases) | Supplier name as written in quotes -> SAP supplier no. (Suppliers.xlsx, learned). | 5 |
 | 10 | [SAP_Glossary](#sap_glossary) | English-German terms; learned entries come from confirmed texts (Glossary_EN_DE.xlsx). | 5 |
 | 11 | [SAP_CharMap](#sap_charmap) | Classification characteristic -> part field it is filled from. | 2 |
@@ -244,6 +244,7 @@ SAP supplier master (Supplier_Master_List.xlsx). App entity `suppliers`; record 
 | `postal_code` | Postal code | Single line of text |  |  |  |
 | `city` | City | Single line of text |  |  |  |
 | `por` | POr | Single line of text |  |  |  |
+| `active` | Active | Yes/No |  |  | Empty = active. A supplier that parts use is deactivated, not deleted (decision 50) |
 
 ## SAP_SupplierAliases
 

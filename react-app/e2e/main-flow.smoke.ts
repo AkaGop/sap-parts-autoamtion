@@ -85,7 +85,7 @@ test("phase 2: reference data - edit, Use for, supplier search, export and re-im
 
   await page.goto("/#/reference/suppliers");
   await ready();
-  await expect(page.getByTestId("ref-count")).toHaveText("3391 of 3391");
+  await expect(page.getByTestId("ref-count")).toHaveText("3552 of 3552");
   await page.getByLabel("Supplier name (as in the quote)").fill("Hirata Corporation");
   await expect(page.getByTestId("sup-try-result")).toContainText("Clear match: 467470");
 
