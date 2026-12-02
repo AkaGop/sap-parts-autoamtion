@@ -1,5 +1,23 @@
 # Progress
 
+## M4.2 Classify + Stepan template - done (2026-12-02)
+
+**What was built**
+- **Pipeline** (`src/domain/quotes/extract.ts`): text + words -> classify (supplier fingerprint) -> supplier template or general reader -> checks. Without the local AI step of the Python tool (decision 60).
+- **Stepan template** (`src/domain/quotes/templates.ts`): document fields as a table of patterns + the Python line reader (item line, continuation lines, manufacturer part number under the description, validity "30 Days" -> date).
+- **Checks** (`check.ts`) = Python `check`: no part number / price, qty x price = line value, description > 40 characters, sum of lines = document total, quote older than a year, validity expired.
+- **Normalise** (`header.ts`): ISO dates, ISO 4217 currency, validity text, plus payment terms, Incoterms, minimum order amount, VAT rate / amount, inquiry reference (not read by the Python tool).
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1234 passed (44 files): + **golden** Stepan PDF read by pdf.js -> result equal to `samples/quotes/Stepan offer 16621-1.python.json` and to the Python run; **parity** 6 text cases (two lines + manufacturer part, wrong total, old quote without validity + delivery weeks, qty x price mismatch, USD + validity in weeks, too little text); header: Stepan values, German texts, nothing found |
+| `npm run build` | passed |
+| `npm run e2e` | 72 passed |
+| `npm run screenshots` | 50 passed (no new screens in M4.2, as planned) |
+| smoke (production build) | 4 passed |
+
 ## M4.1 Extract layer - done (2026-12-02)
 
 **What was built**

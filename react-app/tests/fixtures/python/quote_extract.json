@@ -1,0 +1,316 @@
+{
+  "today": "2026-12-02",
+  "cases": [
+    {
+      "name": "stepan-pdf",
+      "kind": "pdf",
+      "file": "Stepan offer 16621-1.pdf",
+      "result": {
+        "file": "Stepan offer 16621-1.pdf",
+        "supplier": "Stepan GmbH",
+        "layout": "Stepan offer",
+        "doc_no": "16621-1",
+        "doc_date": "30.09.2026",
+        "valid_until": "30.10.2026 (30 Days)",
+        "delivery_text": "",
+        "delivery_days": null,
+        "currency": "EUR",
+        "discount_pct": 0.0,
+        "items_total": 962.9,
+        "final_amount": 1155.48,
+        "lines": [
+          {
+            "item": "1",
+            "supplier_part_no": "10018994",
+            "manufacturer_part_no": "KQG2L12-02S",
+            "description": "Edelstahl-Einschraubwinkel 360° schwenkbar",
+            "long_text": "Edelstahl-Einschraubwinkel 360° schwenkbar | KQG2L12-02S | Push-in Dm12, Gewinde R1/4, komplett aus | Edelstahl SUS316 und abgedichtet (PTFE)",
+            "qty": 10.0,
+            "unit": "PC",
+            "unit_price": 96.29,
+            "price_per": 1.0,
+            "line_value": 962.9,
+            "moq": null,
+            "customer_material_no": "",
+            "category": "",
+            "delivery_days": null,
+            "discount_pct": null,
+            "country": "",
+            "hs_code": "",
+            "notes": ["description is German", "description 42 chars (SAP max 40)"]
+          }
+        ],
+        "notes": ["total OK (962.90 = document total)", "CHECK: validity expired on 30.10.2026"]
+      }
+    },
+    {
+      "name": "stepan-two-lines",
+      "kind": "text",
+      "file": "stepan2.pdf",
+      "text": ".\n..\nStepan GmbH Industry Representation Münichreiterstrasse 7 1130 Vienna Austria\nPhone +43 (1) 877 94 88 office@stepan.at www.stepan.at\nOffer 16621-1\nVienna, 30.09.2026\nCustomer no. 100022\nAT&S Austria Technologie & Systemtechnik AG Customer VAT: ATU29743506\nFabriksgasse 13 Your inquiry: Service // 23.09.2026\nContact person: AnandGopal\n8700 Leoben\nPhone: +43 (3842) 200-0\nAUSTRIA\nE-Mail: a.gopal@ats.net\nProject: 1\nContact person: Ferdinand Pfleger\nPhone: +43 (1) 8779488-23\nDear Mr.Gopal, Page1of1\nThank you for your inquiry! We are pleased to quote you as follows. Our quotation is based on the general\nterms and conditions of the Stepan GmbH which can be downloaded at www.stepan.at/en/terms-and-conditions/\nItem Art.No. Description Quantity EUR Amount\n1 10018994 Edelstahl-Einschraubwinkel 360° 10,00 pcs. 96,29 962,90\nschwenkbar\nKQG2L12-02S\nPush-in Dm12, Gewinde R1/4, komplett aus\nEdelstahl SUS316 und abgedichtet (PTFE)\n2 10018995 O-Ring 20x2 EPDM 5,00 Stk. 1,20 6,00\nNBR-20X2-70\nNet 968,90\n+ 20 % VAT 192,58\nShipment:Delivery Offer amount EUR 1.155,48\nTerms of delivery: DDP - Delivered Duty Paid\nPayment terms: 60 days net\nOffer validity: 30 Days\n** Please note that our minimum order amount is EUR 150,00 **\nThe goods remain our property until the invoice has been UniCredit Bank Austria AG Raiffeisen Bank Comm.Reg.No. FN97059i\npaid in full. Complaints are only considered within 8 days. Acc.No. 08643371100 Acc.No. 20.925 Industrial Court Vienna\nThe general terms and conditions of Stepan GmbH apply. BLZ 12000 BLZ 38402 DVR-No. 0351725\nPlace of fulfillment and payment: Vienna, court IBAN: AT85 1100 0086 4337 1100 IBAN: AT60 3840 2000 0002 0925 VAT-No. ATU14736507\nof jurisdiction Vienna. BIC: BKAUATWW BIC: RZSTAT2G402 EORI-No. ATEOS1000003412",
+      "words": [[]],
+      "result": {
+        "file": "stepan2.pdf",
+        "supplier": "Stepan GmbH",
+        "layout": "Stepan offer",
+        "doc_no": "16621-1",
+        "doc_date": "30.09.2026",
+        "valid_until": "30.10.2026 (30 Days)",
+        "delivery_text": "",
+        "delivery_days": null,
+        "currency": "EUR",
+        "discount_pct": 0.0,
+        "items_total": 968.9,
+        "final_amount": 1155.48,
+        "lines": [
+          {
+            "item": "1",
+            "supplier_part_no": "10018994",
+            "manufacturer_part_no": "KQG2L12-02S",
+            "description": "Edelstahl-Einschraubwinkel 360° schwenkbar",
+            "long_text": "Edelstahl-Einschraubwinkel 360° schwenkbar | KQG2L12-02S | Push-in Dm12, Gewinde R1/4, komplett aus | Edelstahl SUS316 und abgedichtet (PTFE)",
+            "qty": 10.0,
+            "unit": "PC",
+            "unit_price": 96.29,
+            "price_per": 1.0,
+            "line_value": 962.9,
+            "moq": null,
+            "customer_material_no": "",
+            "category": "",
+            "delivery_days": null,
+            "discount_pct": null,
+            "country": "",
+            "hs_code": "",
+            "notes": ["description is German", "description 42 chars (SAP max 40)"]
+          },
+          {
+            "item": "2",
+            "supplier_part_no": "10018995",
+            "manufacturer_part_no": "NBR-20X2-70",
+            "description": "O-Ring 20x2 EPDM",
+            "long_text": "O-Ring 20x2 EPDM | NBR-20X2-70",
+            "qty": 5.0,
+            "unit": "STK",
+            "unit_price": 1.2,
+            "price_per": 1.0,
+            "line_value": 6.0,
+            "moq": null,
+            "customer_material_no": "",
+            "category": "",
+            "delivery_days": null,
+            "discount_pct": null,
+            "country": "",
+            "hs_code": "",
+            "notes": ["description is German"]
+          }
+        ],
+        "notes": ["total OK (968.90 = document total)", "CHECK: validity expired on 30.10.2026"]
+      }
+    },
+    {
+      "name": "stepan-wrong-total",
+      "kind": "text",
+      "file": "stepan3.pdf",
+      "text": ".\n..\nStepan GmbH Industry Representation Münichreiterstrasse 7 1130 Vienna Austria\nPhone +43 (1) 877 94 88 office@stepan.at www.stepan.at\nOffer 16621-1\nVienna, 30.09.2026\nCustomer no. 100022\nAT&S Austria Technologie & Systemtechnik AG Customer VAT: ATU29743506\nFabriksgasse 13 Your inquiry: Service // 23.09.2026\nContact person: AnandGopal\n8700 Leoben\nPhone: +43 (3842) 200-0\nAUSTRIA\nE-Mail: a.gopal@ats.net\nProject: 1\nContact person: Ferdinand Pfleger\nPhone: +43 (1) 8779488-23\nDear Mr.Gopal, Page1of1\nThank you for your inquiry! We are pleased to quote you as follows. Our quotation is based on the general\nterms and conditions of the Stepan GmbH which can be downloaded at www.stepan.at/en/terms-and-conditions/\nItem Art.No. Description Quantity EUR Amount\n1 10018994 Edelstahl-Einschraubwinkel 360° 10,00 pcs. 96,29 962,90\nschwenkbar\nKQG2L12-02S\nPush-in Dm12, Gewinde R1/4, komplett aus\nEdelstahl SUS316 und abgedichtet (PTFE)\nNet 999,90\n+ 20 % VAT 192,58\nShipment:Delivery Offer amount EUR 1.155,48\nTerms of delivery: DDP - Delivered Duty Paid\nPayment terms: 60 days net\nOffer validity: 30 Days\n** Please note that our minimum order amount is EUR 150,00 **\nThe goods remain our property until the invoice has been UniCredit Bank Austria AG Raiffeisen Bank Comm.Reg.No. FN97059i\npaid in full. Complaints are only considered within 8 days. Acc.No. 08643371100 Acc.No. 20.925 Industrial Court Vienna\nThe general terms and conditions of Stepan GmbH apply. BLZ 12000 BLZ 38402 DVR-No. 0351725\nPlace of fulfillment and payment: Vienna, court IBAN: AT85 1100 0086 4337 1100 IBAN: AT60 3840 2000 0002 0925 VAT-No. ATU14736507\nof jurisdiction Vienna. BIC: BKAUATWW BIC: RZSTAT2G402 EORI-No. ATEOS1000003412",
+      "words": [[]],
+      "result": {
+        "file": "stepan3.pdf",
+        "supplier": "Stepan GmbH",
+        "layout": "Stepan offer",
+        "doc_no": "16621-1",
+        "doc_date": "30.09.2026",
+        "valid_until": "30.10.2026 (30 Days)",
+        "delivery_text": "",
+        "delivery_days": null,
+        "currency": "EUR",
+        "discount_pct": 0.0,
+        "items_total": 999.9,
+        "final_amount": 1155.48,
+        "lines": [
+          {
+            "item": "1",
+            "supplier_part_no": "10018994",
+            "manufacturer_part_no": "KQG2L12-02S",
+            "description": "Edelstahl-Einschraubwinkel 360° schwenkbar",
+            "long_text": "Edelstahl-Einschraubwinkel 360° schwenkbar | KQG2L12-02S | Push-in Dm12, Gewinde R1/4, komplett aus | Edelstahl SUS316 und abgedichtet (PTFE)",
+            "qty": 10.0,
+            "unit": "PC",
+            "unit_price": 96.29,
+            "price_per": 1.0,
+            "line_value": 962.9,
+            "moq": null,
+            "customer_material_no": "",
+            "category": "",
+            "delivery_days": null,
+            "discount_pct": null,
+            "country": "",
+            "hs_code": "",
+            "notes": ["description is German", "description 42 chars (SAP max 40)"]
+          }
+        ],
+        "notes": [
+          "CHECK: sum of lines 962.90 <> document total 999.90 - a line may be missing",
+          "CHECK: validity expired on 30.10.2026"
+        ]
+      }
+    },
+    {
+      "name": "stepan-old-no-validity",
+      "kind": "text",
+      "file": "stepan4.pdf",
+      "text": ".\n..\nStepan GmbH Industry Representation Münichreiterstrasse 7 1130 Vienna Austria\nPhone +43 (1) 877 94 88 office@stepan.at www.stepan.at\nOffer 16621-1\nVienna, 30.09.2024\nCustomer no. 100022\nAT&S Austria Technologie & Systemtechnik AG Customer VAT: ATU29743506\nFabriksgasse 13 Your inquiry: Service // 23.09.2026\nContact person: AnandGopal\n8700 Leoben\nPhone: +43 (3842) 200-0\nAUSTRIA\nE-Mail: a.gopal@ats.net\nProject: 1\nContact person: Ferdinand Pfleger\nPhone: +43 (1) 8779488-23\nDear Mr.Gopal, Page1of1\nThank you for your inquiry! We are pleased to quote you as follows. Our quotation is based on the general\nterms and conditions of the Stepan GmbH which can be downloaded at www.stepan.at/en/terms-and-conditions/\nItem Art.No. Description Quantity EUR Amount\n1 10018994 Edelstahl-Einschraubwinkel 360° 10,00 pcs. 96,29 962,90\nschwenkbar\nKQG2L12-02S\nPush-in Dm12, Gewinde R1/4, komplett aus\nEdelstahl SUS316 und abgedichtet (PTFE)\nNet 962,90\n+ 20 % VAT 192,58\nDelivery time: 3-4 weeks\nShipment:Delivery Offer amount EUR 1.155,48\nTerms of delivery: DDP - Delivered Duty Paid\nPayment terms: 60 days net\n** Please note that our minimum order amount is EUR 150,00 **\nThe goods remain our property until the invoice has been UniCredit Bank Austria AG Raiffeisen Bank Comm.Reg.No. FN97059i\npaid in full. Complaints are only considered within 8 days. Acc.No. 08643371100 Acc.No. 20.925 Industrial Court Vienna\nThe general terms and conditions of Stepan GmbH apply. BLZ 12000 BLZ 38402 DVR-No. 0351725\nPlace of fulfillment and payment: Vienna, court IBAN: AT85 1100 0086 4337 1100 IBAN: AT60 3840 2000 0002 0925 VAT-No. ATU14736507\nof jurisdiction Vienna. BIC: BKAUATWW BIC: RZSTAT2G402 EORI-No. ATEOS1000003412",
+      "words": [[]],
+      "result": {
+        "file": "stepan4.pdf",
+        "supplier": "Stepan GmbH",
+        "layout": "Stepan offer",
+        "doc_no": "16621-1",
+        "doc_date": "30.09.2024",
+        "valid_until": "",
+        "delivery_text": "3-4 weeks",
+        "delivery_days": 28,
+        "currency": "EUR",
+        "discount_pct": 0.0,
+        "items_total": 962.9,
+        "final_amount": 1155.48,
+        "lines": [
+          {
+            "item": "1",
+            "supplier_part_no": "10018994",
+            "manufacturer_part_no": "KQG2L12-02S",
+            "description": "Edelstahl-Einschraubwinkel 360° schwenkbar",
+            "long_text": "Edelstahl-Einschraubwinkel 360° schwenkbar | KQG2L12-02S | Push-in Dm12, Gewinde R1/4, komplett aus | Edelstahl SUS316 und abgedichtet (PTFE)",
+            "qty": 10.0,
+            "unit": "PC",
+            "unit_price": 96.29,
+            "price_per": 1.0,
+            "line_value": 962.9,
+            "moq": null,
+            "customer_material_no": "",
+            "category": "",
+            "delivery_days": null,
+            "discount_pct": null,
+            "country": "",
+            "hs_code": "",
+            "notes": ["description is German", "description 42 chars (SAP max 40)"]
+          }
+        ],
+        "notes": [
+          "total OK (962.90 = document total)",
+          "CHECK: quote is 26 months old (30.09.2024) - prices may be outdated"
+        ]
+      }
+    },
+    {
+      "name": "stepan-qty-mismatch",
+      "kind": "text",
+      "file": "stepan5.pdf",
+      "text": ".\n..\nStepan GmbH Industry Representation Münichreiterstrasse 7 1130 Vienna Austria\nPhone +43 (1) 877 94 88 office@stepan.at www.stepan.at\nOffer 16621-1\nVienna, 30.09.2026\nCustomer no. 100022\nAT&S Austria Technologie & Systemtechnik AG Customer VAT: ATU29743506\nFabriksgasse 13 Your inquiry: Service // 23.09.2026\nContact person: AnandGopal\n8700 Leoben\nPhone: +43 (3842) 200-0\nAUSTRIA\nE-Mail: a.gopal@ats.net\nProject: 1\nContact person: Ferdinand Pfleger\nPhone: +43 (1) 8779488-23\nDear Mr.Gopal, Page1of1\nThank you for your inquiry! We are pleased to quote you as follows. Our quotation is based on the general\nterms and conditions of the Stepan GmbH which can be downloaded at www.stepan.at/en/terms-and-conditions/\nItem Art.No. Description Quantity EUR Amount\n1 10018994 Edelstahl-Einschraubwinkel 360° 10,00 pcs. 96,29 960,00\nschwenkbar\nKQG2L12-02S\nPush-in Dm12, Gewinde R1/4, komplett aus\nEdelstahl SUS316 und abgedichtet (PTFE)\nNet 960,00\n+ 20 % VAT 192,58\nShipment:Delivery Offer amount EUR 1.155,48\nTerms of delivery: DDP - Delivered Duty Paid\nPayment terms: 60 days net\nOffer validity: 30 Days\n** Please note that our minimum order amount is EUR 150,00 **\nThe goods remain our property until the invoice has been UniCredit Bank Austria AG Raiffeisen Bank Comm.Reg.No. FN97059i\npaid in full. Complaints are only considered within 8 days. Acc.No. 08643371100 Acc.No. 20.925 Industrial Court Vienna\nThe general terms and conditions of Stepan GmbH apply. BLZ 12000 BLZ 38402 DVR-No. 0351725\nPlace of fulfillment and payment: Vienna, court IBAN: AT85 1100 0086 4337 1100 IBAN: AT60 3840 2000 0002 0925 VAT-No. ATU14736507\nof jurisdiction Vienna. BIC: BKAUATWW BIC: RZSTAT2G402 EORI-No. ATEOS1000003412",
+      "words": [[]],
+      "result": {
+        "file": "stepan5.pdf",
+        "supplier": "Stepan GmbH",
+        "layout": "Stepan offer",
+        "doc_no": "16621-1",
+        "doc_date": "30.09.2026",
+        "valid_until": "30.10.2026 (30 Days)",
+        "delivery_text": "",
+        "delivery_days": null,
+        "currency": "EUR",
+        "discount_pct": 0.0,
+        "items_total": 960.0,
+        "final_amount": 1155.48,
+        "lines": [
+          {
+            "item": "1",
+            "supplier_part_no": "10018994",
+            "manufacturer_part_no": "KQG2L12-02S",
+            "description": "Edelstahl-Einschraubwinkel 360° schwenkbar",
+            "long_text": "Edelstahl-Einschraubwinkel 360° schwenkbar | KQG2L12-02S | Push-in Dm12, Gewinde R1/4, komplett aus | Edelstahl SUS316 und abgedichtet (PTFE)",
+            "qty": 10.0,
+            "unit": "PC",
+            "unit_price": 96.29,
+            "price_per": 1.0,
+            "line_value": 960.0,
+            "moq": null,
+            "customer_material_no": "",
+            "category": "",
+            "delivery_days": null,
+            "discount_pct": null,
+            "country": "",
+            "hs_code": "",
+            "notes": ["description is German", "description 42 chars (SAP max 40)"]
+          }
+        ],
+        "notes": ["total OK (960.00 = document total)", "CHECK: validity expired on 30.10.2026"]
+      }
+    },
+    {
+      "name": "stepan-usd-weeks",
+      "kind": "text",
+      "file": "stepan6.pdf",
+      "text": ".\n..\nStepan GmbH Industry Representation Münichreiterstrasse 7 1130 Vienna Austria\nPhone +43 (1) 877 94 88 office@stepan.at www.stepan.at\nOffer 16621-1\nVienna, 30.09.2026\nCustomer no. 100022\nAT&S Austria Technologie & Systemtechnik AG Customer VAT: ATU29743506\nFabriksgasse 13 Your inquiry: Service // 23.09.2026\nContact person: AnandGopal\n8700 Leoben\nPhone: +43 (3842) 200-0\nAUSTRIA\nE-Mail: a.gopal@ats.net\nProject: 1\nContact person: Ferdinand Pfleger\nPhone: +43 (1) 8779488-23\nDear Mr.Gopal, Page1of1\nThank you for your inquiry! We are pleased to quote you as follows. Our quotation is based on the general\nterms and conditions of the Stepan GmbH which can be downloaded at www.stepan.at/en/terms-and-conditions/\nItem Art.No. Description Quantity USD Amount\n1 10018994 Edelstahl-Einschraubwinkel 360° 10,00 pcs. 96,29 962,90\nschwenkbar\nKQG2L12-02S\nPush-in Dm12, Gewinde R1/4, komplett aus\nEdelstahl SUS316 und abgedichtet (PTFE)\nNet 962,90\n+ 20 % VAT 192,58\nShipment:Delivery Offer amount EUR 1.155,48\nTerms of delivery: DDP - Delivered Duty Paid\nPayment terms: 60 days net\nOffer validity: 2 weeks\n** Please note that our minimum order amount is EUR 150,00 **\nThe goods remain our property until the invoice has been UniCredit Bank Austria AG Raiffeisen Bank Comm.Reg.No. FN97059i\npaid in full. Complaints are only considered within 8 days. Acc.No. 08643371100 Acc.No. 20.925 Industrial Court Vienna\nThe general terms and conditions of Stepan GmbH apply. BLZ 12000 BLZ 38402 DVR-No. 0351725\nPlace of fulfillment and payment: Vienna, court IBAN: AT85 1100 0086 4337 1100 IBAN: AT60 3840 2000 0002 0925 VAT-No. ATU14736507\nof jurisdiction Vienna. BIC: BKAUATWW BIC: RZSTAT2G402 EORI-No. ATEOS1000003412",
+      "words": [[]],
+      "result": {
+        "file": "stepan6.pdf",
+        "supplier": "Stepan GmbH",
+        "layout": "Stepan offer",
+        "doc_no": "16621-1",
+        "doc_date": "30.09.2026",
+        "valid_until": "14.10.2026 (2 weeks)",
+        "delivery_text": "",
+        "delivery_days": null,
+        "currency": "USD",
+        "discount_pct": 0.0,
+        "items_total": 962.9,
+        "final_amount": 1155.48,
+        "lines": [
+          {
+            "item": "1",
+            "supplier_part_no": "10018994",
+            "manufacturer_part_no": "KQG2L12-02S",
+            "description": "Edelstahl-Einschraubwinkel 360° schwenkbar",
+            "long_text": "Edelstahl-Einschraubwinkel 360° schwenkbar | KQG2L12-02S | Push-in Dm12, Gewinde R1/4, komplett aus | Edelstahl SUS316 und abgedichtet (PTFE)",
+            "qty": 10.0,
+            "unit": "PC",
+            "unit_price": 96.29,
+            "price_per": 1.0,
+            "line_value": 962.9,
+            "moq": null,
+            "customer_material_no": "",
+            "category": "",
+            "delivery_days": null,
+            "discount_pct": null,
+            "country": "",
+            "hs_code": "",
+            "notes": ["description is German", "description 42 chars (SAP max 40)"]
+          }
+        ],
+        "notes": ["total OK (962.90 = document total)", "CHECK: validity expired on 14.10.2026"]
+      }
+    },
+    {
+      "name": "too-short",
+      "kind": "text",
+      "file": "empty.pdf",
+      "text": "Stepan GmbH Art.No.",
+      "words": [[]],
+      "result": {
+        "file": "empty.pdf",
+        "supplier": "",
+        "layout": "",
+        "doc_no": "",
+        "doc_date": "",
+        "valid_until": "",
+        "delivery_text": "",
+        "delivery_days": null,
+        "currency": "",
+        "discount_pct": 0.0,
+        "items_total": null,
+        "final_amount": null,
+        "lines": [],
+        "notes": ["no text in PDF (scanned image?) - needs OCR, not extracted"]
+      }
+    }
+  ]
+}
