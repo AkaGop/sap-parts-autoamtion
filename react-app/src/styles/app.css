@@ -1,81 +1,42 @@
-:root {
-  --bg: #f4f6f8;
-  --panel: #ffffff;
-  --text: #1c2430;
-  --muted: #5b6675;
-  --accent: #0b6bcb;
-  --border: #d8dee6;
-  color-scheme: light dark;
+/* App-specific additions on top of abf.css (ABF look). */
+#root {
+  height: 100%;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12161c;
-    --panel: #1b2129;
-    --text: #e6ebf1;
-    --muted: #9aa6b4;
-    --accent: #4ea1ff;
-    --border: #2c3540;
-  }
+.user-menu-root {
+  position: relative;
 }
-* {
-  box-sizing: border-box;
+.user-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 240px;
+  z-index: 50;
 }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font:
-    14px/1.45 "Segoe UI",
-    system-ui,
-    sans-serif;
+.theme-picks {
+  display: grid;
 }
-.app {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 24px 16px;
+.menu-item.active {
+  color: var(--accent);
 }
-.app h1 {
-  margin: 0 0 4px;
-  font-size: 22px;
-}
-.muted {
-  color: var(--muted);
-}
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 16px;
-  margin-top: 16px;
-}
-.panel h2 {
-  margin: 0 0 8px;
-  font-size: 16px;
-}
-button,
-.file-label {
-  background: var(--accent);
-  color: #fff;
+.menu-item {
+  width: 100%;
+  background: none;
   border: 0;
-  border-radius: 6px;
-  padding: 8px 14px;
+  color: inherit;
   font: inherit;
+  text-align: left;
   cursor: pointer;
 }
-pre {
-  background: var(--bg);
-  border: 1px solid var(--border);
+.checks-pre {
+  background: var(--inset);
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 10px;
   overflow: auto;
-  max-height: 280px;
+  max-height: 300px;
   font-size: 12px;
+  white-space: pre;
 }
-.ok {
-  color: #1e8e3e;
-  font-weight: 600;
-}
-.err {
-  color: #c5221f;
-  font-weight: 600;
+.panel + .panel {
+  margin-top: 16px;
 }

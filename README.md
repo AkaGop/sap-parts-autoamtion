@@ -4,7 +4,7 @@ Power Apps code app (React + TypeScript, webpack) that replaces the Python "SAP 
 supplier quotes (PDF / Excel) -> spare parts with checks -> hand-over file for SAP -> SAP numbers -> master list.
 Data in SharePoint lists later; local JSON mode for now. Same principles as `abf-tracker`.
 
-Status: **Phase 0** - M0.1 done (skeleton + technical checks). See [docs/PROGRESS.md](docs/PROGRESS.md).
+Status: **Phase 0** - M0.2 done (app shell, ABF look, menu, themes, text catalog). See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 | Document | What is in it |
 |---|---|

@@ -1,5 +1,35 @@
 # Progress
 
+## M0.2 Shell + look - done (2026-12-02)
+
+**What was built**
+- ABF look: `src/styles/abf.css` = ABF Tracker stylesheet sections 1-4 (tokens, base, components, shell), copied unchanged; ABF icon set (`src/ui/icon-paths.ts`, 49 icons).
+- App shell like ABF: top bar (brand, Help, next-theme button, user menu), left menu with all planned pages, collapse button (remembered), skip link, one error boundary per page.
+- 4 themes as in ABF (Dark default, Light, Copper, High contrast), personal pick remembered in this browser.
+- Hash routing (`#/parts`), browser back/forward, unknown page -> message + dashboard, page title per page.
+- Placeholder page for each menu entry, saying which milestone fills it. M0.1 checks moved to `#/checks`.
+- Text catalog `src/i18n/en.ts` + `t()` with placeholders; ESLint rule `react/jsx-no-literals` blocks literal UI text in screens (German later = second file).
+- Kit components with ABF markup: Panel, PageHead, Empty.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed (incl. no-literal-text rule; checked that it catches a literal) |
+| `npm test` | 20 passed (6 files): shell (6), routes (5), text catalog (3), error boundary (1), pdf.js (4), exceljs (1) |
+| `npm run build` | passed |
+| `npm run e2e` | 10 passed: opens on dashboard, every menu entry opens its page, Help from top bar, theme survives reload, collapse survives reload, back/forward, **accessibility (axe) on every page in dark + light: no serious/critical issues**, pdf.js + exceljs checks |
+| `npm run screenshots` | 13 saved |
+
+**Screenshots** (`docs/screenshots/M0.2/`)
+- `01-shell-dark|light|copper|hc.png` - shell in all 4 themes
+- `02`-`08` - each menu page (dashboard, quotes, parts, sap, master-list, reference, settings)
+- `09-user-menu.png`, `10-menu-collapsed.png`
+
+**Fixed during the gate**
+- Axe found the user button's label did not contain its visible text -> label now includes the user name.
+- Left menu did not reach the bottom of the window -> `#root` full height.
+- Screenshots caught the menu's slide animation mid-way -> screenshots now taken with animations off.
+
 ## M0.1 Skeleton + spikes - done (2026-12-02)
 
 **What was built**

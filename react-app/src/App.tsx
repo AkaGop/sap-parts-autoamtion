@@ -1,80 +1,129 @@
-import { useState } from "react";
-import type { PdfPage } from "./spikes/pdf-text";
-import { buildStyledWorkbook } from "./spikes/excel-styled";
+/** App shell (ABF layout): top bar, left menu, main area with one error boundary per page. */
+import { useEffect, useState, type ReactNode } from "react";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { t } from "./i18n/t";
+import { Checks } from "./pages/Checks";
+import { Placeholder } from "./pages/Placeholder";
+import { hrefFor, VIEWS, type View } from "./shell/routes";
+import { useHashRoute } from "./shell/useHashRoute";
+import { UserMenu, type ShellUser } from "./shell/UserMenu";
+import { Icon } from "./ui/Icon";
+import { applyTheme, nextTheme, savedTheme, saveTheme, type Theme } from "./ui/themes";
 
-type PdfState =
-  | { status: "idle" }
-  | { status: "ok"; file: string; pages: PdfPage[] }
-  | { status: "error"; message: string };
+const LOCAL_USER: ShellUser = { name: "Local Admin", email: "local.admin@example.invalid", source: "local" };
+const NAV_KEY = "sap.nav.collapsed";
 
-export function App() {
-  const [pdf, setPdf] = useState<PdfState>({ status: "idle" });
-  const [excelStatus, setExcelStatus] = useState("");
+function readFlag(key: string) {
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
 
-  async function onPdf(file: File | undefined) {
-    if (!file) return;
+function pageFor(view: View): ReactNode {
+  if (view.key === "checks") return <Checks />;
+  return <Placeholder view={view} />;
+}
+
+export function App({ user = LOCAL_USER }: { user?: ShellUser }) {
+  const route = useHashRoute();
+  const [theme, setTheme] = useState<Theme["key"]>(savedTheme);
+  const [collapsed, setCollapsed] = useState(() => readFlag(NAV_KEY));
+
+  useEffect(() => applyTheme(theme), [theme]);
+  useEffect(() => {
     try {
-      const { readPdfInBrowser } = await import("./spikes/pdf-browser");
-      setPdf({ status: "ok", file: file.name, pages: await readPdfInBrowser(file) });
-    } catch (e) {
-      setPdf({ status: "error", message: e instanceof Error ? e.message : String(e) });
+      localStorage.setItem(NAV_KEY, collapsed ? "1" : "0");
+    } catch {
+      // not remembered in private mode
     }
-  }
+    if (collapsed) document.documentElement.setAttribute("data-nav", "collapsed");
+    else document.documentElement.removeAttribute("data-nav");
+  }, [collapsed]);
+  useEffect(() => {
+    document.title = `${t(route.view.label)} - ${t("app.name")}`;
+  }, [route.view]);
 
-  async function onExcel() {
-    const buf = await buildStyledWorkbook();
-    const url = URL.createObjectURL(
-      new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-    );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "spike-styled.xlsx";
-    a.click();
-    URL.revokeObjectURL(url);
-    setExcelStatus(`Excel file created (${buf.byteLength.toLocaleString()} bytes)`);
+  function pickTheme(key: Theme["key"]) {
+    setTheme(key);
+    saveTheme(key);
   }
-
-  const lines = pdf.status === "ok" ? pdf.pages.flatMap((p) => p.lines) : [];
+  const next = nextTheme(theme);
 
   return (
-    <main className="app">
-      <h1>SAP Parts Automation</h1>
-      <p className="muted">Milestone M0.1 - skeleton and technical checks</p>
-
-      <section className="panel" aria-labelledby="pdf-h">
-        <h2 id="pdf-h">Check 1: read a supplier PDF in the browser (pdf.js)</h2>
-        <label className="file-label">
-          Choose PDF…
-          <input
-            type="file"
-            accept="application/pdf"
-            hidden
-            data-testid="pdf-input"
-            onChange={(e) => void onPdf(e.target.files?.[0])}
-          />
-        </label>
-        {pdf.status === "ok" && (
-          <>
-            <p className="ok" data-testid="pdf-result">
-              {pdf.file}: {pdf.pages.length} page(s), {lines.length} lines read
+    <div className="shell">
+      <a className="skip-link" href="#main">
+        {t("app.skip")}
+      </a>
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">
+            <Icon name="logo" size={20} />
+          </span>
+          <span className="brand-name">{t("app.name")}</span>
+        </div>
+        <div className="topbar-right">
+          <a
+            className="btn-icon"
+            href={hrefFor("help")}
+            title={t("topbar.help")}
+            aria-label={t("topbar.help")}
+          >
+            <Icon name="help" size={18} />
+          </a>
+          <button
+            type="button"
+            className="btn-icon"
+            title={t("topbar.nextTheme", { name: t(next.label) })}
+            aria-label={t("topbar.nextTheme", { name: t(next.label) })}
+            onClick={() => pickTheme(next.key)}
+          >
+            <Icon name={next.icon} size={18} />
+          </button>
+          <UserMenu user={user} theme={theme} onTheme={pickTheme} />
+        </div>
+      </header>
+      <div className="body">
+        <nav className="nav" aria-label={t("nav.main")}>
+          {VIEWS.filter((v) => v.inMenu).map((v) => (
+            <a
+              key={v.key}
+              className={`nav-item${route.view.key === v.key ? " active" : ""}`}
+              href={hrefFor(v.key)}
+              aria-current={route.view.key === v.key ? "page" : undefined}
+              title={collapsed ? t(v.label) : undefined}
+            >
+              <Icon name={v.icon} size={18} />
+              <span className="nav-label">{t(v.label)}</span>
+            </a>
+          ))}
+          <div className="nav-foot">
+            <div className="nav-folder">
+              <Icon name="folder" size={12} />
+              {t("nav.dataLocal")}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="nav-collapse"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? t("nav.expandMenu") : t("nav.collapseMenu")}
+            onClick={() => setCollapsed((v) => !v)}
+          >
+            <Icon name={collapsed ? "chevron_right" : "chevron_left"} size={16} />
+            <span className="nav-label">{t("nav.collapse")}</span>
+          </button>
+        </nav>
+        <main className="main page-enter" id="main" tabIndex={-1}>
+          {route.unknown ? (
+            <p className="error" role="alert">
+              {t("page.unknown", { path: route.unknown })}
             </p>
-            <pre data-testid="pdf-lines">{lines.join("\n")}</pre>
-          </>
-        )}
-        {pdf.status === "error" && <p className="err">Could not read the PDF: {pdf.message}</p>}
-      </section>
-
-      <section className="panel" aria-labelledby="xl-h">
-        <h2 id="xl-h">Check 2: write a styled Excel file (exceljs)</h2>
-        <button type="button" onClick={() => void onExcel()}>
-          Download test Excel
-        </button>
-        {excelStatus && (
-          <p className="ok" data-testid="excel-result">
-            {excelStatus}
-          </p>
-        )}
-      </section>
-    </main>
+          ) : null}
+          <ErrorBoundary resetKey={route.view.key}>{pageFor(route.view)}</ErrorBoundary>
+        </main>
+      </div>
+    </div>
   );
 }

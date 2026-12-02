@@ -4,15 +4,10 @@ import ExcelJS from "exceljs";
 
 const STEPAN = resolve(import.meta.dirname, "../tests/fixtures/stepan-16621-1.pdf");
 
-test("app opens with title", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("SAP Parts Automation");
-});
-
 test("pdf.js worker reads the Stepan offer in the browser", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/");
+  await page.goto("/#/checks");
   await page.getByTestId("pdf-input").setInputFiles(STEPAN);
   await expect(page.getByTestId("pdf-result")).toContainText("1 page(s)");
   await expect(page.getByTestId("pdf-lines")).toContainText("Offer 16621-1");
@@ -21,7 +16,7 @@ test("pdf.js worker reads the Stepan offer in the browser", async ({ page }) => 
 });
 
 test("styled Excel downloads and keeps fill + dropdown", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/#/checks");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Download test Excel" }).click(),
