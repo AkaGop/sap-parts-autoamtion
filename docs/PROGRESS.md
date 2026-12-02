@@ -1,5 +1,22 @@
 # Progress
 
+## M4.1 Extract layer - done (2026-12-02)
+
+**What was built**
+- **PDF reader** (`src/services/pdf-reader.ts` + `src/domain/quotes/pdf-words.ts`): pdf.js text runs -> characters -> words -> lines, built the way pdfplumber does it (same x / y tolerance 3, same line clustering), so the readers ported from Python get the same input. pdf.js gives text runs, not single characters: positions inside a run are estimated from glyph widths.
+- **Columns** (`src/domain/quotes/columns.ts`): rows, table header detection (German / English column names) and column assignment of each word = the Python general reader (`_rows`, `_header`, `_assign`).
+- **Normalisers** (`src/domain/quotes/normalise.ts`): numbers in German / English format (`1.155,48`, `1,002.00`, `1'002.00`), units (`pcs.` -> PC), delivery / validity texts (`30 Days`, `2-3 Wochen`, `15 working days`), dates.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1225 passed (42 files): + **golden** Stepan PDF: 37 of 38 text lines exactly equal to pdfplumber (1 line differs only by spaces pdf.js adds: "Mr. Gopal" vs "Mr.Gopal"), page size equal, words at the same place (median < 0.5 pt, table words < 2 pt, all < 6 pt), empty PDF; **parity** with the Python helpers: 31 numbers x 3 formats, number tokens, 12 delivery texts, 18 units, 6 dates, rows / header / column assignment on the Stepan words, 5 synthetic header rows |
+| `npm run build` | passed |
+| `npm run e2e` | 72 passed |
+| `npm run screenshots` | 50 passed (no new screens in M4.1, as planned) |
+| smoke (production build) | 4 passed |
+
 ## Phase 3 smoke test - passed (2026-12-02)
 
 On the production build: create a part, live checks, use the German suggestion, duplicate warning, save, add a remark and a file, approve a complete part, duplicate flag in the list, bulk edit two parts. Phase 0-2 smoke tests still pass (4 passed). **Phase 3 is done.**
