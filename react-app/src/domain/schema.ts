@@ -251,6 +251,14 @@ export const SCHEMA = {
       result_file_ref: text("Returned file"),
       imported_at: { type: "datetime", label: "Results imported at" },
       result_summary: text("Result summary"),
+      mime: text("File type"),
+      size: num("Size (bytes)"),
+      content: {
+        type: "note",
+        label: "File content (local mode, base64)",
+        noAudit: true,
+        help: "Local mode only; SharePoint keeps the file in the library SAP_QuoteFiles, folder handovers/",
+      },
     },
   },
   masterList: {

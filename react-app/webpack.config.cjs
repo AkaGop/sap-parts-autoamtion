@@ -64,6 +64,8 @@ module.exports = (_env, argv) => ({
         { from: path.resolve(__dirname, "public"), to: ".", noErrorOnMissing: true },
         // pdf.js runs its parser in a web worker; ship it next to the app (no CDN).
         { from: pdfWorker, to: "assets/pdf.worker.min.mjs" },
+        // Export for SAP fills a copy of the real Python template (decision 64).
+        { from: path.resolve(__dirname, "../samples/reference/SP_input_template.xlsx"), to: "templates/" },
       ],
     }),
     new HtmlWebpackPlugin({ template: path.resolve(__dirname, "index.html") }),

@@ -1,0 +1,354 @@
+/**
+ * Export for SAP (M5.2, decision 64): one hand-over batch per SAP system. The parts go into a copy of the
+ * real SP_input_template.xlsx (formatting, help sheet, formulas kept), with Defaults from the SAP profile,
+ * CharMap, Classes, Material groups and Use for list from the reference data. The batch is saved with the
+ * file, and the parts move to In hand-over. The Python Spare_Part_Creator opens the file unchanged.
+ */
+import ExcelJS from "exceljs";
+import type { Permission } from "../domain/permissions";
+import {
+  defaultsRows,
+  exportFileName,
+  exportProblem,
+  exportRow,
+  type DefaultsRow,
+  type ExportCell,
+} from "../domain/sap-export";
+import type { RecordOf } from "../domain/types";
+import { ValidationError } from "../repositories/errors";
+import { fromBase64 } from "./attachment-service";
+import type { DataService } from "./data-service";
+import { loadSettings } from "./settings-service";
+
+type Part = RecordOf<"parts">;
+export type Handover = RecordOf<"handovers">;
+
+export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+export const TEMPLATE_URL = "templates/SP_input_template.xlsx";
+/** The Parts sheet keeps at least this many formatted rows (as the template). */
+const TEMPLATE_ROWS = 499;
+
+export interface SheetData {
+  batch: string;
+  system: string;
+  parts: Record<string, ExportCell>[];
+  defaults: DefaultsRow[];
+  charMap: [string, string][];
+  classes: [string, string][];
+  materialGroups: [string, string][];
+  useFor: [string, string][];
+}
+
+/** The browser loads the template shipped with the app. */
+export async function fetchTemplate(): Promise<Uint8Array> {
+  const res = await fetch(TEMPLATE_URL);
+  if (!res.ok) throw new Error(`The SAP template could not be loaded (${res.status})`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+const col = (n: number) => {
+  let s = "";
+  for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s;
+  return s;
+};
+
+/** Write header + rows into a sheet; old rows below are emptied (formatting stays). */
+function fillSheet(ws: ExcelJS.Worksheet, header: string[] | null, rows: ExportCell[][], from = 1) {
+  const old = ws.rowCount;
+  let r = from;
+  if (header) ws.getRow(r++).values = header;
+  for (const row of rows) {
+    const xr = ws.getRow(r++);
+    row.forEach((v, i) => (xr.getCell(i + 1).value = v));
+  }
+  const width = Math.max(header?.length ?? 0, ...rows.map((x) => x.length), ws.columnCount);
+  for (; r <= old; r++) {
+    const xr = ws.getRow(r);
+    for (let c = 1; c <= width; c++) xr.getCell(c).value = null;
+  }
+}
+
+/** The filled workbook (bytes). Pure apart from exceljs; used by the export and the compat test. */
+export async function buildSapWorkbook(template: Uint8Array, d: SheetData): Promise<Uint8Array> {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(template as unknown as ArrayBuffer);
+  const ws = wb.getWorksheet("Parts");
+  if (!ws) throw new Error("The SAP template has no Parts sheet");
+  const header = (ws.getRow(1).values as ExcelJS.CellValue[]).slice(1).map((v) => String(v ?? "").trim());
+  const at = (h: string) => header.indexOf(h) + 1;
+  const classCol = at("Class (ECL_B_..)");
+  const meaningCol = at("Class meaning (auto)");
+  const last = Math.max(TEMPLATE_ROWS, d.parts.length + 1);
+  for (let r = 2; r <= last; r++) {
+    const row = ws.getRow(r);
+    for (let c = 1; c <= header.length; c++) {
+      const h = header[c - 1]!;
+      const v = r - 2 < d.parts.length ? (d.parts[r - 2]![h] ?? null) : null;
+      row.getCell(c).value = v;
+    }
+    if (meaningCol && classCol) {
+      const f = `${col(classCol)}${r}`;
+      row.getCell(meaningCol).value = {
+        formula: `IF(${f}="","",IFERROR(VLOOKUP(MID(UPPER(${f}),SEARCH("ECL_B_",UPPER(${f})),14),Classes!$B:$C,2,FALSE),"!! NOT IN CLASS LIST"))`,
+      } as ExcelJS.CellFormulaValue;
+    }
+  }
+  // Dropdowns: exceljs drops Excel's cross-sheet (x14) lists, so all rules are written again.
+  const rules: [string, ExcelJS.DataValidation][] = [];
+  const yn: ExcelJS.DataValidation = { type: "list", allowBlank: true, formulae: ['"Y,N"'] };
+  for (const h of [
+    "Create (Y/N)",
+    "Military good (Y/N)",
+    "Consignment stock (Y/N)",
+    "Create even if found in SAP (Y)",
+  ])
+    if (at(h)) rules.push([`${col(at(h))}2:${col(at(h))}${last}`, yn]);
+  const cat = at("Part category (New part / Consumable)");
+  if (cat)
+    rules.push([
+      `${col(cat)}2:${col(cat)}${last}`,
+      { type: "list", allowBlank: true, formulae: ['"New part,Consumable"'] },
+    ]);
+  for (const h of ["Description EN (max 40)", "Description DE (max 40)"])
+    if (at(h))
+      rules.push([
+        `${col(at(h))}2:${col(at(h))}${last}`,
+        {
+          type: "textLength",
+          operator: "lessThanOrEqual",
+          allowBlank: true,
+          formulae: [40],
+          showErrorMessage: true,
+          errorTitle: "Too long",
+          error: "SAP allows at most 40 characters",
+        },
+      ]);
+  const mg = at("Material group (36..)");
+  if (mg && d.materialGroups.length)
+    rules.push([
+      `${col(mg)}2:${col(mg)}1000`,
+      {
+        type: "list",
+        allowBlank: true,
+        formulae: [`'Material groups'!$A$2:$A$${d.materialGroups.length + 1}`],
+        showInputMessage: true,
+        promptTitle: "Material group",
+        prompt: d.materialGroups.map(([c, m]) => `${c} ${m}`).join("\n"),
+      },
+    ]);
+  const uf = header.findIndex((h) => h.startsWith("Use for (lines)")) + 1;
+  if (uf && d.useFor.length)
+    rules.push([
+      `${col(uf)}2:${col(uf)}1000`,
+      {
+        type: "list",
+        allowBlank: true,
+        formulae: [`'Use for list'!$A$2:$A$${d.useFor.length + 1}`],
+        showErrorMessage: false,
+        showInputMessage: true,
+        promptTitle: "Use for",
+        prompt: "Pick a line or type several: DSM; ECP; FET  -  or one name  -  or N/A if nothing fits.",
+      },
+    ]);
+  const dv = (ws as unknown as { dataValidations: { model: Record<string, ExcelJS.DataValidation> } })
+    .dataValidations;
+  dv.model = Object.fromEntries(rules);
+
+  const sheet = (name: string) => wb.getWorksheet(name) ?? wb.addWorksheet(name);
+  fillSheet(
+    sheet("Defaults"),
+    ["Setting", "Value", "Where / note (from manual V4)"],
+    d.defaults.map((r) => [r.setting, r.value, r.note || null]),
+  );
+  fillSheet(
+    sheet("CharMap"),
+    ["Characteristic description (as shown in classification)", "Filled from Parts column"],
+    d.charMap,
+  );
+  fillSheet(
+    sheet("Classes"),
+    ["Pick list", "Class", "Keyword"],
+    [...d.classes]
+      .sort((a, b) => a[1].toUpperCase().localeCompare(b[1].toUpperCase()))
+      .map(([code, kw]) => [`${kw}  |  ${code}`, code, kw]),
+  );
+  fillSheet(
+    sheet("Material groups"),
+    ["Pick list", "Material group", "Meaning"],
+    d.materialGroups.map(([c, m]) => [`${c} - ${m}`, c, m]),
+  );
+  fillSheet(
+    sheet("Use for list"),
+    ["Use for (line or name)", "Meaning"],
+    [...d.useFor].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
+  );
+  wb.title = `SAP hand-over ${d.batch}`;
+  wb.subject = d.batch;
+  wb.keywords = `${d.system} ${d.parts.length}`;
+  wb.creator = "SAP Parts Automation";
+  return new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/** Reference data for the sheets (active entries only). */
+export async function sheetReferences(ds: DataService) {
+  const [charMap, classes, groups, lines] = await Promise.all([
+    ds.repo("charMap").all(),
+    ds.repo("classes").all(),
+    ds.repo("materialGroups").all(),
+    ds.repo("toolLines").all(),
+  ]);
+  const active = <T extends { active?: boolean | null }>(xs: T[]) => xs.filter((x) => x.active !== false);
+  return {
+    charMap: charMap
+      .map((c) => [c.characteristic, c.part_field] as [string, string])
+      .sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1])),
+    classes: active(classes).map((c) => [c.class_name, c.keyword ?? ""] as [string, string]),
+    materialGroups: active(groups)
+      .sort((a, b) => a.code.localeCompare(b.code))
+      .map((g) => [g.code, g.meaning ?? ""] as [string, string]),
+    useFor: active(lines).map((l) => [l.code, l.meaning ?? ""] as [string, string]),
+  };
+}
+
+export interface ExportResult {
+  handover: Handover;
+  fileName: string;
+  bytes: Uint8Array;
+}
+
+/** Parts that may go into a batch for this system, and why the others may not. */
+export async function exportCandidates(ds: DataService, system: string) {
+  const [parts, snap] = await Promise.all([
+    ds.repo("parts").all({ status: "ready_for_sap" } as never),
+    loadSettings(ds),
+  ]);
+  const allowedRaw = snap.values["export.allowedSystems"]?.value;
+  const allowed = Array.isArray(allowedRaw) ? allowedRaw.map(String) : [];
+  return {
+    parts: parts.filter((p) => p.sap_system === system),
+    blocked:
+      allowed.length && !allowed.includes(system)
+        ? exportProblem({ id: "", status: "ready_for_sap", sap_system: system }, system, allowed)
+        : "",
+    pattern: String(snap.values["export.fileName"]?.value ?? ""),
+  };
+}
+
+export async function exportForSap(
+  ds: DataService,
+  input: {
+    system: string;
+    partIds: string[];
+    user: string;
+    can: (p: Permission) => boolean;
+    now: Date;
+    template: () => Promise<Uint8Array>;
+  },
+): Promise<ExportResult> {
+  const issues: { field: string; message: string }[] = [];
+  if (!input.can("sap.export")) issues.push({ field: "parts", message: "You cannot export parts for SAP" });
+  if (!input.partIds.length) issues.push({ field: "parts", message: "Choose at least one part" });
+  if (issues.length) throw new ValidationError("handovers", issues);
+
+  const [snap, profiles, refs] = await Promise.all([
+    loadSettings(ds),
+    ds.repo("sapProfiles").all(),
+    sheetReferences(ds),
+  ]);
+  const allowedRaw = snap.values["export.allowedSystems"]?.value;
+  const allowed = Array.isArray(allowedRaw) ? allowedRaw.map(String) : [];
+  const parts: Part[] = [];
+  for (const id of input.partIds) {
+    const p = await ds.repo("parts").get(id);
+    if (!p) issues.push({ field: "parts", message: `Part ${id} not found` });
+    else {
+      const why = exportProblem(p, input.system, allowed);
+      if (why) issues.push({ field: "parts", message: why });
+      parts.push(p);
+    }
+  }
+  const sorted = [...profiles].sort((a, b) => a.name.localeCompare(b.name));
+  const profileIds = new Set(parts.map((p) => p.sap_profile_id ?? sorted[0]?.id ?? ""));
+  if (profileIds.size > 1)
+    issues.push({ field: "parts", message: "The parts use different SAP profiles - export them separately" });
+  const profile = sorted.find((p) => p.id === [...profileIds][0]) ?? sorted[0];
+  if (!profile) issues.push({ field: "parts", message: "No SAP profile - set one up in Settings first" });
+  if (issues.length) throw new ValidationError("handovers", issues);
+
+  const groupMeaning = new Map(refs.materialGroups);
+  const pattern = String(snap.values["export.fileName"]?.value ?? "");
+  const handover = await ds.repo("handovers").create({
+    sap_system: input.system,
+    part_ids: parts.map((p) => p.id),
+    file_name: exportFileName(pattern, { date: input.now, system: input.system, batch: "new" }),
+    exported_by: input.user,
+    exported_at: input.now.toISOString(),
+  } as never);
+  try {
+    const fileName = exportFileName(pattern, { date: input.now, system: input.system, batch: handover.id });
+    const bytes = await buildSapWorkbook(await input.template(), {
+      batch: handover.id,
+      system: input.system,
+      parts: parts.map((p) => exportRow(p as never, (c) => groupMeaning.get(c) ?? "")),
+      defaults: defaultsRows(
+        (profile!.values ?? {}) as Record<string, { value?: unknown; note?: string | null }>,
+        input.system,
+      ),
+      ...refs,
+    });
+    const saved = await ds
+      .repo("handovers")
+      .update(
+        handover.id,
+        { file_name: fileName, mime: XLSX_MIME, size: bytes.length, content: toBase64(bytes) } as never,
+        handover.version,
+      );
+    const done: Part[] = [];
+    try {
+      for (const p of parts) {
+        done.push(
+          await ds
+            .repo("parts")
+            .update(p.id, { status: "in_handover", handover_batch_id: handover.id } as never, p.version),
+        );
+        await ds.log({
+          entity: "parts",
+          record_id: p.id,
+          action: "transition",
+          summary: `Ready for SAP -> In hand-over (${handover.id}, ${fileName})`,
+        });
+      }
+    } catch (e) {
+      for (const p of done)
+        await ds
+          .repo("parts")
+          .update(p.id, { status: "ready_for_sap", handover_batch_id: null } as never, p.version);
+      throw e;
+    }
+    return { handover: saved, fileName, bytes };
+  } catch (e) {
+    const cur = await ds.repo("handovers").get(handover.id);
+    if (cur) await ds.repo("handovers").remove(cur.id, cur.version);
+    throw e;
+  }
+}
+
+/** Hand-over batches, newest first, without the file content. */
+export async function listHandovers(ds: DataService): Promise<Handover[]> {
+  const rows = await ds.repo("handovers").all();
+  return rows
+    .map((r) => ({ ...r, content: null }))
+    .sort((a, b) => String(b.exported_at).localeCompare(String(a.exported_at)) || b.id.localeCompare(a.id));
+}
+
+export async function handoverFile(ds: DataService, id: string) {
+  const h = await ds.repo("handovers").get(id);
+  if (!h?.content) throw new Error("The file of this hand-over is not kept");
+  return { name: h.file_name, mime: h.mime ?? XLSX_MIME, bytes: fromBase64(h.content) };
+}

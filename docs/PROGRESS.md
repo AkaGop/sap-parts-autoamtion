@@ -1,5 +1,24 @@
 # Progress
 
+## M5.2 Export for SAP - done (2026-12-02)
+
+**What was built**
+- **Export** (`src/domain/sap-export.ts`, `src/services/sap-export-service.ts`, decision 64): ticked Ready-for-SAP parts of one SAP system go into a copy of the real `SP_input_template.xlsx` (formatting, help sheet, formula, dropdowns kept), Defaults from the SAP profile (`allowed_systems` = batch system), CharMap / Classes / Material groups / Use for list from the reference data. The hand-over batch keeps the file; parts move to **In hand-over** with an audit entry; all or nothing.
+- **UI**: "Export for SAP" button and dialog (system, parts, file name), file download, hand-over page with the facts, download and a preview of the Parts rows; hand-overs list on the SAP page.
+- **Compatibility with Python**: committed sample export (`tests/fixtures/export/SP_input_sample.xlsx`) + `tools/python-parity/gen_sap_export.py`: the Python `--validate` reads the exported file and accepts every row (3 runs: with the reference files, alone, sheets only); same header row as the template.
+
+**Screenshots** (`docs/screenshots/M5.2`): 01 export dialog, 02 hand-over file preview, 03 queue with a hand-over (dark).
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1378 passed (52 files): + export rules, batch and status change, filled template (sheets, Defaults, dropdowns, formula), refusals, roll-back, sample file unchanged, Python `--validate` result |
+| `npm run build` | passed (template shipped as `templates/SP_input_template.xlsx`) |
+| `npm run e2e` | 78 passed: + export P50, download, preview, queue and hand-over list |
+| `npm run screenshots` | 59 passed |
+| smoke (production build) | 5 passed |
+
 ## M5.1 Ready-for-SAP queue + copy view - done (2026-12-02)
 
 **What was built**

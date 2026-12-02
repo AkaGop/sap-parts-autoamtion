@@ -1,0 +1,78 @@
+{
+  "header_ok": true,
+  "sheets": ["How to use", "Parts", "Defaults", "CharMap", "Classes", "Material groups", "Use for list"],
+  "runs": [
+    {
+      "name": "alone",
+      "summary": {
+        "ready": 2,
+        "ok": 0,
+        "errors": 0,
+        "invalid": 0,
+        "duplicates": 0
+      },
+      "rows": [
+        {
+          "row": 2,
+          "status": null,
+          "message": "Ready. Use for: AOI (3 characters). supplier 360579 = OMRON ELECTRONICS GES.M.B (AT)",
+          "desc_en": "Photoelectric sensor E3Z-D61"
+        },
+        {
+          "row": 3,
+          "status": null,
+          "message": "Ready. Use for: DSM, ELP, ENY (13 characters). supplier 360286 = RS COMPONENTS HANDELSGE (AT)",
+          "desc_en": "Timing belt HTD 5M-450"
+        }
+      ]
+    },
+    {
+      "name": "with_reference_files",
+      "summary": {
+        "ready": 2,
+        "ok": 0,
+        "errors": 0,
+        "invalid": 0,
+        "duplicates": 0
+      },
+      "rows": [
+        {
+          "row": 2,
+          "status": null,
+          "message": "Ready. Use for: AOI (3 characters). supplier 360579 = OMRON ELECTRONICS GES.M.B (AT)",
+          "desc_en": "Photoelectric sensor E3Z-D61"
+        },
+        {
+          "row": 3,
+          "status": null,
+          "message": "Ready. Use for: DSM, ELP, ENY (13 characters). supplier 360286 = RS COMPONENTS HANDELSGE (AT)",
+          "desc_en": "Timing belt HTD 5M-450"
+        }
+      ]
+    },
+    {
+      "name": "sheets_only",
+      "summary": {
+        "ready": 2,
+        "ok": 0,
+        "errors": 0,
+        "invalid": 0,
+        "duplicates": 0
+      },
+      "rows": [
+        {
+          "row": 2,
+          "status": null,
+          "message": "Ready. Use for: AOI (3 characters)",
+          "desc_en": "Photoelectric sensor E3Z-D61"
+        },
+        {
+          "row": 3,
+          "status": null,
+          "message": "Ready. Use for: DSM, ELP, ENY (13 characters)",
+          "desc_en": "Timing belt HTD 5M-450"
+        }
+      ]
+    }
+  ]
+}

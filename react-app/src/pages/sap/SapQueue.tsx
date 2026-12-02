@@ -1,33 +1,45 @@
-/** Ready-for-SAP queue (M5.1): the approved parts per SAP system, each with its MM01 copy view. */
+/**
+ * Ready-for-SAP queue (M5.1): the approved parts per SAP system, each with its MM01 copy view; Export for SAP
+ * and the hand-over batches (M5.2).
+ */
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { SAP_SYSTEMS } from "../../domain/schema";
 import type { RecordOf } from "../../domain/types";
 import { t } from "../../i18n/t";
+import { listHandovers, type Handover } from "../../services/sap-export-service";
 import { loadSapContext, sapQueue, systemProblem, type SapContext } from "../../services/sap-service";
 import { hrefFor } from "../../shell/routes";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
 import { Tabs, type TabItem } from "../../ui/Tabs";
+import { useToast } from "../../ui/Toasts";
+import { downloadBlob } from "../../ui/download";
+import { ExportDialog } from "./ExportDialog";
 
 type Part = RecordOf<"parts">;
 
 export function SapQueue() {
-  const { ds } = useApp();
+  const { ds, can } = useApp();
+  const toast = useToast();
   const [rows, setRows] = useState<Part[] | null>(null);
   const [ctx, setCtx] = useState<SapContext | null>(null);
+  const [batches, setBatches] = useState<Handover[]>([]);
   const [tab, setTab] = useState<string>("all");
+  const [exporting, setExporting] = useState(false);
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     let live = true;
-    void Promise.all([sapQueue(ds), loadSapContext(ds)]).then(([q, c]) => {
+    void Promise.all([sapQueue(ds), loadSapContext(ds), listHandovers(ds)]).then(([q, c, h]) => {
       if (!live) return;
       setRows(q);
       setCtx(c);
+      setBatches(h);
     });
     return () => {
       live = false;
     };
-  }, [ds]);
+  }, [ds, reload]);
   const tabs = useMemo<TabItem<string>[]>(
     () => [
       { key: "all", label: t("sap.tabCount", { label: t("sap.tab.all"), count: rows?.length ?? 0 }) },
@@ -42,7 +54,36 @@ export function SapQueue() {
 
   return (
     <>
-      <PageHead title={t("nav.sap")} sub={t("page.sap.sub")} />
+      <PageHead title={t("nav.sap")} sub={t("page.sap.sub")}>
+        {can("sap.export") ? (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!rows?.length}
+            onClick={() => setExporting(true)}
+          >
+            <Icon name="download" size={14} />
+            {t("sap.export")}
+          </button>
+        ) : null}
+      </PageHead>
+      {exporting ? (
+        <ExportDialog
+          initialSystem={tab === "all" ? (rows?.[0]?.sap_system ?? "P50") : tab}
+          onClose={() => setExporting(false)}
+          onDone={(r) => {
+            downloadBlob(
+              new Blob([r.bytes as BlobPart], {
+                type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              }),
+              r.fileName,
+            );
+            toast("success", t("sap.exported", { count: r.handover.part_ids.length, id: r.handover.id }));
+            location.hash = hrefFor("sap", r.handover.id);
+            setReload((n) => n + 1);
+          }}
+        />
+      ) : null}
       <Panel title={t("sap.queueTitle", { count: rows?.length ?? 0 })} icon="move">
         {!rows || !ctx ? (
           <p className="hint">{t("common.loading")}</p>
@@ -111,6 +152,45 @@ export function SapQueue() {
               </div>
             )}
           </>
+        )}
+      </Panel>
+      <Panel title={t("sap.handoversTitle", { count: batches.length })} icon="archive">
+        {!batches.length ? (
+          <Empty icon="inbox" title={t("sap.handoversEmpty")} text={t("sap.handoversEmptyHint")} />
+        ) : (
+          <div className="table-wrap">
+            <table className="grid ref-grid" data-testid="handovers">
+              <thead>
+                <tr>
+                  <th scope="col">{t("sap.col.batch")}</th>
+                  <th scope="col">{t("sap.col.system")}</th>
+                  <th scope="col">{t("sap.col.parts")}</th>
+                  <th scope="col">{t("sap.fileName")}</th>
+                  <th scope="col">{t("sap.exportedBy")}</th>
+                  <th scope="col">{t("sap.col.result")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {batches.map((b) => (
+                  <tr key={b.id}>
+                    <td className="nowrap">
+                      <a href={hrefFor("sap", b.id)}>{b.id}</a>
+                    </td>
+                    <td>
+                      <span className="chip neutral">{b.sap_system}</span>
+                    </td>
+                    <td className="num">{(b.part_ids ?? []).length}</td>
+                    <td>{b.file_name}</td>
+                    <td className="nowrap">
+                      {String(b.exported_at ?? "").slice(0, 10)}
+                      <div className="hint">{b.exported_by}</div>
+                    </td>
+                    <td>{b.result_summary || t("sap.waitingResults")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Panel>
     </>
