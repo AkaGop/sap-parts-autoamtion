@@ -13,7 +13,8 @@
     "e2e": "playwright test --project=e2e --trace off",
     "screenshots": "playwright test --project=screenshots --trace off",
     "check": "npm run lint && npm test && npm run build && npm run e2e && npm run screenshots",
-    "blueprint": "tsx tools/build-blueprint.ts"
+    "blueprint": "tsx tools/build-blueprint.ts",
+    "seed": "tsx tools/build-seed.ts"
   },
   "dependencies": {
     "@microsoft/power-apps": "^1.6.0",

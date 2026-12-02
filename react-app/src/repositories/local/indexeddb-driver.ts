@@ -45,6 +45,17 @@ export class IndexedDbDriver implements StorageDriver {
   async put(table: string, row: Row) {
     await req((await this.store(table, "readwrite")).put(row));
   }
+  async putMany(table: string, rows: Row[]) {
+    if (table !== META && !this.tables.includes(table)) throw new Error(`Unknown table ${table}`);
+    const tx = (await this.db).transaction(table, "readwrite");
+    const store = tx.objectStore(table);
+    for (const r of rows) store.put(r);
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  }
   async delete(table: string, id: string) {
     await req((await this.store(table, "readwrite")).delete(id));
   }

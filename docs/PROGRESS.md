@@ -1,5 +1,34 @@
 # Progress
 
+## M0.4 Seed data + identity - done (2026-12-02)
+
+**What was built**
+- **Test data from the real Excel files** (decision 35): `npm run seed` reads `samples/reference/` and writes `public/seed/seed.json` - 289 classes, 115 tool lines (110 lines + 5 groups, same result as the Python `load_tool_lines`), 3,391 suppliers, 4 aliases, 271 glossary terms, 8 material groups, 9 CharMap rows, 1 SAP profile, 3 exchange rates, 4 roles, 4 test users. A test fails if `seed.json` is out of date with the Excel files.
+- Parsers for every reference file in `src/domain/reference-parsers.ts` (same rules as the Python tool), reused later by Import from Excel (M2.3).
+- First start in local mode loads the test data into the browser (start screen shown); later starts skip it.
+- Data layer: `bulkCreate` (all-or-nothing, issues named by row, one audit entry "Added N ...") and wipe for reset.
+- **Identity + rights**: signed-in user from Power Apps (falls back to the local test user `local.admin@example.invalid`), roles -> permission keys (`src/domain/permissions.ts`, 18 keys, seed roles Admin / Key user / Manager / Requester). First-setup rule: while no active user holds `users.manage`, everyone has all rights.
+- User menu: name, e-mail, roles; **Act as (test users)** to try the app as another role (kept for the browser tab, audit entries name that user); **Reset test data** (asks first).
+
+**Found and fixed during the gate**
+- The browser build failed on TypeScript generics in `.ts` files because the JSX parser was applied to them. Webpack now uses the React preset for `.tsx`/`.jsx` only. The new e2e test caught this; unit tests (Vitest) could not.
+- User menu header: e-mail and roles ran into one line - each now on its own line.
+- Act-as list sorted by name (was in random id order).
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 106 passed (13 files): + reference parsers, seed up to date / counts / load / idempotent / reset / bad file, access rules incl. first setup, act-as + audit user, reset, bulkCreate in the contract suite (x2 backends) |
+| `npm run build` | passed |
+| `npm run e2e` | 13 passed: + first start loads 3,391 suppliers / 289 classes / 115 tool lines into IndexedDB, act-as survives reload, reset asks and reloads |
+| `npm run screenshots` | 7 passed - `docs/screenshots/M0.4/` |
+
+**Screenshots** (`docs/screenshots/M0.4/`)
+- `01-user-menu-admin.png` - user menu with roles, themes, act-as list, reset
+- `02-acting-as-requester.png` - acting as the Requester test user
+- `03-start-loading.png` - start screen while the test data loads
+
 ## M0.3 Domain types + data layer - done (2026-12-02)
 
 **What was built**

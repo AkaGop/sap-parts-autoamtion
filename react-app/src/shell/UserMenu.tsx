@@ -1,13 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { useApp } from "../app/AppContext";
 import { t } from "../i18n/t";
 import { Icon } from "../ui/Icon";
 import { THEMES, type Theme } from "../ui/themes";
-
-export interface ShellUser {
-  name: string;
-  email: string;
-  source: "power-apps" | "local";
-}
 
 export function initials(name: string) {
   return (
@@ -20,16 +15,11 @@ export function initials(name: string) {
   );
 }
 
-export function UserMenu({
-  user,
-  theme,
-  onTheme,
-}: {
-  user: ShellUser;
-  theme: Theme["key"];
-  onTheme: (key: Theme["key"]) => void;
-}) {
+export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (key: Theme["key"]) => void }) {
+  const { access, testUsers, actAs, resetTestData } = useApp();
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -46,6 +36,19 @@ export function UserMenu({
     };
   }, [open]);
 
+  async function onReset() {
+    if (!resetTestData || !window.confirm(t("menu.resetConfirm"))) return;
+    setBusy(true);
+    try {
+      await resetTestData();
+      actAs(null);
+      setNote(t("menu.resetDone"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const local = access.source === "local";
   return (
     <div className="user-menu-root" ref={root}>
       <button
@@ -53,16 +56,16 @@ export function UserMenu({
         className="user-btn"
         aria-haspopup="menu"
         aria-expanded={open}
-        title={user.email}
+        title={access.email}
         onClick={() => setOpen((v) => !v)}
       >
         <span className="sr-only">{t("topbar.userMenu")}</span>
         <span className="user-avatar" aria-hidden="true">
-          {initials(user.name)}
+          {initials(access.name)}
         </span>
         <span className="user-name">
-          {user.name}
-          {user.source === "local" ? ` ${t("app.localUser")}` : null}
+          {access.name}
+          {local ? ` ${t("app.localUser")}` : null}
         </span>
         <span className="user-caret">
           <Icon name="chevron_down" size={14} />
@@ -71,8 +74,15 @@ export function UserMenu({
       {open ? (
         <div className="menu user-menu" role="menu" aria-label={t("topbar.userMenu")}>
           <div className="menu-head">
-            <b>{user.name}</b>
-            <span>{user.email}</span>
+            <b>{access.name}</b>
+            <span>{access.email}</span>
+            <span data-testid="user-roles">
+              {access.firstTimeSetup
+                ? t("menu.firstSetup")
+                : access.roles.length
+                  ? t("menu.roles", { roles: access.roles.join(", ") })
+                  : t("menu.noRoles")}
+            </span>
           </div>
           <div className="menu-row">
             <span>{t("menu.theme")}</span>
@@ -92,10 +102,46 @@ export function UserMenu({
               </button>
             ))}
           </div>
-          {user.source === "local" ? (
+          {local && testUsers.length ? (
             <>
               <div className="menu-sep" />
-              <div className="menu-row muted">{t("menu.localMode")}</div>
+              <div className="menu-row">
+                <span>{t("menu.actAs")}</span>
+              </div>
+              <div className="theme-picks" role="group" aria-label={t("menu.actAs")}>
+                {testUsers.map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={u.email === access.email}
+                    className={`menu-item${u.email === access.email ? " active" : ""}`}
+                    onClick={() => actAs(u.email)}
+                  >
+                    <Icon name="user" size={16} />
+                    <span>{u.name}</span>
+                    <span className="menu-aside">{u.roles.join(", ")}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
+          {local ? (
+            <>
+              <div className="menu-sep" />
+              {resetTestData ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item"
+                  disabled={busy}
+                  onClick={() => void onReset()}
+                >
+                  <Icon name="refresh" size={16} />
+                  {t("menu.reset")}
+                </button>
+              ) : null}
+              <div className="menu-row muted">{note || t("menu.localMode")}</div>
             </>
           ) : null}
         </div>

@@ -149,6 +149,30 @@ export function runRepositoryContract(name: string, fresh: () => Promise<DataSer
       expect((await r.all()).length).toBe(4);
     });
 
+    it("bulk-creates many records at once with one audit entry", async () => {
+      const n = await ds.repo("suppliers").bulkCreate([supplier("1"), supplier("2"), supplier("3")]);
+      expect(n).toBe(3);
+      expect(await ds.repo("suppliers").count()).toBe(3);
+      const log = await ds.repo("audit").all();
+      expect(log).toHaveLength(1);
+      expect(log[0]).toMatchObject({ action: "import", record_id: "*", summary: "Added 3 suppliers" });
+    });
+
+    it("bulk-create saves nothing when one row is wrong or a duplicate", async () => {
+      await ds.repo("suppliers").create(supplier("1"));
+      const err = (await ds
+        .repo("suppliers")
+        .bulkCreate([supplier("2"), supplier("2"), supplier("1"), { supplier_no: "4" } as never])
+        .catch((e) => e)) as ValidationError;
+      expect(err).toBeInstanceOf(ValidationError);
+      expect(err.issues.map((i) => i.message)).toEqual([
+        "Row 4: Name is required",
+        'Row 2: Supplier number "2" already exists',
+        'Row 3: Supplier number "1" already exists',
+      ]);
+      expect(await ds.repo("suppliers").count()).toBe(1);
+    });
+
     it("returns copies, so changing a result does not change stored data", async () => {
       const s = await ds.repo("suppliers").create(supplier("100"));
       const got = (await ds.repo("suppliers").get(s.id))!;

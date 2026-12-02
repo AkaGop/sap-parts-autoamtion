@@ -35,6 +35,8 @@ export interface Repository<E extends EntityName> {
   update(id: string, patch: Patch<E>, expectedVersion: number): Promise<RecordOf<E>>;
   remove(id: string, expectedVersion: number): Promise<void>;
   count(where?: Where<E>): Promise<number>;
+  /** Many new records in one go (seed, Excel import). All are checked first; nothing is saved if one fails. */
+  bulkCreate(data: NewRecord<E>[]): Promise<number>;
 }
 
 export const DEFAULT_PAGE = 100;

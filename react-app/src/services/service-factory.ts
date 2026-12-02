@@ -13,6 +13,7 @@ export function createLocalDataService(driver: StorageDriver, ctx: ServiceContex
     `local (${driver.kind})`,
     (entity) => new LocalRepository(entity, driver, { ...ctx, newId }),
     ctx,
+    () => driver.clear(),
   );
 }
 

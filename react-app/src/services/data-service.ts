@@ -13,6 +13,8 @@ export interface DataService {
   readonly backend: string;
   repo<E extends EntityName>(entity: E): Repository<E>;
   /** Extra audit entries written by services (status changes, imports, exports). */
+  /** Local mode only: delete every record (Reset test data). */
+  wipe?: () => Promise<void>;
   log(entry: {
     entity: EntityName;
     record_id: string;
@@ -78,6 +80,16 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
     });
     return row;
   }
+  async bulkCreate(data: NewRecord<E>[]) {
+    const n = await this.inner.bulkCreate(data);
+    await this.write({
+      entity: this.entity,
+      record_id: "*",
+      action: "import",
+      summary: `Added ${n} ${SCHEMA[this.entity].label.toLowerCase()}`,
+    });
+    return n;
+  }
   async update(id: string, patch: Patch<E>, expectedVersion: number) {
     const before = await this.inner.get(id);
     const row = await this.inner.update(id, patch, expectedVersion);
@@ -117,6 +129,9 @@ class ReadOnlyRepository<E extends EntityName> extends AuditedRepository<E> {
   override update(): Promise<never> {
     return Promise.reject(new Error("The audit log cannot be changed"));
   }
+  override bulkCreate(): Promise<never> {
+    return Promise.reject(new Error("The audit log is written by the app only"));
+  }
   override remove(): Promise<never> {
     return Promise.reject(new Error("The audit log cannot be changed"));
   }
@@ -126,6 +141,7 @@ export function createDataService(
   backend: string,
   makeRepo: <E extends EntityName>(entity: E) => Repository<E>,
   ctx: ServiceContext,
+  wipe?: () => Promise<void>,
 ): DataService {
   const raw = new Map<EntityName, Repository<EntityName>>();
   const rawRepo = <E extends EntityName>(e: E) => {
@@ -146,6 +162,7 @@ export function createDataService(
   const wrapped = new Map<EntityName, Repository<EntityName>>();
   return {
     backend,
+    wipe,
     log,
     repo<E extends EntityName>(entity: E): Repository<E> {
       if (!ENTITY_NAMES.includes(entity)) throw new Error(`Unknown entity ${entity}`);

@@ -6,13 +6,17 @@ export interface StorageDriver {
   getAll(table: string): Promise<Row[]>;
   get(table: string, id: string): Promise<Row | null>;
   put(table: string, row: Row): Promise<void>;
+  /** Many rows in one transaction. */
+  putMany(table: string, rows: Row[]): Promise<void>;
   delete(table: string, id: string): Promise<void>;
   clear(table?: string): Promise<void>;
   /** Returns the next value of a named counter (1, 2, 3 ...). */
   nextCounter(name: string): Promise<number>;
 }
 
-const clone = <T>(v: T): T => structuredClone(v);
+function clone<T>(v: T): T {
+  return structuredClone(v);
+}
 
 /** In-memory driver: tests, and fallback when the browser has no IndexedDB. */
 export class MemoryDriver implements StorageDriver {
@@ -34,6 +38,9 @@ export class MemoryDriver implements StorageDriver {
   }
   async put(table: string, row: Row) {
     this.table(table).set(row.id, clone(row));
+  }
+  async putMany(table: string, rows: Row[]) {
+    for (const r of rows) this.table(table).set(r.id, clone(r));
   }
   async delete(table: string, id: string) {
     this.table(table).delete(id);

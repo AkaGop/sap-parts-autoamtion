@@ -6,11 +6,10 @@ import { Checks } from "./pages/Checks";
 import { Placeholder } from "./pages/Placeholder";
 import { hrefFor, VIEWS, type View } from "./shell/routes";
 import { useHashRoute } from "./shell/useHashRoute";
-import { UserMenu, type ShellUser } from "./shell/UserMenu";
+import { UserMenu } from "./shell/UserMenu";
 import { Icon } from "./ui/Icon";
 import { applyTheme, nextTheme, savedTheme, saveTheme, type Theme } from "./ui/themes";
 
-const LOCAL_USER: ShellUser = { name: "Local Admin", email: "local.admin@example.invalid", source: "local" };
 const NAV_KEY = "sap.nav.collapsed";
 
 function readFlag(key: string) {
@@ -26,7 +25,7 @@ function pageFor(view: View): ReactNode {
   return <Placeholder view={view} />;
 }
 
-export function App({ user = LOCAL_USER }: { user?: ShellUser }) {
+export function App() {
   const route = useHashRoute();
   const [theme, setTheme] = useState<Theme["key"]>(savedTheme);
   const [collapsed, setCollapsed] = useState(() => readFlag(NAV_KEY));
@@ -81,7 +80,7 @@ export function App({ user = LOCAL_USER }: { user?: ShellUser }) {
           >
             <Icon name={next.icon} size={18} />
           </button>
-          <UserMenu user={user} theme={theme} onTheme={pickTheme} />
+          <UserMenu theme={theme} onTheme={pickTheme} />
         </div>
       </header>
       <div className="body">

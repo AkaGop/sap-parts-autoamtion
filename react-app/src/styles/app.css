@@ -40,3 +40,6 @@
 .panel + .panel {
   margin-top: 16px;
 }
+.user-menu .menu-head span {
+  display: block;
+}

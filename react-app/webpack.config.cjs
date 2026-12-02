@@ -32,20 +32,24 @@ module.exports = (_env, argv) => ({
   },
   module: {
     rules: [
-      {
-        test: /\.[jt]sx?$/,
+      // .ts files must not get the JSX parser, or generics like <T>(v: T) => v fail to parse.
+      ...[
+        { test: /\.(ts|js|mjs)$/, react: false },
+        { test: /\.(tsx|jsx)$/, react: true },
+      ].map(({ test, react }) => ({
+        test,
         exclude: /node_modules/,
         use: {
           loader: "babel-loader",
           options: {
             presets: [
               ["@babel/preset-env", { targets: "defaults, not IE 11" }],
-              ["@babel/preset-react", { runtime: "automatic" }],
+              ...(react ? [["@babel/preset-react", { runtime: "automatic" }]] : []),
               "@babel/preset-typescript",
             ],
           },
         },
-      },
+      })),
       { test: /\.css$/i, use: ["style-loader", "css-loader"] },
     ],
   },

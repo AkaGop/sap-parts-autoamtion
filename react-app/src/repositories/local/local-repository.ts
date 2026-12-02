@@ -94,7 +94,7 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
     return (await this.rows()).filter((r) => matchesWhere(r, where as Record<string, unknown>)).length;
   }
 
-  async create(data: NewRecord<E>): Promise<RecordOf<E>> {
+  private async newRow(data: NewRecord<E>): Promise<Row> {
     this.rejectSystemFields(data);
     const now = this.ctx.now().toISOString();
     const user = this.ctx.user();
@@ -102,7 +102,7 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
     for (const name of Object.keys(this.fields)) full[name] = (data as Record<string, unknown>)[name] ?? null;
     for (const name of Object.keys(data))
       if (!(name in this.fields)) full[name] = (data as Record<string, unknown>)[name];
-    const row = {
+    return {
       ...full,
       id: await this.ctx.newId(this.entity),
       created_at: now,
@@ -111,9 +111,40 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
       modified_by: user,
       version: 1,
     } as Row;
+  }
+
+  async create(data: NewRecord<E>): Promise<RecordOf<E>> {
+    const row = await this.newRow(data);
     await this.check(row);
     await this.driver.put(this.entity, row);
     return row as unknown as RecordOf<E>;
+  }
+
+  async bulkCreate(data: NewRecord<E>[]): Promise<number> {
+    const rows: Row[] = [];
+    for (const d of data) rows.push(await this.newRow(d));
+    const issues: { field: string; message: string }[] = [];
+    rows.forEach((row, i) => {
+      for (const issue of validateRecord(this.entity, row))
+        issues.push({ field: issue.field, message: `Row ${i + 1}: ${issue.message}` });
+    });
+    const existing = (await this.rows()) as unknown as Row[];
+    for (const [name, def] of Object.entries(this.fields).filter(([, d]) => d.unique)) {
+      const seen = new Set(existing.map((r) => norm(r[name])));
+      rows.forEach((row, i) => {
+        const v = norm(row[name]);
+        if (v === null || v === undefined || v === "") return;
+        if (seen.has(v))
+          issues.push({
+            field: name,
+            message: `Row ${i + 1}: ${def.label} "${String(row[name])}" already exists`,
+          });
+        seen.add(v);
+      });
+    }
+    if (issues.length) throw new ValidationError(this.entity, issues);
+    await this.driver.putMany(this.entity, rows);
+    return rows.length;
   }
 
   async update(id: string, patch: Patch<E>, expectedVersion: number): Promise<RecordOf<E>> {

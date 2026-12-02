@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { App } from "../../src/App";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { renderApp } from "../helpers/render-app";
 import { t } from "../../src/i18n/t";
 import { VIEWS } from "../../src/shell/routes";
 
 beforeEach(() => {
+  sessionStorage.clear();
   window.location.hash = "";
   localStorage.clear();
 });
 
 describe("App shell", () => {
-  it("shows brand, every menu entry and the dashboard by default", () => {
-    render(<App />);
+  it("shows brand, every menu entry and the dashboard by default", async () => {
+    renderApp();
+    await screen.findByRole("navigation");
     expect(screen.getByText(t("app.name"))).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: t("nav.main") });
     for (const v of VIEWS.filter((x) => x.inMenu))
@@ -19,40 +21,76 @@ describe("App shell", () => {
     expect(screen.getByRole("heading", { level: 1, name: t("nav.dashboard") })).toBeInTheDocument();
   });
 
-  it("marks the current page in the menu", () => {
+  it("marks the current page in the menu", async () => {
     window.location.hash = "#/parts";
-    render(<App />);
+    renderApp();
+    await screen.findByRole("navigation");
     expect(screen.getByRole("link", { name: t("nav.parts") })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("heading", { level: 1, name: t("nav.parts") })).toBeInTheDocument();
   });
 
-  it("cycles the theme and remembers it", () => {
-    render(<App />);
+  it("cycles the theme and remembers it", async () => {
+    renderApp();
+    await screen.findByRole("navigation");
     expect(document.documentElement.dataset.theme).toBe("dark");
     fireEvent.click(screen.getByRole("button", { name: t("topbar.nextTheme", { name: t("theme.light") }) }));
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(localStorage.getItem("sap.theme")).toBe("light");
   });
 
-  it("picks a theme from the user menu", () => {
-    render(<App />);
+  it("picks a theme from the user menu", async () => {
+    renderApp();
+    await screen.findByRole("navigation");
     fireEvent.click(screen.getByRole("button", { name: new RegExp(t("topbar.userMenu")) }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: t("theme.hc") }));
     expect(document.documentElement.dataset.theme).toBe("hc");
   });
 
-  it("collapses and expands the menu", () => {
-    render(<App />);
+  it("collapses and expands the menu", async () => {
+    renderApp();
+    await screen.findByRole("navigation");
     fireEvent.click(screen.getByRole("button", { name: t("nav.collapseMenu") }));
     expect(document.documentElement.getAttribute("data-nav")).toBe("collapsed");
     fireEvent.click(screen.getByRole("button", { name: t("nav.expandMenu") }));
     expect(document.documentElement.hasAttribute("data-nav")).toBe(false);
   });
 
-  it("shows a message for an unknown page and falls back to the dashboard", () => {
+  it("shows a message for an unknown page and falls back to the dashboard", async () => {
     window.location.hash = "#/nope";
-    render(<App />);
+    renderApp();
+    await screen.findByRole("navigation");
     expect(screen.getByRole("alert")).toHaveTextContent("nope");
     expect(screen.getByRole("heading", { level: 1, name: t("nav.dashboard") })).toBeInTheDocument();
+  });
+
+  it("loads the test data on first start and shows the signed-in user's roles", async () => {
+    const { ds } = renderApp();
+    await screen.findByRole("navigation");
+    expect(await ds.repo("classes").count()).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(t("topbar.userMenu")) }));
+    expect(screen.getByTestId("user-roles")).toHaveTextContent("Roles: Admin");
+  });
+
+  it("acts as another test user, and audit entries name that user", async () => {
+    const { ds, actor } = renderApp();
+    await screen.findByRole("navigation");
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(t("topbar.userMenu")) }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /Test Requester/ }));
+    expect(screen.getByTestId("user-roles")).toHaveTextContent("Roles: Requester");
+    expect(actor()).toBe("requester@example.invalid");
+    await ds.repo("classes").create({ class_name: "ECL_B_2", keyword: "PUMP", active: true });
+    const log = await ds.repo("audit").all({ action: "create", entity: "classes" });
+    expect(log[0]?.by).toBe("requester@example.invalid");
+  });
+
+  it("resets the test data after confirming", async () => {
+    const { ds } = renderApp();
+    await screen.findByRole("navigation");
+    await ds.repo("classes").create({ class_name: "ECL_B_2", keyword: "PUMP", active: true });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(t("topbar.userMenu")) }));
+    fireEvent.click(screen.getByRole("menuitem", { name: t("menu.reset") }));
+    expect(await screen.findByText(t("menu.resetDone"))).toBeInTheDocument();
+    expect(await ds.repo("classes").count()).toBe(1);
   });
 });
