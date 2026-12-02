@@ -1,4 +1,5 @@
-/** Parts (Phase 3): create; more (save, workflow) follows in M3.2 / M3.4. */
+/** Parts (Phase 3): create, save the form; the workflow follows in M3.4. */
+import { EDITABLE_STATUSES, fromForm, toForm, type FormValues } from "../domain/part-form";
 import { SAP_SYSTEMS } from "../domain/schema";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
@@ -32,4 +33,29 @@ export async function createPart(ds: DataService, input: NewPartInput): Promise<
     consignment: false,
     create_anyway: false,
   } as never);
+}
+
+/**
+ * Save the part form (M3.2). Only changed fields are written (one audit entry); the cleaned SAP values from
+ * the live check (class code, expanded Use for, ...) are saved instead of the typed text. Live-check errors
+ * do not block saving a draft - they block "Ready for check" (M3.4). A part in hand-over or later is locked.
+ */
+export async function savePartForm(
+  ds: DataService,
+  part: RecordOf<"parts">,
+  form: FormValues,
+  clean: Record<string, string> = {},
+): Promise<RecordOf<"parts">> {
+  if (!EDITABLE_STATUSES.has(part.status))
+    throw new ValidationError("parts", [
+      { field: "status", message: `A part in status '${part.status}' cannot be edited here` },
+    ]);
+  const { patch, bad } = fromForm(form, toForm(part as never), clean);
+  if (bad.length)
+    throw new ValidationError(
+      "parts",
+      bad.map((field) => ({ field, message: "Not a number" })),
+    );
+  if (!Object.keys(patch).length) return part;
+  return ds.repo("parts").update(part.id, patch as never, part.version);
 }

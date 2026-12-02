@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ValidationError } from "../../src/repositories/errors";
+import { toForm } from "../../src/domain/part-form";
+import { ConflictError, ValidationError } from "../../src/repositories/errors";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import type { DataService } from "../../src/services/data-service";
-import { createPart } from "../../src/services/parts-service";
+import { createPart, savePartForm } from "../../src/services/parts-service";
 import { createLocalDataService } from "../../src/services/service-factory";
 
 let ds: DataService;
@@ -37,5 +38,46 @@ describe("create part", () => {
     );
     await expect(createPart(ds, { desc_en: "ok", sap_system: "X1" })).rejects.toThrow(/C48 or P50/);
     expect(await ds.repo("parts").count()).toBe(0);
+  });
+});
+
+describe("save the part form (M3.2)", () => {
+  it("writes only the changed fields with the cleaned SAP values, in one audit entry", async () => {
+    const p = await createPart(ds, { desc_en: "Sensor", sap_system: "P50" });
+    const form = {
+      ...toForm(p as never),
+      desc_de: "  Sensor   induktiv ",
+      price: "1.234,50",
+      base_uom: "pc",
+      class_name: "buzzer",
+      use_for: "ecp, dsm",
+    };
+    const saved = await savePartForm(ds, p, form, { class_name: "ECL_B_27371214", use_for: "DSM, ECP" });
+    expect(saved).toMatchObject({
+      desc_de: "Sensor induktiv",
+      price: 1234.5,
+      base_uom: "PC",
+      class_name: "ECL_B_27371214",
+      use_for: "DSM, ECP",
+      version: p.version + 1,
+    });
+    expect(await ds.repo("audit").count({ entity: "parts", action: "update" })).toBe(1);
+    expect(await savePartForm(ds, saved, toForm(saved as never))).toBe(saved); // nothing changed
+    expect(await ds.repo("audit").count({ entity: "parts", action: "update" })).toBe(1);
+  });
+
+  it("refuses text in a number field, an old version and a locked status", async () => {
+    const p = await createPart(ds, { desc_en: "Sensor", sap_system: "P50" });
+    await expect(savePartForm(ds, p, { ...toForm(p as never), price: "abc" })).rejects.toThrow(
+      ValidationError,
+    );
+    const p2 = await savePartForm(ds, p, { ...toForm(p as never), remarks: "first" });
+    await expect(savePartForm(ds, p, { ...toForm(p as never), remarks: "second" })).rejects.toThrow(
+      ConflictError,
+    );
+    const done = await ds.repo("parts").update(p2.id, { status: "created" } as never, p2.version);
+    await expect(savePartForm(ds, done, { ...toForm(done as never), remarks: "x" })).rejects.toThrow(
+      /cannot be edited/,
+    );
   });
 });

@@ -1,5 +1,29 @@
 # Progress
 
+## M3.2 Part form + live checks - done (2026-12-02)
+
+**What was built**
+- **Part form** (`#/parts/<id>`) grouped like the SAP views: Basic data, Classification, Purchasing, Foreign trade, MRP, Remarks. Changed fields are marked; sticky Save / Discard bar; one audit entry per save; parallel edits are refused.
+- **Pickers:** unit (common SAP units), material group (allowed by the setting, with meaning), part category, class (list with keyword + "did you mean" buttons), Use for ("Add a line or name" list + SAP text with length counter), supplier (suppliers that fit the manufacturer name).
+- **Live checks** on every key stroke = TypeScript port of the Python `validate_row` with `ClassList.resolve`, `check_lines`, `check_supplier` and `difflib.get_close_matches` (`src/domain/part-checks.ts`, `src/domain/difflib.ts`). Summary bar at the top (click jumps to the field), messages under each field, notes ("supplier 360286 = ...", "ECL_B_... = keyword", "SAP gets: ...").
+- Settings used: Use for required, Use for max. length, supplier master strict, allowed material groups. Deactivated reference rows give warnings (decision 54).
+- Parts in hand-over, Created or Cancelled are shown **locked**; users without `parts.edit` see the form read-only.
+- Demo parts past To fill are now complete (they pass the checks).
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 965 passed (34 files): + **parity** 89 rows of good/bad parts give the same errors, messages, cleaned values and supplier notes as Python `validate_row`; 31 difflib cases + 7 ratios equal Python; unit tests for the app additions (inactive = warning, cleaning, 0 is a value, emoji length, not strict), number reading, form <-> record, save (only changed fields, one audit entry, text in number field, old version, locked status) |
+| `npm run build` | passed |
+| `npm run e2e` | 63 passed: + live checks, class suggestion click, Use for picker + SAP text, save + reload, locked created part; axe on the form |
+| `npm run screenshots` | 37 passed |
+| smoke (production build) | 3 passed |
+
+**Screenshots** (`docs/screenshots/M3.2/`): `01-form-errors`, `02-form-clean`, `03-live-checks`, `04-locked`.
+
+**Parity fixture:** `python -I tools/python-parity/gen_validate_row.py <SAP_Projects>` writes `react-app/tests/fixtures/python/validate_row.json`.
+
 ## M3.1 Parts list - done (2026-12-02)
 
 **What was built**

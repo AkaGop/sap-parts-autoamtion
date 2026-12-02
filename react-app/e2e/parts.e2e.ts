@@ -85,3 +85,38 @@ test("parts list and detail pass axe", async ({ page }) => {
   await page.getByRole("heading", { level: 1, name: "M12 Inductive Sensor" }).waitFor();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+test("part form: live checks, pickers, save, locked part", async ({ page }) => {
+  await page.goto("/#/parts/SP-2026-00002");
+  const checks = page.getByTestId("part-checks");
+  await expect(checks).toContainText("2 errors, 0 warnings");
+  await page.getByLabel("Description DE *").fill("Pneumatikzylinder DSBC-32-100");
+  await page.getByLabel("Reorder point *").fill("2");
+  await expect(checks).toContainText(en["parts.checksOk"]);
+
+  // class: typo -> error with suggestions; click one
+  await page.getByLabel("Class *").fill("ECL_B_27290391");
+  await expect(checks).toContainText("1 errors");
+  await page.getByRole("group", { name: en["parts.didYouMean"] }).getByRole("button").first().click();
+  await expect(checks).toContainText(en["parts.checksOk"]);
+
+  // Use for: unknown line with "did you mean", then pick from the list
+  await page.getByLabel("Use for (lines) *").fill("dms");
+  await expect(page.locator('[data-field="use_for"]')).toContainText("did you mean: DSM");
+  await page.getByLabel("Use for (lines) *").fill("ecp");
+  await page.getByRole("combobox", { name: en["parts.addLine"] }).selectOption("DSM");
+  await expect(page.getByLabel("Use for (lines) *")).toHaveValue("ecp; DSM");
+  await expect(page.locator('[data-field="use_for"]')).toContainText("SAP text: DSM, ECP (8/30 characters)");
+
+  await page.getByRole("button", { name: en["common.save"] }).click();
+  await expect(page.getByText("Part SP-2026-00002 saved")).toBeVisible();
+  await expect(page.getByLabel("Use for (lines) *")).toHaveValue("DSM, ECP");
+  await page.reload();
+  await expect(page.getByLabel("Description DE *")).toHaveValue("Pneumatikzylinder DSBC-32-100");
+  await expect(checks).toContainText(en["parts.checksOk"]);
+
+  // a created part is locked
+  await page.goto("/#/parts/SP-2026-00013");
+  await expect(page.getByText(/Locked: a part in status Created/)).toBeVisible();
+  await expect(page.getByLabel("Description EN *")).toBeDisabled();
+});

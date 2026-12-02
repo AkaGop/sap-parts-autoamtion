@@ -125,8 +125,9 @@ const rows: P[] = [
     de_state: "suggested",
     material_group: "3601",
     class_name: "ECL_B_36410503",
-    manufacturer_name: "Bürkert",
+    manufacturer_name: "RS components",
     mfr_part_no: "PD-25-SS",
+    manufacturer_no: "360286",
     country_origin: "DE",
     price: 1890,
     moq: 1,
@@ -269,6 +270,7 @@ const rows: P[] = [
     desc_de: "Sicherungsklemme UK 5-HESI",
     de_state: "confirmed",
     material_group: "3606",
+    class_name: "ECL_B_27141111",
     manufacturer_name: "Phoenix Contact",
     mfr_part_no: "3004100",
     manufacturer_no: "360998",
@@ -294,6 +296,7 @@ const rows: P[] = [
     desc_de: "Greiferfinger-Satz Roboter",
     de_state: "confirmed",
     material_group: "3602",
+    class_name: "ECL_B_21019090",
     manufacturer_name: "Hirata",
     mfr_part_no: "HR-GF-220",
     manufacturer_no: "467470",
@@ -330,4 +333,8 @@ const rows: P[] = [
   },
 ];
 
-export const DEMO_PARTS = rows.map((r) => ({ ...base, ...r })) as NewRecord<"parts">[];
+/** Parts past "To fill" passed the checks: reorder point and delivery time when the row gives none. */
+const complete = (r: P): P =>
+  r.status === "to_fill" || r.status === "cancelled" ? r : { reorder_point: 1, planned_deliv_time: 14, ...r };
+
+export const DEMO_PARTS = rows.map((r) => ({ ...base, ...complete(r) })) as NewRecord<"parts">[];
