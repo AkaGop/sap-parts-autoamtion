@@ -270,3 +270,25 @@ test("bulk edit is not offered without the right", async ({ page }) => {
   await ready(page);
   await expect(page.getByRole("checkbox", { name: /^Select SP-/ })).toHaveCount(0);
 });
+
+test("duplicate warning: live in the form (orange, does not block), flag in the list", async ({ page }) => {
+  await page.goto("/#/parts/SP-2026-00003");
+  await expect(page.getByTestId("part-duplicates")).toHaveCount(0);
+  await page.getByLabel("Manufacturer part number *").fill("dsbc 32 100 ppva n3");
+  const dup = page.getByTestId("part-duplicates");
+  await expect(dup).toContainText("Possible duplicates (1)");
+  await expect(dup).toContainText("SP-2026-00002 (same Mfr Part Number)");
+  await expect(dup.getByRole("link", { name: "SP-2026-00002" })).toHaveAttribute(
+    "href",
+    "#/parts/SP-2026-00002",
+  );
+  await page.getByRole("button", { name: en["common.save"] }).click();
+  await expect(page.getByText("Part SP-2026-00003 saved")).toBeVisible();
+  await page.goto("/#/parts");
+  await ready(page);
+  await expect(page.getByRole("img", { name: "Possible duplicate of SP-2026-00002" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Possible duplicate of SP-2026-00003" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Possible duplicate/ })).toHaveCount(2);
+  const results = await new AxeBuilder({ page }).include("table.parts-grid").analyze();
+  expect(results.violations).toEqual([]);
+});

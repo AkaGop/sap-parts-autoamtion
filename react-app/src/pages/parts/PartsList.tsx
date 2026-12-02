@@ -14,6 +14,11 @@ import {
 } from "../../domain/part-list";
 import { PART_STATUSES, SAP_SYSTEMS } from "../../domain/schema";
 import { t } from "../../i18n/t";
+import {
+  listDuplicateFlags,
+  loadDuplicateSource,
+  type DuplicateSource,
+} from "../../services/duplicate-service";
 import { hrefFor } from "../../shell/routes";
 import { Dialog, Field } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
@@ -51,6 +56,7 @@ export function PartsList() {
   const vKey = `sap.parts.views.${me.toLowerCase()}`;
   const [parts, setParts] = useState<Row[] | null>(null);
   const [groups, setGroups] = useState<string[]>([]);
+  const [dupSrc, setDupSrc] = useState<DuplicateSource | null>(null);
   const [q, setQ] = useState<PartQuery>(() => cleanQuery(JSON.parse(read(qKey) ?? "null")));
   const [views, setViews] = useState<SavedView[]>(() => parseViews(read(vKey)));
   const [view, setView] = useState("");
@@ -61,8 +67,13 @@ export function PartsList() {
   const canBulk = can("parts.bulk_edit");
 
   const reload = useCallback(async () => {
-    const [p, mg] = await Promise.all([ds.repo("parts").all(), ds.repo("materialGroups").all()]);
+    const [p, mg, dup] = await Promise.all([
+      ds.repo("parts").all(),
+      ds.repo("materialGroups").all(),
+      loadDuplicateSource(ds),
+    ]);
     setParts(p as unknown as Row[]);
+    setDupSrc(dup);
     setGroups(mg.map((m) => m.code).sort());
   }, [ds]);
   useEffect(() => {
@@ -75,6 +86,10 @@ export function PartsList() {
     setView("");
   };
   const shown = useMemo(() => (parts ? applyPartQuery(parts, q, me) : []), [parts, q, me]);
+  const dupFlags = useMemo(
+    () => (dupSrc && parts ? listDuplicateFlags(dupSrc, parts as never) : new Map<string, string[]>()),
+    [dupSrc, parts],
+  );
   const counts = useMemo(() => statusCounts(parts ?? [], q, me), [parts, q, me]);
   const { win, bind } = useVirtualRows(true, shown.length, [q.search, q.sort, q.status]);
 
@@ -336,6 +351,16 @@ export function PartsList() {
                         c.key === "id" ? (
                           <td key={c.key} className="mono">
                             <a href={hrefFor("parts", p.id)}>{p.id}</a>
+                            {dupFlags.has(p.id) ? (
+                              <span
+                                className="dup-flag"
+                                role="img"
+                                aria-label={t("dup.flag", { list: dupFlags.get(p.id)!.join(", ") })}
+                                title={t("dup.flag", { list: dupFlags.get(p.id)!.join(", ") })}
+                              >
+                                <Icon name="alert" size={13} />
+                              </span>
+                            ) : null}
                           </td>
                         ) : c.key === "status" ? (
                           <td key={c.key}>

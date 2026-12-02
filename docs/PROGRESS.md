@@ -1,5 +1,29 @@
 # Progress
 
+## Phase 3 smoke test - passed (2026-12-02)
+
+On the production build: create a part, live checks, use the German suggestion, duplicate warning, save, add a remark and a file, approve a complete part, duplicate flag in the list, bulk edit two parts. Phase 0-2 smoke tests still pass (4 passed). **Phase 3 is done.**
+
+## M3.6 Duplicate warning - done (2026-12-02)
+
+**What was built**
+- **Duplicate check** (`src/domain/duplicates.ts`): the Python `DuplicateChecker` rules and messages, run over the master list and the other parts instead of the SAP F4 search (decision 58): same manufacturer part number (also written with other separators, + same supplier), part number inside a longer one, part number in an old description, same description, similar description (first N words, max. 5 listed).
+- **Form:** an orange "Possible duplicates (n)" box under the checks, updated while typing, with links to the other parts. It does not block submit.
+- **List:** a warning sign next to the part id when another part or master-list row has the same part number or the same description (tooltip names them).
+- **Settings:** "Duplicate check part number" / "description" WARN / OFF and "similar words" are used.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1213 passed (41 files): + **parity** 80 cases (20 parts x 4 mode sets) give exactly the Python STOP / warning lists, helper functions equal; F4 match, norm, words setting, list flags; service: master list + parts, the part itself / cancelled parts left out, a part in the master list counted once, settings OFF and similar words |
+| `npm run build` | passed |
+| `npm run e2e` | 72 passed: + live duplicate warning with link, saved, both parts flagged in the list (axe clean) |
+| `npm run screenshots` | 50 passed |
+| smoke (production build) | 4 passed (+ phase 3) |
+
+**Screenshots** (`docs/screenshots/M3.6/`): `01-form-duplicates`, `02-list-flags`.
+
 ## M3.5 Remarks, attachments, bulk edit - done (2026-12-02)
 
 **What was built**

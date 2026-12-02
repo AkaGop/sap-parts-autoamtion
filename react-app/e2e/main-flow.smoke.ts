@@ -104,3 +104,60 @@ test("phase 2: reference data - edit, Use for, supplier search, export and re-im
 
   expect(errors).toEqual([]);
 });
+
+test("phase 3: parts - create, checks, suggestion, workflow, remarks, attachments, bulk edit, duplicates", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const ready = () =>
+    page.locator("table.parts-grid tbody tr[data-row]").first().waitFor({ timeout: 30_000 });
+
+  // list + create
+  await page.goto("/#/parts");
+  await ready();
+  await expect(page.getByTestId("parts-count")).toHaveText("16 of 16 parts");
+  await page.getByRole("button", { name: en["parts.new"] }).click();
+  await page.getByRole("dialog").getByLabel(en["parts.descEn"]).fill("Pneumatic cylinder DSBC-32");
+  await page.getByRole("dialog").getByRole("button", { name: en["parts.create"] }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pneumatic cylinder DSBC-32");
+
+  // live checks, German suggestion, duplicate warning, save
+  await expect(page.getByTestId("part-checks")).toContainText("errors");
+  await page.getByRole("button", { name: en["parts.sugUse"] }).first().click();
+  await page.getByLabel("Manufacturer part number *").fill("DSBC-32-100-PPVA-N3");
+  await expect(page.getByTestId("part-duplicates")).toContainText("SP-2026-00002 (same Mfr Part Number)");
+  await page.getByRole("button", { name: en["common.save"] }).click();
+  await expect(page.getByText("Part SP-2026-00017 saved")).toBeVisible();
+
+  // remarks + attachments
+  await page.getByLabel(en["rem.add"]).fill("Smoke test remark");
+  await page.getByRole("button", { name: en["rem.add"] }).click();
+  await expect(page.getByTestId("remarks")).toContainText("Smoke test remark");
+  await page.locator("#att-file").setInputFiles({
+    name: "datasheet.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 smoke"),
+  });
+  await expect(page.getByTestId("attachments")).toContainText("datasheet.pdf");
+
+  // workflow: approve a complete part
+  await page.goto("/#/parts/SP-2026-00006");
+  await page.getByTestId("workflow").getByRole("button", { name: en["wf.action.approve"] }).click();
+  await expect(page.locator(".page-head .chip")).toHaveText(/Ready for SAP/i);
+
+  // bulk edit + list flags
+  await page.goto("/#/parts");
+  await ready();
+  await expect(page.getByRole("img", { name: "Possible duplicate of SP-2026-00002" })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Select SP-2026-00001" }).check();
+  await page.getByRole("checkbox", { name: "Select SP-2026-00017" }).check();
+  await page.getByRole("button", { name: "Edit selected (2)" }).click();
+  await page.getByRole("dialog").getByLabel(en["bulk.field"]).selectOption("mrp_controller");
+  await page.getByRole("dialog").getByLabel(en["bulk.value"]).fill("M01");
+  await page.getByRole("dialog").getByRole("button", { name: "Set on 2 part(s)" }).click();
+  await expect(page.getByText("2 changed, 0 unchanged, 0 skipped")).toBeVisible();
+
+  expect(errors).toEqual([]);
+});

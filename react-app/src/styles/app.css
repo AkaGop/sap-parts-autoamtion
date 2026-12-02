@@ -609,6 +609,9 @@
 
 /* Part form (M3.2) */
 .part-form .panel + .panel,
+.part-form .checks-bar + .checks-bar {
+  margin-top: 10px;
+}
 .part-form .checks-bar + .panel,
 .part-form .form-error + .panel {
   margin-top: 14px;
@@ -824,4 +827,21 @@
 }
 .part-extras > * {
   margin: 0;
+}
+.dup-bar .dup-hint {
+  font-size: 13px;
+  opacity: 0.85;
+}
+.dup-bar li {
+  overflow-wrap: anywhere;
+}
+.dup-bar li::before {
+  content: "•";
+  margin: 0 6px 0 -12px;
+}
+.dup-flag {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 6px;
+  color: var(--warning-fg);
 }

@@ -20,7 +20,10 @@ import { expandLines } from "../../domain/use-for";
 import { t, type TextKey } from "../../i18n/t";
 import { ConflictError, ValidationError } from "../../repositories/errors";
 import type { PartLists } from "../../services/part-rules";
+import { partDuplicates } from "../../services/duplicate-service";
 import { savePartForm } from "../../services/parts-service";
+import { hrefFor } from "../../shell/routes";
+import type { DupResult } from "../../domain/duplicates";
 import { Dialog, Field } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
@@ -61,6 +64,15 @@ export function PartForm({
     if (part.status === "cancelled") return { ...c, issues: [] };
     return { ...c, issues: [...suggestionIssues(form), ...c.issues] };
   }, [form, rules, part.status]);
+  const dupSrc = lists.duplicates;
+  const [mfrNo, supNo, descEn] = [form.mfr_part_no, form.manufacturer_no, form.desc_en].map(String);
+  const dups = useMemo(
+    () =>
+      part.status === "cancelled"
+        ? null
+        : partDuplicates(dupSrc, part.id, { mfr_part_no: mfrNo, manufacturer_no: supNo, desc_en: descEn }),
+    [dupSrc, part.id, part.status, mfrNo, supNo, descEn],
+  );
   const changed = changedFields(form, saved);
   const set = (k: string, v: string | boolean) =>
     setForm((f) => {
@@ -342,6 +354,7 @@ export function PartForm({
           </p>
         ) : null}
         {part.status !== "cancelled" ? <ChecksPanel errors={errors} warnings={warnings} /> : null}
+        {dups && dups.hits.length ? <DuplicatesPanel result={dups} partIds={dupSrc.partIds} /> : null}
         {error ? (
           <p className="form-error" role="alert">
             {error}
@@ -452,6 +465,38 @@ function ChecksPanel({ errors, warnings }: { errors: PartIssue[]; warnings: Part
           ))}
         </ul>
       ) : null}
+    </section>
+  );
+}
+
+function DuplicatesPanel({ result, partIds }: { result: DupResult; partIds: ReadonlySet<string> }) {
+  return (
+    <section
+      className="checks-bar has-warnings dup-bar"
+      aria-label={t("dup.title", { count: result.hits.length })}
+      data-testid="part-duplicates"
+    >
+      <Icon name="alert" size={16} />
+      <strong>{t("dup.title", { count: result.hits.length })}</strong>
+      <span className="dup-hint">{t("dup.hint")}</span>
+      <ul>
+        {result.hits.map((h) => {
+          const rest = h.text.slice(h.matnr.length);
+          return (
+            <li key={h.matnr}>
+              {partIds.has(h.matnr) ? (
+                <a href={hrefFor("parts", h.matnr)} className="mono">
+                  {h.matnr}
+                </a>
+              ) : (
+                <span className="mono">{h.matnr}</span>
+              )}
+              {rest}
+            </li>
+          );
+        })}
+        {result.more ? <li>{t("dup.more", { count: result.more })}</li> : null}
+      </ul>
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { SupplierIndex } from "../domain/supplier-match";
 import { Translator } from "../domain/translator";
 import { buildToolLines } from "../domain/use-for";
 import type { DataService } from "./data-service";
+import { loadDuplicateSource, type DuplicateSource } from "./duplicate-service";
 import { loadSettings } from "./settings-service";
 
 export interface PartLists {
@@ -14,16 +15,19 @@ export interface PartLists {
   lineCodes: { code: string; meaning: string; kind: string }[];
   /** EN -> DE and DE -> EN suggestions from the glossary (M3.3) */
   translator: Translator;
+  /** master list + other parts for the duplicate warning (M3.6) */
+  duplicates: DuplicateSource;
 }
 
 export async function loadPartRules(ds: DataService): Promise<PartLists> {
-  const [classes, lines, suppliers, groups, glossary, snap] = await Promise.all([
+  const [classes, lines, suppliers, groups, glossary, snap, duplicates] = await Promise.all([
     ds.repo("classes").all(),
     ds.repo("toolLines").all(),
     ds.repo("suppliers").all(),
     ds.repo("materialGroups").all(),
     ds.repo("glossary").all(),
     loadSettings(ds),
+    loadDuplicateSource(ds),
   ]);
   const v = (k: string) => snap.values[k]!.value;
   const spec = String(v("checks.allowedMaterialGroups") ?? "");
@@ -51,6 +55,7 @@ export async function loadPartRules(ds: DataService): Promise<PartLists> {
     },
     materialGroups,
     translator: new Translator(glossary),
+    duplicates,
     lineCodes: lines
       .filter((l) => l.active !== false)
       .map((l) => ({ code: l.code, meaning: l.meaning ?? "", kind: l.kind }))
