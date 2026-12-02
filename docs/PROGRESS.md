@@ -1,5 +1,28 @@
 # Progress
 
+## M0.3 Domain types + data layer - done (2026-12-02)
+
+**What was built**
+- `src/domain/schema.ts`: the **whole data model defined once** - 18 entities with every field (type, required, max length, choices, indexed, unique). Record types (`src/domain/types.ts`) are **derived** from it, so code and model cannot drift apart.
+- `src/domain/validate-record.ts`: schema checks every backend runs before saving (required, type, length, choices, ISO dates, unknown fields).
+- `src/repositories/repository.ts`: the data interface (list with filter / search / sort / paging, all, get, create, update, remove, count). Screens and services only use this.
+- Local backend: `LocalRepository` on a storage driver - **IndexedDB** in the browser (no 5 MB limit, survives reloads), memory for tests. Unique checks (ignoring case/spaces), readable ids for parts / quotes / hand-overs (`SP-2026-00001`), random ids elsewhere.
+- **Parallel-edit check**: every record has a `version`; saving an old version fails with `ConflictError` carrying the newest record (also when it was deleted meanwhile).
+- `src/services/data-service.ts`: one entry to all data; **every create / update / delete writes an audit entry** (who, when, field: old -> new). Audit log is read-only; services can add entries (status changes, imports).
+- `src/config/app-config.ts` (`APP_DATA_BACKEND=local|sharepoint`), `service-factory.ts` (SharePoint backend comes in Phase 7).
+- **`sharepoint/SAP_LIST_BLUEPRINT.md` v1**, generated from the schema (`npm run blueprint`); a test fails if it is out of date.
+
+**Lists: 18, not 12.** Small lookups (material groups, exchange rates, CharMap, SAP profiles, roles, hand-overs) are their own small lists - simpler and safer than packing them into Settings. ABF Tracker has 19. They can still be merged if you prefer fewer lists.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 80 passed (10 files): **repository contract 15 tests x 2 backends** (memory, IndexedDB), IndexedDB persistence / parallel ids / clear (3), schema rules + blueprint up to date (5), field checks (18), record types (2, compile-time), config (2), plus M0.1/M0.2 tests |
+| `npm run build` | passed |
+| `npm run e2e` | 10 passed (unchanged screens) |
+| `npm run screenshots` | no new screens in M0.3 (data layer only); M0.2 set re-taken unchanged |
+
 ## M0.2 Shell + look - done (2026-12-02)
 
 **What was built**

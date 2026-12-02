@@ -1,0 +1,53 @@
+/** Raw storage under the local repository: one table per entity, plus counters. */
+export type Row = { id: string } & Record<string, unknown>;
+
+export interface StorageDriver {
+  readonly kind: string;
+  getAll(table: string): Promise<Row[]>;
+  get(table: string, id: string): Promise<Row | null>;
+  put(table: string, row: Row): Promise<void>;
+  delete(table: string, id: string): Promise<void>;
+  clear(table?: string): Promise<void>;
+  /** Returns the next value of a named counter (1, 2, 3 ...). */
+  nextCounter(name: string): Promise<number>;
+}
+
+const clone = <T>(v: T): T => structuredClone(v);
+
+/** In-memory driver: tests, and fallback when the browser has no IndexedDB. */
+export class MemoryDriver implements StorageDriver {
+  readonly kind = "memory";
+  private tables = new Map<string, Map<string, Row>>();
+  private counters = new Map<string, number>();
+
+  private table(name: string) {
+    let t = this.tables.get(name);
+    if (!t) this.tables.set(name, (t = new Map()));
+    return t;
+  }
+  async getAll(table: string) {
+    return [...this.table(table).values()].map(clone);
+  }
+  async get(table: string, id: string) {
+    const row = this.table(table).get(id);
+    return row ? clone(row) : null;
+  }
+  async put(table: string, row: Row) {
+    this.table(table).set(row.id, clone(row));
+  }
+  async delete(table: string, id: string) {
+    this.table(table).delete(id);
+  }
+  async clear(table?: string) {
+    if (table) this.tables.delete(table);
+    else {
+      this.tables.clear();
+      this.counters.clear();
+    }
+  }
+  async nextCounter(name: string) {
+    const n = (this.counters.get(name) ?? 0) + 1;
+    this.counters.set(name, n);
+    return n;
+  }
+}

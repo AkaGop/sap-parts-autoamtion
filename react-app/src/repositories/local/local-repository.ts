@@ -1,0 +1,175 @@
+/** Repository on top of a StorageDriver: validation, unique checks, versions, paging. */
+import { SCHEMA, type EntityName, type FieldDef } from "../../domain/schema";
+import type { DataFields, NewRecord, Patch, RecordOf } from "../../domain/types";
+import { validateRecord } from "../../domain/validate-record";
+import { ConflictError, NotFoundError, ValidationError } from "../errors";
+import {
+  DEFAULT_PAGE,
+  MAX_PAGE,
+  type ListQuery,
+  type Page,
+  type Repository,
+  type Where,
+} from "../repository";
+import type { Row, StorageDriver } from "./driver";
+
+export interface RepoContext {
+  now(): Date;
+  /** Email (or name) of the person saving. */
+  user(): string;
+  newId(entity: EntityName): Promise<string>;
+}
+
+const SYSTEM = new Set(["id", "created_at", "created_by", "modified_at", "modified_by", "version"]);
+
+function norm(v: unknown) {
+  return typeof v === "string" ? v.trim().toLowerCase() : v;
+}
+
+export function matchesWhere(row: Record<string, unknown>, where?: Record<string, unknown>) {
+  if (!where) return true;
+  return Object.entries(where).every(([k, v]) => v === undefined || row[k] === v);
+}
+
+export function compareValues(a: unknown, b: unknown): number {
+  if (a === b) return 0;
+  if (a === null || a === undefined) return 1; // empty values last
+  if (b === null || b === undefined) return -1;
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  return String(a).localeCompare(String(b), "en", { numeric: true, sensitivity: "base" });
+}
+
+export class LocalRepository<E extends EntityName> implements Repository<E> {
+  private readonly fields: Record<string, FieldDef>;
+
+  constructor(
+    readonly entity: E,
+    private readonly driver: StorageDriver,
+    private readonly ctx: RepoContext,
+  ) {
+    this.fields = SCHEMA[entity].fields;
+  }
+
+  private async rows(): Promise<RecordOf<E>[]> {
+    return (await this.driver.getAll(this.entity)) as unknown as RecordOf<E>[];
+  }
+
+  async list(query: ListQuery<E> = {}): Promise<Page<RecordOf<E>>> {
+    let rows = (await this.rows()).filter((r) => matchesWhere(r, query.where as Record<string, unknown>));
+    const text = query.search?.text.trim().toLowerCase();
+    if (text && query.search) {
+      const fields = query.search.fields;
+      rows = rows.filter((r) =>
+        fields.some((f) =>
+          String((r as Record<string, unknown>)[f] ?? "")
+            .toLowerCase()
+            .includes(text),
+        ),
+      );
+    }
+    const { field = "modified_at", dir = field === "modified_at" ? "desc" : "asc" } = query.orderBy ?? {};
+    rows.sort((a, b) => {
+      const c = compareValues((a as Record<string, unknown>)[field], (b as Record<string, unknown>)[field]);
+      return (dir === "desc" ? -c : c) || a.id.localeCompare(b.id);
+    });
+    const offset = Math.max(0, query.offset ?? 0);
+    const limit = Math.min(MAX_PAGE, Math.max(1, query.limit ?? DEFAULT_PAGE));
+    return { items: rows.slice(offset, offset + limit), total: rows.length, offset };
+  }
+
+  async all(where?: Where<E>) {
+    const out: RecordOf<E>[] = [];
+    for (let offset = 0; ; offset += MAX_PAGE) {
+      const page = await this.list({ where, offset, limit: MAX_PAGE, orderBy: { field: "id" } });
+      out.push(...page.items);
+      if (out.length >= page.total) return out;
+    }
+  }
+
+  async get(id: string) {
+    return (await this.driver.get(this.entity, id)) as RecordOf<E> | null;
+  }
+
+  async count(where?: Where<E>) {
+    return (await this.rows()).filter((r) => matchesWhere(r, where as Record<string, unknown>)).length;
+  }
+
+  async create(data: NewRecord<E>): Promise<RecordOf<E>> {
+    this.rejectSystemFields(data);
+    const now = this.ctx.now().toISOString();
+    const user = this.ctx.user();
+    const full: Record<string, unknown> = {};
+    for (const name of Object.keys(this.fields)) full[name] = (data as Record<string, unknown>)[name] ?? null;
+    for (const name of Object.keys(data))
+      if (!(name in this.fields)) full[name] = (data as Record<string, unknown>)[name];
+    const row = {
+      ...full,
+      id: await this.ctx.newId(this.entity),
+      created_at: now,
+      created_by: user,
+      modified_at: now,
+      modified_by: user,
+      version: 1,
+    } as Row;
+    await this.check(row);
+    await this.driver.put(this.entity, row);
+    return row as unknown as RecordOf<E>;
+  }
+
+  async update(id: string, patch: Patch<E>, expectedVersion: number): Promise<RecordOf<E>> {
+    this.rejectSystemFields(patch);
+    const current = await this.current(id, expectedVersion);
+    const row = {
+      ...current,
+      ...patch,
+      modified_at: this.ctx.now().toISOString(),
+      modified_by: this.ctx.user(),
+      version: current.version + 1,
+    } as unknown as Row;
+    await this.check(row);
+    await this.driver.put(this.entity, row);
+    return row as unknown as RecordOf<E>;
+  }
+
+  async remove(id: string, expectedVersion: number) {
+    await this.current(id, expectedVersion);
+    await this.driver.delete(this.entity, id);
+  }
+
+  /** The stored record, or ConflictError/NotFoundError when it is not the version the caller saw. */
+  private async current(id: string, expectedVersion: number): Promise<RecordOf<E>> {
+    const current = await this.get(id);
+    if (!current) {
+      if (expectedVersion > 0) throw new ConflictError(this.entity, id, expectedVersion, null);
+      throw new NotFoundError(this.entity, id);
+    }
+    if (current.version !== expectedVersion)
+      throw new ConflictError(this.entity, id, expectedVersion, current);
+    return current;
+  }
+
+  private rejectSystemFields(data: object) {
+    const bad = Object.keys(data).filter((k) => SYSTEM.has(k));
+    if (bad.length)
+      throw new ValidationError(
+        this.entity,
+        bad.map((f) => ({ field: f, message: `${f} is set by the app` })),
+      );
+  }
+
+  private async check(row: Row) {
+    const issues = validateRecord(this.entity, row);
+    const uniques = Object.entries(this.fields).filter(([, d]) => d.unique);
+    if (uniques.length) {
+      const others = (await this.rows()).filter((r) => r.id !== row.id) as unknown as Row[];
+      for (const [name, def] of uniques) {
+        const v = norm(row[name]);
+        if (v !== null && v !== undefined && v !== "" && others.some((o) => norm(o[name]) === v))
+          issues.push({ field: name, message: `${def.label} "${String(row[name])}" already exists` });
+      }
+    }
+    if (issues.length) throw new ValidationError(this.entity, issues);
+  }
+}
+
+export type { DataFields };

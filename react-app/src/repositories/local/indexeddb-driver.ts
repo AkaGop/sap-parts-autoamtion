@@ -1,0 +1,68 @@
+/**
+ * Browser storage for local mode. IndexedDB instead of localStorage: no 5 MB limit
+ * (3,400 suppliers, master list, audit log and attachments fit), and it is asynchronous.
+ */
+import type { Row, StorageDriver } from "./driver";
+
+const META = "_meta";
+
+function req<T>(r: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+
+export class IndexedDbDriver implements StorageDriver {
+  readonly kind = "indexeddb";
+  private db: Promise<IDBDatabase>;
+
+  constructor(
+    private readonly tables: readonly string[],
+    readonly dbName = "sap-parts-automation",
+    factory: IDBFactory = indexedDB,
+  ) {
+    // Version = number of tables, so adding an entity upgrades the database automatically.
+    const open = factory.open(dbName, tables.length + 1);
+    open.onupgradeneeded = () => {
+      const db = open.result;
+      for (const t of [...tables, META])
+        if (!db.objectStoreNames.contains(t)) db.createObjectStore(t, { keyPath: "id" });
+    };
+    this.db = req(open);
+  }
+
+  private async store(table: string, mode: IDBTransactionMode) {
+    if (table !== META && !this.tables.includes(table)) throw new Error(`Unknown table ${table}`);
+    return (await this.db).transaction(table, mode).objectStore(table);
+  }
+  async getAll(table: string) {
+    return (await req((await this.store(table, "readonly")).getAll())) as Row[];
+  }
+  async get(table: string, id: string) {
+    return ((await req((await this.store(table, "readonly")).get(id))) as Row | undefined) ?? null;
+  }
+  async put(table: string, row: Row) {
+    await req((await this.store(table, "readwrite")).put(row));
+  }
+  async delete(table: string, id: string) {
+    await req((await this.store(table, "readwrite")).delete(id));
+  }
+  async clear(table?: string) {
+    for (const t of table ? [table] : [...this.tables, META])
+      await req((await this.store(t, "readwrite")).clear());
+  }
+  async nextCounter(name: string) {
+    // Read and write in one transaction, so two quick creates never get the same number.
+    const db = await this.db;
+    const tx = db.transaction(META, "readwrite");
+    const store = tx.objectStore(META);
+    const current = ((await req(store.get(`counter:${name}`))) as { value?: number } | undefined)?.value ?? 0;
+    store.put({ id: `counter:${name}`, value: current + 1 });
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    return current + 1;
+  }
+}

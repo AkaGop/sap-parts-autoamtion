@@ -1,0 +1,41 @@
+/**
+ * The data interface every backend implements (local now, SharePoint later).
+ * Screens and services only talk to this, never to a storage directly.
+ */
+import type { EntityName } from "../domain/schema";
+import type { DataFields, NewRecord, Patch, RecordOf } from "../domain/types";
+
+export type Where<E extends EntityName> = Partial<{ [K in keyof RecordOf<E>]: RecordOf<E>[K] }>;
+
+export interface ListQuery<E extends EntityName> {
+  /** Exact matches on fields (all must match). */
+  where?: Where<E>;
+  /** Case-insensitive "contains" over the given fields. */
+  search?: { text: string; fields: (keyof DataFields<E> & string)[] };
+  orderBy?: { field: keyof RecordOf<E> & string; dir?: "asc" | "desc" };
+  offset?: number;
+  /** Page size; default 100, max 5000. */
+  limit?: number;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  offset: number;
+}
+
+export interface Repository<E extends EntityName> {
+  readonly entity: E;
+  list(query?: ListQuery<E>): Promise<Page<RecordOf<E>>>;
+  /** Every record (pages through internally). Use for small lists and exports. */
+  all(where?: Where<E>): Promise<RecordOf<E>[]>;
+  get(id: string): Promise<RecordOf<E> | null>;
+  create(data: NewRecord<E>): Promise<RecordOf<E>>;
+  /** Fails with ConflictError when the stored version is not `expectedVersion`. */
+  update(id: string, patch: Patch<E>, expectedVersion: number): Promise<RecordOf<E>>;
+  remove(id: string, expectedVersion: number): Promise<void>;
+  count(where?: Where<E>): Promise<number>;
+}
+
+export const DEFAULT_PAGE = 100;
+export const MAX_PAGE = 5000;

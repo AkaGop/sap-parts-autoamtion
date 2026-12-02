@@ -12,7 +12,8 @@
     "test": "vitest run",
     "e2e": "playwright test --project=e2e --trace off",
     "screenshots": "playwright test --project=screenshots --trace off",
-    "check": "npm run lint && npm test && npm run build && npm run e2e && npm run screenshots"
+    "check": "npm run lint && npm test && npm run build && npm run e2e && npm run screenshots",
+    "blueprint": "tsx tools/build-blueprint.ts"
   },
   "dependencies": {
     "@microsoft/power-apps": "^1.6.0",
@@ -42,11 +43,13 @@
     "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^5.2.0",
+    "fake-indexeddb": "^6.2.8",
     "globals": "^17.15.0",
     "html-webpack-plugin": "^5.6.8",
     "jsdom": "^31.0.1",
     "prettier": "^3.10.1",
     "style-loader": "^4.0.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2",
