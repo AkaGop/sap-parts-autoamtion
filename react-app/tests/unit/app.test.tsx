@@ -18,7 +18,7 @@ describe("App shell", () => {
     const nav = screen.getByRole("navigation", { name: t("nav.main") });
     for (const v of VIEWS.filter((x) => x.inMenu))
       expect(within(nav).getByRole("link", { name: t(v.label) })).toHaveAttribute("href", `#/${v.key}`);
-    expect(screen.getByRole("heading", { level: 1, name: t("nav.dashboard") })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: t("nav.dashboard") })).toBeInTheDocument();
   });
 
   it("marks the current page in the menu", async () => {

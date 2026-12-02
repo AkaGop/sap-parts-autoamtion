@@ -1042,3 +1042,170 @@ table.grid td.num {
   width: 34px;
   text-align: right;
 }
+
+/* --- Dashboard (M6.1): series tokens validated with the dataviz palette checker (light / dark steps) --- */
+:root,
+[data-theme="light"] {
+  --series-1: #257de0;
+  --series-2: #f47230;
+}
+[data-theme="dark"],
+[data-theme="copper"],
+[data-theme="hc"] {
+  --series-1: #338ced;
+  --series-2: #e76624;
+}
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.dash-grid > .panel {
+  margin: 0;
+}
+.dash-grid > .dash-wide {
+  grid-column: 1 / -1;
+}
+.bar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.bar-list li {
+  display: grid;
+  grid-template-columns: minmax(90px, 34%) 1fr 3.5em;
+  align-items: center;
+  gap: 10px;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+.bar-list li:hover {
+  background: var(--surface-3);
+}
+.bar-label {
+  font-size: 13px;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar-track {
+  height: 12px;
+}
+.bar-fill {
+  display: block;
+  height: 12px;
+  min-width: 0;
+  background: var(--series-1);
+  border-radius: 0 4px 4px 0;
+}
+.bar-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--fg);
+  text-align: right;
+}
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.chart-legend {
+  display: flex;
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+.chart-legend li,
+.chart-tip span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}
+.swatch.s1,
+.chart-bar.s1 {
+  background: var(--series-1);
+  fill: var(--series-1);
+}
+.swatch.s2,
+.chart-bar.s2 {
+  background: var(--series-2);
+  fill: var(--series-2);
+}
+.chart-box {
+  position: relative;
+}
+.chart-box svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.chart-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.chart-baseline {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.chart-axis {
+  fill: var(--fg-muted);
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+.chart-band {
+  fill: var(--surface-3);
+  opacity: 0.6;
+}
+.chart-hit {
+  fill: transparent;
+  cursor: default;
+}
+.chart-tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  color: var(--fg);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.chart-tip.tip-start {
+  transform: none;
+}
+.chart-tip.tip-end {
+  transform: translateX(-100%);
+}
+.chart-tip b {
+  margin-left: auto;
+  padding-left: 12px;
+  font-family: var(--font-mono);
+}

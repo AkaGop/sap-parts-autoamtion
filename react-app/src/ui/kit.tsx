@@ -7,14 +7,16 @@ export function Panel({
   icon,
   actions,
   children,
+  className,
 }: {
   title?: string;
   icon?: string;
   actions?: ReactNode;
   children?: ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="panel" aria-label={title}>
+    <section className={className ? `panel ${className}` : "panel"} aria-label={title}>
       {title || actions ? (
         <div className="panel-head">
           {icon ? (

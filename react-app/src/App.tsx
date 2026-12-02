@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { t } from "./i18n/t";
 import { Checks } from "./pages/Checks";
+import { DashboardPage } from "./pages/dashboard/DashboardPage";
 import { MasterListPage } from "./pages/masterlist/MasterListPage";
 import { Placeholder } from "./pages/Placeholder";
 import { QuotesPage } from "./pages/quotes/QuotesPage";
@@ -28,6 +29,7 @@ function readFlag(key: string) {
 }
 
 function pageFor({ view, sub }: Route): ReactNode {
+  if (view.key === "dashboard") return <DashboardPage />;
   if (view.key === "checks") return <Checks />;
   if (view.key === "parts") return <PartsPage sub={sub} />;
   if (view.key === "quotes") return <QuotesPage sub={sub} />;

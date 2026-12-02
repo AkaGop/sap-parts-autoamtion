@@ -1,5 +1,24 @@
 # Progress
 
+## M6.1 Dashboard - done (2026-12-02)
+
+**What was built**
+- **Figures** (`src/domain/dashboard.ts`, decision 67): parts per status, new / created in SAP per week or month, top manufacturers and lines (rest as Other), missing and waiting, quote-to-SAP lead time (median, average, max, buckets), quotes with lines to check. All pure functions with unit tests.
+- **Charts** (`src/ui/charts.tsx`): bar list and grouped column chart in plain SVG, round axis ticks, validated series colours (light and dark), legend, hover tooltip kept inside the chart, Show table view.
+- **Dashboard page**: 4 KPI tiles that link to their pages, Weeks / Months switch, waiting table with links to the parts. The page heading shows while the data loads.
+
+**Screenshots** (`docs/screenshots/M6.1`): 01 dashboard (light), 02 dashboard (dark), 03 chart tooltip.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1442 passed (55 files): + dashboard figures (status, periods, top lists with Other, waiting, lead time, quotes to check, earliest start, axis ticks) |
+| `npm run build` | passed |
+| `npm run e2e` | 82 passed: + dashboard (KPI tiles, weeks / months, table view, link to a part) |
+| `npm run screenshots` | 66 passed |
+| smoke (production build) | 6 passed |
+
 ## Phase 5 done (2026-12-02)
 
 The SAP hand-over works end to end: Ready-for-SAP queue and MM01 copy view, Export for SAP on the real template (the Python tool validates it), results back from the filled file or by hand, parts locked as Created, the master spare part list filled automatically with Export to Excel. Smoke test block "phase 5" added (production build: copy view, export on the shipped template, import, master list, export) - 6 passed.
