@@ -1,0 +1,128 @@
+/** M4.4: read, validate and keep quotes (decision 61). */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
+import { beforeEach, describe, expect, it } from "vitest";
+import { MemoryDriver } from "../../src/repositories/local/driver";
+import type { DataService } from "../../src/services/data-service";
+import type { PdfJsLike } from "../../src/services/pdf-reader";
+import {
+  deleteQuote,
+  issuesOf,
+  listQuotes,
+  quoteFile,
+  quoteLines,
+  readQuoteFile,
+  saveQuotes,
+  supplierNoFor,
+} from "../../src/services/quote-service";
+import { createLocalDataService } from "../../src/services/service-factory";
+
+const today = new Date("2026-12-02T00:00:00Z");
+const SAMPLES = resolve(import.meta.dirname, "../../../samples/quotes");
+const file = (name: string) => ({ name, bytes: new Uint8Array(readFileSync(resolve(SAMPLES, name))) });
+const deps = { pdfjs: pdfjs as unknown as PdfJsLike, today };
+const all = () => true;
+
+let ds: DataService;
+beforeEach(async () => {
+  ds = createLocalDataService(new MemoryDriver(), { now: () => today, user: () => "kelly@x.invalid" });
+  await ds.repo("exchangeRates").create({ currency: "JPY", rate_to_eur: 0.0061 } as never);
+  await ds.repo("supplierAliases").create({ quote_name: "Hirata", supplier_no: "467470" } as never);
+});
+
+describe("quote service", () => {
+  it("reads the Stepan offer: one line, its checks and where it is in the PDF", async () => {
+    const read = await readQuoteFile(file("Stepan offer 16621-1.pdf"), deps);
+    expect(read.kind).toBe("pdf");
+    expect(read.quotes).toHaveLength(1);
+    const [q] = await saveQuotes(ds, read, all, today);
+    expect(q).toMatchObject({
+      supplier_name: "Stepan GmbH",
+      quote_no: "16621-1",
+      quote_date: "2026-09-30",
+      valid_until: "2026-10-30",
+      currency: "EUR",
+      net_total: 962.9,
+      line_count: 1,
+      check_count: 1,
+      mime: "application/pdf",
+    });
+    expect(issuesOf(q!.issues).map((i) => i.code)).toEqual(["expired", "min_order"]);
+    const lines = await quoteLines(ds, q!.id);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      pos: "1",
+      mfr_part_no: "KQG2L12-02S",
+      check: "CHECK",
+      net_price_eur: 96.29,
+    });
+    expect(issuesOf(lines[0]!.issues).map((i) => i.code)).toEqual(["desc_long", "german"]);
+    const area = lines[0]!.source_area as { page: number; top: number; bottom: number; page_height: number };
+    expect(area.page).toBe(1);
+    expect(area.bottom).toBeGreaterThan(area.top);
+    expect(area.bottom).toBeLessThan(area.page_height);
+    // the file is kept, the list leaves it out, the audit log only has its size
+    expect((await quoteFile(ds, q!.id)).bytes.length).toBe(read.bytes.length);
+    expect((await listQuotes(ds))[0]!.content).toBeNull();
+    // the same quote again is flagged
+    const [again] = await saveQuotes(
+      ds,
+      await readQuoteFile(file("Stepan offer 16621-1.pdf"), deps),
+      all,
+      today,
+    );
+    expect(issuesOf(again!.issues).map((i) => i.code)).toContain("duplicate_quote");
+  });
+
+  it("finds the supplier number through the aliases and reads a JPY quote", async () => {
+    const read = await readQuoteFile(file("synthetic/Hirata Quote for Magazine Parts List.pdf"), deps);
+    const [q] = await saveQuotes(ds, read, all, today);
+    expect(q!.supplier_no).toBe("467470");
+    const lines = await quoteLines(ds, q!.id);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.every((l) => l.source_area !== null)).toBe(true);
+    expect(lines[0]!.net_price_eur).not.toBeNull();
+  });
+
+  it("reads a spare part list into one quote per supplier", async () => {
+    const read = await readQuoteFile(file("synthetic/AT&S spare part list F.HTB_ICS.MT-05E-0815.xlsx"), deps);
+    expect(read.kind).toBe("spare_part_list");
+    const saved = await saveQuotes(ds, read, all, today);
+    expect(saved.length).toBe(read.quotes.length);
+    expect(saved.every((q) => q.kind === "spare_part_list")).toBe(true);
+  });
+
+  it("keeps a scanned PDF with an error and refuses other files", async () => {
+    const [q] = await saveQuotes(
+      ds,
+      await readQuoteFile(file("synthetic/Scanned page.pdf"), deps),
+      all,
+      today,
+    );
+    expect(issuesOf(q!.issues)[0]!.code).toBe("no_lines");
+    await expect(readQuoteFile({ name: "a.docx", bytes: new Uint8Array([1]) }, deps)).rejects.toThrow(
+      /Only PDF/,
+    );
+    await expect(readQuoteFile({ name: "a.pdf", bytes: new Uint8Array() }, deps)).rejects.toThrow(/empty/);
+    await expect(readQuoteFile({ name: "a.pdf", bytes: new Uint8Array([1, 2, 3]) }, deps)).rejects.toThrow(
+      /cannot be opened/,
+    );
+  });
+
+  it("needs the right quotes.upload and deletes quote and lines", async () => {
+    const read = await readQuoteFile(file("Stepan offer 16621-1.pdf"), deps);
+    await expect(saveQuotes(ds, read, () => false, today)).rejects.toThrow(/quotes.upload/);
+    const [q] = await saveQuotes(ds, read, all, today);
+    await deleteQuote(ds, q!, all);
+    expect(await listQuotes(ds)).toEqual([]);
+    expect(await ds.repo("quoteLines").count()).toBe(0);
+  });
+
+  it("matches supplier names", () => {
+    const aliases = [{ quote_name: "SAT Electronic", supplier_no: "462777" }] as never;
+    expect(supplierNoFor("SAT Electronic GmbH", { aliases, suppliers: null })).toBe("462777");
+    expect(supplierNoFor("SAT", { aliases, suppliers: null })).toBe("");
+    expect(supplierNoFor("", { aliases, suppliers: null })).toBe("");
+  });
+});

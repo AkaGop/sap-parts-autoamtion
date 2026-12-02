@@ -1,5 +1,24 @@
 # Progress
 
+## M4.4 Validation + review screen - done (2026-12-02)
+
+**What was built**
+- **Validation** (`src/domain/quotes/validate.ts`, decision 61): document checks (sum of lines, net + VAT, VAT rate, validity, age, currency and exchange rate, minimum order, same quote uploaded before, new layout, nothing read) and line checks (description, 40 characters, German text, part numbers, SAP unit, price, qty x price, price unit, merged, kit, Japanese model number, already in SAP, part number already in the master list / parts). Levels Error / Check / Note; line result OK / Note / Check / Error / In SAP. Net price in EUR per unit.
+- **Quote service** (`src/services/quote-service.ts`): reads a PDF (pdf.js) or an AT&S spare part list, keeps the quote with its file, header (incl. VAT, validity text, inquiry), document checks and lines (checks, EUR price, where the line is in the PDF); SAP supplier number from the supplier aliases, then the supplier list; list, file, delete. Schema: new quote / line fields, blueprint regenerated.
+- **Quotes page**: drop zone + "Choose files" (PDF, .xlsx, max. 15 MB, right "Upload quotes"), refused files with the reason, list with checks; **quote detail** with header, checks, reader notes, lines with coloured results and reasons, and the **PDF page with the selected line highlighted** (several pages: pager).
+
+**Screenshots** (`docs/screenshots/M4.4`): 01 upload (empty), 02 quotes list, 03 quote detail (Hirata, JPY -> EUR), 04 Stepan lines + PDF highlight.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1252 passed (46 files): + validation rules, quote service with the Stepan offer (1 line, checks, PDF position), Hirata (alias -> 467470, JPY), spare part list, scanned PDF, refused files, rights, delete |
+| `npm run build` | passed |
+| `npm run e2e` | 75 passed: + drop the Stepan PDF -> 1 line, notes and checks shown, highlight in the PDF; wrong file refused; spare part list -> one quote per supplier |
+| `npm run screenshots` | 53 passed |
+| smoke (production build) | 4 passed |
+
 ## M4.3 SCHMID, Hirata, general reader, spare part list - done (2026-12-02)
 
 **What was built**

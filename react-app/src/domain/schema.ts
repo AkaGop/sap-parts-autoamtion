@@ -70,7 +70,7 @@ export const DE_STATES = ["empty", "suggested", "confirmed"] as const;
 export const ATTACHMENT_KINDS = ["datasheet", "photo", "drawing", "quote", "other"] as const;
 export const STEP_RESULTS = ["ok", "failed", "skipped"] as const;
 export const QUOTE_KINDS = ["pdf", "spare_part_list"] as const;
-export const LINE_CHECKS = ["OK", "NOTE", "CHECK", "IN_SAP"] as const;
+export const LINE_CHECKS = ["OK", "NOTE", "CHECK", "ERROR", "IN_SAP"] as const;
 export const TOOL_LINE_KINDS = ["line", "name", "group", "na"] as const;
 export const GLOSSARY_SOURCES = ["seed", "learned"] as const;
 export const SETTING_TYPES = ["text", "number", "bool", "choice", "json"] as const;
@@ -187,6 +187,19 @@ export const SCHEMA = {
       line_count: num("Lines"),
       check_count: num("Lines with CHECK"),
       notes: { type: "list", label: "Document notes" },
+      validity_text: text("Validity as printed"),
+      vat_rate: num("VAT %"),
+      vat_amount: num("VAT amount"),
+      inquiry_ref: text("Your inquiry / reference"),
+      issues: { type: "json", label: "Document checks" },
+      mime: text("File type"),
+      size: num("Size (bytes)"),
+      content: {
+        type: "note",
+        label: "File content (local mode, base64)",
+        noAudit: true,
+        help: "Local mode only; SharePoint keeps the file in the library SAP_QuoteFiles",
+      },
     },
   },
   quoteLines: {
@@ -215,6 +228,10 @@ export const SCHEMA = {
       check: choice("Check", LINE_CHECKS, { required: true }),
       notes: { type: "list", label: "Notes" },
       source_area: { type: "json", label: "Where in the file (page, box)" },
+      issues: { type: "json", label: "Line checks" },
+      category: text("Category"),
+      country: text("Country of origin"),
+      hs_code: text("HS code"),
       part_id: text("Part created from this line", { indexed: true }),
     },
   },

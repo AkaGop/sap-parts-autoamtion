@@ -1,0 +1,331 @@
+/**
+ * Quotes (M4.4): read an uploaded file (supplier PDF or AT&S spare part list), validate it and keep the quote, its
+ * lines and the file. Local mode keeps the file (base64) in the browser database; SharePoint uses the library
+ * SAP_QuoteFiles (Phase 7). Decision 61.
+ */
+import { checkDuplicates } from "../domain/duplicates";
+import type { Permission } from "../domain/permissions";
+import { extractFromPages } from "../domain/quotes/extract";
+import { readGeneric } from "../domain/quotes/generic";
+import { readHeader, type QuoteHeader } from "../domain/quotes/header";
+import type { QuoteDoc, QuoteLine } from "../domain/quotes/model";
+import { fullText, type PageText, type Word } from "../domain/quotes/pdf-words";
+import { isSpareList, parseSpareList } from "../domain/quotes/spare-list";
+import { validateQuote, type QuoteIssue, type Validated } from "../domain/quotes/validate";
+import { nameTokens, SupplierIndex } from "../domain/supplier-match";
+import type { RecordOf } from "../domain/types";
+import { ValidationError } from "../repositories/errors";
+import { cleanFileName, fromBase64 } from "./attachment-service";
+import type { DataService } from "./data-service";
+import { loadDuplicateSource } from "./duplicate-service";
+import { readWorkbook } from "./excel-read";
+import { readPdf, type PdfJsLike } from "./pdf-reader";
+
+export type Quote = RecordOf<"quotes">;
+export type QuoteLineRec = RecordOf<"quoteLines">;
+export const MAX_QUOTE_BYTES = 15 * 1024 * 1024;
+export const QUOTE_ACCEPT = ".pdf,.xlsx";
+const MIME = {
+  pdf: "application/pdf",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
+
+/** Where a line is in the PDF (points, top-left origin like pdfplumber). */
+export interface SourceArea {
+  page: number;
+  x0: number;
+  x1: number;
+  top: number;
+  bottom: number;
+  page_width: number;
+  page_height: number;
+}
+export interface ReadQuote {
+  doc: QuoteDoc;
+  head: QuoteHeader;
+  areas: (SourceArea | null)[];
+}
+export interface ReadFile {
+  name: string;
+  kind: "pdf" | "spare_part_list";
+  mime: string;
+  bytes: Uint8Array;
+  quotes: ReadQuote[];
+}
+
+const extOf = (name: string) => (name.includes(".") ? name.split(".").pop()!.toLowerCase() : "");
+const fail = (message: string): never => {
+  throw new ValidationError("quotes", [{ field: "file_name", message }]);
+};
+
+function toBase64(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+const clean = (s: string) => s.toUpperCase().replace(/[^0-9A-Z]/g, "");
+
+/**
+ * Finds each line's row in the PDF: the first word (after the previous line's row) that holds the line's part
+ * number, else its first description word; the area is that row (words within 3 pt of the same top).
+ */
+export function locateLines(lines: readonly QuoteLine[], pages: readonly PageText[]): (SourceArea | null)[] {
+  let page = 0;
+  let after = -1;
+  return lines.map((ln) => {
+    const keys = [ln.supplier_part_no, ln.manufacturer_part_no, ln.description.split(/\s+/)[0] ?? ""]
+      .map(clean)
+      .filter((k) => k.length >= 3);
+    for (const key of keys) {
+      for (let p = page; p < pages.length; p++) {
+        const pg = pages[p]!;
+        const hit =
+          pg.words.find(
+            (w) => (p > page || w.top > after) && clean(w.text).length >= 3 && clean(w.text).includes(key),
+          ) ??
+          pg.words.find(
+            (w) => (p > page || w.top > after) && key.includes(clean(w.text)) && clean(w.text).length >= 5,
+          );
+        if (!hit) continue;
+        const row: Word[] = pg.words.filter((w) => Math.abs(w.top - hit.top) <= 3);
+        page = p;
+        after = hit.top + 1;
+        return {
+          page: pg.page,
+          x0: Math.min(...row.map((w) => w.x0)),
+          x1: Math.max(...row.map((w) => w.x1)),
+          top: Math.min(...row.map((w) => w.top)),
+          bottom: Math.max(...row.map((w) => w.bottom)),
+          page_width: pg.width,
+          page_height: pg.height,
+        };
+      }
+    }
+    return null;
+  });
+}
+
+/** Reads the file into quotes (a PDF is one quote, a spare part list one per supplier). Nothing is saved. */
+export async function readQuoteFile(
+  file: { name: string; bytes: Uint8Array },
+  deps: { pdfjs: PdfJsLike; today: Date },
+): Promise<ReadFile> {
+  const name = cleanFileName(file.name);
+  const ext = extOf(name);
+  if (ext !== "pdf" && ext !== "xlsx")
+    fail("Only PDF quotes (.pdf) and AT&S spare part lists (.xlsx) can be read.");
+  if (!file.bytes.length) fail("The file is empty.");
+  if (file.bytes.length > MAX_QUOTE_BYTES)
+    fail(`The file is ${(file.bytes.length / 1048576).toFixed(1)} MB - max. 15 MB.`);
+  if (ext === "pdf") {
+    let pages: PageText[];
+    try {
+      pages = await readPdf(deps.pdfjs, file.bytes.slice());
+    } catch {
+      return fail("The PDF cannot be opened (damaged or password protected).");
+    }
+    const doc = extractFromPages(name, pages, { today: deps.today, generic: readGeneric });
+    return {
+      name,
+      kind: "pdf",
+      mime: MIME.pdf,
+      bytes: file.bytes,
+      quotes: [{ doc, head: readHeader(doc, fullText(pages)), areas: locateLines(doc.lines, pages) }],
+    };
+  }
+  let wb;
+  try {
+    wb = await readWorkbook(file.bytes.slice());
+  } catch {
+    return fail("The Excel file cannot be opened.");
+  }
+  if (!isSpareList(wb)) fail('This Excel file is not an AT&S spare part list (no sheet "Spare Parts List").');
+  const docs = parseSpareList(name, wb, deps.today);
+  if (!docs.length) fail("The spare part list has no lines.");
+  return {
+    name,
+    kind: "spare_part_list",
+    mime: MIME.xlsx,
+    bytes: file.bytes,
+    quotes: docs.map((doc) => ({ doc, head: readHeader(doc, ""), areas: doc.lines.map(() => null) })),
+  };
+}
+
+export interface QuoteRefs {
+  rates: Map<string, number>;
+  aliases: RecordOf<"supplierAliases">[];
+  suppliers: SupplierIndex | null;
+  quotes: Quote[];
+  duplicate: (ln: QuoteLine) => string;
+}
+
+export async function loadQuoteRefs(ds: DataService): Promise<QuoteRefs> {
+  const [rates, aliases, suppliers, quotes, dup] = await Promise.all([
+    ds.repo("exchangeRates").all(),
+    ds.repo("supplierAliases").all(),
+    ds.repo("suppliers").all(),
+    ds.repo("quotes").all(),
+    loadDuplicateSource(ds),
+  ]);
+  const modes = { ...dup.modes, description: "OFF", similarDescription: "OFF" } as const;
+  return {
+    rates: new Map(rates.map((r) => [r.currency.toUpperCase(), r.rate_to_eur])),
+    aliases,
+    suppliers: suppliers.length ? new SupplierIndex(suppliers as never) : null,
+    quotes,
+    duplicate: (ln) => {
+      const part = ln.manufacturer_part_no || ln.supplier_part_no;
+      if (!part) return "";
+      const r = checkDuplicates({ mfr_part_no: part }, dup.materials, modes);
+      return r.hits.length
+        ? `Part number ${part} is already known: ${r.hits.map((h) => h.matnr).join(", ")}.`
+        : "";
+    },
+  };
+}
+
+/** SAP supplier number for the name in the quote: supplier aliases first, then the supplier list (score 80+). */
+export function supplierNoFor(name: string, refs: Pick<QuoteRefs, "aliases" | "suppliers">): string {
+  const toks = nameTokens(name);
+  if (!toks.length) return "";
+  for (const a of refs.aliases) {
+    const at = nameTokens(a.quote_name);
+    if (at.length && at.every((w) => toks.includes(w)) && a.supplier_no) return a.supplier_no;
+  }
+  const best = refs.suppliers?.best([name]);
+  const top = best?.candidates[0];
+  return top && top.score >= 80 && best?.match ? best.match.no : "";
+}
+
+export function validateRead(q: ReadQuote, refs: QuoteRefs, today: Date): Validated {
+  return validateQuote(q.doc, q.head, {
+    today,
+    rates: refs.rates,
+    quotes: refs.quotes,
+    duplicate: refs.duplicate,
+  });
+}
+
+function guard(can: (p: Permission) => boolean) {
+  if (!can("quotes.upload"))
+    throw new ValidationError("quotes", [
+      { field: "file_name", message: 'You do not have the right "quotes.upload"' },
+    ]);
+}
+
+/** Saves the read file: one quote record per quote (with the file) and its lines with their checks. */
+export async function saveQuotes(
+  ds: DataService,
+  read: ReadFile,
+  can: (p: Permission) => boolean,
+  today: Date,
+): Promise<Quote[]> {
+  guard(can);
+  const refs = await loadQuoteRefs(ds);
+  const content = toBase64(read.bytes);
+  const out: Quote[] = [];
+  for (const q of read.quotes) {
+    const { doc, head } = q;
+    const v = validateRead(q, refs, today);
+    const quote = await ds.repo("quotes").create({
+      file_name: read.name,
+      file_ref: null,
+      kind: read.kind,
+      layout: doc.layout,
+      supplier_name: doc.supplier,
+      supplier_no: supplierNoFor(doc.supplier, refs) || null,
+      quote_no: doc.doc_no,
+      quote_date: head.quote_date || null,
+      valid_until: head.valid_until || null,
+      currency: doc.currency.slice(0, 3) || null,
+      net_total: doc.items_total,
+      final_amount: doc.final_amount,
+      min_order_amount: head.min_order_amount,
+      payment_terms: head.payment_terms || null,
+      incoterms: head.incoterms || null,
+      contact_person: null,
+      line_count: doc.lines.length,
+      check_count: v.lines.filter((l) => l.check === "CHECK" || l.check === "ERROR").length,
+      notes: doc.notes,
+      validity_text: head.validity_text || null,
+      vat_rate: head.vat_rate,
+      vat_amount: head.vat_amount,
+      inquiry_ref: head.inquiry_ref || null,
+      issues: v.issues,
+      mime: read.mime,
+      size: read.bytes.length,
+      content,
+    } as never);
+    if (doc.lines.length)
+      await ds.repo("quoteLines").bulkCreate(
+        doc.lines.map((ln, i) => ({
+          quote_id: quote.id,
+          pos: ln.item,
+          supplier_part_no: ln.supplier_part_no,
+          mfr_part_no: ln.manufacturer_part_no,
+          description: ln.description,
+          long_text: ln.long_text || null,
+          qty: ln.qty,
+          unit: ln.unit,
+          unit_price: ln.unit_price,
+          price_per: ln.price_per,
+          line_value: ln.line_value,
+          currency: doc.currency.slice(0, 3) || null,
+          discount_pct: ln.discount_pct ?? (doc.discount_pct || null),
+          net_price_eur: v.lines[i]!.net_price_eur,
+          moq: ln.moq,
+          lead_time_days: ln.delivery_days ?? doc.delivery_days,
+          ats_matnr: ln.customer_material_no || null,
+          check: v.lines[i]!.check,
+          notes: ln.notes,
+          source_area: q.areas[i] ?? null,
+          part_id: null,
+          issues: v.lines[i]!.issues,
+          category: ln.category || null,
+          country: ln.country || null,
+          hs_code: ln.hs_code || null,
+        })) as never,
+      );
+    refs.quotes.push(quote);
+    out.push(quote);
+  }
+  return out;
+}
+
+/** Quotes, newest first, without the file content. */
+export async function listQuotes(ds: DataService): Promise<Quote[]> {
+  const rows = await ds.repo("quotes").all();
+  return rows
+    .map((r) => ({ ...r, content: null }))
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
+}
+
+export async function quoteLines(ds: DataService, quoteId: string): Promise<QuoteLineRec[]> {
+  const rows = await ds.repo("quoteLines").all({ quote_id: quoteId } as never);
+  const n = (p: string | null) => (p && /^\d+$/.test(p) ? Number(p) : Number.MAX_SAFE_INTEGER);
+  return rows.sort((a, b) => n(a.pos) - n(b.pos) || a.id.localeCompare(b.id));
+}
+
+export async function quoteFile(
+  ds: DataService,
+  id: string,
+): Promise<{ name: string; mime: string; bytes: Uint8Array }> {
+  const q = await ds.repo("quotes").get(id);
+  if (!q?.content) throw new Error("File not found");
+  return { name: q.file_name, mime: q.mime ?? "application/octet-stream", bytes: fromBase64(q.content) };
+}
+
+/** Deletes the quote and its lines; parts already created from it stay. */
+export async function deleteQuote(
+  ds: DataService,
+  quote: Quote,
+  can: (p: Permission) => boolean,
+): Promise<void> {
+  guard(can);
+  for (const l of await ds.repo("quoteLines").all({ quote_id: quote.id } as never))
+    await ds.repo("quoteLines").remove(l.id, l.version);
+  await ds.repo("quotes").remove(quote.id, quote.version);
+}
+
+export const issuesOf = (v: unknown): QuoteIssue[] => (Array.isArray(v) ? (v as QuoteIssue[]) : []);

@@ -1,0 +1,257 @@
+/** One quote (M4.4): header, document checks, lines with their checks and the file with the line highlighted. */
+import { useEffect, useMemo, useState } from "react";
+import { useApp } from "../../app/AppContext";
+import type { QuoteIssue } from "../../domain/quotes/validate";
+import { t, type TextKey } from "../../i18n/t";
+import {
+  deleteQuote,
+  issuesOf,
+  quoteFile,
+  quoteLines,
+  type Quote,
+  type QuoteLineRec,
+  type SourceArea,
+} from "../../services/quote-service";
+import { hrefFor } from "../../shell/routes";
+import { downloadBlob } from "../../ui/download";
+import { Icon } from "../../ui/Icon";
+import { Empty, PageHead, Panel } from "../../ui/kit";
+import { useToast } from "../../ui/Toasts";
+import { PdfView } from "./PdfView";
+import { CHECK_CHIP, LEVEL_CHIP, money, qtyText } from "./quote-format";
+
+function Issues({ issues }: { issues: readonly QuoteIssue[] }) {
+  return (
+    <ul className="issue-list">
+      {issues.map((i) => (
+        <li key={i.code + i.message}>
+          <span className={`chip ${LEVEL_CHIP[i.level]}`}>{t(`quotes.level.${i.level}` as TextKey)}</span>
+          <span>{i.message}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function QuoteDetail({ id }: { id: string }) {
+  const { ds, can } = useApp();
+  const toast = useToast();
+  const [quote, setQuote] = useState<Quote | null | undefined>(undefined);
+  const [lines, setLines] = useState<QuoteLineRec[]>([]);
+  const [file, setFile] = useState<{ name: string; mime: string; bytes: Uint8Array } | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void Promise.all([ds.repo("quotes").get(id), quoteLines(ds, id)]).then(async ([q, ls]) => {
+      if (!live) return;
+      setQuote(q);
+      setLines(ls);
+      setSel(ls[0]?.id ?? null);
+      if (q?.content) {
+        const f = await quoteFile(ds, id);
+        if (live) setFile(f);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [ds, id]);
+  const selected = useMemo(() => lines.find((l) => l.id === sel) ?? null, [lines, sel]);
+
+  const back = (
+    <a className="btn btn-sm" href={hrefFor("quotes")}>
+      <Icon name="chevron_left" size={14} />
+      {t("quotes.back")}
+    </a>
+  );
+  if (quote === undefined) return <p className="hint">{t("common.loading")}</p>;
+  if (quote === null)
+    return (
+      <>
+        <PageHead title={t("nav.quotes")}>{back}</PageHead>
+        <Empty icon="search" title={t("quotes.notFound", { id })} />
+      </>
+    );
+  const docIssues = issuesOf(quote.issues);
+  const isPdf = quote.kind === "pdf";
+  const fields: [TextKey, string][] = [
+    [
+      "quotes.f.supplier",
+      [quote.supplier_name, quote.supplier_no ? `(${quote.supplier_no})` : ""].join(" ").trim(),
+    ],
+    ["quotes.f.quoteNo", quote.quote_no ?? ""],
+    ["quotes.f.date", quote.quote_date ?? ""],
+    [
+      "quotes.f.validUntil",
+      [quote.valid_until ?? "", quote.validity_text ? `(${quote.validity_text})` : ""].join(" ").trim(),
+    ],
+    ["quotes.f.currency", quote.currency ?? ""],
+    ["quotes.f.net", money(quote.net_total, quote.currency)],
+    [
+      "quotes.f.vat",
+      quote.vat_amount !== null
+        ? `${quote.vat_rate ?? ""} % · ${money(quote.vat_amount, quote.currency)}`
+        : "",
+    ],
+    ["quotes.f.final", money(quote.final_amount, quote.currency)],
+    ["quotes.f.minOrder", money(quote.min_order_amount, quote.currency)],
+    ["quotes.f.payment", quote.payment_terms ?? ""],
+    ["quotes.f.incoterms", quote.incoterms ?? ""],
+    ["quotes.f.inquiry", quote.inquiry_ref ?? ""],
+    ["quotes.f.layout", quote.layout ?? ""],
+  ];
+
+  return (
+    <>
+      <PageHead
+        title={[quote.supplier_name || t("quotes.unknownSupplier"), quote.quote_no]
+          .filter(Boolean)
+          .join(" · ")}
+        sub={`${quote.id} · ${quote.file_name}`}
+      >
+        {back}
+        {file ? (
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => downloadBlob(new Blob([file.bytes as BlobPart], { type: file.mime }), file.name)}
+          >
+            <Icon name="download" size={14} />
+            {t("quotes.download")}
+          </button>
+        ) : null}
+        {can("quotes.upload") ? (
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              if (!window.confirm(t("quotes.deleteConfirm", { id: quote.id }))) return;
+              void deleteQuote(ds, quote, can).then(() => {
+                toast("success", t("quotes.deleted", { id: quote.id }));
+                window.location.hash = hrefFor("quotes");
+              });
+            }}
+          >
+            <Icon name="trash" size={14} />
+            {t("common.delete")}
+          </button>
+        ) : null}
+      </PageHead>
+      <div className="quote-top">
+        <Panel title={t("quotes.headTitle")} icon="info">
+          <dl className="quote-fields" data-testid="quote-fields">
+            {fields
+              .filter(([, v]) => v)
+              .map(([k, v]) => (
+                <div key={k}>
+                  <dt>{t(k)}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+          </dl>
+        </Panel>
+        <Panel title={t("quotes.docChecks", { count: docIssues.length })} icon="alert">
+          <div data-testid="quote-issues">
+            {docIssues.length ? <Issues issues={docIssues} /> : <p className="hint">{t("quotes.docOk")}</p>}
+            {(quote.notes ?? []).length ? (
+              <details className="quote-notes">
+                <summary>{t("quotes.readerNotes", { count: (quote.notes ?? []).length })}</summary>
+                <ul>
+                  {(quote.notes ?? []).map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </div>
+        </Panel>
+      </div>
+      <div className={isPdf ? "quote-review" : undefined}>
+        <Panel title={t("quotes.linesTitle", { count: lines.length })} icon="lots">
+          {!lines.length ? (
+            <p className="hint">{t("quotes.noLines")}</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="grid ref-grid quote-lines" data-testid="quote-lines">
+                <thead>
+                  <tr>
+                    <th scope="col">{t("quotes.col.pos")}</th>
+                    <th scope="col">{t("quotes.col.partNo")}</th>
+                    <th scope="col">{t("quotes.col.description")}</th>
+                    <th scope="col" className="num">
+                      {t("quotes.col.qty")}
+                    </th>
+                    <th scope="col" className="num">
+                      {t("quotes.col.price")}
+                    </th>
+                    <th scope="col" className="num">
+                      {t("quotes.col.eur")}
+                    </th>
+                    <th scope="col">{t("quotes.col.check")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map((l) => {
+                    const li = issuesOf(l.issues);
+                    return (
+                      <tr
+                        key={l.id}
+                        className={l.id === sel ? "selected" : undefined}
+                        aria-selected={l.id === sel}
+                        onClick={() => setSel(l.id)}
+                      >
+                        <td>
+                          <button
+                            type="button"
+                            className="link-btn"
+                            aria-label={t("quotes.showLine", { pos: l.pos ?? "" })}
+                            onClick={() => setSel(l.id)}
+                          >
+                            {l.pos || t("common.dash")}
+                          </button>
+                        </td>
+                        <td className="nowrap">
+                          <div>{l.mfr_part_no}</div>
+                          {l.supplier_part_no && l.supplier_part_no !== l.mfr_part_no ? (
+                            <div className="hint">{l.supplier_part_no}</div>
+                          ) : null}
+                        </td>
+                        <td className="quote-desc">
+                          <div>{l.description}</div>
+                          {li.length ? <Issues issues={li} /> : null}
+                        </td>
+                        <td className="num">{`${qtyText(l.qty)} ${l.unit ?? ""}`.trim()}</td>
+                        <td className="num">
+                          {money(l.unit_price, l.currency)}
+                          {l.price_per && l.price_per !== 1 ? (
+                            <div className="hint">{t("quotes.per", { n: l.price_per })}</div>
+                          ) : null}
+                        </td>
+                        <td className="num">{money(l.net_price_eur)}</td>
+                        <td>
+                          <span className={`chip ${CHECK_CHIP[l.check] ?? "neutral"}`}>
+                            {t(`quotes.check.${l.check}` as TextKey)}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+        {isPdf ? (
+          <Panel title={t("quotes.fileTitle")} icon="folder">
+            {file ? (
+              <PdfView bytes={file.bytes} area={(selected?.source_area as SourceArea | null) ?? null} />
+            ) : (
+              <p className="hint">{t("common.loading")}</p>
+            )}
+            {selected && !selected.source_area ? <p className="hint">{t("quotes.notLocated")}</p> : null}
+          </Panel>
+        ) : null}
+      </div>
+    </>
+  );
+}

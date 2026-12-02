@@ -845,3 +845,124 @@
   margin-left: 6px;
   color: var(--warning-fg);
 }
+/* ---- quotes (M4.4) */
+.drop-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+  padding: 18px 20px;
+  border: 2px dashed var(--border, #888);
+  border-radius: 10px;
+}
+.drop-zone > div {
+  flex: 1 1 220px;
+}
+.drop-zone p {
+  margin: 4px 0 0;
+}
+.drop-zone.over {
+  border-color: var(--accent, #3b82f6);
+  background: color-mix(in srgb, var(--accent, #3b82f6) 8%, transparent);
+}
+.quote-top,
+.quote-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+@media (min-width: 1100px) {
+  .quote-top {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.quote-top > .panel,
+.quote-review > .panel {
+  margin: 0;
+}
+.quote-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+.quote-fields dt {
+  font-size: 12px;
+  opacity: 0.7;
+}
+.quote-fields dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.issue-list {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.issue-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.issue-list .chip {
+  flex: none;
+}
+.quote-notes {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.quote-lines tbody tr {
+  cursor: pointer;
+}
+.quote-lines tr.selected td {
+  background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent);
+}
+.quote-desc {
+  min-width: 240px;
+}
+.pdf-view {
+  display: grid;
+  gap: 8px;
+}
+.pdf-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pdf-page {
+  position: relative;
+  overflow: auto;
+  max-height: 80vh;
+  background: #fff;
+}
+.pdf-page canvas {
+  display: block;
+}
+.pdf-highlight {
+  position: absolute;
+  border: 2px solid #f59e0b;
+  border-radius: 3px;
+  background: rgba(245, 158, 11, 0.18);
+  pointer-events: none;
+}
+.supplier-no {
+  margin-left: 6px;
+}
+td.nowrap,
+table.grid td.num {
+  white-space: nowrap;
+}
+@media (min-width: 1800px) {
+  .quote-review {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.quote-review .pdf-page {
+  max-width: 900px;
+}

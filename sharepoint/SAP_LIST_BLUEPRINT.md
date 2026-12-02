@@ -26,8 +26,8 @@ A test fails when this file is out of date.
 | # | List | What | Columns |
 |---|---|---|---|
 | 1 | [SAP_Parts](#sap_parts) | One spare part from first idea (or quote line) to SAP number. | 53 |
-| 2 | [SAP_Quotes](#sap_quotes) | One uploaded supplier quote (PDF) or AT&S spare part list (Excel). | 19 |
-| 3 | [SAP_QuoteLines](#sap_quotelines) | One line read from a quote, with its check result. | 21 |
+| 2 | [SAP_Quotes](#sap_quotes) | One uploaded supplier quote (PDF) or AT&S spare part list (Excel). | 27 |
+| 3 | [SAP_QuoteLines](#sap_quotelines) | One line read from a quote, with its check result. | 25 |
 | 4 | [SAP_Handovers](#sap_handovers) | One Export for SAP (SP_input_template file) and the results read back. | 9 |
 | 5 | [SAP_MasterList](#sap_masterlist) | The master spare part list (replaces Spare_Part_Master_List_HTB3.xlsx). | 26 |
 | 6 | [SAP_Classes](#sap_classes) | Allowed classification classes (Material_Code.xlsx). | 5 |
@@ -130,6 +130,14 @@ One uploaded supplier quote (PDF) or AT&S spare part list (Excel). App entity `q
 | `line_count` | Lines | Number |  |  |  |
 | `check_count` | Lines with CHECK | Number |  |  |  |
 | `notes` | Document notes | Multiple lines of text (JSON list) |  |  |  |
+| `validity_text` | Validity as printed | Single line of text |  |  |  |
+| `vat_rate` | VAT % | Number |  |  |  |
+| `vat_amount` | VAT amount | Number |  |  |  |
+| `inquiry_ref` | Your inquiry / reference | Single line of text |  |  |  |
+| `issues` | Document checks | Multiple lines of text (JSON) |  |  |  |
+| `mime` | File type | Single line of text |  |  |  |
+| `size` | Size (bytes) | Number |  |  |  |
+| `content` | File content (local mode, base64) | Multiple lines of text (plain) |  |  | Local mode only; SharePoint keeps the file in the library SAP_QuoteFiles |
 
 ## SAP_QuoteLines
 
@@ -154,9 +162,13 @@ One line read from a quote, with its check result. App entity `quoteLines`; reco
 | `moq` | MOQ | Number |  |  |  |
 | `lead_time_days` | Lead time (days) | Number |  |  |  |
 | `ats_matnr` | AT&S material no. (already in SAP) | Single line of text |  |  |  |
-| `check` | Check | Choice | yes |  | choices: OK, NOTE, CHECK, IN_SAP |
+| `check` | Check | Choice | yes |  | choices: OK, NOTE, CHECK, ERROR, IN_SAP |
 | `notes` | Notes | Multiple lines of text (JSON list) |  |  |  |
 | `source_area` | Where in the file (page, box) | Multiple lines of text (JSON) |  |  |  |
+| `issues` | Line checks | Multiple lines of text (JSON) |  |  |  |
+| `category` | Category | Single line of text |  |  |  |
+| `country` | Country of origin | Single line of text |  |  |  |
+| `hs_code` | HS code | Single line of text |  |  |  |
 | `part_id` | Part created from this line | Single line of text |  | yes |  |
 
 ## SAP_Handovers
