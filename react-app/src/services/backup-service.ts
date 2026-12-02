@@ -1,0 +1,113 @@
+/**
+ * JSON backup of all data (M1.4). Download works on every backend; restore is local mode only (replaceAll).
+ * A file is checked completely before anything is replaced: format, version, known lists, every row valid,
+ * ids unique. Restore replaces everything and then writes one "restore" audit entry.
+ */
+import { ENTITY_NAMES, SCHEMA, type EntityName } from "../domain/schema";
+import { validateRecord } from "../domain/validate-record";
+import type { DataService } from "./data-service";
+
+export const BACKUP_FORMAT = "sap-parts-automation-backup";
+export const BACKUP_VERSION = 1;
+const MAX_ISSUES = 20;
+
+export interface Backup {
+  format: typeof BACKUP_FORMAT;
+  version: number;
+  created_at: string;
+  created_by: string;
+  backend: string;
+  entities: Partial<Record<EntityName, Record<string, unknown>[]>>;
+}
+
+export async function buildBackup(ds: DataService, by: string, now = new Date()): Promise<Backup> {
+  const entities: Backup["entities"] = {};
+  for (const e of ENTITY_NAMES)
+    entities[e] = (await ds.repo(e).all()) as unknown as Record<string, unknown>[];
+  return {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    created_at: now.toISOString(),
+    created_by: by,
+    backend: ds.backend,
+    entities,
+  };
+}
+
+export function backupFileName(b: Backup) {
+  return `sap-parts-backup-${b.created_at.slice(0, 19).replace(/[T:]/g, "-")}.json`;
+}
+
+export const countOf = (b: Backup) =>
+  Object.fromEntries(ENTITY_NAMES.map((e) => [e, b.entities[e]?.length ?? 0])) as Record<EntityName, number>;
+
+export type ParseResult = { ok: true; backup: Backup } | { ok: false; issues: string[] };
+
+/** Strict check of a backup file's text. Nothing is changed. */
+export function parseBackup(text: string): ParseResult {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { ok: false, issues: ["The file is not valid JSON."] };
+  }
+  const issues: string[] = [];
+  const add = (m: string) => issues.length < MAX_ISSUES && issues.push(m);
+  if (!data || typeof data !== "object")
+    return { ok: false, issues: ["The file does not contain a backup."] };
+  const b = data as Partial<Backup>;
+  if (b.format !== BACKUP_FORMAT)
+    return { ok: false, issues: ["This is not a backup of this app (format)."] };
+  if (b.version !== BACKUP_VERSION)
+    return {
+      ok: false,
+      issues: [`Backup version ${String(b.version)} is not supported (expected ${BACKUP_VERSION}).`],
+    };
+  if (typeof b.created_at !== "string" || Number.isNaN(Date.parse(b.created_at)))
+    add("created_at is missing or not a date.");
+  if (!b.entities || typeof b.entities !== "object")
+    return { ok: false, issues: ["The backup has no data (entities)."] };
+  for (const [name, rows] of Object.entries(b.entities)) {
+    if (!(ENTITY_NAMES as readonly string[]).includes(name)) {
+      add(`Unknown list "${name}".`);
+      continue;
+    }
+    const entity = name as EntityName;
+    const label = SCHEMA[entity].label;
+    if (!Array.isArray(rows)) {
+      add(`${label}: not a list of records.`);
+      continue;
+    }
+    const ids = new Set<string>();
+    rows.forEach((row: unknown, i) => {
+      const where = `${label} row ${i + 1}`;
+      if (!row || typeof row !== "object") return add(`${where}: not a record.`);
+      const r = row as Record<string, unknown>;
+      if (typeof r.id !== "string" || !r.id) return add(`${where}: id is missing.`);
+      if (ids.has(r.id)) add(`${where}: id ${r.id} appears twice.`);
+      ids.add(r.id);
+      if (typeof r.version !== "number" || !Number.isInteger(r.version) || r.version < 1)
+        add(`${where}: version must be a whole number from 1.`);
+      for (const f of ["created_at", "modified_at"] as const)
+        if (typeof r[f] !== "string" || Number.isNaN(Date.parse(r[f] as string)))
+          add(`${where}: ${f} is not a date.`);
+      for (const issue of validateRecord(entity, r)) add(`${where}: ${issue.message}`);
+    });
+  }
+  if (issues.length) return { ok: false, issues };
+  return { ok: true, backup: b as Backup };
+}
+
+/** Replace all data with the backup (local mode). Throws when the backend cannot restore. */
+export async function restoreBackup(ds: DataService, backup: Backup): Promise<number> {
+  if (!ds.replaceAll) throw new Error("Restore is only possible in local mode.");
+  await ds.replaceAll(backup.entities);
+  const total = Object.values(backup.entities).reduce((n, rows) => n + (rows?.length ?? 0), 0);
+  await ds.log({
+    entity: "settings",
+    record_id: "*",
+    action: "restore",
+    summary: `Restored backup from ${backup.created_at} by ${backup.created_by} (${total} records)`,
+  });
+  return total;
+}

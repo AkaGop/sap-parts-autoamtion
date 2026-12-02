@@ -25,7 +25,10 @@ describe("SAP profile service", () => {
     expect(v.storage_type).toEqual({ value: "E20", note: "Org. levels - E20 confirmed" });
     expect(v.plant).toEqual(values.plant);
     const [entry] = await ds.repo("audit").all({ entity: "sapProfiles", action: "update" });
-    expect(JSON.stringify(entry!.changes)).toContain("E20");
+    expect(entry!.changes).toEqual({
+      "values.storage_type.value": ["E23", "E20"],
+      "values.storage_type.note": [values.storage_type!.note, "Org. levels - E20 confirmed"],
+    });
   });
 
   it("changing the plant value updates the plant column", async () => {

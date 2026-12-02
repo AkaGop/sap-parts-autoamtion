@@ -11,7 +11,11 @@ export function makeIdGenerator(
     const prefix = (SCHEMA[entity] as { idPrefix?: string }).idPrefix;
     if (!prefix) return random();
     const year = now().getFullYear();
-    const n = await driver.nextCounter(`${prefix}-${year}`);
-    return `${prefix}-${year}-${String(n).padStart(5, "0")}`;
+    // Skip ids that already exist (e.g. after restoring a backup whose counters were higher).
+    for (;;) {
+      const n = await driver.nextCounter(`${prefix}-${year}`);
+      const id = `${prefix}-${year}-${String(n).padStart(5, "0")}`;
+      if (!(await driver.get(entity, id))) return id;
+    }
   };
 }

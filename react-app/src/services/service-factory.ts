@@ -1,6 +1,6 @@
 import type { AppConfig } from "../config/app-config";
 import { ENTITY_NAMES } from "../domain/schema";
-import { MemoryDriver, type StorageDriver } from "../repositories/local/driver";
+import { MemoryDriver, type Row, type StorageDriver } from "../repositories/local/driver";
 import { IndexedDbDriver } from "../repositories/local/indexeddb-driver";
 import { LocalRepository } from "../repositories/local/local-repository";
 import { createDataService, type DataService, type ServiceContext } from "./data-service";
@@ -14,6 +14,11 @@ export function createLocalDataService(driver: StorageDriver, ctx: ServiceContex
     (entity) => new LocalRepository(entity, driver, { ...ctx, newId }),
     ctx,
     () => driver.clear(),
+    async (tables) => {
+      await driver.clear();
+      for (const [table, rows] of Object.entries(tables))
+        if (rows?.length) await driver.putMany(table, rows as Row[]);
+    },
   );
 }
 

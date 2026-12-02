@@ -15,6 +15,8 @@ export interface DataService {
   /** Extra audit entries written by services (status changes, imports, exports). */
   /** Local mode only: delete every record (Reset test data). */
   wipe?: () => Promise<void>;
+  /** Local mode only: replace every table with these rows as they are (ids, versions kept) - backup restore. */
+  replaceAll?: (tables: Partial<Record<EntityName, Record<string, unknown>[]>>) => Promise<void>;
   log(entry: {
     entity: EntityName;
     record_id: string;
@@ -31,14 +33,33 @@ export interface ServiceContext {
 
 const SYSTEM = new Set(Object.keys(SYSTEM_FIELDS));
 
+const isPlain = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * Field changes between two versions. Objects (JSON fields such as the SAP profile values) are compared
+ * down to their leaves, so the log says "values.storage_type.value: E23 -> E20", not the whole object.
+ */
 export function diff(before: Record<string, unknown> | null, after: Record<string, unknown> | null): Changes {
-  const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
   const out: Changes = {};
+  const walk = (a: unknown, b: unknown, path: string) => {
+    if (isPlain(a) && isPlain(b)) {
+      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) walk(a[k], b[k], `${path}.${k}`);
+      return;
+    }
+    const x = a ?? null;
+    const y = b ?? null;
+    if (JSON.stringify(x) !== JSON.stringify(y)) out[path] = [x, y];
+  };
+  const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
   for (const k of keys) {
     if (SYSTEM.has(k)) continue;
-    const a = before?.[k] ?? null;
-    const b = after?.[k] ?? null;
-    if (JSON.stringify(a) !== JSON.stringify(b)) out[k] = [a, b];
+    // A new or deleted record lists its fields as they are (no deep walk into nothing).
+    if (!before || !after) {
+      const x = before?.[k] ?? null;
+      const y = after?.[k] ?? null;
+      if (JSON.stringify(x) !== JSON.stringify(y)) out[k] = [x, y];
+    } else walk(before[k], after[k], k);
   }
   return out;
 }
@@ -142,6 +163,7 @@ export function createDataService(
   makeRepo: <E extends EntityName>(entity: E) => Repository<E>,
   ctx: ServiceContext,
   wipe?: () => Promise<void>,
+  replaceAll?: DataService["replaceAll"],
 ): DataService {
   const raw = new Map<EntityName, Repository<EntityName>>();
   const rawRepo = <E extends EntityName>(e: E) => {
@@ -163,6 +185,7 @@ export function createDataService(
   return {
     backend,
     wipe,
+    replaceAll,
     log,
     repo<E extends EntityName>(entity: E): Repository<E> {
       if (!ENTITY_NAMES.includes(entity)) throw new Error(`Unknown entity ${entity}`);

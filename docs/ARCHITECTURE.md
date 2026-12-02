@@ -237,3 +237,4 @@ notes: description German, 42 chars > 40; document: total OK, CHECK validity exp
 
 **Tests**: every sample PDF gets a golden JSON (expected result). The test suite runs all samples on every
 change, so a fix for one supplier can never silently break another (regression corpus).
+- Audit log size (Phase 7): the viewer loads all entries in local mode; with SharePoint it must filter on the indexed `at`, `by`, `entity` columns server-side and page.

@@ -4,12 +4,14 @@ import { t, type TextKey } from "../../i18n/t";
 import { hrefFor } from "../../shell/routes";
 import { PageHead } from "../../ui/kit";
 import { Tabs, type TabItem } from "../../ui/Tabs";
+import { AuditTab } from "./AuditTab";
+import { DataTab } from "./DataTab";
 import { RolesTab } from "./RolesTab";
 import { SapProfileEditor } from "./SapProfileEditor";
 import { SettingsGroup } from "./SettingsGroup";
 import { UsersTab } from "./UsersTab";
 
-type Tab = "sapProfile" | SettingGroup | "roles" | "users";
+type Tab = "sapProfile" | SettingGroup | "roles" | "users" | "audit" | "data";
 
 const GROUP_ICON: Record<SettingGroup, string> = {
   workflow: "move",
@@ -24,6 +26,8 @@ const TABS: TabItem<Tab>[] = [
   ...SETTING_GROUPS.map((g) => ({ key: g, label: t(`settings.group.${g}` as TextKey), icon: GROUP_ICON[g] })),
   { key: "roles", label: t("roles.tab"), icon: "lock" },
   { key: "users", label: t("users.tab"), icon: "user" },
+  { key: "audit", label: t("audit.tab"), icon: "activity" },
+  { key: "data", label: t("data.tab"), icon: "archive" },
 ];
 
 export function SettingsPage({ sub }: { sub?: string }) {
@@ -44,6 +48,10 @@ export function SettingsPage({ sub }: { sub?: string }) {
           <RolesTab />
         ) : tab === "users" ? (
           <UsersTab />
+        ) : tab === "audit" ? (
+          <AuditTab />
+        ) : tab === "data" ? (
+          <DataTab />
         ) : (
           <SettingsGroup group={tab} />
         )}

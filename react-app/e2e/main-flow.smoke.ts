@@ -25,3 +25,40 @@ test("phase 0: app starts, loads test data, every page opens, act-as works", asy
 
   expect(errors).toEqual([]);
 });
+
+test("phase 1: settings, SAP profile, rights, audit log and backup work on the production build", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+
+  await page.goto("/#/settings/workflow");
+  await page.locator(".setting-row").first().waitFor({ timeout: 30_000 });
+  await page.getByRole("switch", { name: en["setting.workflow.approval.label"] }).click();
+  await page.getByRole("button", { name: en["common.save"] }).click();
+  await expect(page.getByText("Settings saved (1)")).toBeVisible();
+
+  await page.goto("/#/settings/sapProfile");
+  await page.getByLabel("lot_size", { exact: true }).fill("EX");
+  await page.getByRole("button", { name: en["common.save"] }).click();
+  await expect(page.getByText(/SAP profile saved/)).toBeVisible();
+
+  await page.goto("/#/settings/roles");
+  await page.getByRole("checkbox", { name: "Import reference data from Excel - Key user" }).check();
+  await page.getByRole("button", { name: en["common.save"] }).click();
+  await expect(page.getByText("Rights saved for 1 role(s)")).toBeVisible();
+
+  await page.goto("/#/settings/audit");
+  await expect(page.locator(".audit-item")).not.toHaveCount(0);
+  await expect(page.locator(".audit-item").first()).toContainText("Roles");
+
+  await page.goto("/#/settings/data");
+  const [dl] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: en["data.download"] }).click(),
+  ]);
+  expect(dl.suggestedFilename()).toMatch(/^sap-parts-backup-.*\.json$/);
+
+  expect(errors).toEqual([]);
+});

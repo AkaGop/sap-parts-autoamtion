@@ -375,3 +375,91 @@
 .cell-changed {
   background: var(--accent-soft);
 }
+
+/* Audit log + data (M1.4) */
+.audit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  margin-bottom: 8px;
+}
+.audit-filters label {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--fg-muted);
+}
+.audit-filters select,
+.audit-filters input {
+  font: inherit;
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--inset);
+  color: var(--fg);
+  min-width: 140px;
+}
+.audit-text-filter {
+  flex: 1;
+}
+.audit-list {
+  list-style: none;
+  margin: 8px 0 12px;
+  padding: 0;
+}
+.audit-item {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.audit-ts {
+  color: var(--fg-faint);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.audit-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.audit-summary {
+  color: var(--fg-muted);
+}
+.audit-by {
+  font-size: 12px;
+  color: var(--fg-faint);
+  margin: 2px 0 4px;
+}
+.audit-changes {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.audit-changes .old {
+  color: var(--danger-fg);
+}
+.audit-changes .new {
+  color: var(--ok-fg);
+}
+.file-btn {
+  cursor: pointer;
+}
+.issue-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.restore-preview {
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+}

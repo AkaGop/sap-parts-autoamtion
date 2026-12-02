@@ -1,5 +1,31 @@
 # Progress
 
+## Phase 1 smoke test - passed (2026-12-02)
+
+`e2e/main-flow.smoke.ts` on the **production build**, now with a Phase 1 pass: save a setting, change an SAP profile value, give a role a right, see it in the audit log, download a backup - no console errors. Phase 0 pass still green. `npm run check` (lint, 221 unit, build, 38 e2e, 20 screenshots, 2 smoke) all passed.
+
+## M1.4 Audit log + backup - done (2026-12-02)
+
+**What was built**
+- Settings tab **Audit log** (right `audit.view`): newest first, filters who / what / action / from-to date / text, "show more" paging, each entry with its field changes (before in red, after in green).
+- **Audit entries now show the real change inside JSON values**: `values.storage_type.value: E23 -> E20` instead of the whole SAP profile before/after (found in the M1.4 screenshot - the old log was unreadable for profile changes).
+- Settings tab **Data**: **Download backup** (one JSON file, every list incl. users and audit log; works on every backend). **Restore** (local mode): the file is checked completely first - format, version, known lists, every row valid against the schema, ids unique, dates, versions; up to 20 problems shown with list + row number. Then a preview (records now vs. in the backup), a confirm, replace all, one "Restore" audit entry.
+- Readable ids (SP-2026-00001) skip ids that already exist, so numbering continues safely after a restore.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 221 passed (21 files): + backup (**round trip: restore = backup exactly**, 4 bad-file cases, broken rows with row numbers, failed check changes nothing, ids after restore), audit diff (leaf changes inside JSON, added/removed keys, arrays, new records), profile audit entry exact |
+| `npm run build` | passed |
+| `npm run e2e` | 38 passed: + saved setting visible in the log with old/new value and filters, Requester sees no log, backup -> change -> restore undoes the change, broken file refused with reasons, axe dark + light |
+| `npm run screenshots` | 20 passed |
+| smoke (production build) | 2 passed (Phase 0 + Phase 1) |
+
+**Screenshots** (`docs/screenshots/M1.4/`): `01-audit-log` (profile change opened), `02-backup-restore-preview`.
+
+**Note for Phase 7 (SharePoint):** the audit viewer loads the whole log; with SharePoint it must filter on the indexed `at` / `by` / `entity` columns on the server. Added to the risks in ARCHITECTURE.md.
+
 ## M1.3 Roles, rights, users - done (2026-12-02)
 
 **What was built**
