@@ -8,6 +8,7 @@ import { loadPartRules, type PartLists } from "../../services/part-rules";
 import { hrefFor } from "../../shell/routes";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead } from "../../ui/kit";
+import { AttachmentsPanel, RemarksPanel } from "./PartExtras";
 import { PartForm } from "./PartForm";
 import { WorkflowBar } from "./WorkflowBar";
 import { STATUS_CHIP, statusLabel } from "./part-format";
@@ -87,6 +88,10 @@ export function PartDetail({ id }: { id: string }) {
           <WorkflowBar part={part} lists={lists} dirty={s.dirty} errors={s.errors} onChanged={changed} />
         )}
       />
+      <div className="part-extras">
+        <RemarksPanel part={part} onChanged={setPart} />
+        <AttachmentsPanel part={part} />
+      </div>
     </>
   );
 }

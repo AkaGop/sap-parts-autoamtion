@@ -48,4 +48,5 @@ export type SettingRow = RecordOf<"settings">;
 export type User = RecordOf<"users">;
 export type Role = RecordOf<"roles">;
 export type AuditEntry = RecordOf<"audit">;
+export type Attachment = RecordOf<"attachments">;
 export type PartStatus = Part["status"];

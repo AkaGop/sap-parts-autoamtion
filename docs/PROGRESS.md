@@ -1,5 +1,24 @@
 # Progress
 
+## M3.5 Remarks, attachments, bulk edit - done (2026-12-02)
+
+**What was built**
+- **Remarks log** under the part form: every remark with date and name, newest last; "Add remark" appends a line (max. 500 characters) in every status - old remarks cannot be changed. Send back reasons show up here. The Remarks field left the form.
+- **Attachments** under the part form: add files (datasheet, photo, drawing, quote, other), download, remove. Allowed: PDF, pictures, DWG / DXF / STEP / IGES, Office, text; max. 10 MB each, 20 per part; bad types are refused with a message per file. New list `SAP_Attachments` (blueprint updated); the audit log records the file but not its content.
+- **Bulk edit** in the parts list: row check boxes and "select all shown" (right parts.bulk_edit), "Edit selected (n)", pick one of 17 fields and a value; each part is cleaned and saved like the form, locked parts are skipped with the reason, the result is shown as "x changed, y unchanged, z skipped" (decision 57).
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1125 passed (39 files): + remarks parse / add / empty / too long / no right / any status; attachments type, size, count, file name cleaning, no content in list or audit, cancelled part refused, remove; bulk edit right, field list, number probe, skipped statuses, one summary audit entry |
+| `npm run build` | passed |
+| `npm run e2e` | 71 passed: + remark appended; upload / bad type refused / download / remove; bulk edit with a bad number, 2 changed + 1 skipped, value saved; Manager sees no selection |
+| `npm run screenshots` | 48 passed |
+| smoke (production build) | 3 passed |
+
+**Screenshots** (`docs/screenshots/M3.5/`): `01-remarks-attachments`, `02-list-selection`, `03-bulk-dialog`, `04-bulk-result`.
+
 ## M3.4 Workflow - done (2026-12-02)
 
 **What was built**

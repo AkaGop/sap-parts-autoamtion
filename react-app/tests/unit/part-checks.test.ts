@@ -144,10 +144,10 @@ describe("helpers", () => {
   it("form values <-> record values", () => {
     const f = toForm({ price: 12.5, military: true, desc_en: null });
     expect(f).toMatchObject({ price: "12,5", military: true, desc_en: "" });
-    const changed = { ...f, price: "13", desc_en: " a  b ", remarks: " line1\n line2 " };
-    expect(changedFields(changed, f)).toEqual(["desc_en", "price", "remarks"]);
+    const changed = { ...f, price: "13", desc_en: " a  b ", po_text_en: " line1\n line2 " };
+    expect(changedFields(changed, f)).toEqual(["desc_en", "price", "po_text_en"]);
     expect(fromForm(changed, f)).toEqual({
-      patch: { desc_en: "a b", price: 13, remarks: "line1\n line2" },
+      patch: { desc_en: "a b", price: 13, po_text_en: "line1\n line2" },
       bad: [],
     });
     expect(fromForm({ ...f, moq: "lots" }, f).bad).toEqual(["moq"]);

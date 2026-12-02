@@ -2,7 +2,7 @@
  * The app's single entry to data: one repository per entity, every change written to the audit log.
  * Backends (local now, SharePoint later) only provide plain repositories; auditing lives here once.
  */
-import { ENTITY_NAMES, SCHEMA, SYSTEM_FIELDS, type EntityName } from "../domain/schema";
+import { ENTITY_NAMES, SCHEMA, SYSTEM_FIELDS, type EntityName, type FieldDef } from "../domain/schema";
 import type { AuditEntry, NewRecord, Patch, RecordOf } from "../domain/types";
 import type { ListQuery, Repository, Where } from "../repositories/repository";
 
@@ -40,6 +40,19 @@ const isPlain = (v: unknown): v is Record<string, unknown> =>
  * Field changes between two versions. Objects (JSON fields such as the SAP profile values) are compared
  * down to their leaves, so the log says "values.storage_type.value: E23 -> E20", not the whole object.
  */
+/** A row as the audit log shows it: file content (noAudit fields) replaced by its size. */
+function auditView(entity: EntityName, row: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!row) return row;
+  const fields = SCHEMA[entity].fields as Record<string, FieldDef>;
+  let out = row;
+  for (const [k, d] of Object.entries(fields))
+    if (d.noAudit && row[k] !== null && row[k] !== undefined) {
+      if (out === row) out = { ...row };
+      out[k] = `(file, ${String(row[k]).length} characters)`;
+    }
+  return out;
+}
+
 export function diff(before: Record<string, unknown> | null, after: Record<string, unknown> | null): Changes {
   const out: Changes = {};
   const walk = (a: unknown, b: unknown, path: string) => {
@@ -97,7 +110,7 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
       record_id: row.id,
       action: "create",
       summary: `Created ${nameOf(this.entity, r)}`,
-      changes: diff(null, r),
+      changes: diff(null, auditView(this.entity, r)),
     });
     return row;
   }
@@ -115,8 +128,8 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
     const before = await this.inner.get(id);
     const row = await this.inner.update(id, patch, expectedVersion);
     const changes = diff(
-      before as unknown as Record<string, unknown>,
-      row as unknown as Record<string, unknown>,
+      auditView(this.entity, before as unknown as Record<string, unknown>),
+      auditView(this.entity, row as unknown as Record<string, unknown>),
     );
     if (Object.keys(changes).length)
       await this.write({
@@ -137,7 +150,7 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
       record_id: id,
       action: "delete",
       summary: `Deleted ${before ? nameOf(this.entity, b) : id}`,
-      changes: diff(b, null),
+      changes: diff(auditView(this.entity, b), null),
     });
   }
 }

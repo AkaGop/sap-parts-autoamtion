@@ -29,7 +29,6 @@ export const FORM_GROUPS = [
   },
   { id: "trade", icon: "move", fields: ["country_origin", "comm_code", "military"] },
   { id: "mrp", icon: "gauge", fields: ["reorder_point", "mrp_controller", "consignment"] },
-  { id: "notes", icon: "edit", fields: ["remarks"] },
 ] as const;
 
 /** Saved with the form but not shown as inputs: the suggestion state of the two descriptions (M3.3). */

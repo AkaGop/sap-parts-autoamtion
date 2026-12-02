@@ -42,7 +42,8 @@ A test fails when this file is out of date.
 | 15 | [SAP_Settings](#sap_settings) | One app setting per row (described in config/settings-registry.ts). | 2 |
 | 16 | [SAP_Users](#sap_users) | People who use the app and their roles (matched to the Microsoft sign-in by email). | 4 |
 | 17 | [SAP_Roles](#sap_roles) | Roles and their permission keys (role names decided later). | 3 |
-| 18 | [SAP_AuditLog](#sap_auditlog) | Who changed what and when. Written by the app on every save; never edited. | 7 |
+| 18 | [SAP_Attachments](#sap_attachments) | Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: library SAP_QuoteFiles, folder parts/<part id>/ (Phase 7). | 7 |
+| 19 | [SAP_AuditLog](#sap_auditlog) | Who changed what and when. Written by the app on every save; never edited. | 7 |
 
 ## SAP_Parts
 
@@ -338,6 +339,20 @@ Roles and their permission keys (role names decided later). App entity `roles`; 
 | `name` | Name | Single line of text | yes |  | unique |
 | `permissions` | Permissions | Multiple lines of text (JSON list) | yes |  |  |
 | `field_groups` | Field groups this role may edit (empty = all) | Multiple lines of text (JSON list) |  |  |  |
+
+## SAP_Attachments
+
+Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: library SAP_QuoteFiles, folder parts/<part id>/ (Phase 7). App entity `attachments`; record name: `file_name`.
+
+| Column | Label | SharePoint type | Required | Indexed | Notes |
+|---|---|---|---|---|---|
+| `part_id` | Part | Single line of text | yes | yes |  |
+| `file_name` | File name | Single line of text | yes |  | max 200 |
+| `kind` | Kind | Choice | yes |  | choices: datasheet, photo, drawing, quote, other |
+| `mime` | File type | Single line of text |  |  |  |
+| `size` | Size (bytes) | Number | yes |  |  |
+| `content` | File content (local mode, base64) | Multiple lines of text (plain) |  |  | Local mode only; SharePoint keeps the file in the library |
+| `file_ref` | File in library | Single line of text |  |  |  |
 
 ## SAP_AuditLog
 

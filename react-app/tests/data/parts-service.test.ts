@@ -71,12 +71,12 @@ describe("save the part form (M3.2)", () => {
     await expect(savePartForm(ds, p, { ...toForm(p as never), price: "abc" })).rejects.toThrow(
       ValidationError,
     );
-    const p2 = await savePartForm(ds, p, { ...toForm(p as never), remarks: "first" });
-    await expect(savePartForm(ds, p, { ...toForm(p as never), remarks: "second" })).rejects.toThrow(
+    const p2 = await savePartForm(ds, p, { ...toForm(p as never), mrp_controller: "M01" });
+    await expect(savePartForm(ds, p, { ...toForm(p as never), mrp_controller: "M02" })).rejects.toThrow(
       ConflictError,
     );
     const done = await ds.repo("parts").update(p2.id, { status: "created" } as never, p2.version);
-    await expect(savePartForm(ds, done, { ...toForm(done as never), remarks: "x" })).rejects.toThrow(
+    await expect(savePartForm(ds, done, { ...toForm(done as never), mrp_controller: "M03" })).rejects.toThrow(
       /cannot be edited/,
     );
   });

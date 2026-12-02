@@ -27,6 +27,8 @@ export interface FieldDef {
   /** Unique within the entity (checked by the app; SharePoint "Enforce unique values" where possible). */
   unique?: boolean;
   help?: string;
+  /** Not written into the audit log (file content); the log shows "(file, N characters)" instead. */
+  noAudit?: boolean;
 }
 
 export interface EntityDef {
@@ -65,6 +67,7 @@ export const PART_STATUSES = [
 export const SAP_SYSTEMS = ["C48", "P50"] as const;
 export const PART_CATEGORIES = ["New part", "Consumable"] as const;
 export const DE_STATES = ["empty", "suggested", "confirmed"] as const;
+export const ATTACHMENT_KINDS = ["datasheet", "photo", "drawing", "quote", "other"] as const;
 export const STEP_RESULTS = ["ok", "failed", "skipped"] as const;
 export const QUOTE_KINDS = ["pdf", "spare_part_list"] as const;
 export const LINE_CHECKS = ["OK", "NOTE", "CHECK", "IN_SAP"] as const;
@@ -411,6 +414,27 @@ export const SCHEMA = {
       name: text("Name", { required: true, unique: true }),
       permissions: { type: "list", label: "Permissions", required: true },
       field_groups: { type: "list", label: "Field groups this role may edit (empty = all)" },
+    },
+  },
+  attachments: {
+    list: "SAP_Attachments",
+    label: "Attachments",
+    title: "file_name",
+    description:
+      "Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: library SAP_QuoteFiles, folder parts/<part id>/ (Phase 7).",
+    fields: {
+      part_id: text("Part", { required: true, indexed: true }),
+      file_name: text("File name", { required: true, max: 200 }),
+      kind: choice("Kind", ATTACHMENT_KINDS, { required: true }),
+      mime: text("File type"),
+      size: num("Size (bytes)", { required: true }),
+      content: {
+        type: "note",
+        label: "File content (local mode, base64)",
+        noAudit: true,
+        help: "Local mode only; SharePoint keeps the file in the library",
+      },
+      file_ref: text("File in library"),
     },
   },
   audit: {

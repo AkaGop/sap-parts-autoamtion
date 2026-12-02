@@ -117,6 +117,10 @@ const rows: P[] = [
     use_for: "DSM, ELP, ENY",
     submitted_by: KELLY,
     submitted_at: "2026-11-24T09:12:00Z",
+
+    remarks:
+      `2026-11-20 ${KELLY}: Bearing for the drive of the DSM line; datasheet from SKF attached.\n` +
+      `2026-11-24 ${KELLY}: Price is from quote Q-2026-118, valid until end of March.`,
   },
   {
     status: "ready_for_check",

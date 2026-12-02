@@ -172,9 +172,7 @@ test("workflow: submit when complete, send back, cancel with reason, reopen", as
   await dlg.getByLabel(en["wf.reason"]).fill("please check the class");
   await dlg.getByRole("button", { name: en["wf.action.send_back"] }).click();
   await expect(page.locator(".page-head .chip")).toHaveText(/To fill/i);
-  await expect(page.getByRole("textbox", { name: "Remarks" })).toHaveValue(
-    /sent back - please check the class/,
-  );
+  await expect(page.getByTestId("remarks")).toContainText("sent back - please check the class");
 
   await wf.getByRole("button", { name: en["wf.action.cancel"] }).click();
   await dlg.getByLabel(en["wf.reason"]).fill("duplicate of SP-2026-00016");
@@ -211,4 +209,64 @@ test("admin correction of a created part", async ({ page }) => {
   await expect(page.getByText("Part SP-2026-00013 saved")).toBeVisible();
   await expect(page.getByLabel("Moving price (EUR) *")).toHaveValue("199");
   await expect(page.getByLabel("Moving price (EUR) *")).toBeDisabled(); // correction mode ends after saving
+});
+
+test("remarks: the log shows name and date, a new remark is appended", async ({ page }) => {
+  await page.goto("/#/parts/SP-2026-00006");
+  const list = page.getByTestId("remarks");
+  await expect(list.locator("li")).toHaveCount(2);
+  await expect(list).toContainText("quote Q-2026-118");
+  await expect(page.getByRole("button", { name: en["rem.add"] })).toBeDisabled();
+  await page.getByLabel(en["rem.add"]).fill("Asked SKF for a shorter delivery time.");
+  await page.getByRole("button", { name: en["rem.add"] }).click();
+  await expect(list.locator("li")).toHaveCount(3);
+  await expect(list.locator("li").last()).toContainText("Asked SKF for a shorter delivery time.");
+  await expect(page.getByLabel(en["rem.add"])).toHaveValue("");
+});
+
+test("attachments: upload, refuse a bad type, download, remove", async ({ page }) => {
+  await page.goto("/#/parts/SP-2026-00001");
+  await expect(page.getByText(en["att.none"])).toBeVisible();
+  await page.getByLabel(en["att.kindLabel"]).selectOption("datasheet");
+  await page.locator("#att-file").setInputFiles([
+    { name: "6205 datasheet.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 demo") },
+    { name: "run.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") },
+  ]);
+  const list = page.getByTestId("attachments");
+  await expect(list).toContainText("6205 datasheet.pdf");
+  await expect(list).toContainText("Datasheet");
+  await expect(page.getByRole("alert")).toContainText("run.exe");
+  const dl = page.waitForEvent("download");
+  await list.getByRole("button", { name: "6205 datasheet.pdf", exact: true }).click();
+  expect((await dl).suggestedFilename()).toBe("6205 datasheet.pdf");
+  page.once("dialog", (d) => void d.accept());
+  await list.getByRole("button", { name: "Remove 6205 datasheet.pdf" }).click();
+  await expect(page.getByText(en["att.none"])).toBeVisible();
+});
+
+test("bulk edit: set a field on selected parts, locked parts are skipped", async ({ page }) => {
+  await page.goto("/#/parts");
+  await ready(page);
+  for (const id of ["SP-2026-00001", "SP-2026-00002", "SP-2026-00013"])
+    await page.getByRole("checkbox", { name: `Select ${id}` }).check();
+  await page.getByRole("button", { name: "Edit selected (3)" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel(en["bulk.field"]).selectOption({ label: "Planned delivery time (days)" });
+  await dlg.getByLabel(en["bulk.value"]).fill("abc");
+  await dlg.getByRole("button", { name: "Set on 3 part(s)" }).click();
+  await expect(dlg.getByRole("alert")).toContainText("not a number");
+  await dlg.getByLabel(en["bulk.value"]).fill("21");
+  await dlg.getByRole("button", { name: "Set on 3 part(s)" }).click();
+  await expect(page.getByText("2 changed, 0 unchanged, 1 skipped")).toBeVisible();
+  await expect(page.getByText(/Skipped: SP-2026-00013 \(status created\)/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Edit selected/ })).toHaveCount(0);
+  await page.goto("/#/parts/SP-2026-00002");
+  await expect(page.getByLabel(/Planned delivery time/)).toHaveValue("21");
+});
+
+test("bulk edit is not offered without the right", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("sap.actAs", "manager@example.invalid"));
+  await page.goto("/#/parts");
+  await ready(page);
+  await expect(page.getByRole("checkbox", { name: /^Select SP-/ })).toHaveCount(0);
 });

@@ -21,6 +21,7 @@ import { Empty, PageHead, Panel } from "../../ui/kit";
 import { Tabs, type TabItem } from "../../ui/Tabs";
 import { useToast } from "../../ui/Toasts";
 import { useVirtualRows } from "../../ui/useVirtualRows";
+import { BulkEditDialog } from "./BulkEditDialog";
 import { NewPartDialog } from "./NewPartDialog";
 import { partCell, STATUS_CHIP, statusLabel } from "./part-format";
 
@@ -55,6 +56,9 @@ export function PartsList() {
   const [view, setView] = useState("");
   const [creating, setCreating] = useState(false);
   const [naming, setNaming] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [bulk, setBulk] = useState(false);
+  const canBulk = can("parts.bulk_edit");
 
   const reload = useCallback(async () => {
     const [p, mg] = await Promise.all([ds.repo("parts").all(), ds.repo("materialGroups").all()]);
@@ -88,6 +92,17 @@ export function PartsList() {
   }));
   const cols = q.columns.map((k) => PART_COLUMNS.find((c) => c.key === k)!).filter(Boolean);
   const filtered = q.search || q.sapSystem || q.materialGroup || q.mine;
+
+  const shownIds = shown.map((p) => p.id);
+  const allOn = shownIds.length > 0 && shownIds.every((id) => selected.has(id));
+  const toggle = (id: string, on: boolean) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      if (on) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+  const span = cols.length + (canBulk ? 1 : 0);
 
   function saveViews(next: SavedView[]) {
     setViews(next);
@@ -229,9 +244,22 @@ export function PartsList() {
               </button>
             ) : null}
           </div>
-          <p className="hint" data-testid="parts-count">
-            {t("parts.count", { count: shown.length, total: parts.length })}
-          </p>
+          <div className="parts-count-row">
+            <p className="hint" data-testid="parts-count">
+              {t("parts.count", { count: shown.length, total: parts.length })}
+            </p>
+            {canBulk && selected.size ? (
+              <>
+                <button type="button" className="btn btn-sm btn-primary" onClick={() => setBulk(true)}>
+                  <Icon name="edit" size={14} />
+                  {t("bulk.edit", { count: selected.size })}
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => setSelected(new Set())}>
+                  {t("bulk.clearSel")}
+                </button>
+              </>
+            ) : null}
+          </div>
           {shown.length === 0 ? (
             <Empty
               icon="search"
@@ -243,6 +271,18 @@ export function PartsList() {
               <table className="grid ref-grid virtual parts-grid" aria-rowcount={shown.length + 1}>
                 <thead>
                   <tr>
+                    {canBulk ? (
+                      <th scope="col" className="sel-col">
+                        <input
+                          type="checkbox"
+                          aria-label={t("bulk.selectAll")}
+                          checked={allOn}
+                          onChange={(e) =>
+                            setSelected(e.target.checked ? new Set([...selected, ...shownIds]) : new Set())
+                          }
+                        />
+                      </th>
+                    ) : null}
                     {cols.map((c) => {
                       const on = q.sort.field === c.key;
                       return (
@@ -277,11 +317,21 @@ export function PartsList() {
                 <tbody>
                   {win.top ? (
                     <tr aria-hidden="true" className="spacer-row" style={{ height: win.top }}>
-                      <td colSpan={cols.length} />
+                      <td colSpan={span} />
                     </tr>
                   ) : null}
                   {shown.slice(win.first, win.last).map((p, i) => (
                     <tr key={p.id} data-row={p.id} aria-rowindex={win.first + i + 2}>
+                      {canBulk ? (
+                        <td className="sel-col">
+                          <input
+                            type="checkbox"
+                            aria-label={t("bulk.select", { id: p.id })}
+                            checked={selected.has(p.id)}
+                            onChange={(e) => toggle(p.id, e.target.checked)}
+                          />
+                        </td>
+                      ) : null}
                       {cols.map((c) =>
                         c.key === "id" ? (
                           <td key={c.key} className="mono">
@@ -305,7 +355,7 @@ export function PartsList() {
                   ))}
                   {win.bottom ? (
                     <tr aria-hidden="true" className="spacer-row" style={{ height: win.bottom }}>
-                      <td colSpan={cols.length} />
+                      <td colSpan={span} />
                     </tr>
                   ) : null}
                 </tbody>
@@ -320,6 +370,29 @@ export function PartsList() {
           onCreated={(id) => {
             toast("success", t("parts.created", { id }));
             window.location.hash = hrefFor("parts", id);
+          }}
+        />
+      ) : null}
+      {bulk ? (
+        <BulkEditDialog
+          ids={[...selected]}
+          onClose={() => setBulk(false)}
+          onDone={(r) => {
+            toast(
+              r.skipped.length ? "warning" : "success",
+              t("bulk.done", {
+                changed: r.changed.length,
+                unchanged: r.unchanged.length,
+                skipped: r.skipped.length,
+              }),
+            );
+            if (r.skipped.length)
+              toast(
+                "info",
+                t("bulk.skipped", { list: r.skipped.map((x) => `${x.id} (${x.reason})`).join(", ") }),
+              );
+            setSelected(new Set());
+            void reload();
           }}
         />
       ) : null}

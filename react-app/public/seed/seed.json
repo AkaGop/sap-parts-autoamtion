@@ -41207,7 +41207,8 @@
         "moq": 10,
         "use_for": "DSM, ELP, ENY",
         "submitted_by": "kelly.thomas@example.invalid",
-        "submitted_at": "2026-11-24T09:12:00Z"
+        "submitted_at": "2026-11-24T09:12:00Z",
+        "remarks": "2026-11-20 kelly.thomas@example.invalid: Bearing for the drive of the DSM line; datasheet from SKF attached.\n2026-11-24 kelly.thomas@example.invalid: Price is from quote Q-2026-118, valid until end of March."
       },
       {
         "plant": "0230",
