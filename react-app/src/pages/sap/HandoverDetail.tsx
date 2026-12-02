@@ -1,10 +1,18 @@
-/** One hand-over batch (M5.2): what was exported, the file to download and a preview of its Parts rows. */
-import { useEffect, useState } from "react";
+/**
+ * One hand-over batch: what was exported, the file and a preview of its Parts rows (M5.2); the parts with their
+ * SAP result, import of the filled file and the SAP number by hand (M5.3).
+ */
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import type { Cell } from "../../domain/reference-parsers";
 import { t } from "../../i18n/t";
 import { readWorkbook } from "../../services/excel-read";
 import { handoverFile, type Handover } from "../../services/sap-export-service";
+import { previewResults, type ResultPreview } from "../../services/sap-results-service";
+import type { RecordOf } from "../../domain/types";
+import { STATUS_CHIP, statusLabel } from "../parts/part-format";
+import { useToast } from "../../ui/Toasts";
+import { EnterNumberDialog, ImportResultsDialog, NotCreatedDialog } from "./ResultDialogs";
 import { hrefFor } from "../../shell/routes";
 import { downloadBlob } from "../../ui/download";
 import { Icon } from "../../ui/Icon";
@@ -33,8 +41,19 @@ interface Preview {
 }
 
 export function HandoverDetail({ id }: { id: string }) {
-  const { ds } = useApp();
+  const { ds, can } = useApp();
+  const toast = useToast();
   const [h, setH] = useState<Handover | null | undefined>(undefined);
+  const [parts, setParts] = useState<RecordOf<"parts">[]>([]);
+  const [reload, setReload] = useState(0);
+  const [entering, setEntering] = useState<RecordOf<"parts"> | null>(null);
+  const [failing, setFailing] = useState<RecordOf<"parts"> | null>(null);
+  const [importing, setImporting] = useState<{
+    name: string;
+    bytes: Uint8Array;
+    preview: ResultPreview;
+  } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ name: string; mime: string; bytes: Uint8Array } | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   useEffect(() => {
@@ -45,6 +64,9 @@ export function HandoverDetail({ id }: { id: string }) {
       .then(async (rec) => {
         if (!live) return;
         setH(rec ?? null);
+        const ps = await Promise.all(((rec?.part_ids ?? []) as string[]).map((p) => ds.repo("parts").get(p)));
+        if (!live) return;
+        setParts(ps.filter((p): p is RecordOf<"parts"> => !!p));
         if (!rec?.content) return;
         const f = await handoverFile(ds, id);
         const wb = await readWorkbook(f.bytes);
@@ -65,7 +87,18 @@ export function HandoverDetail({ id }: { id: string }) {
     return () => {
       live = false;
     };
-  }, [ds, id]);
+  }, [ds, id, reload]);
+
+  async function chooseFile(f: File | undefined) {
+    if (!f) return;
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    setImporting({ name: f.name, bytes, preview: await previewResults(ds, id, bytes) });
+    if (fileInput.current) fileInput.current.value = "";
+  }
+  const done = (msg: string) => {
+    toast("success", msg);
+    setReload((n) => n + 1);
+  };
 
   if (h === undefined) return <p className="hint">{t("common.loading")}</p>;
   if (h === null)
@@ -87,6 +120,22 @@ export function HandoverDetail({ id }: { id: string }) {
           <Icon name="chevron_left" size={14} />
           {t("sap.back")}
         </a>
+        {can("sap.import_results") ? (
+          <>
+            <input
+              ref={fileInput}
+              id="result-file"
+              type="file"
+              accept=".xlsx"
+              hidden
+              onChange={(e) => void chooseFile(e.target.files?.[0])}
+            />
+            <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
+              <Icon name="refresh" size={14} />
+              {t("sap.importResults")}
+            </button>
+          </>
+        ) : null}
         {file ? (
           <button
             type="button"
@@ -113,16 +162,91 @@ export function HandoverDetail({ id }: { id: string }) {
           </dd>
           <dt>{t("sap.fileName")}</dt>
           <dd>{h.file_name}</dd>
-          <dt>{t("sap.handoverParts")}</dt>
-          <dd>
-            {partIds.map((p, i) => (
-              <span key={p}>
-                {i ? ", " : null}
-                <a href={hrefFor("parts", p)}>{p}</a>
-              </span>
-            ))}
-          </dd>
+          <dt>{t("sap.col.result")}</dt>
+          <dd>{h.result_summary || t("sap.waitingResults")}</dd>
         </dl>
+      </Panel>
+      {entering ? (
+        <EnterNumberDialog
+          part={entering}
+          onClose={() => setEntering(null)}
+          onDone={(p) => done(t("sap.enteredToast", { id: p.id, matnr: p.sap_matnr ?? "" }))}
+        />
+      ) : null}
+      {failing ? (
+        <NotCreatedDialog
+          part={failing}
+          onClose={() => setFailing(null)}
+          onDone={(p) => done(t("sap.notCreatedToast", { id: p.id }))}
+        />
+      ) : null}
+      {importing ? (
+        <ImportResultsDialog
+          handoverId={id}
+          fileName={importing.name}
+          bytes={importing.bytes}
+          preview={importing.preview}
+          onClose={() => setImporting(null)}
+          onDone={(r) => done(t("sap.importedToast", { created: r.created.length, failed: r.failed.length }))}
+        />
+      ) : null}
+      <Panel title={t("sap.handoverPartsTitle", { count: partIds.length })} icon="grid">
+        <div className="table-wrap">
+          <table className="grid ref-grid" data-testid="handover-parts">
+            <thead>
+              <tr>
+                <th scope="col">{t("sap.col.row")}</th>
+                <th scope="col">{t("sap.col.id")}</th>
+                <th scope="col">{t("sap.col.desc")}</th>
+                <th scope="col">{t("sap.col.status")}</th>
+                <th scope="col">{t("sap.matnr")}</th>
+                <th scope="col">{t("sap.col.message")}</th>
+                <th scope="col">{t("sap.col.actions")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {partIds.map((pid, i) => {
+                const p = parts.find((x) => x.id === pid);
+                const open = p?.status === "in_handover" && p.handover_batch_id === id;
+                return (
+                  <tr key={pid} data-part={pid}>
+                    <td className="num">{i + 2}</td>
+                    <td className="nowrap">
+                      <a href={hrefFor("parts", pid)}>{pid}</a>
+                    </td>
+                    <td>
+                      <div>{p?.desc_en}</div>
+                      <div className="hint">{p?.mfr_part_no}</div>
+                    </td>
+                    <td>
+                      {p ? (
+                        <span className={`chip ${STATUS_CHIP[p.status as keyof typeof STATUS_CHIP]}`}>
+                          {statusLabel(p.status)}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="nowrap">{p?.sap_matnr}</td>
+                    <td>{p?.sap_message}</td>
+                    <td className="nowrap">
+                      {open && p && can("sap.enter_number") ? (
+                        <>
+                          <button type="button" className="btn btn-sm" onClick={() => setEntering(p)}>
+                            <Icon name="edit" size={14} />
+                            {t("sap.enterNumber")}
+                          </button>
+                          <button type="button" className="btn btn-sm" onClick={() => setFailing(p)}>
+                            <Icon name="close" size={14} />
+                            {t("sap.notCreated")}
+                          </button>
+                        </>
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </Panel>
       <Panel title={t("sap.previewTitle")} icon="archive">
         {!preview ? (

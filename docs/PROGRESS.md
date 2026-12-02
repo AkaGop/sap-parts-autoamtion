@@ -1,5 +1,26 @@
 # Progress
 
+## M5.3 SAP results back - done (2026-12-02)
+
+**What was built**
+- **Import** (`src/domain/sap-results.ts`, `src/services/sap-results-service.ts`, decision 65): the file filled by the Python tool, matched by batch (file Subject) + row, changed rows not taken; OK / PARTIAL with number -> Created (locked, glossary learned), ERROR / DUPLICATE -> back to Ready for SAP with the message, not processed -> stays In hand-over. Preview before anything changes; repeat import is harmless.
+- **By hand**: Enter SAP number (hand-over page and copy view) and Not created with a reason.
+- **Hand-over page**: parts with status, SAP number and message; batch result summary.
+- **Fix**: Excel files saved by openpyxl (every file the Python tool writes back) could not be read - links and cell-note parts are now normalised before reading (`normalizeXlsx`).
+- **Python-written test files**: `tools/python-parity/gen_sap_results.py` writes the results with the real `Workbook.write` into the M5.2 sample (all created, mixed, already in SAP).
+
+**Screenshots** (`docs/screenshots/M5.3`): 01 import preview, 02 hand-over with results (dark), 03 SAP number by hand.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1388 passed (53 files): + result rules (status mapping, numbers, time), import of the Python-written files (all created, partial, already in SAP / not processed, wrong file, changed rows, right), by hand (number, used / invalid number, not created) |
+| `npm run build` | passed |
+| `npm run e2e` | 80 passed: + import filled file (created + back to Ready for SAP), wrong file refused, number by hand |
+| `npm run screenshots` | 62 passed |
+| smoke (production build) | 5 passed |
+
 ## M5.2 Export for SAP - done (2026-12-02)
 
 **What was built**

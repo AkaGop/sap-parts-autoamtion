@@ -1,6 +1,7 @@
 /** MM01 copy view (M5.1): the part screen by screen in MM01 order, each value with a copy button. */
 import { useEffect, useState } from "react";
 import { useApp } from "../../app/AppContext";
+import { EnterNumberDialog } from "./ResultDialogs";
 import type { CopyField, CopyScreen } from "../../domain/sap-values";
 import type { RecordOf } from "../../domain/types";
 import { t, type TextKey } from "../../i18n/t";
@@ -58,8 +59,9 @@ function FieldRow({ f, onCopy }: { f: CopyField; onCopy: (f: CopyField) => void 
 }
 
 export function SapCopyView({ id }: { id: string }) {
-  const { ds } = useApp();
+  const { ds, can } = useApp();
   const toast = useToast();
+  const [entering, setEntering] = useState(false);
   const [part, setPart] = useState<RecordOf<"parts"> | null | undefined>(undefined);
   const [ctx, setCtx] = useState<SapContext | null>(null);
   useEffect(() => {
@@ -106,7 +108,22 @@ export function SapCopyView({ id }: { id: string }) {
           <Icon name="edit" size={14} />
           {t("sap.openPart")}
         </a>
+        {(part.status === "ready_for_sap" || part.status === "in_handover") && can("sap.enter_number") ? (
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => setEntering(true)}>
+            {t("sap.enterNumber")}
+          </button>
+        ) : null}
       </PageHead>
+      {entering ? (
+        <EnterNumberDialog
+          part={part}
+          onClose={() => setEntering(false)}
+          onDone={(p) => {
+            toast("success", t("sap.enteredToast", { id: p.id, matnr: p.sap_matnr ?? "" }));
+            setPart(p);
+          }}
+        />
+      ) : null}
       {problem ? (
         <p className="form-error" role="alert">
           {problem}

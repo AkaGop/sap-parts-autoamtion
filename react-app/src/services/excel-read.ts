@@ -1,5 +1,6 @@
 /** Reads an .xlsx file into plain rows per sheet (values only, formulas as their cached result). */
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
 import type { Cell, Workbook } from "../domain/reference-parsers";
 
 function cellValue(v: ExcelJS.CellValue): Cell {
@@ -15,9 +16,90 @@ function cellValue(v: ExcelJS.CellValue): Cell {
   return String(v);
 }
 
-export async function readWorkbook(data: ArrayBuffer | Uint8Array): Promise<Workbook> {
+const COMMENTS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments";
+const VML = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing";
+
+function resolvePart(base: string[], target: string): string {
+  const out = target.startsWith("/") ? [] : [...base];
+  for (const seg of target.replace(/^\//, "").split("/")) {
+    if (seg === "..") out.pop();
+    else if (seg && seg !== ".") out.push(seg);
+  }
+  return out.join("/");
+}
+
+function relative(base: string[], part: string): string {
+  const to = part.split("/");
+  let i = 0;
+  while (i < base.length && i < to.length - 1 && base[i] === to[i]) i++;
+  return [...base.slice(i).map(() => ".."), ...to.slice(i)].join("/");
+}
+
+/**
+ * openpyxl (the Python tool) writes absolute targets ("/xl/comments/comment1.xml") and its own part names for
+ * cell notes, which exceljs cannot follow (it expects xl/commentsN.xml and xl/drawings/vmlDrawingN.vml).
+ * Rewrite the links relative and rename those parts before loading; other files are returned as they are.
+ */
+export async function normalizeXlsx(data: ArrayBuffer | Uint8Array): Promise<Uint8Array> {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  let zip: JSZip;
+  try {
+    zip = await JSZip.loadAsync(bytes);
+  } catch {
+    return bytes;
+  }
+  const rels = Object.keys(zip.files).filter((n) => n.endsWith(".rels"));
+  const texts = new Map<string, string>();
+  for (const name of rels) texts.set(name, await zip.file(name)!.async("string"));
+  const rename = new Map<string, string>();
+  let n = 900;
+  const out = new Map<string, string>();
+  for (const [name, xml] of texts) {
+    // the part a .rels belongs to lives in the folder above "_rels"
+    const base = name
+      .replace(/(^|\/)_rels\/[^/]+$/, "$1")
+      .split("/")
+      .filter(Boolean);
+    const fixed = xml.replace(/<Relationship\b[^>]*>/g, (tag) => {
+      const type = /Type="([^"]+)"/.exec(tag)?.[1] ?? "";
+      const target = /Target="([^"]+)"/.exec(tag)?.[1];
+      if (!target || /TargetMode="External"/.test(tag)) return tag;
+      let part = resolvePart(base, target);
+      if (type === COMMENTS && !/^xl\/comments\d+\.xml$/.test(part)) {
+        part = rename.get(part) ?? rename.set(part, `xl/comments${++n}.xml`).get(part)!;
+      } else if (type === VML && !/^xl\/drawings\/vmlDrawing\d+\.vml$/.test(part)) {
+        part = rename.get(part) ?? rename.set(part, `xl/drawings/vmlDrawing${++n}.vml`).get(part)!;
+      } else if (!target.startsWith("/")) return tag;
+      return tag.replace(/Target="[^"]+"/, `Target="${relative(base, part)}"`);
+    });
+    if (fixed !== xml) out.set(name, fixed);
+  }
+  if (!out.size) return bytes;
+  for (const [name, xml] of out) zip.file(name, xml);
+  for (const [from, to] of rename) {
+    const f = zip.file(from);
+    if (!f) continue;
+    zip.file(to, await f.async("uint8array"));
+    zip.remove(from);
+  }
+  const ct = zip.file("[Content_Types].xml");
+  if (ct && rename.size) {
+    let xml = await ct.async("string");
+    for (const [from, to] of rename) xml = xml.replaceAll(`PartName="/${from}"`, `PartName="/${to}"`);
+    zip.file("[Content_Types].xml", xml);
+  }
+  return zip.generateAsync({ type: "uint8array" });
+}
+
+/** exceljs workbook from bytes, also for files saved by openpyxl. */
+export async function loadExcel(data: ArrayBuffer | Uint8Array): Promise<ExcelJS.Workbook> {
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(data as ArrayBuffer);
+  await wb.xlsx.load((await normalizeXlsx(data)) as unknown as ArrayBuffer);
+  return wb;
+}
+
+export async function readWorkbook(data: ArrayBuffer | Uint8Array): Promise<Workbook> {
+  const wb = await loadExcel(data);
   const out: Workbook = {};
   wb.eachSheet((ws) => {
     const rows: Cell[][] = [];

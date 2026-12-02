@@ -21,7 +21,8 @@ test("M5.2 Export for SAP dialog and hand-over file preview", async ({ page }) =
   await dlg.getByRole("button", { name: /^Export \d part/ }).click();
   await download;
   await page.getByTestId("handover-preview").waitFor();
-  for (const b of await page.getByRole("button", { name: "Dismiss" }).all()) await b.click().catch(() => {});
+  for (const b of await page.getByRole("button", { name: "Dismiss" }).all())
+    await b.click({ timeout: 2000 }).catch(() => {});
   await page.screenshot({ path: `${OUT}/02-handover-preview.png`, animations: "disabled", fullPage: true });
 });
 
@@ -40,7 +41,8 @@ test("M5.2 queue with a hand-over (dark)", async ({ page }) => {
   await page.getByTestId("handover-preview").waitFor();
   await page.goto("/#/sap");
   await page.getByTestId("handovers").waitFor({ timeout: 30_000 });
-  for (const b of await page.getByRole("button", { name: "Dismiss" }).all()) await b.click().catch(() => {});
+  for (const b of await page.getByRole("button", { name: "Dismiss" }).all())
+    await b.click({ timeout: 2000 }).catch(() => {});
   await page.screenshot({
     path: `${OUT}/03-queue-with-handover-dark.png`,
     animations: "disabled",
