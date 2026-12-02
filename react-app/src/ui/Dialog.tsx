@@ -20,8 +20,16 @@ export function Dialog({ title, onClose, onSubmit, submitLabel, danger, wide, ch
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const dlg = ref.current;
+    // the element that opened the dialog gets focus back when it closes (React removes the dialog first, so the
+    // browser's own focus return does not happen)
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (dlg && !dlg.open) dlg.showModal?.();
-    return () => dlg?.close?.();
+    return () => {
+      dlg?.close?.();
+      setTimeout(() => {
+        if (opener?.isConnected && !document.querySelector("dialog[open]")) opener.focus();
+      }, 0);
+    };
   }, []);
   async function submit() {
     if (!onSubmit) return onClose();

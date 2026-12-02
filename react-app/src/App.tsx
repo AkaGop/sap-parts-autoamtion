@@ -75,7 +75,15 @@ function Shell() {
 
   return (
     <div className="shell">
-      <a className="skip-link" href="#main">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(e) => {
+          // the app routes on the hash: move focus to the content without changing the page
+          e.preventDefault();
+          document.getElementById("main")?.focus();
+        }}
+      >
         {t("app.skip")}
       </a>
       <header className="topbar">

@@ -8,6 +8,7 @@ import { loadPartRules, type PartLists } from "../../services/part-rules";
 import { hrefFor } from "../../shell/routes";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead } from "../../ui/kit";
+import { LoadFailed, errorText } from "../../ui/useLoad";
 import { AttachmentsPanel, RemarksPanel } from "./PartExtras";
 import { PartForm } from "./PartForm";
 import { WorkflowBar } from "./WorkflowBar";
@@ -18,17 +19,22 @@ export function PartDetail({ id }: { id: string }) {
   const [part, setPart] = useState<RecordOf<"parts"> | null | undefined>(undefined);
   const [lists, setLists] = useState<PartLists | null>(null);
   const [admin, setAdmin] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     let live = true;
-    void Promise.all([ds.repo("parts").get(id), loadPartRules(ds)]).then(([p, l]) => {
-      if (!live) return;
-      setPart(p);
-      setLists(l);
-    });
+    Promise.all([ds.repo("parts").get(id), loadPartRules(ds)]).then(
+      ([p, l]) => {
+        if (!live) return;
+        setPart(p);
+        setLists(l);
+      },
+      (e: unknown) => live && setError(errorText(e)),
+    );
     return () => {
       live = false;
     };
-  }, [ds, id]);
+  }, [ds, id, reload]);
 
   const back = (
     <a className="btn btn-sm" href={hrefFor("parts")}>
@@ -36,6 +42,19 @@ export function PartDetail({ id }: { id: string }) {
       {t("parts.back")}
     </a>
   );
+  if (error)
+    return (
+      <>
+        {back}
+        <LoadFailed
+          error={error}
+          retry={() => {
+            setError(null);
+            setReload((n) => n + 1);
+          }}
+        />
+      </>
+    );
   if (part === undefined || !lists) return <p className="hint">{t("common.loading")}</p>;
   if (part === null)
     return (

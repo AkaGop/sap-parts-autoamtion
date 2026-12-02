@@ -9,6 +9,7 @@ import { loadSapContext, partScreens, systemProblem, type SapContext } from "../
 import { hrefFor } from "../../shell/routes";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
+import { LoadFailed, errorText } from "../../ui/useLoad";
 import { useToast } from "../../ui/Toasts";
 import { STATUS_CHIP, statusLabel } from "../parts/part-format";
 
@@ -64,17 +65,22 @@ export function SapCopyView({ id }: { id: string }) {
   const [entering, setEntering] = useState(false);
   const [part, setPart] = useState<RecordOf<"parts"> | null | undefined>(undefined);
   const [ctx, setCtx] = useState<SapContext | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     let live = true;
-    void Promise.all([ds.repo("parts").get(id), loadSapContext(ds)]).then(([p, c]) => {
-      if (!live) return;
-      setPart(p);
-      setCtx(c);
-    });
+    Promise.all([ds.repo("parts").get(id), loadSapContext(ds)]).then(
+      ([p, c]) => {
+        if (!live) return;
+        setPart(p);
+        setCtx(c);
+      },
+      (e: unknown) => live && setError(errorText(e)),
+    );
     return () => {
       live = false;
     };
-  }, [ds, id]);
+  }, [ds, id, reload]);
 
   const back = (
     <a className="btn btn-sm" href={hrefFor("sap")}>
@@ -82,6 +88,19 @@ export function SapCopyView({ id }: { id: string }) {
       {t("sap.back")}
     </a>
   );
+  if (error)
+    return (
+      <>
+        {back}
+        <LoadFailed
+          error={error}
+          retry={() => {
+            setError(null);
+            setReload((n) => n + 1);
+          }}
+        />
+      </>
+    );
   if (part === undefined || !ctx) return <p className="hint">{t("common.loading")}</p>;
   if (part === null)
     return (

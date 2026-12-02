@@ -622,6 +622,8 @@ export const en = {
   "dash.lead": "Quote-to-SAP lead time",
   "dash.leadHint":
     "{count} created part(s), {fromQuote} counted from the quote upload (the others from the part's creation). Median {median}, average {average}, longest {max}.",
+  "load.failed": "The data could not be loaded.",
+  "load.retry": "Try again",
   "att.title": "Attachments ({count})",
   "att.none": "No files yet.",
   "att.add": "Add files",

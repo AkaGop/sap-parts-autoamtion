@@ -17,6 +17,7 @@ import { hrefFor } from "../../shell/routes";
 import { downloadBlob } from "../../ui/download";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
+import { LoadFailed, errorText } from "../../ui/useLoad";
 import { useToast } from "../../ui/Toasts";
 import { CreatePartsDialog } from "./CreatePartsDialog";
 import { PdfView } from "./PdfView";
@@ -45,22 +46,26 @@ export function QuoteDetail({ id }: { id: string }) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [creating, setCreating] = useState(false);
   const [result, setResult] = useState<CreatedFromQuote | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     let live = true;
-    void Promise.all([ds.repo("quotes").get(id), quoteLines(ds, id)]).then(async ([q, ls]) => {
-      if (!live) return;
-      setQuote(q);
-      setLines(ls);
-      setSel(ls[0]?.id ?? null);
-      if (q?.content) {
-        const f = await quoteFile(ds, id);
-        if (live) setFile(f);
-      }
-    });
+    Promise.all([ds.repo("quotes").get(id), quoteLines(ds, id)])
+      .then(async ([q, ls]) => {
+        if (!live) return;
+        setQuote(q);
+        setLines(ls);
+        setSel(ls[0]?.id ?? null);
+        if (q?.content) {
+          const f = await quoteFile(ds, id);
+          if (live) setFile(f);
+        }
+      })
+      .catch((e: unknown) => live && setError(errorText(e)));
     return () => {
       live = false;
     };
-  }, [ds, id]);
+  }, [ds, id, reload]);
   const canCreate = can("parts.create");
   const open = lines.filter((l) => !l.part_id);
   const tick = (id: string, on: boolean) =>
@@ -84,6 +89,19 @@ export function QuoteDetail({ id }: { id: string }) {
       {t("quotes.back")}
     </a>
   );
+  if (error)
+    return (
+      <>
+        {back}
+        <LoadFailed
+          error={error}
+          retry={() => {
+            setError(null);
+            setReload((n) => n + 1);
+          }}
+        />
+      </>
+    );
   if (quote === undefined) return <p className="hint">{t("common.loading")}</p>;
   if (quote === null)
     return (

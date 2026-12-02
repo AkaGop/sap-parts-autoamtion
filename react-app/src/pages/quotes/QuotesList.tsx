@@ -15,6 +15,7 @@ import { worstLevel } from "../../domain/quotes/validate";
 import { hrefFor } from "../../shell/routes";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
+import { LoadFailed, errorText } from "../../ui/useLoad";
 import { useToast } from "../../ui/Toasts";
 import { LEVEL_CHIP, money } from "./quote-format";
 
@@ -26,7 +27,18 @@ export function QuotesList() {
   const [errors, setErrors] = useState<string[]>([]);
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const reload = useCallback(() => listQuotes(ds).then(setRows), [ds]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const reload = useCallback(
+    () =>
+      listQuotes(ds).then(
+        (r) => {
+          setLoadError(null);
+          setRows(r);
+        },
+        (e: unknown) => setLoadError(errorText(e)),
+      ),
+    [ds],
+  );
   useEffect(() => {
     void reload();
   }, [reload]);
@@ -113,7 +125,9 @@ export function QuotesList() {
         </div>
       ) : null}
       <Panel title={t("quotes.listTitle", { count: rows?.length ?? 0 })} icon="inbox">
-        {!rows ? (
+        {loadError && !rows ? (
+          <LoadFailed error={loadError} retry={() => void reload()} />
+        ) : !rows ? (
           <p className="hint">{t("common.loading")}</p>
         ) : !rows.length ? (
           <Empty icon="inbox" title={t("quotes.none")} text={t("quotes.noneHint")} />

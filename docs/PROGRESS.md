@@ -1,5 +1,25 @@
 # Progress
 
+## M6.2 Quality pass - done (2026-12-02)
+
+**What was built** (decision 68)
+- **Accessibility sweep** (`e2e/quality.e2e.ts`): axe on all 26 pages in light, dark, copper and high contrast: no serious or critical findings.
+- **Keyboard** (`e2e/keyboard.e2e.ts`): skip link, menu, focus ring, dialogs, dashboard switch and table. Two bugs fixed: the skip link opened "Unknown page main" (it changed the hash route) and peeked out at the top of the page; dialogs did not give focus back to the button that opened them.
+- **Load errors** (`src/ui/useLoad.tsx`): dashboard, parts, part detail, quotes, quote detail, SAP queue, hand-over, copy view, master list and audit show "The data could not be loaded" with the reason and **Try again** (unit test with a failing data source on 5 pages).
+- **Performance budget** (`e2e/performance.e2e.ts`): 3,000 parts and 2,000 master list rows through the normal backup restore. Measured: parts 0.8-1.4 s, dashboard 0.3 s, master list 1.3 s, SAP queue 0.5 s to open; searches under 0.5 s (budget 3 s / 1 s).
+
+**Screenshots** (`docs/screenshots/M6.2`): 01 load failed (light), 02 skip link (dark), 03 focus ring (dark), 04 dashboard in high contrast.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1447 passed (56 files): + load failure and Try again on 5 pages |
+| `npm run build` | passed |
+| `npm run e2e` | 90 passed: + axe sweep (4 themes), keyboard (3), performance budget |
+| `npm run screenshots` | 69 passed |
+| smoke (production build) | 6 passed |
+
 ## M6.1 Dashboard - done (2026-12-02)
 
 **What was built**

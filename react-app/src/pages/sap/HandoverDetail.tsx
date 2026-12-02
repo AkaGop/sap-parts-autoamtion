@@ -17,6 +17,7 @@ import { hrefFor } from "../../shell/routes";
 import { downloadBlob } from "../../ui/download";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
+import { LoadFailed, errorText } from "../../ui/useLoad";
 
 /** Columns of the Parts sheet shown in the preview (the file has all of them). */
 const PREVIEW = [
@@ -56,10 +57,10 @@ export function HandoverDetail({ id }: { id: string }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ name: string; mime: string; bytes: Uint8Array } | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    void ds
-      .repo("handovers")
+    ds.repo("handovers")
       .get(id)
       .then(async (rec) => {
         if (!live) return;
@@ -83,7 +84,8 @@ export function HandoverDetail({ id }: { id: string }) {
           defaults: Math.max(0, (wb.Defaults?.length ?? 1) - 1),
           sheets: Object.keys(wb),
         });
-      });
+      })
+      .catch((e: unknown) => live && setError(errorText(e)));
     return () => {
       live = false;
     };
@@ -100,6 +102,16 @@ export function HandoverDetail({ id }: { id: string }) {
     setReload((n) => n + 1);
   };
 
+  if (error)
+    return (
+      <LoadFailed
+        error={error}
+        retry={() => {
+          setError(null);
+          setReload((n) => n + 1);
+        }}
+      />
+    );
   if (h === undefined) return <p className="hint">{t("common.loading")}</p>;
   if (h === null)
     return (

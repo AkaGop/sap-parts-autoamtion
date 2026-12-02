@@ -5,6 +5,7 @@ import { AUDIT_ACTIONS, SCHEMA, type EntityName } from "../../domain/schema";
 import type { AuditEntry } from "../../domain/types";
 import { t, type TextKey } from "../../i18n/t";
 import { Empty, Panel } from "../../ui/kit";
+import { LoadFailed, errorText } from "../../ui/useLoad";
 
 const PAGE = 50;
 const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeStyle: "medium" });
@@ -23,14 +24,18 @@ export function AuditTab() {
   const [text, setText] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     if (!can("audit.view")) return;
-    void ds
-      .repo("audit")
+    ds.repo("audit")
       .all()
-      .then((r) => setRows(r.sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id))));
-  }, [ds, can]);
+      .then(
+        (r) => setRows(r.sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id))),
+        (e: unknown) => setError(errorText(e)),
+      );
+  }, [ds, can, reload]);
 
   const people = useMemo(() => [...new Set((rows ?? []).map((r) => r.by))].sort(), [rows]);
   const entities = useMemo(() => [...new Set((rows ?? []).map((r) => r.entity))].sort(), [rows]);
@@ -55,6 +60,16 @@ export function AuditTab() {
           <Empty icon="lock" title={t("audit.title")} text={t("audit.noRight")} />
         </div>
       </div>
+    );
+  if (error)
+    return (
+      <LoadFailed
+        error={error}
+        retry={() => {
+          setError(null);
+          setReload((n) => n + 1);
+        }}
+      />
     );
   if (!rows) return <p className="hint">{t("common.loading")}</p>;
 

@@ -15,6 +15,7 @@ import { Dialog, Field } from "../../ui/Dialog";
 import { downloadBlob } from "../../ui/download";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
+import { LoadFailed, errorText } from "../../ui/useLoad";
 import { useToast } from "../../ui/Toasts";
 
 /** Columns shown (the export has all 24 columns of the master file). */
@@ -58,9 +59,13 @@ export function MasterListPage() {
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<MasterRow | null>(null);
   const [reload, setReload] = useState(0);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    void listMaster(ds).then((r) => live && setRows(r));
+    listMaster(ds).then(
+      (r) => live && setRows(r),
+      (e: unknown) => live && setError(errorText(e)),
+    );
     return () => {
       live = false;
     };
@@ -108,7 +113,15 @@ export function MasterListPage() {
         />
       ) : null}
       <Panel title={t("ml.title", { count: rows?.length ?? 0 })} icon="archive">
-        {!rows ? (
+        {error ? (
+          <LoadFailed
+            error={error}
+            retry={() => {
+              setError(null);
+              setReload((n) => n + 1);
+            }}
+          />
+        ) : !rows ? (
           <p className="hint">{t("common.loading")}</p>
         ) : !rows.length ? (
           <Empty icon="inbox" title={t("ml.empty")} text={t("ml.emptyHint")} />

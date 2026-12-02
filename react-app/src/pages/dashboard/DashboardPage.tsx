@@ -2,7 +2,7 @@
  * Dashboard (M6.1): parts per status, new / created in SAP per week or month, top suppliers and lines,
  * what is missing or waiting, quote-to-SAP lead time and quotes with lines to check. Figures: domain/dashboard.ts.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import {
   leadTime,
@@ -24,6 +24,7 @@ import { hrefFor } from "../../shell/routes";
 import { BarList, ColumnChart } from "../../ui/charts";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
+import { LoadFailed, useLoad } from "../../ui/useLoad";
 import { STATUS_CHIP, statusLabel } from "../parts/part-format";
 
 interface Data {
@@ -34,24 +35,20 @@ interface Data {
 
 export function DashboardPage() {
   const { ds } = useApp();
-  const [data, setData] = useState<Data | null>(null);
   const [unit, setUnit] = useState<PeriodUnit>("week");
-  useEffect(() => {
-    let live = true;
-    void Promise.all([ds.repo("parts").all(), listQuotes(ds), ds.repo("quoteLines").all()]).then(
-      ([parts, quotes, lines]) => {
-        if (live)
-          setData({
-            parts: parts as unknown as DashPart[],
-            quotes: quotes as unknown as DashQuote[],
-            lines: lines as unknown as DashLine[],
-          });
-      },
-    );
-    return () => {
-      live = false;
+  const load = useLoad<Data>(async () => {
+    const [parts, quotes, lines] = await Promise.all([
+      ds.repo("parts").all(),
+      listQuotes(ds),
+      ds.repo("quoteLines").all(),
+    ]);
+    return {
+      parts: parts as unknown as DashPart[],
+      quotes: quotes as unknown as DashQuote[],
+      lines: lines as unknown as DashLine[],
     };
   }, [ds]);
+  const data = load.data;
   const today = useMemo(() => new Date(), []);
   const f = useMemo(() => {
     if (!data) return null;
@@ -77,7 +74,11 @@ export function DashboardPage() {
     return (
       <>
         <PageHead title={t("nav.dashboard")} sub={t("page.dashboard.sub")} />
-        <p className="hint">{t("common.loading")}</p>
+        {load.error ? (
+          <LoadFailed error={load.error} retry={load.retry} />
+        ) : (
+          <p className="hint">{t("common.loading")}</p>
+        )}
       </>
     );
   const days = (v: number | null) => (v === null ? t("common.dash") : t("dash.days", { n: v }));

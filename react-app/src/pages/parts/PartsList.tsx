@@ -23,6 +23,7 @@ import { hrefFor } from "../../shell/routes";
 import { Dialog, Field } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
+import { LoadFailed, errorText } from "../../ui/useLoad";
 import { Tabs, type TabItem } from "../../ui/Tabs";
 import { useToast } from "../../ui/Toasts";
 import { useVirtualRows } from "../../ui/useVirtualRows";
@@ -65,8 +66,10 @@ export function PartsList() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [bulk, setBulk] = useState(false);
   const canBulk = can("parts.bulk_edit");
+  const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
+    setError(null);
     const [p, mg, dup] = await Promise.all([
       ds.repo("parts").all(),
       ds.repo("materialGroups").all(),
@@ -77,7 +80,7 @@ export function PartsList() {
     setGroups(mg.map((m) => m.code).sort());
   }, [ds]);
   useEffect(() => {
-    void reload();
+    reload().catch((e: unknown) => setError(errorText(e)));
   }, [reload]);
   useEffect(() => write(qKey, JSON.stringify(q)), [q, qKey]);
 
@@ -97,7 +100,14 @@ export function PartsList() {
     return (
       <>
         <PageHead title={t("nav.parts")} sub={t("page.parts.sub")} />
-        <p className="hint">{t("common.loading")}</p>
+        {error ? (
+          <LoadFailed
+            error={error}
+            retry={() => void reload().catch((e: unknown) => setError(errorText(e)))}
+          />
+        ) : (
+          <p className="hint">{t("common.loading")}</p>
+        )}
       </>
     );
 

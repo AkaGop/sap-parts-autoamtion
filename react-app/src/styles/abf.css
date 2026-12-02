@@ -2730,7 +2730,8 @@ kbd {
 .skip-link {
   position: absolute;
   left: 8px;
-  top: -48px;
+  top: 0;
+  transform: translateY(calc(-100% - 16px));
   z-index: 200;
   padding: 10px 16px;
   border-radius: var(--radius);
@@ -2741,7 +2742,7 @@ kbd {
   transition: transform var(--t) ease;
 }
 .skip-link:focus {
-  transform: translateY(56px);
+  transform: translateY(8px);
 }
 
 /* Gate (connect folder / pick user) */

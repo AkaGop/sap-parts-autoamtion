@@ -1209,3 +1209,21 @@ table.grid td.num {
   padding-left: 12px;
   font-family: var(--font-mono);
 }
+
+.load-failed {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  margin: 12px 0;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--fg);
+}
+.load-failed > div {
+  flex: 1;
+}
+.load-failed p {
+  margin: 4px 0 0;
+}

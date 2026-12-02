@@ -12,6 +12,7 @@ import { loadSapContext, sapQueue, systemProblem, type SapContext } from "../../
 import { hrefFor } from "../../shell/routes";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
+import { LoadFailed, errorText } from "../../ui/useLoad";
 import { Tabs, type TabItem } from "../../ui/Tabs";
 import { useToast } from "../../ui/Toasts";
 import { downloadBlob } from "../../ui/download";
@@ -28,14 +29,18 @@ export function SapQueue() {
   const [tab, setTab] = useState<string>("all");
   const [exporting, setExporting] = useState(false);
   const [reload, setReload] = useState(0);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    void Promise.all([sapQueue(ds), loadSapContext(ds), listHandovers(ds)]).then(([q, c, h]) => {
-      if (!live) return;
-      setRows(q);
-      setCtx(c);
-      setBatches(h);
-    });
+    Promise.all([sapQueue(ds), loadSapContext(ds), listHandovers(ds)]).then(
+      ([q, c, h]) => {
+        if (!live) return;
+        setRows(q);
+        setCtx(c);
+        setBatches(h);
+      },
+      (e: unknown) => live && setError(errorText(e)),
+    );
     return () => {
       live = false;
     };
@@ -85,7 +90,15 @@ export function SapQueue() {
         />
       ) : null}
       <Panel title={t("sap.queueTitle", { count: rows?.length ?? 0 })} icon="move">
-        {!rows || !ctx ? (
+        {error ? (
+          <LoadFailed
+            error={error}
+            retry={() => {
+              setError(null);
+              setReload((n) => n + 1);
+            }}
+          />
+        ) : !rows || !ctx ? (
           <p className="hint">{t("common.loading")}</p>
         ) : (
           <>
