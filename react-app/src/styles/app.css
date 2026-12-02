@@ -189,3 +189,93 @@
   text-transform: none;
   letter-spacing: 0;
 }
+
+/* SAP profile (M1.2) */
+.profile-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.profile-title {
+  font-size: 16px;
+  margin: 0 0 4px;
+}
+.profile-head .hint {
+  margin: 2px 0;
+  color: var(--fg-muted);
+}
+.profile-tools {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.profile-search,
+.profile-grid input,
+.profile-grid select,
+.profile-grid textarea {
+  font: inherit;
+  padding: 6px 9px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--inset);
+  color: var(--fg);
+  width: 100%;
+}
+.profile-search {
+  width: 260px;
+}
+.profile-grid .mono {
+  font-family: var(--font-mono);
+}
+.profile-grid th.profile-key {
+  width: 26%;
+  text-align: left;
+  font-weight: 500;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.profile-key label {
+  display: block;
+  color: var(--fg);
+  font-size: 13px;
+  word-break: break-word;
+}
+.req-tag {
+  font-size: 11px;
+  color: var(--fg-faint);
+}
+.profile-grid td {
+  vertical-align: top;
+}
+.profile-value {
+  width: 30%;
+}
+.profile-value .error {
+  display: block;
+  margin-top: 4px;
+  color: var(--danger-fg);
+  font-size: 12px;
+}
+.row-invalid .profile-value input,
+.row-invalid .profile-value select,
+.row-invalid .profile-value textarea {
+  border-color: var(--danger);
+}
+.note-cell {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.note-cell input {
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+.tab-body > form > .panel + .panel {
+  margin-top: 16px;
+}

@@ -85,3 +85,4 @@ Status: planning. No code until a phase is started. Reference project for princi
 8. More sample quote PDFs needed (SCHMID, Hirata, unknown supplier, AT&S spare part list Excel) to test the TypeScript parser port against the Python results.
 9. **Duplicate check in the app (decision 22):** warn on same manufacturer part no. and on same first N words of the description (N = 2, setting). Python's SAP-side F4 check (STOP/WARN/OFF) stays in the profile for the Python tool. OK, or should the app also be able to *stop* a duplicate?
 10. **Cancel reason minimum length:** set to 5 characters by default (setting). Change if wanted.
+11. **SAP values marked "check!" in the Defaults sheet** (4): `storage_type`, `stock_removal`, `stock_placement` (E23 or E20?) and `unv_price_control` (V or S?). The app shows them with a "check!" flag and an "Only values to check" filter; please confirm in SAP and remove "check!" from the note.

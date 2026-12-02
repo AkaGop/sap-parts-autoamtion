@@ -169,6 +169,38 @@ export const en = {
   "setting.export.allowedSystems.label": "Allowed SAP systems",
   "setting.export.allowedSystems.help":
     "None ticked = C48 and P50. Tick only C48 to keep exports in the test system.",
+
+  "profile.tab": "SAP profile",
+  "profile.title": "SAP profile {name}",
+  "profile.sub":
+    "The SAP default values used for every new part (Defaults sheet of the SAP export), in MM01 order. Changes are logged.",
+  "profile.search": "Search key, value or note",
+  "profile.onlyCheck": "Only values to check ({count})",
+  "profile.checkChip": "check!",
+  "profile.checkHelp":
+    "The note says this value is not confirmed yet. Check it in SAP, then remove “check!” from the note.",
+  "profile.required": "required",
+  "profile.colKey": "SAP field",
+  "profile.colValue": "Value",
+  "profile.colNote": "Note",
+  "profile.noProfile": "There is no SAP profile yet. Reset the test data or import the Defaults sheet.",
+  "profile.inSettings":
+    "{count} more values (checks, texts, master list, export) are on the other Settings tabs.",
+  "profile.saved": "SAP profile saved ({count} change(s))",
+  "profile.noMatch": "No value matches the search.",
+  "profile.section.initial": "Initial screen",
+  "profile.section.org": "Organizational levels",
+  "profile.section.basic": "Basic data",
+  "profile.section.classification": "Classification",
+  "profile.section.purchasing": "Purchasing",
+  "profile.section.mrp": "MRP 1 - 3",
+  "profile.section.forecast": "Forecasting",
+  "profile.section.plantWm": "Plant data / Warehouse management",
+  "profile.section.accounting": "Accounting / Costing",
+  "profile.section.valuation": "Valuation types NEW / UNV",
+  "profile.section.user": "Your SAP user settings and MM01 views",
+  "profile.section.python": "Python tool only (files, SAP Logon, SAP duplicate search)",
+  "profile.section.other": "Other values",
 } as const;
 
 export type TextKey = keyof typeof en;

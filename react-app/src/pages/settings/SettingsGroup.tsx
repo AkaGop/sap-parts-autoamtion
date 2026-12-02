@@ -14,6 +14,7 @@ import { t, type TextKey } from "../../i18n/t";
 import { ConflictError, ValidationError } from "../../repositories/errors";
 import { loadSettings, saveSetting, type SettingsSnapshot } from "../../services/settings-service";
 import { Panel } from "../../ui/kit";
+import { SaveBar } from "../../ui/SaveBar";
 import { useToast } from "../../ui/Toasts";
 import { SettingControl } from "./SettingControl";
 
@@ -167,17 +168,8 @@ export function SettingsGroup({ group }: { group: SettingGroup }) {
           })}
         </div>
       </Panel>
-      {editable && changed.length ? (
-        <div className="save-bar" role="region" aria-label={t("common.unsaved", { count: changed.length })}>
-          <span>{t("common.unsaved", { count: changed.length })}</span>
-          <div className="spacer" />
-          <button type="button" className="btn" disabled={busy} onClick={() => void reload()}>
-            {t("common.discard")}
-          </button>
-          <button type="submit" className="btn-primary" disabled={!canSave}>
-            {busy ? t("common.saving") : t("common.save")}
-          </button>
-        </div>
+      {editable ? (
+        <SaveBar count={changed.length} busy={busy} canSave={canSave} onDiscard={() => void reload()} />
       ) : null}
     </form>
   );

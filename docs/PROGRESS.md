@@ -1,5 +1,32 @@
 # Progress
 
+## M1.2 SAP profile editor - done (2026-12-02)
+
+**What was built**
+- `src/domain/sap-profile.ts`: the 81 Defaults values arranged in **MM01 order** (initial screen, org. levels, basic data, classification, purchasing, MRP, forecasting, plant/WM, accounting/costing, valuation NEW/UNV, user settings + views, Python-tool-only). 12 of them are edited on the Settings tabs (decision 41); a test makes sure every key is in exactly one place.
+- SAP field rules: lengths/patterns of codes (plant 4, storage type 3, valuation class 4 digits ...), Y/N flags, S/V price control, number ranges, date format and decimal separator choices. Codes are upper-cased like in SAP.
+- **Required SAP values cannot be emptied** (the 47 `REQUIRED_DEFAULTS` of the Python tool); a missing one is reported too.
+- Editor tab "SAP profile" (first Settings tab): SAP field, value (select for Y/N and choices), editable note; **"check!" notes flagged** with an "Only values to check (4)" filter; search over key/value/note; inline errors; save bar; parallel-edit check; every save audited; the plant column follows the `plant` value.
+- Shared `SaveBar` used by settings and profile.
+
+**Found and fixed during the gate**
+- Table headers upper-cased the SAP field names (they are case-sensitive keys) - fixed.
+- The error border also coloured the note field of an invalid row - now only the value.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 175 passed (17 files): + profile (seed = Defaults sheet and valid, every key placed once, 47 required keys, 10 refusal cases, normalising, the 4 "check!" values), profile service (save + notes + audit, plant column, refusals save nothing, parallel edit) |
+| `npm run build` | passed |
+| `npm run e2e` | 25 passed: + edit/save/reload (check count drops to 3), required value blocks Save, search + check filter, axe dark + light |
+| `npm run screenshots` | 15 passed |
+| smoke (production build) | passed |
+
+**Screenshots** (`docs/screenshots/M1.2/`): `01-sap-profile`, `02-sap-profile-full` (all sections), `03-check-filter-invalid-light`.
+
+**Open question added:** 11 (confirm the 4 "check!" SAP values).
+
 ## M1.1 Settings registry + screen - done (2026-12-02)
 
 **What was built**
