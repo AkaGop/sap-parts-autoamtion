@@ -279,3 +279,99 @@
 .tab-body > form > .panel + .panel {
   margin-top: 16px;
 }
+
+/* Roles, users, dialogs (M1.3) */
+.form-error {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  font-size: 13px;
+}
+.modal-body .field input,
+.modal-body .field select {
+  font: inherit;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--inset);
+  color: var(--fg);
+}
+.plain-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 14px;
+}
+.field-legend {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--fg-muted);
+  margin-bottom: 6px;
+}
+.setup-banner {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--warning-bg, var(--surface-2));
+  color: var(--fg);
+}
+.list-tools {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 8px 0 12px;
+}
+.you-chip {
+  margin-left: 8px;
+}
+.rights-grid th.role-col {
+  text-align: center;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.role-col .role-name {
+  display: block;
+  color: var(--fg);
+  font-size: 13px;
+}
+.role-col .hint {
+  display: block;
+  font-weight: 400;
+}
+.rights-grid .area-row th {
+  padding: 14px 12px 6px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-align: left;
+}
+.rights-grid th.right-name {
+  text-align: left;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.right-name .hint {
+  display: block;
+  font-size: 11px;
+  color: var(--fg-faint);
+}
+.cell-check {
+  text-align: center;
+}
+.cell-check .check {
+  justify-content: center;
+}
+.cell-changed {
+  background: var(--accent-soft);
+}

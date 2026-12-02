@@ -4,10 +4,12 @@ import { t, type TextKey } from "../../i18n/t";
 import { hrefFor } from "../../shell/routes";
 import { PageHead } from "../../ui/kit";
 import { Tabs, type TabItem } from "../../ui/Tabs";
+import { RolesTab } from "./RolesTab";
 import { SapProfileEditor } from "./SapProfileEditor";
 import { SettingsGroup } from "./SettingsGroup";
+import { UsersTab } from "./UsersTab";
 
-type Tab = "sapProfile" | SettingGroup;
+type Tab = "sapProfile" | SettingGroup | "roles" | "users";
 
 const GROUP_ICON: Record<SettingGroup, string> = {
   workflow: "move",
@@ -20,6 +22,8 @@ const GROUP_ICON: Record<SettingGroup, string> = {
 const TABS: TabItem<Tab>[] = [
   { key: "sapProfile", label: t("profile.tab"), icon: "sliders" },
   ...SETTING_GROUPS.map((g) => ({ key: g, label: t(`settings.group.${g}` as TextKey), icon: GROUP_ICON[g] })),
+  { key: "roles", label: t("roles.tab"), icon: "lock" },
+  { key: "users", label: t("users.tab"), icon: "user" },
 ];
 
 export function SettingsPage({ sub }: { sub?: string }) {
@@ -34,7 +38,15 @@ export function SettingsPage({ sub }: { sub?: string }) {
         items={TABS}
       />
       <div className="tab-body fade-in" key={tab} role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === "sapProfile" ? <SapProfileEditor /> : <SettingsGroup group={tab} />}
+        {tab === "sapProfile" ? (
+          <SapProfileEditor />
+        ) : tab === "roles" ? (
+          <RolesTab />
+        ) : tab === "users" ? (
+          <UsersTab />
+        ) : (
+          <SettingsGroup group={tab} />
+        )}
       </div>
     </>
   );

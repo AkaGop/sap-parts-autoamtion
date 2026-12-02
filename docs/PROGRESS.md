@@ -1,5 +1,30 @@
 # Progress
 
+## M1.3 Roles, rights, users - done (2026-12-02)
+
+**What was built**
+- `src/domain/access-rules.ts`: rights grouped in 5 areas for the matrix (Quotes, Parts, SAP hand-over, Master list + reference data, Administration), user checks (name, email format, duplicate email ignoring case, known roles), role name checks.
+- **Lockout guard** (my judgement): once someone can manage users, no change - deactivating, removing a role, unticking "Manage users and roles" - may leave nobody who can. During first-time setup (nobody can yet) everyone has every right, as in ABF.
+- `src/services/users-service.ts`: add/change users (email lower-cased, role names matched), save rights for several roles at once, add a role (optionally copying rights), **rename a role and its users** (roles are stored by name), delete a role only when no user has it. All version-checked and audited.
+- Settings tabs **Roles & rights** (matrix: rights x roles, changed cells highlighted, save bar, add/rename/delete role) and **Users** (search, roles as chips, active/deactivated, "you", add/edit dialog, first-time setup banner, safety rule shown). Field rights per role: shown as off (decision 21).
+- Read-only for people without `users.manage`: no Add/Edit buttons, disabled checkboxes. The act-as list and the current rights refresh right after a change.
+- Shared `Dialog` + `Field` (ABF port).
+
+**Found and fixed during the gate**
+- The read-only notice on Users / Roles named the settings right instead of "Manage users and roles".
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 208 passed (19 files): + access rules (every right in one area; **each of the 18 rights given only by a role that has it**; lockout cases; first-time setup; user/role checks), users service (add, refusals, last manager protected, rights save + conflict, copy role, rename updates users, delete in use refused) |
+| `npm run build` | passed |
+| `npm run e2e` | 32 passed: + add user shows in act-as list, last admin cannot drop Admin, give Requester a right then acting as Requester can edit settings, Requester sees no Add/Edit, add/rename/delete role, axe dark + light |
+| `npm run screenshots` | 18 passed |
+| smoke (production build) | passed |
+
+**Screenshots** (`docs/screenshots/M1.3/`): `01-rights-matrix`, `02-users`, `03-user-dialog`, `04-users-read-only`.
+
 ## M1.2 SAP profile editor - done (2026-12-02)
 
 **What was built**
