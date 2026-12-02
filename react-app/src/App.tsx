@@ -4,7 +4,9 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { t } from "./i18n/t";
 import { Checks } from "./pages/Checks";
 import { Placeholder } from "./pages/Placeholder";
-import { hrefFor, VIEWS, type View } from "./shell/routes";
+import { ToastProvider } from "./ui/Toasts";
+import { SettingsPage } from "./pages/settings/SettingsPage";
+import { hrefFor, VIEWS, type Route } from "./shell/routes";
 import { useHashRoute } from "./shell/useHashRoute";
 import { UserMenu } from "./shell/UserMenu";
 import { Icon } from "./ui/Icon";
@@ -20,12 +22,21 @@ function readFlag(key: string) {
   }
 }
 
-function pageFor(view: View): ReactNode {
+function pageFor({ view, sub }: Route): ReactNode {
   if (view.key === "checks") return <Checks />;
+  if (view.key === "settings") return <SettingsPage sub={sub} />;
   return <Placeholder view={view} />;
 }
 
 export function App() {
+  return (
+    <ToastProvider>
+      <Shell />
+    </ToastProvider>
+  );
+}
+
+function Shell() {
   const route = useHashRoute();
   const [theme, setTheme] = useState<Theme["key"]>(savedTheme);
   const [collapsed, setCollapsed] = useState(() => readFlag(NAV_KEY));
@@ -120,7 +131,7 @@ export function App() {
               {t("page.unknown", { path: route.unknown })}
             </p>
           ) : null}
-          <ErrorBoundary resetKey={route.view.key}>{pageFor(route.view)}</ErrorBoundary>
+          <ErrorBoundary resetKey={route.view.key}>{pageFor(route)}</ErrorBoundary>
         </main>
       </div>
     </div>

@@ -5,6 +5,7 @@ import { AppRoot } from "./app/AppRoot";
 import { loadAppConfig } from "./config/app-config";
 import { createAppDataService } from "./services/service-factory";
 import "./styles/abf.css";
+import "./styles/abf-screens.css";
 import "./styles/app.css";
 
 const config = loadAppConfig();

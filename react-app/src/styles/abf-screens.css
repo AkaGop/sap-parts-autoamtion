@@ -1,0 +1,155 @@
+/* Screen rules copied unchanged from ABF Tracker react-app/src/styles/app.css (section 5), only the generic ones. */
+.tab-body > h3 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--fg-muted);
+}
+
+/* Form grid inside dialogs */
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 480px) {
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+}
+.form-row-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 480px) {
+  .form-row-3 {
+    grid-template-columns: 1fr;
+  }
+}
+.form-full {
+  grid-column: 1 / -1;
+}
+
+/* Audit log list */
+.audit-entry {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 8px;
+}
+.audit-entry:last-child {
+  border-bottom: none;
+}
+.audit-ts {
+  color: var(--fg-faint);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.audit-text {
+  color: var(--fg-muted);
+}
+.audit-text strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ *
+ * M8: settings
+ * ------------------------------------------------------------------ */
+.lock-card {
+  max-width: 460px;
+}
+.lock-card .btn-primary {
+  margin-top: 4px;
+}
+
+.settings-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}
+.settings-grid .field {
+  margin-bottom: 0;
+}
+.settings-flags {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.settings-flags .field {
+  margin-bottom: 0;
+}
+
+.chip-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chip-x {
+  border: none;
+  background: none;
+  padding: 0 0 0 4px;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+}
+.chip-x:hover {
+  color: var(--danger-fg);
+}
+
+/* table row with Edit + Delete */
+.row-actions {
+  white-space: nowrap;
+}
+.row-actions > * + * {
+  margin-left: 6px;
+}
+.btn-ghost.danger-text {
+  color: var(--danger-fg);
+}
+.btn-ghost.danger-text:hover {
+  background: var(--danger-bg);
+}
+.backup-rows {
+  display: grid;
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 8px 0 12px;
+}
+.backup-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+.backup-row:hover {
+  background: var(--surface-3);
+}
+
+.check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+.choice-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.choice-row input {
+  flex: 1;
+}

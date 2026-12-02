@@ -46,6 +46,9 @@ Status: planning. No code until a phase is started. Reference project for princi
 | 38 | German supplier texts | Supplier text kept as **German** description; app **suggests an English** one (glossary reversed), user confirms |
 | 39 | Export for SAP | **SP_input_template format** (sheets Parts, Defaults, CharMap): works with today's Python tool as a stop-gap, or for manual creation; SAP numbers imported back from the same file |
 | 40 | Way of working | Phase/milestone plan; after every milestone: full test suite + screenshots, committed (see PLAN.md, TEST_STRATEGY.md) |
+| 41 | Settings vs SAP profile (my judgement, M1.1) | Rules the Python tool also reads from the Defaults sheet (Use-for required/length, supplier strict, material groups, translate, PO text templates, extra languages, MOQ, master list systems/names, allowed systems) are **stored in the SAP profile** and edited on the Settings screen. One place only, and Export for SAP writes them unchanged. App-only settings (approval, cancel reason, duplicate warnings, export file name) are rows in `SAP_Settings` |
+| 42 | Validation messages (my judgement) | Messages from domain rules (settings, record checks) are English in the domain code for now; they move to the text files together with German (open question 7 / decision 13) |
+| 43 | Smoke test | `npm run smoke` runs the main flow on the **production build** at the end of every phase (part of `npm run check`) |
 
 ## SharePoint lists (draft)
 
@@ -80,3 +83,5 @@ Status: planning. No code until a phase is started. Reference project for princi
 6. Does AT&S already have an on-premises data gateway / SAP connectors? SAP ECC or S/4HANA?
 7. German fallback instead of local AI (AI Builder / Azure OpenAI, premium) or glossary only.
 8. More sample quote PDFs needed (SCHMID, Hirata, unknown supplier, AT&S spare part list Excel) to test the TypeScript parser port against the Python results.
+9. **Duplicate check in the app (decision 22):** warn on same manufacturer part no. and on same first N words of the description (N = 2, setting). Python's SAP-side F4 check (STOP/WARN/OFF) stays in the profile for the Python tool. OK, or should the app also be able to *stop* a duplicate?
+10. **Cancel reason minimum length:** set to 5 characters by default (setting). Change if wanted.

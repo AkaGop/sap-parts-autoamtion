@@ -1,5 +1,33 @@
 # Progress
 
+## M1.1 Settings registry + screen - done (2026-12-02)
+
+**What was built**
+- `src/domain/settings-registry.ts`: **every setting described once** - key, group, type (switch, number, choice, text, template, list), default, limits, validation. 18 settings in 5 groups: Workflow, Checks, Texts, Master list, Export for SAP.
+- Where values live (decision 41): rules the Python tool also reads stay in the **SAP profile** (Defaults sheet keys, e.g. `use_for_required`, `moq_use`, `po_text_en_template`) and are converted Y/N <-> on/off etc. App-only settings are rows in `SAP_Settings`. Round trip tested against the real Defaults sheet: decode -> encode gives the same text.
+- `src/services/settings-service.ts`: load (defaults when nothing is stored; invalid stored values flagged and replaced by the default), save (validated, version-checked, audited), reset to default. A parallel edit - also two people creating the same new setting - gives the "someone else saved" message, never a confusing error.
+- Settings screen (`#/settings/<group>`, ABF tabs): help text and default for each setting, inline validation while typing, changed rows marked, sticky **save bar** (Save / Discard), "Use default", read-only view without the right `settings.edit`.
+- PO text templates: real line breaks in the editor (stored as `\n` like the Python tool), placeholder chips, **live preview** with an example part; unknown placeholders / unbalanced braces refused (same rules as Python `str.format`).
+- Shared UI: Tabs (ABF port), Toasts (ABF markup), generic ABF screen styles (`abf-screens.css`); routes now support a second part (`#/settings/checks`).
+
+**Found and fixed during the gate**
+- Switches were announced as "On/Off" instead of their setting name (screen readers) - now labelled by the setting.
+- Placeholder chips showed upper case (`{MFR_PART_NO}`) though placeholders are case-sensitive - fixed.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 155 passed (15 files): + registry (every setting: valid default, texts exist, profile key exists in the real Defaults sheet, round trip; 18 refusal cases), settings service (defaults, save + reload + audit, profile save keeps notes/other values, refusals save nothing, parallel edit, reset, invalid stored value) |
+| `npm run build` | passed |
+| `npm run e2e` | 20 passed: + save and reload, profile value written, invalid value blocks Save / Discard restores, template chips + preview, read-only for Requester, axe dark + light on all 5 tabs |
+| `npm run screenshots` | 13 passed |
+| smoke (production build) | passed |
+
+**Screenshots** (`docs/screenshots/M1.1/`): `01-settings-workflow` ... `05-settings-export`, `06-unsaved-invalid-light` (unsaved changes, inline error, save bar).
+
+**Open questions added:** 9 (can the app also *stop* duplicates?), 10 (cancel reason minimum length).
+
 ## Phase 0 smoke test - passed (2026-12-02)
 
 New: `npm run smoke` builds the **production bundle** and runs `e2e/*.smoke.ts` against `dist/` (served by `tools/serve-dist.ts`), i.e. what Power Apps will host. The smoke test is part of `npm run check` and grows every phase.

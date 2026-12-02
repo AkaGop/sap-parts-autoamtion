@@ -70,15 +70,19 @@ export interface Route {
   view: View;
   /** Set when the hash named a page that does not exist. */
   unknown?: string;
+  /** Second part of the hash, e.g. the Settings tab in #/settings/checks. */
+  sub?: string;
 }
 
 /** "#/parts" -> parts. Empty hash -> dashboard. Unknown -> dashboard + `unknown`. */
 export function parseHash(hash: string): Route {
-  const key = hash.replace(/^#\/?/, "").split(/[/?]/)[0] ?? "";
+  const [key = "", sub] = hash.replace(/^#\/?/, "").split("?")[0]!.split("/");
   const fallback = VIEWS.find((v) => v.key === DEFAULT_VIEW)!;
   if (!key) return { view: fallback };
   const view = VIEWS.find((v) => v.key === key);
-  return view ? { view } : { view: fallback, unknown: key };
+  if (!view) return { view: fallback, unknown: key };
+  return sub ? { view, sub: decodeURIComponent(sub) } : { view };
 }
 
-export const hrefFor = (key: string) => `#/${key}`;
+export const hrefFor = (key: string, sub?: string) =>
+  sub ? `#/${key}/${encodeURIComponent(sub)}` : `#/${key}`;
