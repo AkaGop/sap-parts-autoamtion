@@ -1,1 +1,17 @@
-# sap-parts-autoamtion
+# SAP Parts Automation
+
+Power Apps code app (React + TypeScript, webpack) that replaces the Python "SAP Spare Part Creator":
+supplier quotes (PDF / Excel) -> spare parts with checks -> hand-over file for SAP -> SAP numbers -> master list.
+Data in SharePoint lists later; local JSON mode for now. Same principles as `abf-tracker`.
+
+Status: **planning** - no code yet.
+
+| Document | What is in it |
+|---|---|
+| [docs/APP_DECISIONS.md](docs/APP_DECISIONS.md) | everything decided + open questions |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | layers, folders, data model, status flow, permissions, screens, quote pipeline, risks |
+| [docs/PLAN.md](docs/PLAN.md) | phases and milestones, milestone gate (tests + screenshots) |
+| [docs/TEST_STRATEGY.md](docs/TEST_STRATEGY.md) | test layers, coverage, screenshots, commands |
+| `samples/quotes/` | sample supplier quotes + the Python tool's result (golden files) |
+
+Behaviour reference: the Python tool in the `SAP_Projects` repo.
