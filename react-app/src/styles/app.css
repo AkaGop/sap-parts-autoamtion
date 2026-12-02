@@ -738,3 +738,28 @@
   flex: 1 1 200px;
   min-width: 0;
 }
+.wf-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+.wf-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.notice-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

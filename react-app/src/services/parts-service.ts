@@ -1,9 +1,12 @@
 /** Parts (Phase 3): create, save the form; the workflow follows in M3.4. */
 import { EDITABLE_STATUSES, fromForm, toForm, type FormValues } from "../domain/part-form";
+import type { Permission } from "../domain/permissions";
+import { LOCKED_STATUSES } from "../domain/workflow";
 import { SAP_SYSTEMS } from "../domain/schema";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
+import { getSetting } from "./settings-service";
 
 export interface NewPartInput {
   desc_en: string;
@@ -38,15 +41,28 @@ export async function createPart(ds: DataService, input: NewPartInput): Promise<
 /**
  * Save the part form (M3.2). Only changed fields are written (one audit entry); the cleaned SAP values from
  * the live check (class code, expanded Use for, ...) are saved instead of the typed text. Live-check errors
- * do not block saving a draft - they block "Ready for check" (M3.4). A part in hand-over or later is locked.
+ * do not block saving a draft - they block submit (workflow-service). Created parts: admin correction only.
  */
 export async function savePartForm(
   ds: DataService,
   part: RecordOf<"parts">,
   form: FormValues,
   clean: Record<string, string> = {},
+  admin?: { reason: string; can: (p: Permission) => boolean },
 ): Promise<RecordOf<"parts">> {
-  if (!EDITABLE_STATUSES.has(part.status))
+  const reason = (admin?.reason ?? "").trim().replace(/\s+/g, " ");
+  if (admin) {
+    // admin correction of a created (locked) part: right + reason, logged (decision 56)
+    const min = Math.max(1, await getSetting<number>(ds, "workflow.cancelReasonMin"));
+    const issues: { field: string; message: string }[] = [];
+    if (!LOCKED_STATUSES.has(part.status))
+      issues.push({ field: "status", message: "Admin correction is only for created (locked) parts" });
+    if (!admin.can("parts.admin_correct"))
+      issues.push({ field: "status", message: 'You do not have the right "parts.admin_correct"' });
+    if ([...reason].length < min)
+      issues.push({ field: "reason", message: `Enter a reason (at least ${min} characters)` });
+    if (issues.length) throw new ValidationError("parts", issues);
+  } else if (!EDITABLE_STATUSES.has(part.status))
     throw new ValidationError("parts", [
       { field: "status", message: `A part in status '${part.status}' cannot be edited here` },
     ]);
@@ -57,7 +73,16 @@ export async function savePartForm(
       bad.map((field) => ({ field, message: "Not a number" })),
     );
   if (!Object.keys(patch).length) return part;
-  return ds.repo("parts").update(part.id, patch as never, part.version);
+  const saved = await ds.repo("parts").update(part.id, patch as never, part.version);
+  if (admin)
+    await ds.log({
+      entity: "parts",
+      record_id: part.id,
+      action: "update",
+      summary: `Admin correction of a created part (${reason}): ${Object.keys(patch).join(", ")}`,
+      changes: { reason: [null, reason] },
+    });
+  return saved;
 }
 
 /**

@@ -1,5 +1,27 @@
 # Progress
 
+## M3.4 Workflow - done (2026-12-02)
+
+**What was built**
+- **Status machine** (`src/domain/workflow.ts`): submit, approve, send back, cancel, reopen - each with its status, right, check and reason rules (decision 56). Approval on/off from Settings (off: To fill -> Ready for SAP).
+- **Status bar** on the part: the actions the person may do in this status; Submit / Approve stay disabled while checks fail or changes are unsaved (with the reason shown); Send back / Cancel ask for a reason (minimum length setting); who submitted / approved / cancelled (with reason) is shown.
+- **Lock:** only To fill and Ready for check can be edited; Created parts only through **Correct (admin)** with a reason, logged in the audit log. Cancelled parts show no checks (history).
+- **Audit:** one "Status" entry per change (`submit: to_fill -> ready_for_sap`, with reason), plus the normal field changes.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1117 passed (38 files): + every action x every status (allowed / blocked), right missing, checks failing, reason too short; service: submit blocked -> allowed, approval on/off, approve right, send back with remarks, cancel / reopen, Created cannot be cancelled, old version refused, admin correction (right + reason + audit) |
+| `npm run build` | passed |
+| `npm run e2e` | 67 passed: + submit after confirming / saving, send back with reason check, cancel, reopen; Manager sees Approve but no edit / submit / admin correction; admin correction with reason |
+| `npm run screenshots` | 45 passed |
+| smoke (production build) | 3 passed |
+
+**Screenshots** (`docs/screenshots/M3.4/`): `01-to-fill-blocked`, `02-ready-for-check-manager`, `03-cancel-dialog`, `04-cancelled`, `05-admin-correction`.
+
+**New open question:** 14 four-eyes rule for approval.
+
 ## M3.3 German + English suggestions - done (2026-12-02)
 
 **What was built**

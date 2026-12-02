@@ -40,8 +40,8 @@ export const PART_FIELD_DEFS = SCHEMA.parts.fields as Record<string, FieldDef>;
 /** Common SAP units of measure for the unit picker; any other 1-3 letter unit can be typed. */
 export const UNITS = ["PC", "ST", "SET", "PAA", "M", "MM", "KG", "G", "L", "ML", "ROL", "BOX", "PAK", "KAR"];
 
-/** Edit statuses (M3.4 adds the workflow; created parts are locked). */
-export const EDITABLE_STATUSES = new Set(["to_fill", "ready_for_check"]);
+/** Edit statuses: see workflow.ts. */
+export { EDITABLE_STATUSES } from "./workflow";
 
 const numText = (n: unknown) => (typeof n === "number" ? String(n).replace(".", ",") : "");
 

@@ -147,3 +147,68 @@ test("German and English suggestions: use, confirm, save", async ({ page }) => {
   await page.getByLabel("Description EN *").fill("Pneumatic cylinder DSBC-32-100 Festo");
   await expect(page.getByTestId("desc_en-pending")).toHaveCount(0); // typed by a person = confirmed
 });
+
+test("workflow: submit when complete, send back, cancel with reason, reopen", async ({ page }) => {
+  await page.goto("/#/parts/SP-2026-00001");
+  const wf = page.getByTestId("workflow");
+  const submit = wf.getByRole("button", { name: en["wf.action.submit"] });
+  await expect(submit).toBeDisabled(); // German text is only a suggestion
+  await expect(wf).toContainText("Fix 1 check error(s) first");
+  await page.getByTestId("desc_de-pending").getByRole("button", { name: en["parts.sugConfirm"] }).click();
+  await expect(wf).toContainText(en["wf.saveFirst"]);
+  await page.getByRole("button", { name: en["common.save"] }).click();
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(page.getByText("Part SP-2026-00001 submitted")).toBeVisible();
+  await expect(page.locator(".page-head .chip")).toHaveText(/Ready for SAP/i); // approval is off
+  await expect(wf).toContainText("Submitted by local.admin@example.invalid");
+  await expect(page.getByLabel("Description EN *")).toBeDisabled();
+
+  await wf.getByRole("button", { name: en["wf.action.send_back"] }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel(en["wf.reason"]).fill("no");
+  await dlg.getByRole("button", { name: en["wf.action.send_back"] }).click();
+  await expect(dlg.getByRole("alert")).toContainText("at least 5 characters");
+  await dlg.getByLabel(en["wf.reason"]).fill("please check the class");
+  await dlg.getByRole("button", { name: en["wf.action.send_back"] }).click();
+  await expect(page.locator(".page-head .chip")).toHaveText(/To fill/i);
+  await expect(page.getByRole("textbox", { name: "Remarks" })).toHaveValue(
+    /sent back - please check the class/,
+  );
+
+  await wf.getByRole("button", { name: en["wf.action.cancel"] }).click();
+  await dlg.getByLabel(en["wf.reason"]).fill("duplicate of SP-2026-00016");
+  await dlg.getByRole("button", { name: en["wf.action.cancel"] }).click();
+  await expect(page.locator(".page-head .chip")).toHaveText(/Cancelled/i);
+  await expect(wf).toContainText("duplicate of SP-2026-00016");
+  await wf.getByRole("button", { name: en["wf.action.reopen"] }).click();
+  await expect(page.locator(".page-head .chip")).toHaveText(/To fill/i);
+});
+
+test("Manager: no edit, no submit; admin correction of a created part asks for a reason", async ({
+  page,
+}) => {
+  await page.addInitScript(() => sessionStorage.setItem("sap.actAs", "manager@example.invalid"));
+  await page.goto("/#/parts/SP-2026-00006");
+  await expect(page.getByLabel("Description EN *")).toBeDisabled();
+  const wf = page.getByTestId("workflow");
+  await expect(wf.getByRole("button", { name: en["wf.action.approve"] })).toBeVisible();
+  await expect(wf.getByRole("button", { name: en["wf.action.submit"] })).toHaveCount(0);
+  await page.goto("/#/parts/SP-2026-00013");
+  await expect(page.getByRole("button", { name: en["wf.adminStart"] })).toHaveCount(0);
+});
+
+test("admin correction of a created part", async ({ page }) => {
+  await page.goto("/#/parts/SP-2026-00013");
+  await expect(page.getByLabel("Moving price (EUR) *")).toBeDisabled();
+  await page.getByRole("button", { name: en["wf.adminStart"] }).click();
+  await expect(page.getByText(en["wf.adminNotice"])).toBeVisible();
+  await page.getByLabel("Moving price (EUR) *").fill("199");
+  await page.getByRole("button", { name: en["common.save"] }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel(en["wf.reason"]).fill("price corrected in SAP");
+  await dlg.getByRole("button", { name: en["common.save"] }).click();
+  await expect(page.getByText("Part SP-2026-00013 saved")).toBeVisible();
+  await expect(page.getByLabel("Moving price (EUR) *")).toHaveValue("199");
+  await expect(page.getByLabel("Moving price (EUR) *")).toBeDisabled(); // correction mode ends after saving
+});

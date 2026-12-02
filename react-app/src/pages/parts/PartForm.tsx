@@ -21,6 +21,7 @@ import { t, type TextKey } from "../../i18n/t";
 import { ConflictError, ValidationError } from "../../repositories/errors";
 import type { PartLists } from "../../services/part-rules";
 import { savePartForm } from "../../services/parts-service";
+import { Dialog, Field } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { SaveBar } from "../../ui/SaveBar";
@@ -33,14 +34,21 @@ export function PartForm({
   part,
   lists,
   editable,
+  admin = false,
   onSaved,
+  toolbar,
 }: {
   part: RecordOf<"parts">;
   lists: PartLists;
   editable: boolean;
+  /** admin correction of a created part: saving asks for a reason (M3.4) */
+  admin?: boolean;
   onSaved: (p: RecordOf<"parts">) => void;
+  toolbar?: (state: { dirty: boolean; errors: number }) => ReactNode;
 }) {
-  const { ds } = useApp();
+  const { ds, can } = useApp();
+  const [askReason, setAskReason] = useState(false);
+  const [reason, setReason] = useState("");
   const toast = useToast();
   const saved = useMemo(() => toForm(part as never), [part]);
   const [form, setForm] = useState<FormValues>(saved);
@@ -49,8 +57,10 @@ export function PartForm({
   const { rules } = lists;
   const check = useMemo(() => {
     const c = checkPart(form, rules);
+    // a cancelled part is history: no checks to fix
+    if (part.status === "cancelled") return { ...c, issues: [] };
     return { ...c, issues: [...suggestionIssues(form), ...c.issues] };
-  }, [form, rules]);
+  }, [form, rules, part.status]);
   const changed = changedFields(form, saved);
   const set = (k: string, v: string | boolean) =>
     setForm((f) => {
@@ -70,15 +80,28 @@ export function PartForm({
   const errors = check.issues.filter((i) => i.level === "error");
   const warnings = check.issues.filter((i) => i.level === "warning");
 
-  async function save() {
+  async function save(adminReason?: string): Promise<string | void> {
+    if (admin && adminReason === undefined) {
+      setReason("");
+      setAskReason(true);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
-      const p = await savePartForm(ds, part, form, check.clean);
+      const p = await savePartForm(
+        ds,
+        part,
+        form,
+        check.clean,
+        admin ? { reason: adminReason ?? "", can } : undefined,
+      );
       setForm(toForm(p as never));
       onSaved(p);
       toast("success", t("parts.saved", { id: p.id }));
     } catch (e) {
+      if (e instanceof ValidationError && admin && e.issues.some((i) => i.field === "reason"))
+        return e.issues.map((i) => i.message).join(" ");
       if (e instanceof ValidationError)
         setError(
           e.issues.map((i) => `${PART_FIELD_DEFS[i.field]?.label ?? i.field}: ${i.message}`).join(" "),
@@ -303,71 +326,98 @@ export function PartForm({
   };
 
   return (
-    <form
-      className="part-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
-      }}
-    >
-      <ChecksPanel errors={errors} warnings={warnings} />
-      {error ? (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {FORM_GROUPS.map((g) => (
-        <Panel key={g.id} title={t(`parts.group.${g.id}` as TextKey)} icon={g.icon}>
-          <div className="pf-grid">
-            {g.fields.map((k) => {
-              const d = PART_FIELD_DEFS[k]!;
-              const label =
-                REQUIRED.has(k) || (k === "use_for" && rules.useForRequired) ? `${d.label} *` : d.label;
-              const issues = byField(k);
-              const cls = issues.some((i) => i.level === "error")
-                ? " invalid"
-                : issues.length
-                  ? " warned"
-                  : "";
-              return (
-                <div
-                  key={k}
-                  className={`pf-field${cls}${d.type === "note" ? " wide" : ""}${changed.includes(k) ? " changed" : ""}`}
-                  data-field={k}
-                >
-                  {d.type === "bool" ? (
-                    <label className="check">
-                      {control(k)}
-                      {label}
-                    </label>
-                  ) : (
-                    <>
-                      <label htmlFor={fid(k)}>{label}</label>
-                      {control(k)}
-                    </>
-                  )}
-                  {extra(k)}
-                  {messages(k)}
-                </div>
-              );
-            })}
-          </div>
-        </Panel>
-      ))}
-      <datalist id="pf-units">
-        {UNITS.map((u) => (
-          <option key={u} value={u} />
+    <>
+      {toolbar?.({ dirty: changed.length > 0, errors: errors.length })}
+      <form
+        className="part-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        {admin ? (
+          <p className="notice notice-row">
+            <Icon name="lock" size={14} />
+            {t("wf.adminNotice")}
+          </p>
+        ) : null}
+        {part.status !== "cancelled" ? <ChecksPanel errors={errors} warnings={warnings} /> : null}
+        {error ? (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        {FORM_GROUPS.map((g) => (
+          <Panel key={g.id} title={t(`parts.group.${g.id}` as TextKey)} icon={g.icon}>
+            <div className="pf-grid">
+              {g.fields.map((k) => {
+                const d = PART_FIELD_DEFS[k]!;
+                const label =
+                  REQUIRED.has(k) || (k === "use_for" && rules.useForRequired) ? `${d.label} *` : d.label;
+                const issues = byField(k);
+                const cls = issues.some((i) => i.level === "error")
+                  ? " invalid"
+                  : issues.length
+                    ? " warned"
+                    : "";
+                return (
+                  <div
+                    key={k}
+                    className={`pf-field${cls}${d.type === "note" ? " wide" : ""}${changed.includes(k) ? " changed" : ""}`}
+                    data-field={k}
+                  >
+                    {d.type === "bool" ? (
+                      <label className="check">
+                        {control(k)}
+                        {label}
+                      </label>
+                    ) : (
+                      <>
+                        <label htmlFor={fid(k)}>{label}</label>
+                        {control(k)}
+                      </>
+                    )}
+                    {extra(k)}
+                    {messages(k)}
+                  </div>
+                );
+              })}
+            </div>
+          </Panel>
         ))}
-      </datalist>
-      <datalist id="pf-classes">
-        {[...(rules.classes?.entries ?? [])].map(([c, kw]) => (
-          <option key={c} value={c} label={kw} />
-        ))}
-      </datalist>
-      {editable ? (
-        <SaveBar count={changed.length} busy={busy} canSave={!busy} onDiscard={() => setForm(saved)} />
+        <datalist id="pf-units">
+          {UNITS.map((u) => (
+            <option key={u} value={u} />
+          ))}
+        </datalist>
+        <datalist id="pf-classes">
+          {[...(rules.classes?.entries ?? [])].map(([c, kw]) => (
+            <option key={c} value={c} label={kw} />
+          ))}
+        </datalist>
+        {editable ? (
+          <SaveBar count={changed.length} busy={busy} canSave={!busy} onDiscard={() => setForm(saved)} />
+        ) : null}
+      </form>
+      {askReason ? (
+        <Dialog
+          title={t("wf.adminTitle", { id: part.id })}
+          submitLabel={t("common.save")}
+          onClose={() => setAskReason(false)}
+          onSubmit={() => save(reason)}
+        >
+          <Field label={t("wf.reason")} hint={t("wf.reasonHint.admin")} htmlFor="admin-reason">
+            <textarea
+              id="admin-reason"
+              autoFocus
+              rows={3}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Field>
+        </Dialog>
       ) : null}
-    </form>
+    </>
   );
 }
 
