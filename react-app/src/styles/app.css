@@ -1001,3 +1001,44 @@ table.grid td.num {
 .create-result ul {
   padding-left: 18px;
 }
+/* ---- SAP hand-over (M5.1) */
+.copy-screens {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.copy-screens > .panel {
+  margin: 0;
+}
+.copy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.copy-table th,
+.copy-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  text-align: left;
+  vertical-align: top;
+}
+.copy-table th {
+  width: 44%;
+  font-weight: 500;
+}
+.copy-table .mono {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11px;
+}
+.copy-value {
+  overflow-wrap: anywhere;
+  font-family: var(--mono, ui-monospace, monospace);
+}
+.copy-value.pre {
+  white-space: pre-wrap;
+}
+.copy-btn {
+  width: 34px;
+  text-align: right;
+}

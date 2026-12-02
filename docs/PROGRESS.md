@@ -1,5 +1,23 @@
 # Progress
 
+## M5.1 Ready-for-SAP queue + copy view - done (2026-12-02)
+
+**What was built**
+- **MM01 values** (`src/domain/sap-values.ts`, decision 63): port of the Python `main_values`, `valuation_values`, `po_text_en` / `po_text_de` and `char_values` (number format with the profile's decimal separator, date format, MOQ use, PO text templates, CharMap + Use for + extra characteristics, material group rule) and the **copy view** in MM01 order (18 screens incl. valuation types NEW / UNV).
+- **SAP hand-over page**: queue of Ready-for-SAP parts with tabs per SAP system and the "SAP systems allowed for export" rule; copy view per part with a copy button per value.
+
+**Screenshots** (`docs/screenshots/M5.1`): 01 queue, 02 copy view.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1368 passed (51 files): + **parity with Python** for the MM01 values (72 cases: 18 parts x 4 Defaults variants, `tools/python-parity/gen_sap_values.py`), queue, system rules, screen order and values |
+| `npm run build` | passed |
+| `npm run e2e` | 77 passed: + queue per system, copy buttons put the value on the clipboard |
+| `npm run screenshots` | 57 passed |
+| smoke (production build) | 5 passed |
+
 ## Phase 4 done (2026-12-02)
 
 Quotes work end to end: upload a supplier PDF or an AT&S spare part list, read in the browser with the Python readers ported 1:1, checks, review with the PDF line highlighted, ticked lines -> prefilled parts in To fill. Smoke test block "phase 4" added (production build: pdf.js worker, checks, highlight, line -> part, spare part list) - 5 passed.
