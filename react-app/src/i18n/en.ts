@@ -213,6 +213,36 @@ export const en = {
   "common.you": "you",
   "common.search": "Search",
 
+  "common.dash": "\u2014",
+
+  "ref.tabs": "Reference lists",
+  "ref.add": "Add",
+  "ref.addTitle": "Add to {list}",
+  "ref.editTitle": "Edit “{name}”",
+  "ref.required": "{label} *",
+  "ref.choose": "Choose\u2026",
+  "ref.listHint": "Several entries: separate with a comma",
+  "ref.search": "Search {list}",
+  "ref.count": "{count} of {total}",
+  "ref.noMatch": "Nothing matches the search",
+  "ref.empty": "This list is empty",
+  "ref.more": "Showing the first {count} of {total} - narrow the search to see the rest",
+  "ref.actions": "Actions",
+  "ref.readOnly": "You can look at this list. Changing it needs the right “Edit reference data”.",
+  "ref.saved": "“{name}” saved",
+  "ref.added": "“{name}” added",
+  "ref.deleted": "“{name}” deleted",
+  "ref.deleteRow": "Delete {name}",
+  "ref.deleteTitle": "Delete “{name}”?",
+  "ref.deleteText":
+    "“{name}” is removed from {list}. Parts already saved keep their values. The audit log keeps the old row.",
+  "ref.tryTitle": "Try “Use for”",
+  "ref.trySub":
+    "Type what a requester would type - lines, names or groups, separated by , or ; - and see the text that goes to SAP.",
+  "ref.tryLabel": "Use for",
+  "ref.tryPlaceholder": "e.g. dsm; Manual Basket Loader, ecp",
+  "ref.tryResult": "SAP text:",
+
   "roles.tab": "Roles & rights",
   "roles.title": "Rights per role",
   "roles.sub":

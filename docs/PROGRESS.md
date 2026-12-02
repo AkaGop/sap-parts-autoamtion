@@ -1,5 +1,28 @@
 # Progress
 
+## M2.1 Reference data: classes, tool lines, material groups, exchange rates, CharMap - done (2026-12-02)
+
+**What was built**
+- New page **Reference data** (`#/reference/<list>`): one tab per list (classes, tool lines, material groups, exchange rates, CharMap; suppliers, aliases and glossary are visible too and get the virtual table in M2.2).
+- One **generic table** for all lists, configured in `domain/reference-config.ts`: search, click-to-sort columns (`aria-sort`), count, add / edit dialog built from the schema fields (fixed lists as drop-downs, numbers accept `1,05`), delete with confirm. Right `ref.edit`; everybody else sees the lists read-only.
+- **List rules** on top of the schema (decision 45); every row from the real Excel files passes them. Saves are normalised (trim, single spaces, upper case where needed, lists de-duplicated), version-checked and audited. A tool line used by a group cannot be deleted.
+- **"Use for" port** (`domain/use-for.ts`) of Python `ToolLines` / `expand_lines`, with a **"Try Use for" box** on the tool lines tab that shows the SAP text and the problems (unknown line, N/A not alone).
+- **Python parity**: `tools/python-parity/gen_use_for.py` runs the real Python code on the real Tool_lines.xlsx and writes 90 cases; the TypeScript port gives the same result for all of them except the one deliberate difference (decision 44: `Buffer (DFX,UBY)` is recognised as a group).
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 334 passed (25 files): + use-for parity (92), reference-config rules (every seed row passes, per-list cases), reference service (create / update / delete audited per list, refused rows save nothing, group checks, duplicates, conflict, delete guard), form helpers |
+| `npm run build` | passed |
+| `npm run e2e` | 43 passed: + classes search / add (with error) / edit / delete, sort on click, Try Use for + group delete guard, Requester read-only, axe on 3 tabs and the dialog |
+| `npm run screenshots` | 23 passed |
+| smoke (production build) | 2 passed |
+
+**Screenshots** (`docs/screenshots/M2.1/`): `01-classes`, `02-edit-class`, `03-tool-lines` (Try Use for), `04-charmap-read-only`.
+
+**Open question added:** 12 (delete vs. deactivate reference rows that parts use).
+
 ## Phase 1 smoke test - passed (2026-12-02)
 
 `e2e/main-flow.smoke.ts` on the **production build**, now with a Phase 1 pass: save a setting, change an SAP profile value, give a role a right, see it in the audit log, download a backup - no console errors. Phase 0 pass still green. `npm run check` (lint, 221 unit, build, 38 e2e, 20 screenshots, 2 smoke) all passed.
