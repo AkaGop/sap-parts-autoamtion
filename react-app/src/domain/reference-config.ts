@@ -133,7 +133,7 @@ export const REF_TABLES: readonly RefTable[] = [
     big: true,
     check: (r) => {
       const out: { field: string; message: string }[] = [];
-      if (!/^\d{3,10}$/.test(str(r.supplier_no)))
+      if (!/^\d{4,10}$/.test(str(r.supplier_no)))
         out.push({ field: "supplier_no", message: "Supplier number: digits only, e.g. 467470" });
       if (str(r.country) && !/^[A-Z]{2}$/.test(str(r.country).toUpperCase()))
         out.push({ field: "country", message: "Country: 2-letter ISO code, e.g. AT" });
@@ -149,7 +149,7 @@ export const REF_TABLES: readonly RefTable[] = [
     upper: ["country"],
     check: (r) => {
       const out: { field: string; message: string }[] = [];
-      if (str(r.supplier_no) && !/^\d{3,10}$/.test(str(r.supplier_no)))
+      if (str(r.supplier_no) && !/^\d{4,10}$/.test(str(r.supplier_no)))
         out.push({ field: "supplier_no", message: "Supplier number: digits only" });
       if (str(r.country) && !/^[A-Z]{2}$/.test(str(r.country).toUpperCase()))
         out.push({ field: "country", message: "Country: 2-letter ISO code, e.g. JP" });
@@ -163,6 +163,12 @@ export const REF_TABLES: readonly RefTable[] = [
     search: ["en", "de", "note"],
     sort: { field: "en", dir: "asc" },
     big: true,
+    check: (r, all) => {
+      const en = str(r.en).toLowerCase();
+      return en && all.filter((x) => str(x.en).toLowerCase() === en).length > 1
+        ? [{ field: "en", message: `“${str(r.en)}” is already in the glossary` }]
+        : [];
+    },
   },
 ];
 

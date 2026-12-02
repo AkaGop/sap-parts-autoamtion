@@ -1,5 +1,29 @@
 # Progress
 
+## M2.2 Suppliers, aliases, glossary - done (2026-12-02)
+
+**What was built**
+- **Big lists draw only the rows in view** (suppliers 3,391, glossary 271): measured row height, spacer rows, `aria-rowcount` / `aria-rowindex`; search and sort run on every row.
+- **Supplier search** (`domain/supplier-match.ts`): port of Python `SupplierMaster.find / best` and `_name_tokens`. The suppliers tab has a **"Find a supplier"** box that shows the clear match or the candidates with their scores (e.g. `omron` -> OMRON JP 100 and OMRON AT 80 -> no automatic choice, as in Python).
+- **Python parity:** `tools/python-parity/gen_supplier_match.py` runs the real Python code on the real master list; **all 434 cases match** (same candidates, same score order, same clear match). Ties: decision 46.
+- **More rules:** an alias's supplier number must be in the master list (or empty = "enter later"); supplier number 4-10 digits (as Python); a glossary term only once (any case).
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 776 passed (27 files): + supplier parity (437), **5,000-supplier test** (fewer than 40 rows drawn, scroll to row 2,000, search all rows; index build < 500 ms, search < 50 ms), visible-range maths, alias / supplier / glossary rules |
+| `npm run build` | passed |
+| `npm run e2e` | 47 passed: + 3,391 suppliers drawn < 60 rows, scroll to end, search < 2 s; find a supplier (clear match / no clear match); alias with unknown number refused; axe on suppliers, glossary, aliases |
+| `npm run screenshots` | 26 passed |
+| smoke (production build) | 2 passed |
+
+**Screenshots** (`docs/screenshots/M2.2/`): `01-suppliers-find`, `02-glossary` (scrolled), `03-aliases`.
+
+**Fixed on the way** (found in the screenshots): the scroller assumed 41 px rows but the rows are taller -> now measured; the country box overflowed its column; cell text centred next to the buttons; `visibleRange` past the end (unit test).
+
+**Open question added:** 13 (161 supplier numbers with unreadable names).
+
 ## M2.1 Reference data: classes, tool lines, material groups, exchange rates, CharMap - done (2026-12-02)
 
 **What was built**

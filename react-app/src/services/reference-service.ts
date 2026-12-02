@@ -42,8 +42,16 @@ export async function saveRef<E extends RefEntity>(
   const clean = normaliseRef(entity, data);
   const all = (await ds.repo(entity).all()) as unknown as Data[];
   const others = all.filter((r) => r.id !== existing?.id);
-  const merged = { ...(existing ?? {}), ...clean };
-  const issues = refProblems(entity, merged, [...others, merged]);
+  const merged: Data = { ...(existing ?? {}), ...clean };
+  const issues = [...refProblems(entity, merged, [...others, merged])];
+  if (entity === "supplierAliases" && typeof merged.supplier_no === "string" && merged.supplier_no) {
+    const [sup] = await ds.repo("suppliers").all({ supplier_no: merged.supplier_no });
+    if (!sup)
+      issues.push({
+        field: "supplier_no",
+        message: `Supplier ${merged.supplier_no} is not in the supplier master list`,
+      });
+  }
   if (issues.length) throw new ValidationError(entity, issues);
   const repo = ds.repo(entity);
   return existing ? repo.update(existing.id, clean as never, existing.version) : repo.create(clean as never);

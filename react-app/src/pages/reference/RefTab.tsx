@@ -1,5 +1,5 @@
 /** One reference list: search, sortable columns, add / edit / delete (right ref.edit). */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { refTable, type RefEntity } from "../../domain/reference-config";
 import { SCHEMA, type FieldDef } from "../../domain/schema";
@@ -10,12 +10,15 @@ import { Dialog } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { Empty, Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
+import { visibleRange } from "../../ui/virtual";
 import { cellText, compareCells, matches, type Row } from "./ref-format";
 import { RecordDialog } from "./RecordDialog";
+import { SupplierTry } from "./SupplierTry";
 import { UseForTry } from "./UseForTry";
 
-/** Rows drawn at once; big lists get a virtual scroller in M2.2. */
-export const MAX_ROWS = 300;
+/** Big lists (suppliers, glossary) draw only the rows in view; starting row height until measured. */
+export const ROW_H = 41;
+const VIEW_H = 560;
 
 const errText = (e: unknown) =>
   e instanceof ValidationError
@@ -36,6 +39,14 @@ export function RefTab({ entity }: { entity: RefEntity }) {
   const [sort, setSort] = useState(cfg.sort);
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const wrap = useRef<HTMLDivElement>(null);
+  const [rowH, setRowH] = useState(ROW_H);
+  // The real row height (fonts, theme, zoom) - measured, so the scroll position maps to the right rows.
+  useLayoutEffect(() => {
+    const h = wrap.current?.querySelector<HTMLElement>("tbody tr[data-row]")?.offsetHeight;
+    if (h && Math.abs(h - rowH) > 0.5) setRowH(h);
+  }, [rows, rowH]);
 
   const reload = useCallback(async () => {
     setRows((await ds.repo(entity).all()) as unknown as Row[]);
@@ -53,12 +64,22 @@ export function RefTab({ entity }: { entity: RefEntity }) {
     return list;
   }, [rows, search, sort, cfg.search]);
 
+  useEffect(() => {
+    wrap.current?.scrollTo?.(0, 0);
+    setScrollTop(0);
+  }, [search, sort]);
+
   if (!rows) return <p className="hint">{t("common.loading")}</p>;
+  const win = cfg.big
+    ? visibleRange(scrollTop, VIEW_H, rowH, shown.length)
+    : { first: 0, last: shown.length, top: 0, bottom: 0 };
+  const colCount = cfg.columns.length + (editable ? 1 : 0);
   const title = (r: Row) => cellText(undefined, r[def.title]);
 
   return (
     <>
       {entity === "toolLines" ? <UseForTry rows={rows} /> : null}
+      {entity === "suppliers" ? <SupplierTry rows={rows} /> : null}
       <Panel
         title={def.label}
         icon={cfg.icon}
@@ -89,8 +110,16 @@ export function RefTab({ entity }: { entity: RefEntity }) {
         {shown.length === 0 ? (
           <Empty icon="search" title={rows.length ? t("ref.noMatch") : t("ref.empty")} />
         ) : (
-          <div className="table-wrap tall">
-            <table className="grid ref-grid" data-entity={entity}>
+          <div
+            ref={wrap}
+            className="table-wrap tall"
+            onScroll={cfg.big ? (e) => setScrollTop(e.currentTarget.scrollTop) : undefined}
+          >
+            <table
+              className={`grid ref-grid${cfg.big ? " virtual" : ""}`}
+              data-entity={entity}
+              aria-rowcount={shown.length + 1}
+            >
               <thead>
                 <tr>
                   {cfg.columns.map((c) => {
@@ -125,8 +154,13 @@ export function RefTab({ entity }: { entity: RefEntity }) {
                 </tr>
               </thead>
               <tbody>
-                {shown.slice(0, MAX_ROWS).map((r) => (
-                  <tr key={r.id} data-row={title(r)}>
+                {win.top ? (
+                  <tr aria-hidden="true" className="spacer-row" style={{ height: win.top }}>
+                    <td colSpan={colCount} />
+                  </tr>
+                ) : null}
+                {shown.slice(win.first, win.last).map((r, i) => (
+                  <tr key={r.id} data-row={title(r)} aria-rowindex={win.first + i + 2}>
                     {cfg.columns.map((c) => (
                       <Cell key={c} def={fields[c]} value={r[c]} />
                     ))}
@@ -149,13 +183,15 @@ export function RefTab({ entity }: { entity: RefEntity }) {
                     ) : null}
                   </tr>
                 ))}
+                {win.bottom ? (
+                  <tr aria-hidden="true" className="spacer-row" style={{ height: win.bottom }}>
+                    <td colSpan={colCount} />
+                  </tr>
+                ) : null}
               </tbody>
             </table>
           </div>
         )}
-        {shown.length > MAX_ROWS ? (
-          <p className="hint">{t("ref.more", { count: MAX_ROWS, total: shown.length })}</p>
-        ) : null}
       </Panel>
       {editing ? (
         <RecordDialog

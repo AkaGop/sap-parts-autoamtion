@@ -101,3 +101,33 @@ describe("reference service", () => {
     expect(await ds.repo("toolLines").count()).toBe(1);
   });
 });
+
+describe("reference service: suppliers, aliases, glossary", () => {
+  it("an alias must point to a supplier in the master list (or have no number yet)", async () => {
+    await ds
+      .repo("suppliers")
+      .create({ supplier_no: "467470", name: "HIRATA CORPORATION", country: "JP" } as never);
+    await saveRef(ds, "supplierAliases", {
+      quote_name: "Hirata Corp.",
+      supplier_no: "467470",
+      country: "jp",
+    });
+    await saveRef(ds, "supplierAliases", { quote_name: "Stepan GmbH", supplier_no: "" });
+    await expect(
+      saveRef(ds, "supplierAliases", { quote_name: "Other", supplier_no: "999999" }),
+    ).rejects.toThrow(/not in the supplier master list/);
+    const a = (await ds.repo("supplierAliases").all({ quote_name: "Hirata Corp." }))[0]!;
+    expect(a.country).toBe("JP");
+  });
+
+  it("a supplier number has 4-10 digits; a glossary term is there only once (any case)", async () => {
+    await expect(saveRef(ds, "suppliers", { supplier_no: "123", name: "X" })).rejects.toThrow(/digits only/);
+    await saveRef(ds, "suppliers", { supplier_no: "1234", name: "X", country: "at" });
+    await saveRef(ds, "glossary", { en: "Pump", de: "Pumpe", source: "seed" });
+    await expect(saveRef(ds, "glossary", { en: " pump ", de: "Pumpe 2", source: "learned" })).rejects.toThrow(
+      /already in the glossary/,
+    );
+    const pump = (await ds.repo("glossary").all())[0]!;
+    await saveRef(ds, "glossary", { de: "Pumpe (neu)" }, pump);
+  });
+});

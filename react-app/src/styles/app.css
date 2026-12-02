@@ -483,3 +483,38 @@
 .use-for-result {
   margin-top: 8px;
 }
+.ref-grid.virtual td {
+  height: 41px;
+  box-sizing: border-box;
+  padding-top: 0;
+  padding-bottom: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 360px;
+}
+.ref-grid .spacer-row td {
+  padding: 0;
+  border: 0;
+  height: auto;
+}
+.sup-try-fields {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  gap: 12px;
+}
+.sup-cands {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.sup-try-fields input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.ref-grid td {
+  vertical-align: middle;
+}

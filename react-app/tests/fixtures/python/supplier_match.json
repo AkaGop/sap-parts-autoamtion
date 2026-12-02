@@ -1,0 +1,3103 @@
+{
+  "source": "Spare_Part_Creator.SupplierMaster.find / best (Python tool)",
+  "message": "supplier master list Supplier_Master_List.xlsx: 3391 suppliers (+161 numbers with unreadable names)",
+  "cases": [
+    {
+      "name": "",
+      "country": "",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "",
+      "country": "AT",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "",
+      "country": "JP",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "",
+      "country": "DE",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "GmbH",
+      "country": "",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "GmbH",
+      "country": "AT",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "GmbH",
+      "country": "JP",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "GmbH",
+      "country": "DE",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "omron",
+      "country": "",
+      "find": ["470456", "360579"],
+      "best": null,
+      "candidates": ["470456", "360579"]
+    },
+    {
+      "name": "omron",
+      "country": "AT",
+      "find": ["470456", "360579"],
+      "best": null,
+      "candidates": ["470456", "360579"]
+    },
+    {
+      "name": "omron",
+      "country": "JP",
+      "find": ["470456", "360579"],
+      "best": null,
+      "candidates": ["470456", "360579"]
+    },
+    {
+      "name": "omron",
+      "country": "DE",
+      "find": ["470456", "360579"],
+      "best": null,
+      "candidates": ["470456", "360579"]
+    },
+    {
+      "name": "OMRON",
+      "country": "",
+      "find": ["470456", "360579"],
+      "best": null,
+      "candidates": ["470456", "360579"]
+    },
+    {
+      "name": "OMRON",
+      "country": "AT",
+      "find": ["470456", "360579"],
+      "best": null,
+      "candidates": ["470456", "360579"]
+    },
+    {
+      "name": "OMRON",
+      "country": "JP",
+      "find": ["470456", "360579"],
+      "best": null,
+      "candidates": ["470456", "360579"]
+    },
+    {
+      "name": "OMRON",
+      "country": "DE",
+      "find": ["470456", "360579"],
+      "best": null,
+      "candidates": ["470456", "360579"]
+    },
+    {
+      "name": "Hirata",
+      "country": "",
+      "find": ["467470"],
+      "best": "467470",
+      "candidates": ["467470"]
+    },
+    {
+      "name": "Hirata",
+      "country": "AT",
+      "find": ["467470"],
+      "best": "467470",
+      "candidates": ["467470"]
+    },
+    {
+      "name": "Hirata",
+      "country": "JP",
+      "find": ["467470"],
+      "best": "467470",
+      "candidates": ["467470"]
+    },
+    {
+      "name": "Hirata",
+      "country": "DE",
+      "find": ["467470"],
+      "best": "467470",
+      "candidates": ["467470"]
+    },
+    {
+      "name": "Hirata Corporation",
+      "country": "",
+      "find": ["467470"],
+      "best": "467470",
+      "candidates": ["467470"]
+    },
+    {
+      "name": "Hirata Corporation",
+      "country": "AT",
+      "find": ["467470"],
+      "best": "467470",
+      "candidates": ["467470"]
+    },
+    {
+      "name": "Hirata Corporation",
+      "country": "JP",
+      "find": ["467470"],
+      "best": "467470",
+      "candidates": ["467470"]
+    },
+    {
+      "name": "Hirata Corporation",
+      "country": "DE",
+      "find": ["467470"],
+      "best": "467470",
+      "candidates": ["467470"]
+    },
+    {
+      "name": "HIRATA CORP.",
+      "country": "",
+      "find": ["467470"],
+      "best": "467470",
+      "candidates": ["467470"]
+    },
+    {
+      "name": "HIRATA CORP.",
+      "country": "AT",
+      "find": ["467470"],
+      "best": "467470",
+      "candidates": ["467470"]
+    },
+    {
+      "name": "HIRATA CORP.",
+      "country": "JP",
+      "find": ["467470"],
+      "best": "467470",
+      "candidates": ["467470"]
+    },
+    {
+      "name": "HIRATA CORP.",
+      "country": "DE",
+      "find": ["467470"],
+      "best": "467470",
+      "candidates": ["467470"]
+    },
+    {
+      "name": "SAT Electronic GmbH",
+      "country": "",
+      "find": ["462777", "465062"],
+      "best": null,
+      "candidates": ["462777", "465062"]
+    },
+    {
+      "name": "SAT Electronic GmbH",
+      "country": "AT",
+      "find": ["462777", "465062"],
+      "best": null,
+      "candidates": ["462777", "465062"]
+    },
+    {
+      "name": "SAT Electronic GmbH",
+      "country": "JP",
+      "find": ["462777", "465062"],
+      "best": null,
+      "candidates": ["462777", "465062"]
+    },
+    {
+      "name": "SAT Electronic GmbH",
+      "country": "DE",
+      "find": ["462777", "465062"],
+      "best": null,
+      "candidates": ["462777", "465062"]
+    },
+    {
+      "name": "Festo",
+      "country": "",
+      "find": ["465520"],
+      "best": "465520",
+      "candidates": ["465520"]
+    },
+    {
+      "name": "Festo",
+      "country": "AT",
+      "find": ["465520"],
+      "best": "465520",
+      "candidates": ["465520"]
+    },
+    {
+      "name": "Festo",
+      "country": "JP",
+      "find": ["465520"],
+      "best": "465520",
+      "candidates": ["465520"]
+    },
+    {
+      "name": "Festo",
+      "country": "DE",
+      "find": ["465520"],
+      "best": "465520",
+      "candidates": ["465520"]
+    },
+    {
+      "name": "festo ag & co. kg",
+      "country": "",
+      "find": ["465520"],
+      "best": "465520",
+      "candidates": ["465520"]
+    },
+    {
+      "name": "festo ag & co. kg",
+      "country": "AT",
+      "find": ["465520"],
+      "best": "465520",
+      "candidates": ["465520"]
+    },
+    {
+      "name": "festo ag & co. kg",
+      "country": "JP",
+      "find": ["465520"],
+      "best": "465520",
+      "candidates": ["465520"]
+    },
+    {
+      "name": "festo ag & co. kg",
+      "country": "DE",
+      "find": ["465520"],
+      "best": "465520",
+      "candidates": ["465520"]
+    },
+    {
+      "name": "SMC",
+      "country": "",
+      "find": ["360468"],
+      "best": "360468",
+      "candidates": ["360468"]
+    },
+    {
+      "name": "SMC",
+      "country": "AT",
+      "find": ["360468"],
+      "best": "360468",
+      "candidates": ["360468"]
+    },
+    {
+      "name": "SMC",
+      "country": "JP",
+      "find": ["360468"],
+      "best": "360468",
+      "candidates": ["360468"]
+    },
+    {
+      "name": "SMC",
+      "country": "DE",
+      "find": ["360468"],
+      "best": "360468",
+      "candidates": ["360468"]
+    },
+    {
+      "name": "Siemens",
+      "country": "",
+      "find": ["466891", "360256", "361103", "360257", "360937", "360003"],
+      "best": null,
+      "candidates": ["466891", "360256", "361103", "360257", "360937", "360003"]
+    },
+    {
+      "name": "Siemens",
+      "country": "AT",
+      "find": ["466891", "360256", "361103", "360257", "360937", "360003"],
+      "best": null,
+      "candidates": ["466891", "360256", "361103", "360257", "360937", "360003"]
+    },
+    {
+      "name": "Siemens",
+      "country": "JP",
+      "find": ["466891", "360256", "361103", "360257", "360937", "360003"],
+      "best": null,
+      "candidates": ["466891", "360256", "361103", "360257", "360937", "360003"]
+    },
+    {
+      "name": "Siemens",
+      "country": "DE",
+      "find": ["466891", "360256", "361103", "360257", "360937", "360003"],
+      "best": null,
+      "candidates": ["466891", "360256", "361103", "360257", "360937", "360003"]
+    },
+    {
+      "name": "Schmid",
+      "country": "",
+      "find": ["472999", "364365", "360752", "469084", "365089"],
+      "best": null,
+      "candidates": ["472999", "364365", "360752", "469084", "365089"]
+    },
+    {
+      "name": "Schmid",
+      "country": "AT",
+      "find": ["364365", "360752", "469084", "365089", "472999"],
+      "best": null,
+      "candidates": ["364365", "360752", "469084", "365089", "472999"]
+    },
+    {
+      "name": "Schmid",
+      "country": "JP",
+      "find": ["472999", "364365", "360752", "469084", "365089"],
+      "best": null,
+      "candidates": ["472999", "364365", "360752", "469084", "365089"]
+    },
+    {
+      "name": "Schmid",
+      "country": "DE",
+      "find": ["472999", "364365", "360752", "469084", "365089"],
+      "best": null,
+      "candidates": ["472999", "364365", "360752", "469084", "365089"]
+    },
+    {
+      "name": "Gebr. Schmid",
+      "country": "",
+      "find": ["472999", "364365", "360752", "469084", "365089"],
+      "best": null,
+      "candidates": ["472999", "364365", "360752", "469084", "365089"]
+    },
+    {
+      "name": "Gebr. Schmid",
+      "country": "AT",
+      "find": ["364365", "360752", "469084", "365089", "472999"],
+      "best": null,
+      "candidates": ["364365", "360752", "469084", "365089", "472999"]
+    },
+    {
+      "name": "Gebr. Schmid",
+      "country": "JP",
+      "find": ["472999", "364365", "360752", "469084", "365089"],
+      "best": null,
+      "candidates": ["472999", "364365", "360752", "469084", "365089"]
+    },
+    {
+      "name": "Gebr. Schmid",
+      "country": "DE",
+      "find": ["472999", "364365", "360752", "469084", "365089"],
+      "best": null,
+      "candidates": ["472999", "364365", "360752", "469084", "365089"]
+    },
+    {
+      "name": "Bürkert",
+      "country": "",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "Bürkert",
+      "country": "AT",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "Bürkert",
+      "country": "JP",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "Bürkert",
+      "country": "DE",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "BUERKERT",
+      "country": "",
+      "find": ["360088"],
+      "best": "360088",
+      "candidates": ["360088"]
+    },
+    {
+      "name": "BUERKERT",
+      "country": "AT",
+      "find": ["360088"],
+      "best": "360088",
+      "candidates": ["360088"]
+    },
+    {
+      "name": "BUERKERT",
+      "country": "JP",
+      "find": ["360088"],
+      "best": "360088",
+      "candidates": ["360088"]
+    },
+    {
+      "name": "BUERKERT",
+      "country": "DE",
+      "find": ["360088"],
+      "best": "360088",
+      "candidates": ["360088"]
+    },
+    {
+      "name": "Keyence",
+      "country": "",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "Keyence",
+      "country": "AT",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "Keyence",
+      "country": "JP",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "Keyence",
+      "country": "DE",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "Pilz",
+      "country": "",
+      "find": ["360653"],
+      "best": "360653",
+      "candidates": ["360653"]
+    },
+    {
+      "name": "Pilz",
+      "country": "AT",
+      "find": ["360653"],
+      "best": "360653",
+      "candidates": ["360653"]
+    },
+    {
+      "name": "Pilz",
+      "country": "JP",
+      "find": ["360653"],
+      "best": "360653",
+      "candidates": ["360653"]
+    },
+    {
+      "name": "Pilz",
+      "country": "DE",
+      "find": ["360653"],
+      "best": "360653",
+      "candidates": ["360653"]
+    },
+    {
+      "name": "Phoenix Contact",
+      "country": "",
+      "find": ["360998"],
+      "best": "360998",
+      "candidates": ["360998"]
+    },
+    {
+      "name": "Phoenix Contact",
+      "country": "AT",
+      "find": ["360998"],
+      "best": "360998",
+      "candidates": ["360998"]
+    },
+    {
+      "name": "Phoenix Contact",
+      "country": "JP",
+      "find": ["360998"],
+      "best": "360998",
+      "candidates": ["360998"]
+    },
+    {
+      "name": "Phoenix Contact",
+      "country": "DE",
+      "find": ["360998"],
+      "best": "360998",
+      "candidates": ["360998"]
+    },
+    {
+      "name": "Rittal",
+      "country": "",
+      "find": ["360926", "360052"],
+      "best": null,
+      "candidates": ["360926", "360052"]
+    },
+    {
+      "name": "Rittal",
+      "country": "AT",
+      "find": ["360926", "360052"],
+      "best": null,
+      "candidates": ["360926", "360052"]
+    },
+    {
+      "name": "Rittal",
+      "country": "JP",
+      "find": ["360926", "360052"],
+      "best": null,
+      "candidates": ["360926", "360052"]
+    },
+    {
+      "name": "Rittal",
+      "country": "DE",
+      "find": ["360926", "360052"],
+      "best": null,
+      "candidates": ["360926", "360052"]
+    },
+    {
+      "name": "XYZ unknown supplier",
+      "country": "",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "XYZ unknown supplier",
+      "country": "AT",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "XYZ unknown supplier",
+      "country": "JP",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "XYZ unknown supplier",
+      "country": "DE",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "Müller",
+      "country": "",
+      "find": ["472773"],
+      "best": "472773",
+      "candidates": ["472773"]
+    },
+    {
+      "name": "Müller",
+      "country": "AT",
+      "find": ["472773"],
+      "best": "472773",
+      "candidates": ["472773"]
+    },
+    {
+      "name": "Müller",
+      "country": "JP",
+      "find": ["472773"],
+      "best": "472773",
+      "candidates": ["472773"]
+    },
+    {
+      "name": "Müller",
+      "country": "DE",
+      "find": ["472773"],
+      "best": "472773",
+      "candidates": ["472773"]
+    },
+    {
+      "name": "DIALOG UR",
+      "country": "",
+      "find": ["360764", "364902"],
+      "best": null,
+      "candidates": ["360764", "364902"]
+    },
+    {
+      "name": "DIALOG UR",
+      "country": "AT",
+      "find": ["360764", "364902"],
+      "best": null,
+      "candidates": ["360764", "364902"]
+    },
+    {
+      "name": "DIALOG UR",
+      "country": "JP",
+      "find": ["360764", "364902"],
+      "best": null,
+      "candidates": ["360764", "364902"]
+    },
+    {
+      "name": "DIALOG UR",
+      "country": "DE",
+      "find": ["360764", "364902"],
+      "best": null,
+      "candidates": ["360764", "364902"]
+    },
+    {
+      "name": "1A Rohrpost",
+      "country": "",
+      "find": ["361878"],
+      "best": "361878",
+      "candidates": ["361878"]
+    },
+    {
+      "name": "1A Rohrpost",
+      "country": "AT",
+      "find": ["361878"],
+      "best": "361878",
+      "candidates": ["361878"]
+    },
+    {
+      "name": "1A Rohrpost",
+      "country": "JP",
+      "find": ["361878"],
+      "best": "361878",
+      "candidates": ["361878"]
+    },
+    {
+      "name": "1A Rohrpost",
+      "country": "DE",
+      "find": ["361878"],
+      "best": "361878",
+      "candidates": ["361878"]
+    },
+    {
+      "name": "Igus",
+      "country": "",
+      "find": ["460489", "472866"],
+      "best": null,
+      "candidates": ["460489", "472866"]
+    },
+    {
+      "name": "Igus",
+      "country": "AT",
+      "find": ["460489", "472866"],
+      "best": null,
+      "candidates": ["460489", "472866"]
+    },
+    {
+      "name": "Igus",
+      "country": "JP",
+      "find": ["460489", "472866"],
+      "best": null,
+      "candidates": ["460489", "472866"]
+    },
+    {
+      "name": "Igus",
+      "country": "DE",
+      "find": ["460489", "472866"],
+      "best": null,
+      "candidates": ["460489", "472866"]
+    },
+    {
+      "name": "SICK",
+      "country": "",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "SICK",
+      "country": "AT",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "SICK",
+      "country": "JP",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "SICK",
+      "country": "DE",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "Balluff",
+      "country": "",
+      "find": ["360691"],
+      "best": "360691",
+      "candidates": ["360691"]
+    },
+    {
+      "name": "Balluff",
+      "country": "AT",
+      "find": ["360691"],
+      "best": "360691",
+      "candidates": ["360691"]
+    },
+    {
+      "name": "Balluff",
+      "country": "JP",
+      "find": ["360691"],
+      "best": "360691",
+      "candidates": ["360691"]
+    },
+    {
+      "name": "Balluff",
+      "country": "DE",
+      "find": ["360691"],
+      "best": "360691",
+      "candidates": ["360691"]
+    },
+    {
+      "name": "Murrelektronik",
+      "country": "",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "Murrelektronik",
+      "country": "AT",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "Murrelektronik",
+      "country": "JP",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "Murrelektronik",
+      "country": "DE",
+      "find": [],
+      "best": null,
+      "candidates": []
+    },
+    {
+      "name": "Wago",
+      "country": "",
+      "find": ["362567"],
+      "best": "362567",
+      "candidates": ["362567"]
+    },
+    {
+      "name": "Wago",
+      "country": "AT",
+      "find": ["362567"],
+      "best": "362567",
+      "candidates": ["362567"]
+    },
+    {
+      "name": "Wago",
+      "country": "JP",
+      "find": ["362567"],
+      "best": "362567",
+      "candidates": ["362567"]
+    },
+    {
+      "name": "Wago",
+      "country": "DE",
+      "find": ["362567"],
+      "best": "362567",
+      "candidates": ["362567"]
+    },
+    {
+      "name": "Lapp",
+      "country": "",
+      "find": ["361403"],
+      "best": "361403",
+      "candidates": ["361403"]
+    },
+    {
+      "name": "Lapp",
+      "country": "AT",
+      "find": ["361403"],
+      "best": "361403",
+      "candidates": ["361403"]
+    },
+    {
+      "name": "Lapp",
+      "country": "JP",
+      "find": ["361403"],
+      "best": "361403",
+      "candidates": ["361403"]
+    },
+    {
+      "name": "Lapp",
+      "country": "DE",
+      "find": ["361403"],
+      "best": "361403",
+      "candidates": ["361403"]
+    },
+    {
+      "name": "DIALOG URMET GMBH",
+      "country": "",
+      "find": ["360764", "364902"],
+      "best": "360764",
+      "candidates": ["360764", "364902"]
+    },
+    {
+      "name": "dialog urmet gmbh",
+      "country": "",
+      "find": ["360764", "364902"],
+      "best": "360764",
+      "candidates": ["360764", "364902"]
+    },
+    {
+      "name": "DIALOG",
+      "country": "",
+      "find": ["360764", "364902"],
+      "best": null,
+      "candidates": ["360764", "364902"]
+    },
+    {
+      "name": "DIALOG URMET",
+      "country": "",
+      "find": ["360764", "364902"],
+      "best": "360764",
+      "candidates": ["360764", "364902"]
+    },
+    {
+      "name": "ADAM RESEARCH",
+      "country": "",
+      "find": ["469507"],
+      "best": "469507",
+      "candidates": ["469507"]
+    },
+    {
+      "name": "adam research",
+      "country": "",
+      "find": ["469507"],
+      "best": "469507",
+      "candidates": ["469507"]
+    },
+    {
+      "name": "ADAM",
+      "country": "",
+      "find": ["364547", "469507", "467449"],
+      "best": null,
+      "candidates": ["364547", "469507", "467449"]
+    },
+    {
+      "name": "AIN CO., LTD.",
+      "country": "",
+      "find": ["466782"],
+      "best": "466782",
+      "candidates": ["466782"]
+    },
+    {
+      "name": "ain co., ltd.",
+      "country": "",
+      "find": ["466782"],
+      "best": "466782",
+      "candidates": ["466782"]
+    },
+    {
+      "name": "AIN",
+      "country": "",
+      "find": ["466782"],
+      "best": "466782",
+      "candidates": ["466782"]
+    },
+    {
+      "name": "ALPINE BAU GMBH",
+      "country": "",
+      "find": ["362511"],
+      "best": "362511",
+      "candidates": ["362511"]
+    },
+    {
+      "name": "alpine bau gmbh",
+      "country": "",
+      "find": ["362511"],
+      "best": "362511",
+      "candidates": ["362511"]
+    },
+    {
+      "name": "ALPINE",
+      "country": "",
+      "find": ["362511", "362193", "362423"],
+      "best": null,
+      "candidates": ["362511", "362193", "362423"]
+    },
+    {
+      "name": "ALPINE BAU",
+      "country": "",
+      "find": ["362511"],
+      "best": "362511",
+      "candidates": ["362511"]
+    },
+    {
+      "name": "ANTISEPTICA AUSTRIA GMBH",
+      "country": "",
+      "find": ["363686"],
+      "best": "363686",
+      "candidates": ["363686"]
+    },
+    {
+      "name": "antiseptica austria gmbh",
+      "country": "",
+      "find": ["363686"],
+      "best": "363686",
+      "candidates": ["363686"]
+    },
+    {
+      "name": "ANTISEPTICA",
+      "country": "",
+      "find": ["363686"],
+      "best": "363686",
+      "candidates": ["363686"]
+    },
+    {
+      "name": "ANTISEPTICA AUSTRIA",
+      "country": "",
+      "find": ["363686"],
+      "best": "363686",
+      "candidates": ["363686"]
+    },
+    {
+      "name": "ANTISEPTIC",
+      "country": "",
+      "find": ["363686"],
+      "best": "363686",
+      "candidates": ["363686"]
+    },
+    {
+      "name": "ÖFFENTLICHER NOTAR DR. AR",
+      "country": "",
+      "find": ["364686"],
+      "best": "364686",
+      "candidates": ["364686"]
+    },
+    {
+      "name": "öffentlicher notar dr. ar",
+      "country": "",
+      "find": ["364686"],
+      "best": "364686",
+      "candidates": ["364686"]
+    },
+    {
+      "name": "ÖFFENTLICHER",
+      "country": "",
+      "find": ["364686"],
+      "best": "364686",
+      "candidates": ["364686"]
+    },
+    {
+      "name": "ÖFFENTLICHER NOTAR DR AR",
+      "country": "",
+      "find": ["364686"],
+      "best": "364686",
+      "candidates": ["364686"]
+    },
+    {
+      "name": "ARNO WEIGA",
+      "country": "",
+      "find": ["364686"],
+      "best": "364686",
+      "candidates": ["364686"]
+    },
+    {
+      "name": "ATEQ GESELLSCHAFT FÜR MES",
+      "country": "",
+      "find": ["471614"],
+      "best": "471614",
+      "candidates": ["471614"]
+    },
+    {
+      "name": "ateq gesellschaft für mes",
+      "country": "",
+      "find": ["471614"],
+      "best": "471614",
+      "candidates": ["471614"]
+    },
+    {
+      "name": "ATEQ",
+      "country": "",
+      "find": ["471614"],
+      "best": "471614",
+      "candidates": ["471614"]
+    },
+    {
+      "name": "ATEQ FÜR MES",
+      "country": "",
+      "find": ["471614"],
+      "best": "471614",
+      "candidates": ["471614"]
+    },
+    {
+      "name": "AVIS AUTOVERMIETUNG CHEIM",
+      "country": "",
+      "find": ["472955", "360461", "462501", "464152"],
+      "best": "472955",
+      "candidates": ["472955", "360461", "462501", "464152"]
+    },
+    {
+      "name": "avis autovermietung cheim",
+      "country": "",
+      "find": ["472955", "360461", "462501", "464152"],
+      "best": "472955",
+      "candidates": ["472955", "360461", "462501", "464152"]
+    },
+    {
+      "name": "AVIS",
+      "country": "",
+      "find": ["360461", "462501", "464152", "472955"],
+      "best": null,
+      "candidates": ["360461", "462501", "464152", "472955"]
+    },
+    {
+      "name": "BAUDYNAMIK HEILAND & MIST",
+      "country": "",
+      "find": ["472435"],
+      "best": "472435",
+      "candidates": ["472435"]
+    },
+    {
+      "name": "baudynamik heiland & mist",
+      "country": "",
+      "find": ["472435"],
+      "best": "472435",
+      "candidates": ["472435"]
+    },
+    {
+      "name": "BAUDYNAMIK",
+      "country": "",
+      "find": ["472435"],
+      "best": "472435",
+      "candidates": ["472435"]
+    },
+    {
+      "name": "BAUDYNAMIK HEILAND MIST",
+      "country": "",
+      "find": ["472435"],
+      "best": "472435",
+      "candidates": ["472435"]
+    },
+    {
+      "name": "BERUFSGENOSSENSCHAFT",
+      "country": "",
+      "find": ["361753"],
+      "best": "361753",
+      "candidates": ["361753"]
+    },
+    {
+      "name": "berufsgenossenschaft",
+      "country": "",
+      "find": ["361753"],
+      "best": "361753",
+      "candidates": ["361753"]
+    },
+    {
+      "name": "BERUFSGEN",
+      "country": "",
+      "find": ["361753"],
+      "best": "361753",
+      "candidates": ["361753"]
+    },
+    {
+      "name": "BMS-BILDUNGS- UND MANAGEM",
+      "country": "",
+      "find": ["362559"],
+      "best": "362559",
+      "candidates": ["362559"]
+    },
+    {
+      "name": "bms-bildungs- und managem",
+      "country": "",
+      "find": ["362559"],
+      "best": "362559",
+      "candidates": ["362559"]
+    },
+    {
+      "name": "BMS-BILDUNGS-",
+      "country": "",
+      "find": ["362559"],
+      "best": "362559",
+      "candidates": ["362559"]
+    },
+    {
+      "name": "BMS BILDUNGS MANAGEM",
+      "country": "",
+      "find": ["362559"],
+      "best": "362559",
+      "candidates": ["362559"]
+    },
+    {
+      "name": "BMS",
+      "country": "",
+      "find": ["362559", "465641"],
+      "best": null,
+      "candidates": ["362559", "465641"]
+    },
+    {
+      "name": "BRANDINGPARK GMBH",
+      "country": "",
+      "find": ["364436"],
+      "best": "364436",
+      "candidates": ["364436"]
+    },
+    {
+      "name": "brandingpark gmbh",
+      "country": "",
+      "find": ["364436"],
+      "best": "364436",
+      "candidates": ["364436"]
+    },
+    {
+      "name": "BRANDINGPARK",
+      "country": "",
+      "find": ["364436"],
+      "best": "364436",
+      "candidates": ["364436"]
+    },
+    {
+      "name": "BRANDINGPA",
+      "country": "",
+      "find": ["364436"],
+      "best": "364436",
+      "candidates": ["364436"]
+    },
+    {
+      "name": "BEV BUNDESAMT F. EICH- UN",
+      "country": "",
+      "find": ["360781"],
+      "best": "360781",
+      "candidates": ["360781"]
+    },
+    {
+      "name": "bev bundesamt f. eich- un",
+      "country": "",
+      "find": ["360781"],
+      "best": "360781",
+      "candidates": ["360781"]
+    },
+    {
+      "name": "BEV",
+      "country": "",
+      "find": ["360781"],
+      "best": "360781",
+      "candidates": ["360781"]
+    },
+    {
+      "name": "BEV BUNDESAMT F EICH UN",
+      "country": "",
+      "find": ["360781"],
+      "best": "360781",
+      "candidates": ["360781"]
+    },
+    {
+      "name": "BUNDESAMT",
+      "country": "",
+      "find": ["365149", "472420", "360781"],
+      "best": null,
+      "candidates": ["365149", "472420", "360781"]
+    },
+    {
+      "name": "CASTOLIN GESMBH",
+      "country": "",
+      "find": ["361976"],
+      "best": "361976",
+      "candidates": ["361976"]
+    },
+    {
+      "name": "castolin gesmbh",
+      "country": "",
+      "find": ["361976"],
+      "best": "361976",
+      "candidates": ["361976"]
+    },
+    {
+      "name": "CASTOLIN",
+      "country": "",
+      "find": ["361976"],
+      "best": "361976",
+      "candidates": ["361976"]
+    },
+    {
+      "name": "CLADROWA LOTHAR - GFI GES",
+      "country": "",
+      "find": ["362433"],
+      "best": "362433",
+      "candidates": ["362433"]
+    },
+    {
+      "name": "cladrowa lothar - gfi ges",
+      "country": "",
+      "find": ["362433"],
+      "best": "362433",
+      "candidates": ["362433"]
+    },
+    {
+      "name": "CLADROWA",
+      "country": "",
+      "find": ["362433"],
+      "best": "362433",
+      "candidates": ["362433"]
+    },
+    {
+      "name": "CLADROWA LOTHAR GFI",
+      "country": "",
+      "find": ["362433"],
+      "best": "362433",
+      "candidates": ["362433"]
+    },
+    {
+      "name": "CONCIRCLE ÖSTERREICH GMBH",
+      "country": "",
+      "find": ["363702"],
+      "best": "363702",
+      "candidates": ["363702"]
+    },
+    {
+      "name": "concircle österreich gmbh",
+      "country": "",
+      "find": ["363702"],
+      "best": "363702",
+      "candidates": ["363702"]
+    },
+    {
+      "name": "CONCIRCLE",
+      "country": "",
+      "find": ["363702"],
+      "best": "363702",
+      "candidates": ["363702"]
+    },
+    {
+      "name": "CONCIRCLE ÖSTERREICH",
+      "country": "",
+      "find": ["363702"],
+      "best": "363702",
+      "candidates": ["363702"]
+    },
+    {
+      "name": "CUSTER CONSULTING GROUP L",
+      "country": "",
+      "find": ["471704"],
+      "best": "471704",
+      "candidates": ["471704"]
+    },
+    {
+      "name": "custer consulting group l",
+      "country": "",
+      "find": ["471704"],
+      "best": "471704",
+      "candidates": ["471704"]
+    },
+    {
+      "name": "CUSTER",
+      "country": "",
+      "find": ["471704"],
+      "best": "471704",
+      "candidates": ["471704"]
+    },
+    {
+      "name": "CUSTER CONSULTING",
+      "country": "",
+      "find": ["471704"],
+      "best": "471704",
+      "candidates": ["471704"]
+    },
+    {
+      "name": "DESIGN YOUR DREAM",
+      "country": "",
+      "find": ["364417"],
+      "best": "364417",
+      "candidates": ["364417"]
+    },
+    {
+      "name": "design your dream",
+      "country": "",
+      "find": ["364417"],
+      "best": "364417",
+      "candidates": ["364417"]
+    },
+    {
+      "name": "DESIGN",
+      "country": "",
+      "find": ["470322", "364502", "364417", "364825"],
+      "best": null,
+      "candidates": ["470322", "364502", "364417", "364825"]
+    },
+    {
+      "name": "DESIGN YOU",
+      "country": "",
+      "find": ["364417"],
+      "best": "364417",
+      "candidates": ["364417"]
+    },
+    {
+      "name": "DISTRELEC GES.M.B.H.",
+      "country": "",
+      "find": ["360509"],
+      "best": "360509",
+      "candidates": ["360509"]
+    },
+    {
+      "name": "distrelec ges.m.b.h.",
+      "country": "",
+      "find": ["360509"],
+      "best": "360509",
+      "candidates": ["360509"]
+    },
+    {
+      "name": "DISTRELEC",
+      "country": "",
+      "find": ["360509"],
+      "best": "360509",
+      "candidates": ["360509"]
+    },
+    {
+      "name": "DSV ROAD GMBH",
+      "country": "",
+      "find": ["466681"],
+      "best": "466681",
+      "candidates": ["466681"]
+    },
+    {
+      "name": "dsv road gmbh",
+      "country": "",
+      "find": ["466681"],
+      "best": "466681",
+      "candidates": ["466681"]
+    },
+    {
+      "name": "DSV",
+      "country": "",
+      "find": ["466681", "364766", "362848"],
+      "best": null,
+      "candidates": ["466681", "364766", "362848"]
+    },
+    {
+      "name": "DSV ROAD",
+      "country": "",
+      "find": ["466681"],
+      "best": "466681",
+      "candidates": ["466681"]
+    },
+    {
+      "name": "EDER BRUNO GESMBH",
+      "country": "",
+      "find": ["362034", "365252"],
+      "best": "362034",
+      "candidates": ["362034", "365252"]
+    },
+    {
+      "name": "eder bruno gesmbh",
+      "country": "",
+      "find": ["362034", "365252"],
+      "best": "362034",
+      "candidates": ["362034", "365252"]
+    },
+    {
+      "name": "EDER",
+      "country": "",
+      "find": ["362034", "365252"],
+      "best": null,
+      "candidates": ["362034", "365252"]
+    },
+    {
+      "name": "EDER BRUNO",
+      "country": "",
+      "find": ["362034", "365252"],
+      "best": "362034",
+      "candidates": ["362034", "365252"]
+    },
+    {
+      "name": "ELV ELEKTRONIK AG",
+      "country": "",
+      "find": ["465721"],
+      "best": "465721",
+      "candidates": ["465721"]
+    },
+    {
+      "name": "elv elektronik ag",
+      "country": "",
+      "find": ["465721"],
+      "best": "465721",
+      "candidates": ["465721"]
+    },
+    {
+      "name": "ELV",
+      "country": "",
+      "find": ["465721"],
+      "best": "465721",
+      "candidates": ["465721"]
+    },
+    {
+      "name": "ELV ELEKTRONIK",
+      "country": "",
+      "find": ["465721"],
+      "best": "465721",
+      "candidates": ["465721"]
+    },
+    {
+      "name": "ERICHSEN GMBH & CO KG",
+      "country": "",
+      "find": ["471039"],
+      "best": "471039",
+      "candidates": ["471039"]
+    },
+    {
+      "name": "erichsen gmbh & co kg",
+      "country": "",
+      "find": ["471039"],
+      "best": "471039",
+      "candidates": ["471039"]
+    },
+    {
+      "name": "ERICHSEN",
+      "country": "",
+      "find": ["471039"],
+      "best": "471039",
+      "candidates": ["471039"]
+    },
+    {
+      "name": "EVOLARIS NEXT LEVEL GMBH",
+      "country": "",
+      "find": ["363511"],
+      "best": "363511",
+      "candidates": ["363511"]
+    },
+    {
+      "name": "evolaris next level gmbh",
+      "country": "",
+      "find": ["363511"],
+      "best": "363511",
+      "candidates": ["363511"]
+    },
+    {
+      "name": "EVOLARIS",
+      "country": "",
+      "find": ["363511"],
+      "best": "363511",
+      "candidates": ["363511"]
+    },
+    {
+      "name": "EVOLARIS NEXT LEVEL",
+      "country": "",
+      "find": ["363511"],
+      "best": "363511",
+      "candidates": ["363511"]
+    },
+    {
+      "name": "FEISTMANTL CLEANING SYSTE",
+      "country": "",
+      "find": ["362911"],
+      "best": "362911",
+      "candidates": ["362911"]
+    },
+    {
+      "name": "feistmantl cleaning syste",
+      "country": "",
+      "find": ["362911"],
+      "best": "362911",
+      "candidates": ["362911"]
+    },
+    {
+      "name": "FEISTMANTL",
+      "country": "",
+      "find": ["362911"],
+      "best": "362911",
+      "candidates": ["362911"]
+    },
+    {
+      "name": "FLOECKNER BACKSYSTEME G",
+      "country": "",
+      "find": ["363002", "362760"],
+      "best": "363002",
+      "candidates": ["363002", "362760"]
+    },
+    {
+      "name": "floeckner backsysteme g",
+      "country": "",
+      "find": ["363002", "362760"],
+      "best": "363002",
+      "candidates": ["363002", "362760"]
+    },
+    {
+      "name": "FLOECKNER",
+      "country": "",
+      "find": ["362760", "363002"],
+      "best": null,
+      "candidates": ["362760", "363002"]
+    },
+    {
+      "name": "FRIEDRICHS GRUPPE",
+      "country": "",
+      "find": ["460199"],
+      "best": "460199",
+      "candidates": ["460199"]
+    },
+    {
+      "name": "friedrichs gruppe",
+      "country": "",
+      "find": ["460199"],
+      "best": "460199",
+      "candidates": ["460199"]
+    },
+    {
+      "name": "FRIEDRICHS",
+      "country": "",
+      "find": ["460199"],
+      "best": "460199",
+      "candidates": ["460199"]
+    },
+    {
+      "name": "GE POWER & WATER",
+      "country": "",
+      "find": ["362613"],
+      "best": "362613",
+      "candidates": ["362613"]
+    },
+    {
+      "name": "ge power & water",
+      "country": "",
+      "find": ["362613"],
+      "best": "362613",
+      "candidates": ["362613"]
+    },
+    {
+      "name": "GE",
+      "country": "",
+      "find": ["361995", "365039", "362613", "364453", "364934"],
+      "best": null,
+      "candidates": ["361995", "365039", "362613", "364453", "364934"]
+    },
+    {
+      "name": "GE POWER WATER",
+      "country": "",
+      "find": ["362613"],
+      "best": "362613",
+      "candidates": ["362613"]
+    },
+    {
+      "name": "GLATZ TECHNIK",
+      "country": "",
+      "find": ["363081"],
+      "best": "363081",
+      "candidates": ["363081"]
+    },
+    {
+      "name": "glatz technik",
+      "country": "",
+      "find": ["363081"],
+      "best": "363081",
+      "candidates": ["363081"]
+    },
+    {
+      "name": "GLATZ",
+      "country": "",
+      "find": ["363081", "362151"],
+      "best": null,
+      "candidates": ["363081", "362151"]
+    },
+    {
+      "name": "GROTHUSEN ELECTRONIC SYST",
+      "country": "",
+      "find": ["360141"],
+      "best": "360141",
+      "candidates": ["360141"]
+    },
+    {
+      "name": "grothusen electronic syst",
+      "country": "",
+      "find": ["360141"],
+      "best": "360141",
+      "candidates": ["360141"]
+    },
+    {
+      "name": "GROTHUSEN",
+      "country": "",
+      "find": ["360141"],
+      "best": "360141",
+      "candidates": ["360141"]
+    },
+    {
+      "name": "HAINZL INDUSTRIESYSTEME G",
+      "country": "",
+      "find": ["364173"],
+      "best": "364173",
+      "candidates": ["364173"]
+    },
+    {
+      "name": "hainzl industriesysteme g",
+      "country": "",
+      "find": ["364173"],
+      "best": "364173",
+      "candidates": ["364173"]
+    },
+    {
+      "name": "HAINZL",
+      "country": "",
+      "find": ["364173"],
+      "best": "364173",
+      "candidates": ["364173"]
+    },
+    {
+      "name": "DR. JOHANNES HEIDENHAIN G",
+      "country": "",
+      "find": ["460141"],
+      "best": "460141",
+      "candidates": ["460141"]
+    },
+    {
+      "name": "dr. johannes heidenhain g",
+      "country": "",
+      "find": ["460141"],
+      "best": "460141",
+      "candidates": ["460141"]
+    },
+    {
+      "name": "DR.",
+      "country": "",
+      "find": [
+        "465038",
+        "364954",
+        "462903",
+        "364473",
+        "362242",
+        "364668",
+        "364788",
+        "365414",
+        "360932",
+        "362757",
+        "365195",
+        "364611",
+        "471370",
+        "364685",
+        "364674",
+        "363436",
+        "364686",
+        "362324",
+        "460141",
+        "365114",
+        "362715",
+        "362382",
+        "365329",
+        "360988",
+        "465389",
+        "364675",
+        "464516",
+        "364760",
+        "360817",
+        "363561"
+      ],
+      "best": null,
+      "candidates": [
+        "465038",
+        "364954",
+        "462903",
+        "364473",
+        "362242",
+        "364668",
+        "364788",
+        "365414",
+        "360932",
+        "362757",
+        "365195",
+        "364611",
+        "471370",
+        "364685",
+        "364674",
+        "363436",
+        "364686",
+        "362324",
+        "460141",
+        "365114",
+        "362715",
+        "362382",
+        "365329",
+        "360988",
+        "465389",
+        "364675",
+        "464516",
+        "364760",
+        "360817",
+        "363561"
+      ]
+    },
+    {
+      "name": "DR JOHANNES HEIDENHAIN G",
+      "country": "",
+      "find": ["460141"],
+      "best": "460141",
+      "candidates": ["460141"]
+    },
+    {
+      "name": "HEIDENHAIN",
+      "country": "",
+      "find": ["460141"],
+      "best": "460141",
+      "candidates": ["460141"]
+    },
+    {
+      "name": "HERZ AUSTRIA GESELLSCHAFT",
+      "country": "",
+      "find": ["361129"],
+      "best": "361129",
+      "candidates": ["361129"]
+    },
+    {
+      "name": "herz austria gesellschaft",
+      "country": "",
+      "find": ["361129"],
+      "best": "361129",
+      "candidates": ["361129"]
+    },
+    {
+      "name": "HERZ",
+      "country": "",
+      "find": ["361129", "466285"],
+      "best": null,
+      "candidates": ["361129", "466285"]
+    },
+    {
+      "name": "HERZ AUSTRIA",
+      "country": "",
+      "find": ["361129"],
+      "best": "361129",
+      "candidates": ["361129"]
+    },
+    {
+      "name": "HOHENWARTER KG",
+      "country": "",
+      "find": ["360917"],
+      "best": "360917",
+      "candidates": ["360917"]
+    },
+    {
+      "name": "hohenwarter kg",
+      "country": "",
+      "find": ["360917"],
+      "best": "360917",
+      "candidates": ["360917"]
+    },
+    {
+      "name": "HOHENWARTER",
+      "country": "",
+      "find": ["360917"],
+      "best": "360917",
+      "candidates": ["360917"]
+    },
+    {
+      "name": "HOHENWAR",
+      "country": "",
+      "find": ["360917"],
+      "best": "360917",
+      "candidates": ["360917"]
+    },
+    {
+      "name": "HSBC CONTINENTAL EUROPE",
+      "country": "",
+      "find": ["472668", "471195"],
+      "best": "472668",
+      "candidates": ["472668", "471195"]
+    },
+    {
+      "name": "hsbc continental europe",
+      "country": "",
+      "find": ["472668", "471195"],
+      "best": "472668",
+      "candidates": ["472668", "471195"]
+    },
+    {
+      "name": "HSBC",
+      "country": "",
+      "find": ["471195", "472668"],
+      "best": null,
+      "candidates": ["471195", "472668"]
+    },
+    {
+      "name": "HSBC CONTI",
+      "country": "",
+      "find": ["472668", "471195"],
+      "best": null,
+      "candidates": ["472668", "471195"]
+    },
+    {
+      "name": "IBH - INDUSTRIEBEDARF HER",
+      "country": "",
+      "find": ["361219", "360139"],
+      "best": null,
+      "candidates": ["361219", "360139"]
+    },
+    {
+      "name": "ibh - industriebedarf her",
+      "country": "",
+      "find": ["361219", "360139"],
+      "best": null,
+      "candidates": ["361219", "360139"]
+    },
+    {
+      "name": "IBH",
+      "country": "",
+      "find": ["361219", "360139"],
+      "best": null,
+      "candidates": ["361219", "360139"]
+    },
+    {
+      "name": "IBH INDUSTRIEBEDARF HER",
+      "country": "",
+      "find": ["361219", "360139"],
+      "best": null,
+      "candidates": ["361219", "360139"]
+    },
+    {
+      "name": "IMR ELECTRONIC GMBH",
+      "country": "",
+      "find": ["471848"],
+      "best": "471848",
+      "candidates": ["471848"]
+    },
+    {
+      "name": "imr electronic gmbh",
+      "country": "",
+      "find": ["471848"],
+      "best": "471848",
+      "candidates": ["471848"]
+    },
+    {
+      "name": "IMR",
+      "country": "",
+      "find": ["471848"],
+      "best": "471848",
+      "candidates": ["471848"]
+    },
+    {
+      "name": "IMR ELECTRONIC",
+      "country": "",
+      "find": ["471848"],
+      "best": "471848",
+      "candidates": ["471848"]
+    },
+    {
+      "name": "INVESTIS FLIFE GMBH",
+      "country": "",
+      "find": ["464040", "471965"],
+      "best": "464040",
+      "candidates": ["464040", "471965"]
+    },
+    {
+      "name": "investis flife gmbh",
+      "country": "",
+      "find": ["464040", "471965"],
+      "best": "464040",
+      "candidates": ["464040", "471965"]
+    },
+    {
+      "name": "INVESTIS",
+      "country": "",
+      "find": ["464040", "471965"],
+      "best": null,
+      "candidates": ["464040", "471965"]
+    },
+    {
+      "name": "INVESTIS FLIFE",
+      "country": "",
+      "find": ["464040", "471965"],
+      "best": "464040",
+      "candidates": ["464040", "471965"]
+    },
+    {
+      "name": "IVENTA EMPLOYER BRANDING",
+      "country": "",
+      "find": ["364479", "361358"],
+      "best": "364479",
+      "candidates": ["364479", "361358"]
+    },
+    {
+      "name": "iventa employer branding",
+      "country": "",
+      "find": ["364479", "361358"],
+      "best": "364479",
+      "candidates": ["364479", "361358"]
+    },
+    {
+      "name": "IVENTA",
+      "country": "",
+      "find": ["361358", "364479"],
+      "best": null,
+      "candidates": ["361358", "364479"]
+    },
+    {
+      "name": "JPA ANALYSENTECHNIK UMWEL",
+      "country": "",
+      "find": ["363446"],
+      "best": "363446",
+      "candidates": ["363446"]
+    },
+    {
+      "name": "jpa analysentechnik umwel",
+      "country": "",
+      "find": ["363446"],
+      "best": "363446",
+      "candidates": ["363446"]
+    },
+    {
+      "name": "JPA",
+      "country": "",
+      "find": ["363446"],
+      "best": "363446",
+      "candidates": ["363446"]
+    },
+    {
+      "name": "KBO OSTERMANN GMBH",
+      "country": "",
+      "find": ["363196"],
+      "best": "363196",
+      "candidates": ["363196"]
+    },
+    {
+      "name": "kbo ostermann gmbh",
+      "country": "",
+      "find": ["363196"],
+      "best": "363196",
+      "candidates": ["363196"]
+    },
+    {
+      "name": "KBO",
+      "country": "",
+      "find": ["363196"],
+      "best": "363196",
+      "candidates": ["363196"]
+    },
+    {
+      "name": "KBO OSTERMANN",
+      "country": "",
+      "find": ["363196"],
+      "best": "363196",
+      "candidates": ["363196"]
+    },
+    {
+      "name": "KLAUS VERTRIEBS GMBH",
+      "country": "",
+      "find": ["363611", "365270"],
+      "best": "363611",
+      "candidates": ["363611", "365270"]
+    },
+    {
+      "name": "klaus vertriebs gmbh",
+      "country": "",
+      "find": ["363611", "365270"],
+      "best": "363611",
+      "candidates": ["363611", "365270"]
+    },
+    {
+      "name": "KLAUS",
+      "country": "",
+      "find": ["363611", "365270", "364816", "363856", "361704"],
+      "best": null,
+      "candidates": ["363611", "365270", "364816", "363856", "361704"]
+    },
+    {
+      "name": "KLAUS VERTRIEBS",
+      "country": "",
+      "find": ["363611", "365270"],
+      "best": "363611",
+      "candidates": ["363611", "365270"]
+    },
+    {
+      "name": "FRAUENTHAL HANDEL GRUPPE",
+      "country": "",
+      "find": ["360613"],
+      "best": "360613",
+      "candidates": ["360613"]
+    },
+    {
+      "name": "frauenthal handel gruppe",
+      "country": "",
+      "find": ["360613"],
+      "best": "360613",
+      "candidates": ["360613"]
+    },
+    {
+      "name": "FRAUENTHAL",
+      "country": "",
+      "find": ["360613"],
+      "best": "360613",
+      "candidates": ["360613"]
+    },
+    {
+      "name": "KONTINENTA",
+      "country": "",
+      "find": ["360535", "360613"],
+      "best": null,
+      "candidates": ["360535", "360613"]
+    },
+    {
+      "name": "KRUEGER LAMINIERTECHNIK G",
+      "country": "",
+      "find": ["465607"],
+      "best": "465607",
+      "candidates": ["465607"]
+    },
+    {
+      "name": "krueger laminiertechnik g",
+      "country": "",
+      "find": ["465607"],
+      "best": "465607",
+      "candidates": ["465607"]
+    },
+    {
+      "name": "KRUEGER",
+      "country": "",
+      "find": ["465607"],
+      "best": "465607",
+      "candidates": ["465607"]
+    },
+    {
+      "name": "LAMBRECHTERHOF",
+      "country": "",
+      "find": ["364025"],
+      "best": "364025",
+      "candidates": ["364025"]
+    },
+    {
+      "name": "lambrechterhof",
+      "country": "",
+      "find": ["364025"],
+      "best": "364025",
+      "candidates": ["364025"]
+    },
+    {
+      "name": "LAMBRECHTE",
+      "country": "",
+      "find": ["364025"],
+      "best": "364025",
+      "candidates": ["364025"]
+    },
+    {
+      "name": "LEITHÄUSL GESELLSCHAFT M.",
+      "country": "",
+      "find": ["365151"],
+      "best": "365151",
+      "candidates": ["365151"]
+    },
+    {
+      "name": "leithäusl gesellschaft m.",
+      "country": "",
+      "find": ["365151"],
+      "best": "365151",
+      "candidates": ["365151"]
+    },
+    {
+      "name": "LEITHÄUSL",
+      "country": "",
+      "find": ["365151"],
+      "best": "365151",
+      "candidates": ["365151"]
+    },
+    {
+      "name": "LITSCHAN HERIBERT JOSEF",
+      "country": "",
+      "find": ["364882"],
+      "best": "364882",
+      "candidates": ["364882"]
+    },
+    {
+      "name": "litschan heribert josef",
+      "country": "",
+      "find": ["364882"],
+      "best": "364882",
+      "candidates": ["364882"]
+    },
+    {
+      "name": "LITSCHAN",
+      "country": "",
+      "find": ["364882"],
+      "best": "364882",
+      "candidates": ["364882"]
+    },
+    {
+      "name": "M2M GERMANY GMBH",
+      "country": "",
+      "find": ["471866"],
+      "best": "471866",
+      "candidates": ["471866"]
+    },
+    {
+      "name": "m2m germany gmbh",
+      "country": "",
+      "find": ["471866"],
+      "best": "471866",
+      "candidates": ["471866"]
+    },
+    {
+      "name": "M2M",
+      "country": "",
+      "find": ["471866"],
+      "best": "471866",
+      "candidates": ["471866"]
+    },
+    {
+      "name": "M2M GERMANY",
+      "country": "",
+      "find": ["471866"],
+      "best": "471866",
+      "candidates": ["471866"]
+    },
+    {
+      "name": "MATRIX TECHNOLOGIES GMBH",
+      "country": "",
+      "find": ["465780"],
+      "best": "465780",
+      "candidates": ["465780"]
+    },
+    {
+      "name": "matrix technologies gmbh",
+      "country": "",
+      "find": ["465780"],
+      "best": "465780",
+      "candidates": ["465780"]
+    },
+    {
+      "name": "MATRIX",
+      "country": "",
+      "find": ["465780"],
+      "best": "465780",
+      "candidates": ["465780"]
+    },
+    {
+      "name": "MATRIX TECHNOLOGIES",
+      "country": "",
+      "find": ["465780"],
+      "best": "465780",
+      "candidates": ["465780"]
+    },
+    {
+      "name": "MEIYU ELECTRONIC EQUIPMEN",
+      "country": "",
+      "find": ["464287"],
+      "best": "464287",
+      "candidates": ["464287"]
+    },
+    {
+      "name": "meiyu electronic equipmen",
+      "country": "",
+      "find": ["464287"],
+      "best": "464287",
+      "candidates": ["464287"]
+    },
+    {
+      "name": "MEIYU",
+      "country": "",
+      "find": ["464287"],
+      "best": "464287",
+      "candidates": ["464287"]
+    },
+    {
+      "name": "MICROTEK (CHANGZHOU) PROD",
+      "country": "",
+      "find": ["466962"],
+      "best": "466962",
+      "candidates": ["466962"]
+    },
+    {
+      "name": "microtek (changzhou) prod",
+      "country": "",
+      "find": ["466962"],
+      "best": "466962",
+      "candidates": ["466962"]
+    },
+    {
+      "name": "MICROTEK",
+      "country": "",
+      "find": ["466962"],
+      "best": "466962",
+      "candidates": ["466962"]
+    },
+    {
+      "name": "MICROTEK CHANGZHOU PROD",
+      "country": "",
+      "find": ["466962"],
+      "best": "466962",
+      "candidates": ["466962"]
+    },
+    {
+      "name": "MORI HAMADA & MATSUMOTO",
+      "country": "",
+      "find": ["471303"],
+      "best": "471303",
+      "candidates": ["471303"]
+    },
+    {
+      "name": "mori hamada & matsumoto",
+      "country": "",
+      "find": ["471303"],
+      "best": "471303",
+      "candidates": ["471303"]
+    },
+    {
+      "name": "MORI",
+      "country": "",
+      "find": ["471303"],
+      "best": "471303",
+      "candidates": ["471303"]
+    },
+    {
+      "name": "MORI HAMADA MATSUMOTO",
+      "country": "",
+      "find": ["471303"],
+      "best": "471303",
+      "candidates": ["471303"]
+    },
+    {
+      "name": "RONALD HOLZE",
+      "country": "",
+      "find": ["469426"],
+      "best": "469426",
+      "candidates": ["469426"]
+    },
+    {
+      "name": "ronald holze",
+      "country": "",
+      "find": ["469426"],
+      "best": "469426",
+      "candidates": ["469426"]
+    },
+    {
+      "name": "RONALD",
+      "country": "",
+      "find": ["469426"],
+      "best": "469426",
+      "candidates": ["469426"]
+    },
+    {
+      "name": "MYHOBBY-CN",
+      "country": "",
+      "find": ["469426"],
+      "best": "469426",
+      "candidates": ["469426"]
+    },
+    {
+      "name": "NEUMANN",
+      "country": "",
+      "find": ["360223", "363072"],
+      "best": null,
+      "candidates": ["360223", "363072"]
+    },
+    {
+      "name": "neumann",
+      "country": "",
+      "find": ["360223", "363072"],
+      "best": null,
+      "candidates": ["360223", "363072"]
+    },
+    {
+      "name": "O.P.P. - BERATUNGS GMBH.",
+      "country": "",
+      "find": ["363904", "364033"],
+      "best": null,
+      "candidates": ["363904", "364033"]
+    },
+    {
+      "name": "o.p.p. - beratungs gmbh.",
+      "country": "",
+      "find": ["363904", "364033"],
+      "best": null,
+      "candidates": ["363904", "364033"]
+    },
+    {
+      "name": "O.P.P.",
+      "country": "",
+      "find": ["363904", "364033"],
+      "best": null,
+      "candidates": ["363904", "364033"]
+    },
+    {
+      "name": "O P P BERATUNGS",
+      "country": "",
+      "find": ["363904", "364033"],
+      "best": null,
+      "candidates": ["363904", "364033"]
+    },
+    {
+      "name": "OEWG OESTERREICHISCHE W",
+      "country": "",
+      "find": ["361378"],
+      "best": "361378",
+      "candidates": ["361378"]
+    },
+    {
+      "name": "oewg oesterreichische w",
+      "country": "",
+      "find": ["361378"],
+      "best": "361378",
+      "candidates": ["361378"]
+    },
+    {
+      "name": "OEWG",
+      "country": "",
+      "find": ["361378"],
+      "best": "361378",
+      "candidates": ["361378"]
+    },
+    {
+      "name": "OVE - ÖSTERREICHISCHER VE",
+      "country": "",
+      "find": ["361324"],
+      "best": "361324",
+      "candidates": ["361324"]
+    },
+    {
+      "name": "ove - österreichischer ve",
+      "country": "",
+      "find": ["361324"],
+      "best": "361324",
+      "candidates": ["361324"]
+    },
+    {
+      "name": "OVE",
+      "country": "",
+      "find": ["361324"],
+      "best": "361324",
+      "candidates": ["361324"]
+    },
+    {
+      "name": "OVE ÖSTERREICHISCHER VE",
+      "country": "",
+      "find": ["361324"],
+      "best": "361324",
+      "candidates": ["361324"]
+    },
+    {
+      "name": "PEER GROUP GMBH.",
+      "country": "",
+      "find": ["467805", "470487"],
+      "best": null,
+      "candidates": ["467805", "470487"]
+    },
+    {
+      "name": "peer group gmbh.",
+      "country": "",
+      "find": ["467805", "470487"],
+      "best": null,
+      "candidates": ["467805", "470487"]
+    },
+    {
+      "name": "PEER",
+      "country": "",
+      "find": ["467805", "470487"],
+      "best": null,
+      "candidates": ["467805", "470487"]
+    },
+    {
+      "name": "PITAGORA",
+      "country": "",
+      "find": ["364011"],
+      "best": "364011",
+      "candidates": ["364011"]
+    },
+    {
+      "name": "pitagora",
+      "country": "",
+      "find": ["364011"],
+      "best": "364011",
+      "candidates": ["364011"]
+    },
+    {
+      "name": "POWERSERV AUSTRIA",
+      "country": "",
+      "find": ["362827"],
+      "best": "362827",
+      "candidates": ["362827"]
+    },
+    {
+      "name": "powerserv austria",
+      "country": "",
+      "find": ["362827"],
+      "best": "362827",
+      "candidates": ["362827"]
+    },
+    {
+      "name": "POWERSERV",
+      "country": "",
+      "find": ["362827"],
+      "best": "362827",
+      "candidates": ["362827"]
+    },
+    {
+      "name": "DESTILLERIE PUCHAS GMBH",
+      "country": "",
+      "find": ["364747"],
+      "best": "364747",
+      "candidates": ["364747"]
+    },
+    {
+      "name": "destillerie puchas gmbh",
+      "country": "",
+      "find": ["364747"],
+      "best": "364747",
+      "candidates": ["364747"]
+    },
+    {
+      "name": "DESTILLERIE",
+      "country": "",
+      "find": ["364747"],
+      "best": "364747",
+      "candidates": ["364747"]
+    },
+    {
+      "name": "DESTILLERIE PUCHAS",
+      "country": "",
+      "find": ["364747"],
+      "best": "364747",
+      "candidates": ["364747"]
+    },
+    {
+      "name": "PUCHAS",
+      "country": "",
+      "find": ["364747"],
+      "best": "364747",
+      "candidates": ["364747"]
+    },
+    {
+      "name": "RAINBOW TECHNOLOGY SYST",
+      "country": "",
+      "find": ["469248"],
+      "best": "469248",
+      "candidates": ["469248"]
+    },
+    {
+      "name": "rainbow technology syst",
+      "country": "",
+      "find": ["469248"],
+      "best": "469248",
+      "candidates": ["469248"]
+    },
+    {
+      "name": "RAINBOW",
+      "country": "",
+      "find": ["469248"],
+      "best": "469248",
+      "candidates": ["469248"]
+    },
+    {
+      "name": "REO AG",
+      "country": "",
+      "find": ["472386"],
+      "best": "472386",
+      "candidates": ["472386"]
+    },
+    {
+      "name": "reo ag",
+      "country": "",
+      "find": ["472386"],
+      "best": "472386",
+      "candidates": ["472386"]
+    },
+    {
+      "name": "REO",
+      "country": "",
+      "find": ["472386"],
+      "best": "472386",
+      "candidates": ["472386"]
+    },
+    {
+      "name": "ROHM AND HAAS EUROPE TRAD",
+      "country": "",
+      "find": ["465310", "460388"],
+      "best": "465310",
+      "candidates": ["465310", "460388"]
+    },
+    {
+      "name": "rohm and haas europe trad",
+      "country": "",
+      "find": ["465310", "460388"],
+      "best": "465310",
+      "candidates": ["465310", "460388"]
+    },
+    {
+      "name": "ROHM",
+      "country": "",
+      "find": ["465257", "460388", "465310"],
+      "best": null,
+      "candidates": ["465257", "460388", "465310"]
+    },
+    {
+      "name": "ROHM HAAS EUROPE TRAD",
+      "country": "",
+      "find": ["465310", "460388"],
+      "best": "465310",
+      "candidates": ["465310", "460388"]
+    },
+    {
+      "name": "RVT -RUEHR UND VERFAHRENS",
+      "country": "",
+      "find": ["466276"],
+      "best": "466276",
+      "candidates": ["466276"]
+    },
+    {
+      "name": "rvt -ruehr und verfahrens",
+      "country": "",
+      "find": ["466276"],
+      "best": "466276",
+      "candidates": ["466276"]
+    },
+    {
+      "name": "RVT",
+      "country": "",
+      "find": ["466276"],
+      "best": "466276",
+      "candidates": ["466276"]
+    },
+    {
+      "name": "RVT RUEHR VERFAHRENS",
+      "country": "",
+      "find": ["466276"],
+      "best": "466276",
+      "candidates": ["466276"]
+    },
+    {
+      "name": "SAUTER MESS- UND REGELTEC",
+      "country": "",
+      "find": ["360247"],
+      "best": "360247",
+      "candidates": ["360247"]
+    },
+    {
+      "name": "sauter mess- und regeltec",
+      "country": "",
+      "find": ["360247"],
+      "best": "360247",
+      "candidates": ["360247"]
+    },
+    {
+      "name": "SAUTER",
+      "country": "",
+      "find": ["360247"],
+      "best": "360247",
+      "candidates": ["360247"]
+    },
+    {
+      "name": "SAUTER MESS REGELTEC",
+      "country": "",
+      "find": ["360247"],
+      "best": "360247",
+      "candidates": ["360247"]
+    },
+    {
+      "name": "SCHNEIDER KONSTANTIN GESM",
+      "country": "",
+      "find": ["363138", "363936", "361704", "363392", "360253", "362024"],
+      "best": "363138",
+      "candidates": ["363138", "363936", "361704", "363392", "360253", "362024"]
+    },
+    {
+      "name": "schneider konstantin gesm",
+      "country": "",
+      "find": ["363138", "363936", "361704", "363392", "360253", "362024"],
+      "best": "363138",
+      "candidates": ["363138", "363936", "361704", "363392", "360253", "362024"]
+    },
+    {
+      "name": "SCHNEIDER",
+      "country": "",
+      "find": ["362024", "363936", "361704", "363392", "360253", "363138", "467770"],
+      "best": null,
+      "candidates": ["362024", "363936", "361704", "363392", "360253", "363138", "467770"]
+    },
+    {
+      "name": "SEIDNITZER MICHAEL",
+      "country": "",
+      "find": ["364761", "364801"],
+      "best": "364761",
+      "candidates": ["364761", "364801"]
+    },
+    {
+      "name": "seidnitzer michael",
+      "country": "",
+      "find": ["364761", "364801"],
+      "best": "364761",
+      "candidates": ["364761", "364801"]
+    },
+    {
+      "name": "SEIDNITZER",
+      "country": "",
+      "find": ["364761", "364801"],
+      "best": null,
+      "candidates": ["364761", "364801"]
+    },
+    {
+      "name": "SHIN-ETSU SILICONES EUROP",
+      "country": "",
+      "find": ["472330", "467354", "471116"],
+      "best": "472330",
+      "candidates": ["472330", "467354", "471116"]
+    },
+    {
+      "name": "shin-etsu silicones europ",
+      "country": "",
+      "find": ["472330", "467354", "471116"],
+      "best": "472330",
+      "candidates": ["472330", "467354", "471116"]
+    },
+    {
+      "name": "SHIN-ETSU",
+      "country": "",
+      "find": ["472330", "471116", "467354"],
+      "best": null,
+      "candidates": ["472330", "471116", "467354"]
+    },
+    {
+      "name": "SHIN ETSU SILICONES EUROP",
+      "country": "",
+      "find": ["472330", "467354", "471116"],
+      "best": "472330",
+      "candidates": ["472330", "467354", "471116"]
+    },
+    {
+      "name": "SIVERS WIRELESS AB",
+      "country": "",
+      "find": ["471523"],
+      "best": "471523",
+      "candidates": ["471523"]
+    },
+    {
+      "name": "sivers wireless ab",
+      "country": "",
+      "find": ["471523"],
+      "best": "471523",
+      "candidates": ["471523"]
+    },
+    {
+      "name": "SIVERS",
+      "country": "",
+      "find": ["471523"],
+      "best": "471523",
+      "candidates": ["471523"]
+    },
+    {
+      "name": "SIVERS WIRELESS",
+      "country": "",
+      "find": ["471523"],
+      "best": "471523",
+      "candidates": ["471523"]
+    },
+    {
+      "name": "SOPHIST GESELLSCHAFT FÜR",
+      "country": "",
+      "find": ["472671"],
+      "best": "472671",
+      "candidates": ["472671"]
+    },
+    {
+      "name": "sophist gesellschaft für",
+      "country": "",
+      "find": ["472671"],
+      "best": "472671",
+      "candidates": ["472671"]
+    },
+    {
+      "name": "SOPHIST",
+      "country": "",
+      "find": ["472671"],
+      "best": "472671",
+      "candidates": ["472671"]
+    },
+    {
+      "name": "SOPHIST FÜR",
+      "country": "",
+      "find": ["472671"],
+      "best": "472671",
+      "candidates": ["472671"]
+    },
+    {
+      "name": "STAEDTE-VERLAG",
+      "country": "",
+      "find": ["364646", "364812"],
+      "best": "364646",
+      "candidates": ["364646", "364812"]
+    },
+    {
+      "name": "staedte-verlag",
+      "country": "",
+      "find": ["364646", "364812"],
+      "best": "364646",
+      "candidates": ["364646", "364812"]
+    },
+    {
+      "name": "STAEDTE VERLAG",
+      "country": "",
+      "find": ["364646", "364812"],
+      "best": "364646",
+      "candidates": ["364646", "364812"]
+    },
+    {
+      "name": "STAEDTE-VE",
+      "country": "",
+      "find": ["364812", "364646"],
+      "best": null,
+      "candidates": ["364812", "364646"]
+    },
+    {
+      "name": "KFZ STRASSEGGER",
+      "country": "",
+      "find": ["365278"],
+      "best": "365278",
+      "candidates": ["365278"]
+    },
+    {
+      "name": "kfz strassegger",
+      "country": "",
+      "find": ["365278"],
+      "best": "365278",
+      "candidates": ["365278"]
+    },
+    {
+      "name": "KFZ",
+      "country": "",
+      "find": ["365278", "364493"],
+      "best": null,
+      "candidates": ["365278", "364493"]
+    },
+    {
+      "name": "STRASSEGGE",
+      "country": "",
+      "find": ["365278"],
+      "best": "365278",
+      "candidates": ["365278"]
+    },
+    {
+      "name": "SYNTHESA CHEMIE GMBH",
+      "country": "",
+      "find": ["363382"],
+      "best": "363382",
+      "candidates": ["363382"]
+    },
+    {
+      "name": "synthesa chemie gmbh",
+      "country": "",
+      "find": ["363382"],
+      "best": "363382",
+      "candidates": ["363382"]
+    },
+    {
+      "name": "SYNTHESA",
+      "country": "",
+      "find": ["363382"],
+      "best": "363382",
+      "candidates": ["363382"]
+    },
+    {
+      "name": "SYNTHESA CHEMIE",
+      "country": "",
+      "find": ["363382"],
+      "best": "363382",
+      "candidates": ["363382"]
+    },
+    {
+      "name": "TAXISERVICE THOMAS STIDL",
+      "country": "",
+      "find": ["364357"],
+      "best": "364357",
+      "candidates": ["364357"]
+    },
+    {
+      "name": "taxiservice thomas stidl",
+      "country": "",
+      "find": ["364357"],
+      "best": "364357",
+      "candidates": ["364357"]
+    },
+    {
+      "name": "TAXISERVICE",
+      "country": "",
+      "find": ["364357"],
+      "best": "364357",
+      "candidates": ["364357"]
+    },
+    {
+      "name": "TAXISERVIC",
+      "country": "",
+      "find": ["364357"],
+      "best": "364357",
+      "candidates": ["364357"]
+    },
+    {
+      "name": "TERADYNE INC.",
+      "country": "",
+      "find": ["469389", "469346"],
+      "best": null,
+      "candidates": ["469389", "469346"]
+    },
+    {
+      "name": "teradyne inc.",
+      "country": "",
+      "find": ["469389", "469346"],
+      "best": null,
+      "candidates": ["469389", "469346"]
+    },
+    {
+      "name": "TERADYNE",
+      "country": "",
+      "find": ["469389", "469346"],
+      "best": null,
+      "candidates": ["469389", "469346"]
+    },
+    {
+      "name": "TERADYNE I",
+      "country": "",
+      "find": ["469389", "469346"],
+      "best": null,
+      "candidates": ["469389", "469346"]
+    },
+    {
+      "name": "TIQA",
+      "country": "",
+      "find": ["363208", "363401", "364035"],
+      "best": null,
+      "candidates": ["363208", "363401", "364035"]
+    },
+    {
+      "name": "tiqa",
+      "country": "",
+      "find": ["363208", "363401", "364035"],
+      "best": null,
+      "candidates": ["363208", "363401", "364035"]
+    },
+    {
+      "name": "TRIMBLE EUROPE B.V.",
+      "country": "",
+      "find": ["470240"],
+      "best": "470240",
+      "candidates": ["470240"]
+    },
+    {
+      "name": "trimble europe b.v.",
+      "country": "",
+      "find": ["470240"],
+      "best": "470240",
+      "candidates": ["470240"]
+    },
+    {
+      "name": "TRIMBLE",
+      "country": "",
+      "find": ["470240"],
+      "best": "470240",
+      "candidates": ["470240"]
+    },
+    {
+      "name": "TRIMBLE EUROPE V",
+      "country": "",
+      "find": ["470240"],
+      "best": "470240",
+      "candidates": ["470240"]
+    },
+    {
+      "name": "KARL-FRANZENS-UNIVERSITAE",
+      "country": "",
+      "find": ["364826"],
+      "best": "364826",
+      "candidates": ["364826"]
+    },
+    {
+      "name": "karl-franzens-universitae",
+      "country": "",
+      "find": ["364826"],
+      "best": "364826",
+      "candidates": ["364826"]
+    },
+    {
+      "name": "KARL FRANZENS UNIVERSITAE",
+      "country": "",
+      "find": ["364826"],
+      "best": "364826",
+      "candidates": ["364826"]
+    },
+    {
+      "name": "UNI",
+      "country": "",
+      "find": ["364658"],
+      "best": "364658",
+      "candidates": ["364658"]
+    },
+    {
+      "name": "VERBUND SALES GMBH",
+      "country": "",
+      "find": ["362713"],
+      "best": "362713",
+      "candidates": ["362713"]
+    },
+    {
+      "name": "verbund sales gmbh",
+      "country": "",
+      "find": ["362713"],
+      "best": "362713",
+      "candidates": ["362713"]
+    },
+    {
+      "name": "VERBUND",
+      "country": "",
+      "find": ["362713"],
+      "best": "362713",
+      "candidates": ["362713"]
+    },
+    {
+      "name": "VERBUND SALES",
+      "country": "",
+      "find": ["362713"],
+      "best": "362713",
+      "candidates": ["362713"]
+    },
+    {
+      "name": "VOLTOHM GMBH",
+      "country": "",
+      "find": ["362340"],
+      "best": "362340",
+      "candidates": ["362340"]
+    },
+    {
+      "name": "voltohm gmbh",
+      "country": "",
+      "find": ["362340"],
+      "best": "362340",
+      "candidates": ["362340"]
+    },
+    {
+      "name": "VOLTOHM",
+      "country": "",
+      "find": ["362340"],
+      "best": "362340",
+      "candidates": ["362340"]
+    },
+    {
+      "name": "WEIDMUELLER GMBH",
+      "country": "",
+      "find": ["360709"],
+      "best": "360709",
+      "candidates": ["360709"]
+    },
+    {
+      "name": "weidmueller gmbh",
+      "country": "",
+      "find": ["360709"],
+      "best": "360709",
+      "candidates": ["360709"]
+    },
+    {
+      "name": "WEIDMUELLER",
+      "country": "",
+      "find": ["360709"],
+      "best": "360709",
+      "candidates": ["360709"]
+    },
+    {
+      "name": "WEIDMUELLE",
+      "country": "",
+      "find": ["360709"],
+      "best": "360709",
+      "candidates": ["360709"]
+    },
+    {
+      "name": "KURZBÖCK WILHELM WOLFGA",
+      "country": "",
+      "find": ["364609"],
+      "best": "364609",
+      "candidates": ["364609"]
+    },
+    {
+      "name": "kurzböck wilhelm wolfga",
+      "country": "",
+      "find": ["364609"],
+      "best": "364609",
+      "candidates": ["364609"]
+    },
+    {
+      "name": "KURZBÖCK",
+      "country": "",
+      "find": ["364609"],
+      "best": "364609",
+      "candidates": ["364609"]
+    },
+    {
+      "name": "WIKU",
+      "country": "",
+      "find": ["364609"],
+      "best": "364609",
+      "candidates": ["364609"]
+    },
+    {
+      "name": "WTS LEGAL",
+      "country": "",
+      "find": ["471651"],
+      "best": "471651",
+      "candidates": ["471651"]
+    },
+    {
+      "name": "wts legal",
+      "country": "",
+      "find": ["471651"],
+      "best": "471651",
+      "candidates": ["471651"]
+    },
+    {
+      "name": "WTS",
+      "country": "",
+      "find": ["471651"],
+      "best": "471651",
+      "candidates": ["471651"]
+    },
+    {
+      "name": "ZELZ DOSIERTECHNIK GMBH",
+      "country": "",
+      "find": ["363784"],
+      "best": "363784",
+      "candidates": ["363784"]
+    },
+    {
+      "name": "zelz dosiertechnik gmbh",
+      "country": "",
+      "find": ["363784"],
+      "best": "363784",
+      "candidates": ["363784"]
+    },
+    {
+      "name": "ZELZ",
+      "country": "",
+      "find": ["363784"],
+      "best": "363784",
+      "candidates": ["363784"]
+    },
+    {
+      "name": "ZELZ DOSIERTECHNIK",
+      "country": "",
+      "find": ["363784"],
+      "best": "363784",
+      "candidates": ["363784"]
+    },
+    {
+      "names": ["Hirata", "Hirata Corporation"],
+      "country": "",
+      "best": "467470",
+      "candidates": ["467470"]
+    },
+    {
+      "names": ["OMRON", "Omron Electronics"],
+      "country": "",
+      "best": null,
+      "candidates": ["470456", "360579"]
+    },
+    {
+      "names": ["Festo", "XYZ"],
+      "country": "",
+      "best": "465520",
+      "candidates": ["465520"]
+    }
+  ]
+}

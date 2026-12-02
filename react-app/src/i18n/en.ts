@@ -226,7 +226,6 @@ export const en = {
   "ref.count": "{count} of {total}",
   "ref.noMatch": "Nothing matches the search",
   "ref.empty": "This list is empty",
-  "ref.more": "Showing the first {count} of {total} - narrow the search to see the rest",
   "ref.actions": "Actions",
   "ref.readOnly": "You can look at this list. Changing it needs the right “Edit reference data”.",
   "ref.saved": "“{name}” saved",
@@ -236,6 +235,14 @@ export const en = {
   "ref.deleteTitle": "Delete “{name}”?",
   "ref.deleteText":
     "“{name}” is removed from {list}. Parts already saved keep their values. The audit log keeps the old row.",
+  "ref.supTitle": "Find a supplier",
+  "ref.supSub":
+    "The same search the app uses when it reads a quote: legal forms (GmbH, Ltd, Co.) are ignored, the country helps. A supplier is only picked automatically when no other one fits nearly as well.",
+  "ref.supName": "Supplier name (as in the quote)",
+  "ref.supCountry": "Country",
+  "ref.supMatch": "Clear match: {label}",
+  "ref.supChoose": "{count} candidate(s) - no clear match, the user chooses",
+  "ref.supNone": "No supplier found",
   "ref.tryTitle": "Try “Use for”",
   "ref.trySub":
     "Type what a requester would type - lines, names or groups, separated by , or ; - and see the text that goes to SAP.",
