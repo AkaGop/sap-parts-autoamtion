@@ -15,7 +15,7 @@ test("M3.2 part form with errors (dark)", async ({ page }) => {
 });
 
 test("M3.2 part form, all checks passed (light)", async ({ page }) => {
-  await open(page, "SP-2026-00001", "light");
+  await open(page, "SP-2026-00006", "light");
   await page.screenshot({ path: `${OUT}/02-form-clean.png`, fullPage: true, animations: "disabled" });
 });
 

@@ -3,7 +3,7 @@ import { toForm } from "../../src/domain/part-form";
 import { ConflictError, ValidationError } from "../../src/repositories/errors";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import type { DataService } from "../../src/services/data-service";
-import { createPart, savePartForm } from "../../src/services/parts-service";
+import { createPart, learnPair, savePartForm } from "../../src/services/parts-service";
 import { createLocalDataService } from "../../src/services/service-factory";
 
 let ds: DataService;
@@ -79,5 +79,34 @@ describe("save the part form (M3.2)", () => {
     await expect(savePartForm(ds, done, { ...toForm(done as never), remarks: "x" })).rejects.toThrow(
       /cannot be edited/,
     );
+  });
+});
+
+describe("learned glossary pairs (M3.3)", () => {
+  it("adds a learned pair once, updates it when the German text changes", async () => {
+    await learnPair(ds, "  Magazine   guide roller ", "Magazin Führungsrolle", "6021767");
+    await learnPair(ds, "MAGAZINE GUIDE ROLLER", "Magazin Führungsrolle", "6021767"); // same: no change
+    let rows = await ds.repo("glossary").all();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ en: "Magazine guide roller", source: "learned", sap_matnr: "6021767" });
+    await learnPair(ds, "magazine guide roller", "Magazin-Führungsrolle");
+    rows = await ds.repo("glossary").all();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ de: "Magazin-Führungsrolle", sap_matnr: "6021767" });
+    await learnPair(ds, "", "x");
+    expect(await ds.repo("glossary").count()).toBe(1);
+    expect(await ds.repo("audit").count({ entity: "glossary" })).toBe(2);
+  });
+
+  it("the form saves the suggestion state of the descriptions", async () => {
+    const p = await createPart(ds, { desc_en: "Pneumatic cylinder", sap_system: "P50" });
+    const s = await savePartForm(ds, p, {
+      ...toForm(p as never),
+      desc_de: "Pneumatikzylinder",
+      de_state: "suggested",
+    });
+    expect(s).toMatchObject({ desc_de: "Pneumatikzylinder", de_state: "suggested" });
+    const c = await savePartForm(ds, s, { ...toForm(s as never), de_state: "confirmed" });
+    expect(c.de_state).toBe("confirmed");
   });
 });

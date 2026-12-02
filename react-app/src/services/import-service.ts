@@ -3,6 +3,7 @@
  * preview -> apply. Rows missing from the file are deleted (decision 19) unless the user unticks that.
  * Columns are found by their header words, as in the Python tool (decision 47) - no manual mapping.
  */
+import { APP_NOTE, BUILTIN_NOTE } from "../seed/glossary-builtin";
 import type { RefEntity } from "../domain/reference-config";
 import {
   parseCharMap,
@@ -69,6 +70,11 @@ const keyOf = (field: string, row: Data) =>
   String(row[field] ?? "")
     .trim()
     .toLowerCase();
+/** Glossary: a learned pair and a glossary term may have the same English (two lists in the Python tool). */
+const rowKey = (entity: RefEntity, field: string, row: Data) =>
+  (entity === "glossary" && row.source === "learned" ? "learned:" : "") + keyOf(field, row);
+/** Glossary terms of the Python tool / the app that are not in the Excel file: an import never removes them. */
+const KEPT_NOTES = new Set([BUILTIN_NOTE, APP_NOTE]);
 
 export interface ImportChange {
   key: string;
@@ -117,7 +123,7 @@ export function compareImport(
     const line = i + 2;
     for (const p of validateRecord(entity, row as never)) problems.push({ row: line, ...p });
     for (const p of refProblems(entity, row, rows)) problems.push({ row: line, ...p });
-    const k = keyOf(kf, row);
+    const k = rowKey(entity, kf, row);
     if (k && seen.has(k))
       problems.push({ row: line, field: kf, message: `“${String(row[kf])}” is also in row ${seen.get(k)}` });
     else if (k) seen.set(k, line);
@@ -136,13 +142,13 @@ export function compareImport(
   // Rules that compare rows with each other report every row; keep each message once per row.
   const uniq = [...new Map(problems.map((p) => [`${p.row}|${p.field}|${p.message}`, p])).values()];
 
-  const byKey = new Map(existing.map((e) => [keyOf(kf, e), e]));
+  const byKey = new Map(existing.map((e) => [rowKey(entity, kf, e), e]));
   const added: Data[] = [];
   const changed: ImportChange[] = [];
   let unchanged = 0;
   const matched = new Set<string>();
   for (const row of rows) {
-    const k = keyOf(kf, row);
+    const k = rowKey(entity, kf, row);
     const before = byKey.get(k);
     if (!before) {
       added.push(row);
@@ -154,7 +160,9 @@ export function compareImport(
     if (Object.keys(diff).length) changed.push({ key: String(row[kf]), before, after: row, fields: diff });
     else unchanged++;
   }
-  const removed = existing.filter((e) => !matched.has(e.id));
+  const removed = existing.filter(
+    (e) => !matched.has(e.id) && !(entity === "glossary" && KEPT_NOTES.has(String(e.note ?? ""))),
+  );
   return { added, changed, unchanged, removed, problems: uniq };
 }
 

@@ -40283,6 +40283,363 @@
         "note": null,
         "source": "learned",
         "sap_matnr": "6022802"
+      },
+      {
+        "en": "timing pulley",
+        "de": "Zahnriemenscheibe",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "circuit protector",
+        "de": "Geräteschutzschalter",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "ball screw",
+        "de": "Kugelgewindetrieb",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "cam follower",
+        "de": "Kurvenrolle",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "roller follower",
+        "de": "Stützrolle",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "stepping motor",
+        "de": "Schrittmotor",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "2 phase stepping motor",
+        "de": "2-Phasen-Schrittmotor",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "servo amplifier",
+        "de": "Servoverstärker",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "angular bearing",
+        "de": "Schrägkugellager",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "planetary gear reducer",
+        "de": "Planetengetriebe",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "reducer",
+        "de": "Getriebe",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "speed reducer",
+        "de": "Getriebe",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "spur gears",
+        "de": "Stirnräder",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "spur gear",
+        "de": "Stirnrad",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "rack and pinion",
+        "de": "Zahnstange mit Ritzel",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "belt clamp",
+        "de": "Riemenklemme",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "slide rail",
+        "de": "Laufschiene",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "lm guide",
+        "de": "Linearführung",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "door switch",
+        "de": "Türschalter",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "laser sensor",
+        "de": "Lasersensor",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "fiber sensor",
+        "de": "Lichtleitersensor",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "amplifier",
+        "de": "Verstärker",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "inverter",
+        "de": "Frequenzumrichter",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "brake",
+        "de": "Bremse",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "resistor",
+        "de": "Widerstand",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "noise filter",
+        "de": "Entstörfilter",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "surge protector",
+        "de": "Überspannungsschutz",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "solid state relay",
+        "de": "Halbleiterrelais",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "charger",
+        "de": "Ladegerät",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "handy scanner",
+        "de": "Handscanner",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "collar",
+        "de": "Stellring",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "caster",
+        "de": "Lenkrolle",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "hepa filter",
+        "de": "HEPA-Filter",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "tranceformer",
+        "de": "Transformator",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "converter",
+        "de": "Wandler",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "driver",
+        "de": "Treiber",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "indicator",
+        "de": "Anzeige",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "center guide",
+        "de": "Mittelführung",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "centre guide",
+        "de": "Mittelführung",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "actuator bracket",
+        "de": "Antriebshalter",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "frame support bracket",
+        "de": "Rahmenstützhalter",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "frame joint bracket",
+        "de": "Rahmenverbindungshalter",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "actuator",
+        "de": "Antrieb",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "joint",
+        "de": "Verbindung",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "side frame",
+        "de": "Seitenrahmen",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "side cover",
+        "de": "Seitenabdeckung",
+        "note": "built-in (Python tool)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "male elbow",
+        "de": "Einschraubwinkel",
+        "note": "added in the app (supplier texts)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "swivel",
+        "de": "schwenkbar",
+        "note": "added in the app (supplier texts)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "push-in fitting",
+        "de": "Steckverschraubung",
+        "note": "added in the app (supplier texts)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "thread",
+        "de": "Gewinde",
+        "note": "added in the app (supplier texts)",
+        "source": "seed",
+        "sap_matnr": null
+      },
+      {
+        "en": "sealed",
+        "de": "abgedichtet",
+        "note": "added in the app (supplier texts)",
+        "source": "seed",
+        "sap_matnr": null
       }
     ],
     "materialGroups": [
@@ -40865,7 +41222,7 @@
         "status": "ready_for_check",
         "desc_en": "Diaphragm pump PD-25",
         "desc_de": "Membranpumpe PD-25",
-        "de_state": "suggested",
+        "de_state": "confirmed",
         "material_group": "3601",
         "class_name": "ECL_B_36410503",
         "manufacturer_name": "RS components",

@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { REF_TABLES, type RefEntity } from "../../src/domain/reference-config";
 import { SCHEMA } from "../../src/domain/schema";
 import { MemoryDriver } from "../../src/repositories/local/driver";
+import { APP_NOTE, BUILTIN_NOTE } from "../../src/seed/glossary-builtin";
 import { ensureSeeded } from "../../src/seed/load-seed";
 import type { SeedFile } from "../../src/seed/seed-format";
 import type { DataService } from "../../src/services/data-service";
@@ -25,6 +26,12 @@ const fileOf = (e: RefEntity) => ({
   bytes: new Uint8Array(readFileSync(resolve(ref, IMPORTERS[e].file))),
 });
 const entities = REF_TABLES.map((r) => r.entity);
+/** Seed rows that come from the file (the glossary also has built-in / app terms, decision 55). */
+const KEPT = new Set([BUILTIN_NOTE, APP_NOTE]);
+const fromFile = (e: RefEntity) =>
+  (seed.entities[e] as Record<string, unknown>[]).filter(
+    (r) => e !== "glossary" || !KEPT.has(String(r.note ?? "")),
+  );
 const fields = (e: RefEntity) => Object.keys(SCHEMA[e].fields);
 const pick = (e: RefEntity, r: Record<string, unknown>) =>
   Object.fromEntries(fields(e).map((f) => [f, r[f] ?? null]));
@@ -47,7 +54,7 @@ describe("import from the real files", () => {
         changed: [],
         removed: 0,
       });
-      expect(p.unchanged).toBe(seed.entities[e]!.length);
+      expect(p.unchanged).toBe(fromFile(e).length);
       expect(p.sha256).toMatch(/^[0-9a-f]{64}$/);
     },
     30_000,
@@ -60,12 +67,12 @@ describe("import from the real files", () => {
       // aliases need the suppliers; everything else starts empty
       for (const r of await ds.repo(e).all()) await ds.repo(e).remove(r.id, r.version);
       const p = await previewImport(ds, e, fileOf(e));
-      expect(p.added).toHaveLength(seed.entities[e]!.length);
+      expect(p.added).toHaveLength(fromFile(e).length);
       await applyImport(ds, p, { deleteMissing: true });
       const kf = keyField(e);
       const sort = (rows: Record<string, unknown>[]) =>
         rows.map((r) => pick(e, r)).sort((a, b) => String(a[kf]).localeCompare(String(b[kf])));
-      expect(sort((await ds.repo(e).all()) as never)).toEqual(sort(seed.entities[e] as never));
+      expect(sort((await ds.repo(e).all()) as never)).toEqual(sort(fromFile(e) as never));
     },
     30_000,
   );

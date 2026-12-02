@@ -59,3 +59,26 @@ export async function savePartForm(
   if (!Object.keys(patch).length) return part;
   return ds.repo("parts").update(part.id, patch as never, part.version);
 }
+
+/**
+ * Remember a confirmed pair in the glossary (source "learned"), like the Python tool after a part was created in
+ * SAP: the same English text then gets this German text 1:1. Called when the part gets its SAP number (M5);
+ * an existing learned row for the same English text is updated.
+ */
+export async function learnPair(ds: DataService, en: string, de: string, matnr = ""): Promise<void> {
+  const e = en.trim().replace(/\s+/g, " ");
+  const d = de.trim();
+  if (!e || !d) return;
+  const key = e.toUpperCase();
+  const rows = await ds.repo("glossary").all({ source: "learned" } as never);
+  const old = rows.find((r) => r.en.trim().replace(/\s+/g, " ").toUpperCase() === key);
+  if (old) {
+    if (old.de === d && (old.sap_matnr ?? "") === matnr) return;
+    await ds
+      .repo("glossary")
+      .update(old.id, { de: d, sap_matnr: matnr || old.sap_matnr } as never, old.version);
+  } else
+    await ds
+      .repo("glossary")
+      .create({ en: e, de: d, source: "learned", note: null, sap_matnr: matnr || null } as never);
+}

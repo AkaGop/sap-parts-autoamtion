@@ -122,7 +122,7 @@ const rows: P[] = [
     status: "ready_for_check",
     desc_en: "Diaphragm pump PD-25",
     desc_de: "Membranpumpe PD-25",
-    de_state: "suggested",
+    de_state: "confirmed",
     material_group: "3601",
     class_name: "ECL_B_36410503",
     manufacturer_name: "RS components",

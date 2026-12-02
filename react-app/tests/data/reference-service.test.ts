@@ -128,11 +128,12 @@ describe("reference service: suppliers, aliases, glossary", () => {
     expect(a.country).toBe("JP");
   });
 
-  it("a supplier number has 4-10 digits; a glossary term is there only once (any case)", async () => {
+  it("a supplier number has 4-10 digits; a glossary term is there only once per list (any case)", async () => {
     await expect(saveRef(ds, "suppliers", { supplier_no: "123", name: "X" })).rejects.toThrow(/digits only/);
     await saveRef(ds, "suppliers", { supplier_no: "1234", name: "X", country: "at" });
     await saveRef(ds, "glossary", { en: "Pump", de: "Pumpe", source: "seed" });
-    await expect(saveRef(ds, "glossary", { en: " pump ", de: "Pumpe 2", source: "learned" })).rejects.toThrow(
+    await saveRef(ds, "glossary", { en: " pump ", de: "Pumpe 2", source: "learned" }); // learned list: allowed
+    await expect(saveRef(ds, "glossary", { en: " PUMP ", de: "Pumpe 3", source: "seed" })).rejects.toThrow(
       /already in the glossary/,
     );
     const pump = (await ds.repo("glossary").all())[0]!;

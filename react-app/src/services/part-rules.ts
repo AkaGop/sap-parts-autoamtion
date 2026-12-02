@@ -1,6 +1,7 @@
 /** Build the live-check rules for the part form from the reference lists and the settings (M3.2). */
 import { allowedMaterialGroups, ClassIndex, type PartRules } from "../domain/part-checks";
 import { SupplierIndex } from "../domain/supplier-match";
+import { Translator } from "../domain/translator";
 import { buildToolLines } from "../domain/use-for";
 import type { DataService } from "./data-service";
 import { loadSettings } from "./settings-service";
@@ -11,14 +12,17 @@ export interface PartLists {
   materialGroups: Map<string, string>;
   /** active tool line codes (for the Use for picker), groups included */
   lineCodes: { code: string; meaning: string; kind: string }[];
+  /** EN -> DE and DE -> EN suggestions from the glossary (M3.3) */
+  translator: Translator;
 }
 
 export async function loadPartRules(ds: DataService): Promise<PartLists> {
-  const [classes, lines, suppliers, groups, snap] = await Promise.all([
+  const [classes, lines, suppliers, groups, glossary, snap] = await Promise.all([
     ds.repo("classes").all(),
     ds.repo("toolLines").all(),
     ds.repo("suppliers").all(),
     ds.repo("materialGroups").all(),
+    ds.repo("glossary").all(),
     loadSettings(ds),
   ]);
   const v = (k: string) => snap.values[k]!.value;
@@ -46,6 +50,7 @@ export async function loadPartRules(ds: DataService): Promise<PartLists> {
       useForMax: typeof max === "number" ? max : 0,
     },
     materialGroups,
+    translator: new Translator(glossary),
     lineCodes: lines
       .filter((l) => l.active !== false)
       .map((l) => ({ code: l.code, meaning: l.meaning ?? "", kind: l.kind }))

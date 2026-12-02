@@ -4,7 +4,7 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { useApp } from "../../app/AppContext";
-import { checkPart, ClassIndex, type PartIssue } from "../../domain/part-checks";
+import { checkPart, ClassIndex, suggestionIssues, type PartIssue } from "../../domain/part-checks";
 import {
   changedFields,
   FORM_GROUPS,
@@ -47,9 +47,24 @@ export function PartForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { rules } = lists;
-  const check = useMemo(() => checkPart(form, rules), [form, rules]);
+  const check = useMemo(() => {
+    const c = checkPart(form, rules);
+    return { ...c, issues: [...suggestionIssues(form), ...c.issues] };
+  }, [form, rules]);
   const changed = changedFields(form, saved);
-  const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k: string, v: string | boolean) =>
+    setForm((f) => {
+      const next = { ...f, [k]: v };
+      // typed by a person = confirmed (Python: an edited suggestion counts as checked)
+      if (k === "desc_de") next.de_state = String(v).trim() ? "confirmed" : "empty";
+      if (k === "desc_en") next.desc_en_suggested = false;
+      return next;
+    });
+  const suggestion = (k: "desc_en" | "desc_de") => {
+    if (k === "desc_de") return str("desc_en").trim() ? lists.translator.translate(str("desc_en")) : null;
+    const de = str("desc_de").trim() || String(part.src_desc ?? "").trim();
+    return de ? lists.translator.toEnglish(de) : null;
+  };
 
   const byField = (k: string) => check.issues.filter((i) => i.field === k);
   const errors = check.issues.filter((i) => i.level === "error");
@@ -137,8 +152,59 @@ export function PartForm({
   };
 
   const extra = (k: string): ReactNode => {
-    if (k === "desc_en" || k === "desc_de")
-      return <span className="hint">{t("parts.chars", { count: [...str(k).trim()].length })}</span>;
+    if (k === "desc_en" || k === "desc_de") {
+      const pending = k === "desc_de" ? form.de_state === "suggested" : form.desc_en_suggested === true;
+      const sug = editable && !str(k).trim() ? suggestion(k) : null;
+      return (
+        <>
+          <span className="hint">{t("parts.chars", { count: [...str(k).trim()].length })}</span>
+          {pending && str(k).trim() ? (
+            <div className="sug-box pending" data-testid={`${k}-pending`}>
+              <span className="chip warning">{t("parts.sugPending")}</span>
+              {editable ? (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() =>
+                    setForm((f) => ({
+                      ...f,
+                      ...(k === "desc_de" ? { de_state: "confirmed" } : { desc_en_suggested: false }),
+                    }))
+                  }
+                >
+                  <Icon name="check" size={14} />
+                  {t("parts.sugConfirm")}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {sug?.text ? (
+            <div className="sug-box" data-testid={`${k}-suggestion`}>
+              <span className="sug-text">
+                {t("parts.sugText", {
+                  text: sug.text,
+                  source: t(`parts.sugSource.${sug.source}` as TextKey),
+                })}
+              </span>
+              {sug.note ? <span className="hint">{sug.note}</span> : null}
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() =>
+                  setForm((f) => ({
+                    ...f,
+                    [k]: sug.text,
+                    ...(k === "desc_de" ? { de_state: "suggested" } : { desc_en_suggested: true }),
+                  }))
+                }
+              >
+                {t("parts.sugUse")}
+              </button>
+            </div>
+          ) : null}
+        </>
+      );
+    }
     if (k === "class_name" && rules.classes) {
       const tips = byField(k).some((i) => i.code === "class")
         ? rules.classes.suggestions(str(k), str("desc_en"))
@@ -325,7 +391,7 @@ function ChecksPanel({ errors, warnings }: { errors: PartIssue[]; warnings: Part
           {all.map((i, n) => (
             <li key={n}>
               <button type="button" className="link-btn" onClick={() => go(i.field)}>
-                {i.code === "required"
+                {i.code === "required" || i.code === "too_long"
                   ? i.message
                   : t("parts.issue", {
                       label: PART_FIELD_DEFS[i.field]?.label ?? i.field,

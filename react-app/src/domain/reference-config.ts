@@ -164,8 +164,11 @@ export const REF_TABLES: readonly RefTable[] = [
     sort: { field: "en", dir: "asc" },
     big: true,
     check: (r, all) => {
+      // learned pairs and glossary terms are two lists (Python: learned / glossary), checked separately
       const en = str(r.en).toLowerCase();
-      return en && all.filter((x) => str(x.en).toLowerCase() === en).length > 1
+      const learned = r.source === "learned";
+      return en &&
+        all.filter((x) => str(x.en).toLowerCase() === en && (x.source === "learned") === learned).length > 1
         ? [{ field: "en", message: `“${str(r.en)}” is already in the glossary` }]
         : [];
     },

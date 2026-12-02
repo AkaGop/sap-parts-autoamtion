@@ -1,5 +1,28 @@
 # Progress
 
+## M3.3 German + English suggestions - done (2026-12-02)
+
+**What was built**
+- **German suggestion** under Description DE when it is empty: the Python de_translator glossary part ported to TypeScript (`src/domain/translator.ts`): learned pairs 1:1, longest glossary phrase first, codes / numbers / abbreviations kept, position words at the end, German nouns joined with "-", capitals like the source, shortened to 40 characters (Temp., VA, kpl., u.).
+- **English suggestion** under Description EN when it is empty, from the German text or the supplier text: glossary reversed, compounds split ("Lüftergehäuse" -> "Fan housing"), position words first. Stepan quote text "Edelstahl-Einschraubwinkel 360° schwenkbar" -> "Stainless steel male elbow 360° swivel".
+- **Suggested / confirmed state:** "Use suggestion" fills the field and marks it "not confirmed" (error in the checks, as in Python); "Confirm" or typing it yourself confirms it. The state is saved with the part.
+- **Learned pairs:** service `learnPair` (adds / updates a learned glossary row with the SAP number), to be called when the part is created in SAP (M5, as in Python).
+- Glossary: the 46 terms built into the Python tool + 5 terms for German supplier texts added as normal rows (decision 55); a learned pair and a glossary term may share the English text.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1078 passed (36 files): + **parity** 73 descriptions and 23 is_code cases give exactly the Python result (text, source, note, unknown words) - with the Python glossary and with the app's own seed glossary; DE -> EN cases incl. Stepan text, learned reverse, unknown / too long, round trip; suggestion state errors; learnPair add / update / no change; import keeps built-in terms |
+| `npm run build` | passed |
+| `npm run e2e` | 64 passed: + use German suggestion -> not confirmed -> confirm; English from German -> save -> state kept after reload -> typing confirms |
+| `npm run screenshots` | 40 passed |
+| smoke (production build) | 3 passed |
+
+**Screenshots** (`docs/screenshots/M3.3/`): `01-de-suggestion`, `02-de-pending`, `03-en-suggestion`.
+
+**Parity fixture:** `python -I tools/python-parity/gen_translate.py <SAP_Projects>` writes `react-app/tests/fixtures/python/translate.json`.
+
 ## M3.2 Part form + live checks - done (2026-12-02)
 
 **What was built**

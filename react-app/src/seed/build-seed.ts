@@ -12,6 +12,7 @@ import {
 } from "../domain/reference-parsers";
 import { readWorkbook } from "../services/excel-read";
 import { DEMO_PARTS } from "./demo-parts";
+import { withBuiltinTerms } from "./glossary-builtin";
 import type { SeedFile } from "./seed-format";
 
 export const SEED_SOURCES = [
@@ -39,7 +40,7 @@ export async function buildSeed(
       toolLines: parseToolLines(await readWorkbook(bytes("Tool_lines.xlsx"))).records,
       suppliers: parseSuppliers(await readWorkbook(bytes("Supplier_Master_List.xlsx"))),
       supplierAliases: parseSupplierAliases(await readWorkbook(bytes("Suppliers.xlsx"))),
-      glossary: parseGlossary(await readWorkbook(bytes("Glossary_EN_DE.xlsx"))),
+      glossary: withBuiltinTerms(parseGlossary(await readWorkbook(bytes("Glossary_EN_DE.xlsx")))),
       materialGroups: parseMaterialGroups(template),
       charMap: parseCharMap(template),
       sapProfiles: [parseSapProfile(template)],

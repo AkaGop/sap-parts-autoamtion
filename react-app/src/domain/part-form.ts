@@ -32,7 +32,9 @@ export const FORM_GROUPS = [
   { id: "notes", icon: "edit", fields: ["remarks"] },
 ] as const;
 
-export const FORM_FIELDS: string[] = FORM_GROUPS.flatMap((g) => [...g.fields]);
+/** Saved with the form but not shown as inputs: the suggestion state of the two descriptions (M3.3). */
+export const STATE_FIELDS = ["de_state", "desc_en_suggested"] as const;
+export const FORM_FIELDS: string[] = [...FORM_GROUPS.flatMap((g) => [...g.fields]), ...STATE_FIELDS];
 export const PART_FIELD_DEFS = SCHEMA.parts.fields as Record<string, FieldDef>;
 
 /** Common SAP units of measure for the unit picker; any other 1-3 letter unit can be typed. */

@@ -720,3 +720,21 @@
   text-decoration: underline dotted;
   font: inherit;
 }
+.sug-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.sug-box.pending {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+}
+.sug-text {
+  flex: 1 1 200px;
+  min-width: 0;
+}

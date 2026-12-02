@@ -120,3 +120,30 @@ test("part form: live checks, pickers, save, locked part", async ({ page }) => {
   await expect(page.getByText(/Locked: a part in status Created/)).toBeVisible();
   await expect(page.getByLabel("Description EN *")).toBeDisabled();
 });
+
+test("German and English suggestions: use, confirm, save", async ({ page }) => {
+  await page.goto("/#/parts/SP-2026-00002");
+  const checks = page.getByTestId("part-checks");
+  await expect(page.getByTestId("desc_de-suggestion")).toContainText(
+    "Suggestion (glossary): Pneumatikzylinder DSBC-32-100",
+  );
+  await page.getByTestId("desc_de-suggestion").getByRole("button", { name: en["parts.sugUse"] }).click();
+  await expect(page.getByLabel("Description DE *")).toHaveValue("Pneumatikzylinder DSBC-32-100");
+  await expect(page.getByTestId("desc_de-pending")).toBeVisible();
+  await expect(checks).toContainText("German description is only a SUGGESTION");
+  await page.getByTestId("desc_de-pending").getByRole("button", { name: en["parts.sugConfirm"] }).click();
+  await expect(page.getByTestId("desc_de-pending")).toHaveCount(0);
+  await expect(checks).not.toContainText("SUGGESTION");
+
+  // English from German
+  await page.getByLabel("Description EN *").fill("");
+  await expect(page.getByTestId("desc_en-suggestion")).toContainText("Pneumatic cylinder DSBC-32-100");
+  await page.getByTestId("desc_en-suggestion").getByRole("button", { name: en["parts.sugUse"] }).click();
+  await expect(checks).toContainText("English description is only a SUGGESTION");
+  await page.getByRole("button", { name: en["common.save"] }).click();
+  await expect(page.getByText("Part SP-2026-00002 saved")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("desc_en-pending")).toBeVisible(); // state is saved
+  await page.getByLabel("Description EN *").fill("Pneumatic cylinder DSBC-32-100 Festo");
+  await expect(page.getByTestId("desc_en-pending")).toHaveCount(0); // typed by a person = confirmed
+});

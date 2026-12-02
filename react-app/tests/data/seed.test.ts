@@ -26,7 +26,7 @@ describe("seed data from the real Excel files", () => {
     expect(n).toMatchObject({
       classes: 289,
       suppliers: 3552, // 3391 + 161 numbers with unreadable names (decision 51)
-      glossary: 271, // 264 terms + 7 learned
+      glossary: 322, // 264 terms + 7 learned (Excel) + 46 built into the Python tool + 5 app terms
       materialGroups: 8,
       charMap: 9,
       sapProfiles: 1,

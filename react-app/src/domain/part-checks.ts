@@ -476,5 +476,28 @@ function supplierCheck(
   if (rec.row.active === false) warn(field, "supplier_inactive", `Supplier ${no} is deactivated`);
 }
 
+/**
+ * A German / English text that is only a suggestion (not confirmed by a person). Python: "German description is
+ * only a SUGGESTION (yellow)" is a problem that stops the row.
+ */
+export function suggestionIssues(input: Record<string, unknown>): PartIssue[] {
+  const out: PartIssue[] = [];
+  if (input.de_state === "suggested" && cellStr(input.desc_de))
+    out.push({
+      field: "desc_de",
+      code: "de_suggested",
+      level: "error",
+      message: "German description is only a SUGGESTION - check it, then confirm or edit it",
+    });
+  if (input.desc_en_suggested === true && cellStr(input.desc_en))
+    out.push({
+      field: "desc_en",
+      code: "en_suggested",
+      level: "error",
+      message: "English description is only a SUGGESTION - check it, then confirm or edit it",
+    });
+  return out;
+}
+
 /** Errors only (what blocks "Ready for check"). */
 export const blocking = (c: PartCheck) => c.issues.filter((i) => i.level === "error");
