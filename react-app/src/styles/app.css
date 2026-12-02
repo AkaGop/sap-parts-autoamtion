@@ -557,3 +557,67 @@
 .chip.info::before {
   background: var(--accent);
 }
+
+/* --- Parts list (M3.1) ------------------------------------------------ */
+.parts-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.parts-tools .spacer {
+  flex: 1;
+}
+.col-chooser {
+  position: relative;
+}
+.col-chooser > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.col-chooser > summary::-webkit-details-marker {
+  display: none;
+}
+.col-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 5;
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  min-width: 260px;
+  max-height: 420px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.parts-grid td a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+.part-dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px 24px;
+  margin: 12px 0 0;
+}
+.part-dl-row dt {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-muted);
+}
+.part-dl-row dd {
+  margin: 2px 0 0;
+}
+.parts-tools .profile-search {
+  width: 340px;
+}
+.parts-tools select.input {
+  width: auto;
+}

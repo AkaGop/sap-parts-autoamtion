@@ -5,6 +5,7 @@ import { t } from "./i18n/t";
 import { Checks } from "./pages/Checks";
 import { Placeholder } from "./pages/Placeholder";
 import { ToastProvider } from "./ui/Toasts";
+import { PartsPage } from "./pages/parts/PartsPage";
 import { ReferencePage } from "./pages/reference/ReferencePage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { hrefFor, VIEWS, type Route } from "./shell/routes";
@@ -25,6 +26,7 @@ function readFlag(key: string) {
 
 function pageFor({ view, sub }: Route): ReactNode {
   if (view.key === "checks") return <Checks />;
+  if (view.key === "parts") return <PartsPage sub={sub} />;
   if (view.key === "reference") return <ReferencePage sub={sub} />;
   if (view.key === "settings") return <SettingsPage sub={sub} />;
   return <Placeholder view={view} />;

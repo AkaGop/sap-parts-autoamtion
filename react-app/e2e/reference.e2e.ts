@@ -60,10 +60,17 @@ test("tool lines: try Use for, and a line used by a group cannot be deleted", as
   await page.getByLabel(en["ref.tryLabel"], { exact: true }).fill("n/a, DSM");
   await expect(page.getByRole("alert")).toContainText("N/A must be the only entry");
 
-  await page.getByRole("searchbox", { name: "Search Tool lines" }).fill("DSM");
-  await page.getByRole("button", { name: "Delete DSM", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Search Tool lines" }).fill("ETS");
+  await page.getByRole("button", { name: "Delete ETS", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: en["common.delete"] }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("used by the group(s)");
+  await page.keyboard.press("Escape");
+
+  // DSM is used by demo parts: it can only be deactivated (decision 50)
+  await page.getByRole("searchbox", { name: "Search Tool lines" }).fill("DSM");
+  await page.getByRole("button", { name: "Delete DSM", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("is used by");
+  await expect(page.getByRole("dialog").getByRole("button", { name: en["ref.deactivate"] })).toBeVisible();
 });
 
 test("Requester sees reference data read-only", async ({ page }) => {

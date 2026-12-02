@@ -1,5 +1,29 @@
 # Progress
 
+## M3.1 Parts list - done (2026-12-02)
+
+**What was built**
+- **Parts page** (`#/parts`): status tabs with counts (All, To fill, Ready for check, Ready for SAP, In hand-over, Created, Cancelled); the counts follow the other filters.
+- **Search** (every word, any order: text, part no., SAP no., ID, class, Use for), filters **SAP system**, **material group**, **Only mine**; **click-to-sort** columns (numbers numeric, empty values last, status in workflow order).
+- **Column choice** (22 columns, default 10) and **saved views** (tab + filters + sort + columns, by name); both remembered per person in this browser (decision 53). Stored views are checked when read back - broken or old values fall back to the defaults.
+- Rows drawn only when in view (shared `useVirtualRows` hook, now also used by the reference lists).
+- **New part** (right `parts.create`): English description (max. 40) + SAP system -> part in **To fill** with id `SP-2026-000NN` and the profile's plant -> opens the part. The part page is read-only until the form arrives in M3.2.
+- **16 demo parts** in the local test data, in every status, built from the real reference data (decision 52).
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 825 passed (32 files): + list query (tabs, counts, search words, filters, mine, sort incl. empty last and status order), saved views (cleaning untrusted values, broken JSON, duplicates, limits), create part (id, plant, audit, refused input) |
+| `npm run build` | passed |
+| `npm run e2e` | 62 passed: + tabs / search / filters / sort, column choice + saved view after reload + delete view, create -> open -> find, Manager has no New part, unknown id, axe on list and part |
+| `npm run screenshots` | 33 passed |
+| smoke (production build) | 3 passed |
+
+**Screenshots** (`docs/screenshots/M3.1/`): `01-parts-list`, `02-columns`, `03-new-part`.
+
+**Fixed on the way:** toolbar selects were unstyled (now the ABF input style); the reference e2e now uses a line not used by demo parts for the group guard, and checks that DSM (used by parts) offers Deactivate.
+
 ## Open questions 12 + 13 answered - done (2026-12-02)
 
 **12 - rows that parts use are deactivated, not deleted (decision 50)**

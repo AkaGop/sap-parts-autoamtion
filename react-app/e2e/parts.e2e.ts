@@ -1,0 +1,87 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { en } from "../src/i18n/en";
+
+const ready = (page: Page) =>
+  page.locator("table.parts-grid tbody tr[data-row]").first().waitFor({ timeout: 30_000 });
+const count = (page: Page) => page.getByTestId("parts-count");
+
+test("status tabs with counts, search, filters, sort", async ({ page }) => {
+  await page.goto("/#/parts");
+  await ready(page);
+  await expect(count(page)).toHaveText("16 of 16 parts");
+  await page.getByRole("tab", { name: "To fill (5)" }).click();
+  await expect(count(page)).toHaveText("5 of 16 parts");
+  await page.getByRole("tab", { name: "All (16)" }).click();
+  await page.getByRole("searchbox", { name: en["parts.search"] }).fill("sensor m12");
+  await expect(count(page)).toHaveText("1 of 16 parts");
+  await expect(page.getByRole("tab", { name: "To fill (1)" })).toBeVisible();
+  await page.getByRole("button", { name: en["parts.clear"] }).click();
+  await page.getByRole("combobox", { name: en["parts.filterSystem"] }).selectOption("C48");
+  await expect(count(page)).toHaveText("1 of 16 parts");
+  await page.getByRole("button", { name: en["parts.clear"] }).click();
+  const price = page.getByRole("columnheader", { name: /Moving price/ });
+  await price.getByRole("button").click();
+  await expect(price).toHaveAttribute("aria-sort", "ascending");
+  await expect(page.locator("table.parts-grid tbody tr[data-row]").first()).toContainText("3.90");
+});
+
+test("column choice and a saved view survive a reload", async ({ page }) => {
+  await page.goto("/#/parts");
+  await ready(page);
+  await page.getByText(/^Columns \(10\)$/).click();
+  await page.getByRole("checkbox", { name: "SAP system", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Changed", exact: true }).uncheck();
+  await expect(page.getByRole("columnheader", { name: "SAP system" })).toBeVisible();
+  await page.getByRole("tab", { name: /^Ready for SAP/ }).click();
+  await page.getByRole("button", { name: en["parts.saveView"] }).click();
+  await page.getByRole("dialog").getByLabel(en["parts.viewName"]).fill("SAP queue");
+  await page.getByRole("dialog").getByRole("button", { name: en["common.saveShort"] }).click();
+  await expect(page.getByText("View “SAP queue” saved")).toBeVisible();
+
+  await page.getByRole("tab", { name: /^All/ }).click();
+  await page.reload();
+  await ready(page);
+  await page.getByRole("combobox", { name: en["parts.views"] }).selectOption("SAP queue");
+  await expect(count(page)).toHaveText("3 of 16 parts");
+  await expect(page.getByRole("columnheader", { name: "SAP system" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Changed" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Delete view SAP queue" }).click();
+  await expect(page.getByRole("combobox", { name: en["parts.views"] }).locator("option")).toHaveCount(1);
+});
+
+test("create a part, open it, find it in the list", async ({ page }) => {
+  await page.goto("/#/parts");
+  await ready(page);
+  await page.getByRole("button", { name: en["parts.new"] }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel(en["parts.descEn"]).fill("x".repeat(41));
+  await dlg.getByRole("button", { name: en["parts.create"] }).click();
+  await expect(dlg.getByRole("alert")).toContainText("At most 40 characters");
+  await dlg.getByLabel(en["parts.descEn"]).fill("Vacuum gauge VSP 3000");
+  await dlg.getByRole("button", { name: en["parts.create"] }).click();
+  await expect(page.getByText("Part SP-2026-00017 created")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vacuum gauge VSP 3000");
+  await page.getByRole("link", { name: en["parts.back"] }).click();
+  await ready(page);
+  await page.getByRole("searchbox", { name: en["parts.search"] }).fill("vacuum");
+  await expect(page.locator('tr[data-row="SP-2026-00017"]')).toContainText("To fill");
+});
+
+test("Manager cannot create parts; unknown part id", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("sap.actAs", "manager@example.invalid"));
+  await page.goto("/#/parts");
+  await ready(page);
+  await expect(page.getByRole("button", { name: en["parts.new"] })).toHaveCount(0);
+  await page.goto("/#/parts/SP-1999-00001");
+  await expect(page.getByText("Part SP-1999-00001 not found")).toBeVisible();
+});
+
+test("parts list and detail pass axe", async ({ page }) => {
+  await page.goto("/#/parts");
+  await ready(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.locator('tr[data-row="SP-2026-00001"] a').click();
+  await page.getByRole("heading", { level: 1, name: "M12 Inductive Sensor" }).waitFor();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
