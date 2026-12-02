@@ -5,10 +5,12 @@ import { refTable, type RefEntity } from "../../domain/reference-config";
 import { SCHEMA, type FieldDef } from "../../domain/schema";
 import { t } from "../../i18n/t";
 import { ConflictError, ValidationError } from "../../repositories/errors";
+import { exportList } from "../../services/export-service";
 import { deleteRef, saveRef } from "../../services/reference-service";
 import { Dialog } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { Empty, Panel } from "../../ui/kit";
+import { downloadBlob } from "../../ui/download";
 import { useToast } from "../../ui/Toasts";
 import { visibleRange } from "../../ui/virtual";
 import { cellText, compareCells, matches, type Row } from "./ref-format";
@@ -37,6 +39,20 @@ export function RefTab({ entity }: { entity: RefEntity }) {
   const editable = can("ref.edit");
   const importable = can("ref.import");
   const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  async function doExport() {
+    setExporting(true);
+    try {
+      const out = await exportList(ds, entity);
+      downloadBlob(new Blob([out.bytes as BlobPart], { type: out.mime }), out.fileName);
+      toast("success", t("ref.exported", { count: out.rows, file: out.fileName }));
+    } catch (e) {
+      toast("error", errText(e));
+    } finally {
+      setExporting(false);
+    }
+  }
   const [rows, setRows] = useState<Row[] | null>(null);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState(cfg.sort);
@@ -88,9 +104,13 @@ export function RefTab({ entity }: { entity: RefEntity }) {
         icon={cfg.icon}
         actions={
           <>
+            <button type="button" className="btn btn-sm" disabled={exporting} onClick={() => void doExport()}>
+              <Icon name="download" size={14} />
+              {t("ref.export")}
+            </button>
             {importable ? (
               <button type="button" className="btn btn-sm" onClick={() => setImporting(true)}>
-                <Icon name="download" size={14} />
+                <Icon name="folder" size={14} />
                 {t("ref.import")}
               </button>
             ) : null}

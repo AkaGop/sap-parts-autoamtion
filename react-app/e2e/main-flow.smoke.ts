@@ -62,3 +62,45 @@ test("phase 1: settings, SAP profile, rights, audit log and backup work on the p
 
   expect(errors).toEqual([]);
 });
+
+test("phase 2: reference data - edit, Use for, supplier search, export and re-import on the production build", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const ready = () => page.locator("table.ref-grid tbody tr[data-row]").first().waitFor({ timeout: 30_000 });
+
+  await page.goto("/#/reference/materialGroups");
+  await ready();
+  await page.getByRole("button", { name: "Edit 3601" }).click();
+  await page.getByRole("dialog").getByLabel("Meaning *").fill("Drive element (smoke)");
+  await page.getByRole("dialog").getByRole("button", { name: en["common.saveShort"] }).click();
+  await expect(page.getByText("“3601” saved")).toBeVisible();
+
+  await page.goto("/#/reference/toolLines");
+  await ready();
+  await page.getByLabel(en["ref.tryLabel"], { exact: true }).fill("dsm; Manual Basket Loader, ecp");
+  await expect(page.getByTestId("use-for-text")).toHaveText("DSM, ECP, ELP, ENY");
+
+  await page.goto("/#/reference/suppliers");
+  await ready();
+  await expect(page.getByTestId("ref-count")).toHaveText("3391 of 3391");
+  await page.getByLabel("Supplier name (as in the quote)").fill("Hirata Corporation");
+  await expect(page.getByTestId("sup-try-result")).toContainText("Clear match: 467470");
+
+  await page.goto("/#/reference/materialGroups");
+  await ready();
+  const [dl] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: en["ref.export"] }).click(),
+  ]);
+  await page.getByRole("button", { name: en["ref.import"] }).click();
+  await page
+    .getByRole("dialog")
+    .locator('input[type="file"]')
+    .setInputFiles(await dl.path());
+  await expect(page.getByRole("dialog").getByText(en["imp.nothing"])).toBeVisible();
+
+  expect(errors).toEqual([]);
+});

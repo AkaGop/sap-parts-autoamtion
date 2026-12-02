@@ -236,6 +236,8 @@ export const en = {
   "ref.deleteText":
     "“{name}” is removed from {list}. Parts already saved keep their values. The audit log keeps the old row.",
   "ref.import": "Import from Excel",
+  "ref.export": "Export to Excel",
+  "ref.exported": "{count} rows exported to {file} - edit it in Excel and import it again",
   "imp.title": "Import {list}",
   "imp.sub":
     "Choose the file the list comes from (usually {file}). Columns are found by their headings. You see every change before anything is saved.",

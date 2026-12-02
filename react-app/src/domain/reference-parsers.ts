@@ -13,7 +13,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[\s_.\-*()]+/g, "");
 
 /** Index of the first header containing one of the words (normalised). */
 export function col(header: Cell[], ...words: string[]): number {
-  const h = header.map((c) => norm(str(c)));
+  const h = Array.from(header, (c) => norm(str(c))); // Array.from: empty cells leave holes
   for (const w of words) {
     const i = h.findIndex((x) => x.includes(norm(w)));
     if (i >= 0) return i;
@@ -28,6 +28,14 @@ function sheet(wb: Workbook, ...names: string[]): Rows {
   return first;
 }
 
+/** Optional "Active (Y/N)" column written by Export to Excel: missing column or empty cell = active. */
+function yes(r: Cell[], i: number): boolean {
+  if (i < 0) return true;
+  const v = r[i];
+  if (typeof v === "boolean") return v;
+  return !["N", "NO", "FALSE", "0"].includes(str(v).toUpperCase());
+}
+
 function need(i: number, what: string): number {
   if (i < 0) throw new Error(`Column "${what}" not found`);
   return i;
@@ -39,7 +47,8 @@ export function parseClasses(wb: Workbook): NewRecord<"classes">[] {
   const c = need(col(head, "class"), "Class");
   const k = need(col(head, "keyword"), "Keyword");
   const l = col(head, "language");
-  const t = col(head, "ty");
+  const t = col(head, "ty.");
+  const a = col(head, "active");
   return rows
     .filter((r) => str(r[c]))
     .map((r) => ({
@@ -47,7 +56,7 @@ export function parseClasses(wb: Workbook): NewRecord<"classes">[] {
       keyword: str(r[k]),
       language: str(r[l]) || null,
       class_type: str(r[t]) || null,
-      active: true,
+      active: yes(r, a),
     }));
 }
 
@@ -62,8 +71,10 @@ export function parseToolLines(wb: Workbook): { records: NewRecord<"toolLines">[
   if (c < 0) c = 0;
   let n = head.findIndex((h, i) => i !== c && /name|process/i.test(str(h)));
   if (n < 0) n = c === 0 ? 1 : 0;
+  const a = col(head, "active");
+  const kc = head.findIndex((h) => /^kind$/i.test(str(h)));
   const lines = new Map<string, NewRecord<"toolLines">>();
-  const groups: { name: string; codes: string[] }[] = [];
+  const groups: { name: string; codes: string[]; active: boolean }[] = [];
   const skipped: string[] = [];
   for (const r of rows) {
     const code = str(r[c]).toUpperCase().replace(/\s+/g, " ");
@@ -71,11 +82,14 @@ export function parseToolLines(wb: Workbook): { records: NewRecord<"toolLines">[
     if (!code) continue;
     if (!/[,;()]/.test(code)) {
       if (lines.has(code)) continue;
-      const kind = code === "N/A" ? "na" : / /.test(code) || /several lines/i.test(meaning) ? "name" : "line";
-      lines.set(code, { code, meaning: meaning || null, kind, members: null, active: true });
+      const guess =
+        code === "N/A" ? "na" : / /.test(code) || /several lines/i.test(meaning) ? "name" : "line";
+      const given = kc >= 0 ? str(r[kc]).toLowerCase() : "";
+      const kind = given === "line" || given === "name" || given === "na" ? given : guess;
+      lines.set(code, { code, meaning: meaning || null, kind, members: null, active: yes(r, a) });
     } else {
       const codes = code.split(/[,;()\s]+/).filter(Boolean);
-      if (meaning && codes.length >= 2) groups.push({ name: meaning, codes });
+      if (meaning && codes.length >= 2) groups.push({ name: meaning, codes, active: yes(r, a) });
       else skipped.push(code);
     }
   }
@@ -100,7 +114,7 @@ export function parseToolLines(wb: Workbook): { records: NewRecord<"toolLines">[
         meaning: g.codes.join(", "),
         kind: "group",
         members: g.codes,
-        active: true,
+        active: g.active,
       });
     }
   }
@@ -157,18 +171,29 @@ export function parseSupplierAliases(wb: Workbook): NewRecord<"supplierAliases">
 export function parseGlossary(wb: Workbook): NewRecord<"glossary">[] {
   const out: NewRecord<"glossary">[] = [];
   const [gh = [], ...g] = wb.Glossary ?? [];
-  const [ge, gd, gn] = [col(gh, "english"), col(gh, "german"), col(gh, "note")];
+  const [ge, gd, gn, gs] = [col(gh, "english"), col(gh, "german"), col(gh, "note"), col(gh, "sap")];
   for (const r of g)
     if (str(r[ge]) && str(r[gd]))
-      out.push({ en: str(r[ge]), de: str(r[gd]), note: str(r[gn]) || null, source: "seed", sap_matnr: null });
+      out.push({
+        en: str(r[ge]),
+        de: str(r[gd]),
+        note: str(r[gn]) || null,
+        source: "seed",
+        sap_matnr: str(r[gs]) || null,
+      });
   const [lh = [], ...l] = wb.Learned ?? [];
-  const [le, ld, ln] = [col(lh, "description en"), col(lh, "description de"), col(lh, "sap")];
+  const [le, ld, ln, lnote] = [
+    col(lh, "description en"),
+    col(lh, "description de"),
+    col(lh, "sap"),
+    col(lh, "note"),
+  ];
   for (const r of l)
     if (str(r[le]) && str(r[ld]))
       out.push({
         en: str(r[le]),
         de: str(r[ld]),
-        note: null,
+        note: str(r[lnote]) || null,
         source: "learned",
         sap_matnr: str(r[ln]) || null,
       });
@@ -180,7 +205,10 @@ export function parseMaterialGroups(wb: Workbook): NewRecord<"materialGroups">[]
   const [head = [], ...rows] = sheet(wb, "Material groups");
   const c = need(col(head, "material group"), "Material group");
   const m = need(col(head, "meaning"), "Meaning");
-  return rows.filter((r) => str(r[c])).map((r) => ({ code: str(r[c]), meaning: str(r[m]), active: true }));
+  const a = col(head, "active");
+  return rows
+    .filter((r) => str(r[c]))
+    .map((r) => ({ code: str(r[c]), meaning: str(r[m]), active: yes(r, a) }));
 }
 
 /** SP_input_template.xlsx, sheet CharMap: rows until the first empty one (below are help texts). */
@@ -208,18 +236,19 @@ export function parseSapProfile(wb: Workbook): NewRecord<"sapProfiles"> {
   return { name: `HTB3 / ${plant}`, plant, values };
 }
 
-/** exchange_rates.txt: CUR=rate lines, # = comment. */
+/** exchange_rates.txt: CUR=rate lines, # = comment. Export to Excel adds " @YYYY-MM-DD" for "valid from". */
 export function parseExchangeRates(text: string): NewRecord<"exchangeRates">[] {
   return text
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith("#") && l.includes("="))
     .map((l) => {
-      const [cur = "", rate = ""] = l.split("=");
+      const [cur = "", rest = ""] = l.split("=");
+      const [rate = "", from = ""] = rest.split("@");
       return {
         currency: cur.trim().toUpperCase(),
         rate_to_eur: Number(rate.trim().replace(",", ".")),
-        valid_from: null,
+        valid_from: /^\d{4}-\d{2}-\d{2}$/.test(from.trim()) ? from.trim() : null,
       };
     });
 }

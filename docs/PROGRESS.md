@@ -1,5 +1,31 @@
 # Progress
 
+## Phase 2 smoke test - passed (2026-12-02)
+
+`e2e/main-flow.smoke.ts` on the **production build**, now with a Phase 2 pass: edit a material group, Try Use for (`dsm; Manual Basket Loader, ecp` -> `DSM, ECP, ELP, ENY`), 3,391 suppliers + clear match for Hirata, export material groups and import the same file -> nothing to import; no console errors. Phase 0 and 1 passes still green. `npm run check` (lint, 810 unit, build, 56 e2e, 30 screenshots, 3 smoke) all passed.
+
+## M2.4 Export to Excel - done (2026-12-02)
+
+**What was built**
+- **Export to Excel** on every reference list (everybody who can see it): the file has the **layout of the file the list is imported from** (sheet names, headings), a styled header, frozen first row and filter; exchange rates as `exchange_rates.txt`. One audit entry per export.
+- **Round trip = no changes** for all 8 lists, also after setting rows inactive, changing a line's kind, adding glossary notes / SAP numbers, a valid-from date and special characters: the importer now reads the optional columns `Active (Y/N)`, `Kind`, glossary `SAP number` / `Note` and `CUR=rate @date` when present (decision 49). The real files and the seed are unchanged by this (seed test).
+- An export edited in Excel (changed text, deleted row, new row) imports exactly those edits.
+- Fixed on the way: a header row with an empty cell made column search fail (`Array.from` instead of `map` over sparse rows); icons of Export / Import swapped (found in the screenshot).
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 810 passed (29 files): + round trip per list (8), round trip with app-only fields, Excel edits imported, header style / frozen row / filter / leading zeros kept, text and group layout |
+| `npm run build` | passed |
+| `npm run e2e` | 56 passed: + export -> import same file = nothing to import (tool lines, 3,391 suppliers, exchange rates), Requester can export |
+| `npm run screenshots` | 30 passed |
+| smoke (production build) | 3 passed (Phase 0, 1, 2) |
+
+**Screenshots** (`docs/screenshots/M2.4/`): `01-export`.
+
+**Phase 2 open questions** (APP_DECISIONS.md): 12 (delete vs. deactivate rows that parts use), 13 (161 supplier numbers with unreadable names). Decisions 44-49 taken with my judgement - please review.
+
 ## M2.3 Import from Excel - done (2026-12-02)
 
 **What was built**
