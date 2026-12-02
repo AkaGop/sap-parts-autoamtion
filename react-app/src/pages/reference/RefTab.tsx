@@ -12,6 +12,7 @@ import { Empty, Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
 import { visibleRange } from "../../ui/virtual";
 import { cellText, compareCells, matches, type Row } from "./ref-format";
+import { ImportDialog } from "./ImportDialog";
 import { RecordDialog } from "./RecordDialog";
 import { SupplierTry } from "./SupplierTry";
 import { UseForTry } from "./UseForTry";
@@ -34,6 +35,8 @@ export function RefTab({ entity }: { entity: RefEntity }) {
   const def = SCHEMA[entity];
   const fields: Record<string, FieldDef> = def.fields;
   const editable = can("ref.edit");
+  const importable = can("ref.import");
+  const [importing, setImporting] = useState(false);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState(cfg.sort);
@@ -84,12 +87,20 @@ export function RefTab({ entity }: { entity: RefEntity }) {
         title={def.label}
         icon={cfg.icon}
         actions={
-          editable ? (
-            <button type="button" className="btn-primary btn-sm" onClick={() => setEditing("new")}>
-              <Icon name="plus" size={14} />
-              {t("ref.add")}
-            </button>
-          ) : null
+          <>
+            {importable ? (
+              <button type="button" className="btn btn-sm" onClick={() => setImporting(true)}>
+                <Icon name="download" size={14} />
+                {t("ref.import")}
+              </button>
+            ) : null}
+            {editable ? (
+              <button type="button" className="btn-primary btn-sm" onClick={() => setEditing("new")}>
+                <Icon name="plus" size={14} />
+                {t("ref.add")}
+              </button>
+            ) : null}
+          </>
         }
       >
         <p className="hint group-sub">{def.description}</p>
@@ -212,6 +223,16 @@ export function RefTab({ entity }: { entity: RefEntity }) {
               if (e instanceof ValidationError) return errText(e);
               throw e;
             }
+          }}
+        />
+      ) : null}
+      {importing ? (
+        <ImportDialog
+          entity={entity}
+          onClose={() => setImporting(false)}
+          onDone={async (summary) => {
+            toast("success", summary);
+            await reload();
           }}
         />
       ) : null}

@@ -518,3 +518,42 @@
 .ref-grid td {
   vertical-align: middle;
 }
+.import-preview {
+  margin-top: 12px;
+  display: grid;
+  gap: 10px;
+}
+.import-h {
+  font-size: 13px;
+  margin: 4px 0;
+}
+.import-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  overflow: auto;
+}
+.import-change {
+  display: block;
+  font-size: 12px;
+  color: var(--fg-muted);
+  padding-left: 12px;
+}
+.import-keys {
+  font-size: 12px;
+  margin: 0;
+  max-height: 120px;
+  overflow: auto;
+}
+/* Info chip (roles, list entries, "changed"): accent colour, readable in every theme. */
+.chip.info {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--fg);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.chip.info::before {
+  background: var(--accent);
+}

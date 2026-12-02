@@ -7,7 +7,7 @@ import type { DataService } from "./data-service";
 
 type Data = Record<string, unknown>;
 
-/** Trim texts, empty text -> null, upper-case configured fields, lists trimmed and de-duplicated. */
+/** Trim texts (inner spaces kept, as in the files), empty text -> null, upper-case configured fields, lists trimmed and de-duplicated. */
 export function normaliseRef(entity: RefEntity, data: Data): Data {
   const cfg = refTable(entity);
   const fields: Record<string, { type: string }> = SCHEMA[entity].fields;
@@ -16,7 +16,7 @@ export function normaliseRef(entity: RefEntity, data: Data): Data {
     if (!(k in data)) continue;
     let v = data[k];
     if (typeof v === "string") {
-      v = v.trim().replace(/\s+/g, " ");
+      v = v.trim();
       if (cfg?.upper?.includes(k)) v = (v as string).toUpperCase();
       if (v === "") v = null;
     }

@@ -16,9 +16,9 @@ beforeEach(async () => {
 });
 
 describe("reference service", () => {
-  it("normalises: trims, single spaces, upper-cases configured fields, empty -> null, lists de-duplicated", () => {
+  it("normalises: trims, upper-cases configured fields, empty -> null, lists de-duplicated", () => {
     expect(
-      normaliseRef("classes", { class_name: " ecl_b_12345678 ", keyword: "  Pump   seal ", language: "" }),
+      normaliseRef("classes", { class_name: " ecl_b_12345678 ", keyword: "  Pump seal ", language: "" }),
     ).toEqual({ class_name: "ECL_B_12345678", keyword: "Pump seal", language: null });
     expect(normaliseRef("toolLines", { members: [" dsm", "DSM", "", "ecp "] })).toEqual({
       members: ["DSM", "ECP"],

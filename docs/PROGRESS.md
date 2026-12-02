@@ -1,5 +1,27 @@
 # Progress
 
+## M2.3 Import from Excel - done (2026-12-02)
+
+**What was built**
+- **Import from Excel** button on every reference list (right `ref.import`): choose the file -> **preview** with counts (new / changed / not in the file / unchanged), each changed row field by field (`1 unit = x EUR: 0.92 -> 0.95`), the new and missing keys -> **Import N change(s)**.
+- Rows **missing from the file are deleted** (decision 19), with a tick box to keep them.
+- **Row problems with the line in the file** (schema, list rules, duplicate keys, alias numbers not in the master list): a file with any problem imports nothing. The wrong file is named ("Tool_lines.xlsx cannot be read as Material_Code.xlsx").
+- **Audit:** one entry per changed / deleted row, one for all new rows, and one import entry with file name, size and **SHA-256** (decisions 47, 48). A conflict stops the import; running it again finishes it.
+- Inner spaces in texts are now kept as in the files (only trimmed) - found by the round-trip test (a glossary text has a double space).
+- `.chip.info` was used (role chips, list entries) but never styled - fixed.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 798 passed (28 files): + **every real file imported on top of the seed changes nothing (8 lists)**, **every real file imported into an empty list gives exactly the seed rows (8 lists)**, compare by key (any case), problems with line numbers and duplicates, apply with audit and SHA-256, keep / delete missing rows, wrong file, conflict then re-import |
+| `npm run build` | passed |
+| `npm run e2e` | 52 passed: + real Material_Code.xlsx -> nothing to import, exchange rates preview -> keep missing -> import -> audit entry, problems block the import, wrong file named, Key user has no Import, axe on the dialog |
+| `npm run screenshots` | 29 passed |
+| smoke (production build) | 2 passed |
+
+**Screenshots** (`docs/screenshots/M2.3/`): `01-import-preview`, `02-import-problems`, `03-import-unchanged`.
+
 ## M2.2 Suppliers, aliases, glossary - done (2026-12-02)
 
 **What was built**
