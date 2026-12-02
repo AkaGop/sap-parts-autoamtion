@@ -23,6 +23,11 @@ test("skip link, menu and focus ring work with the keyboard only", async ({ page
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#\/parts$/);
   await expect(page.locator("main h1")).toHaveText("Parts");
+
+  // a link inside the old page that goes away with it: the new page starts at its content
+  await page.locator("main a[href^='#/parts/']").first().press("Enter");
+  await expect(page.locator("main h1")).not.toHaveText("Parts");
+  await expect(page.locator("#main")).toBeFocused();
 });
 
 test("dialogs: focus moves in, Escape closes, focus returns to the button", async ({ page }) => {

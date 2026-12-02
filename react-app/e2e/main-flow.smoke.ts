@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { en } from "../src/i18n/en";
 import { VIEWS } from "../src/shell/routes";
 import { exportP50, fillResults } from "./sap-results";
+import { quoteToMasterList } from "./user-flow";
 
 test("phase 0: app starts, loads test data, every page opens, act-as works", async ({ page }) => {
   const errors: string[] = [];
@@ -230,6 +231,38 @@ test("phase 5: SAP hand-over - copy view, Export for SAP on the shipped template
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export to Excel" }).click();
   expect((await download).suggestedFilename()).toMatch(/^Spare_Part_Master_List_HTB3_.*_v1\.xlsx$/);
+
+  expect(errors).toEqual([]);
+});
+
+test("phase 6: the whole way quote -> master list through every role, dashboard, help, keyboard", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+
+  // user test (M6.4): quote PDF -> part -> submit -> approve -> Export for SAP -> results -> master list -> dashboard
+  await quoteToMasterList(page);
+
+  // help: the ? button opens the topic of the current page
+  await page.goto("/#/sap");
+  await expect(page.locator("main h1")).toHaveText(en["nav.sap"], { timeout: 30_000 });
+  await page.getByRole("link", { name: en["topbar.help"] }).click();
+  await expect(page).toHaveURL(/#\/help\/sap$/);
+  await expect(page.locator("#help-sap")).toBeFocused();
+
+  // keyboard: a page change starts at the content; the skip link keeps the page
+  await page.goto("/#/dashboard");
+  await expect(page.getByTestId("dash-kpis")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("#main")).toBeFocused();
+  await page.reload();
+  await expect(page.getByTestId("dash-kpis")).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#main")).toBeFocused();
+  await expect(page).toHaveURL(/#\/dashboard$/);
 
   expect(errors).toEqual([]);
 });

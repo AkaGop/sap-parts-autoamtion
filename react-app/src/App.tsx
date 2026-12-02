@@ -1,5 +1,5 @@
 /** App shell (ABF layout): top bar, left menu, main area with one error boundary per page. */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { t } from "./i18n/t";
 import { Checks } from "./pages/Checks";
@@ -65,6 +65,16 @@ function Shell() {
   const [collapsed, setCollapsed] = useState(() => readFlag(NAV_KEY));
 
   useEffect(() => applyTheme(theme), [theme]);
+  // keyboard users: when the page changes and the focused element went away with the old page, start the new
+  // page at its content (Tab then continues there, not somewhere in the removed page)
+  const shown = useRef(`${route.view.key}/${route.sub ?? ""}`);
+  useEffect(() => {
+    const now = `${route.view.key}/${route.sub ?? ""}`;
+    if (shown.current === now) return;
+    shown.current = now;
+    if (!document.activeElement || document.activeElement === document.body)
+      document.getElementById("main")?.focus({ preventScroll: true });
+  }, [route.view.key, route.sub]);
   useEffect(() => {
     try {
       localStorage.setItem(NAV_KEY, collapsed ? "1" : "0");

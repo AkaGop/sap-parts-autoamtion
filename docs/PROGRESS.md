@@ -1,5 +1,28 @@
 # Progress
 
+## Phase 6 done (2026-12-02)
+
+Dashboard, quality pass, help and the user test are done: the dashboard shows status, throughput, waiting parts and quote-to-SAP lead time; every page passes axe in four themes and works by keyboard; pages say when data cannot be loaded and offer Try again; 3,000 parts stay within the performance budget; Help in the app and HOW_TO_USE come from one source, the admin guide is written; the whole way quote -> master list runs through every role as a test, also on the production build (smoke "phase 6"). Open: user test with real data (open question 16). Next: Phase 7, SharePoint go-live.
+
+## M6.4 User test - done (2026-12-02)
+
+**What was built** (decision 70)
+- **Full flow test** (`e2e/user-flow.ts`, `e2e/user-flow.e2e.ts`): Admin -> Requester -> Manager -> Key user, from the Stepan PDF to the master list row and the dashboard; the same steps run in the production smoke test (phase 6).
+- **Fix:** after a page change the keyboard focus stayed in the removed page; now the new page starts at its content (keyboard test and smoke test check it).
+- **Final screenshot set**: the flow step by step (light) and every main page (dark).
+
+**Screenshots** (`docs/screenshots/M6.4`): 01 quote read, 02 part prefilled (8 checks open), 03 approved, 04 export of this part, 05 results preview, 06 master list, 07 dashboard (light); 10-17 dashboard, quotes, parts, SAP hand-over, master list, reference data, settings, help (dark).
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1461 passed (57 files) |
+| `npm run build` | passed |
+| `npm run e2e` | 91 passed: + quote to master list through every role, focus after a page change |
+| `npm run screenshots` | 73 passed |
+| smoke (production build) | 7 passed (new block "phase 6": full flow, help, keyboard) |
+
 ## M6.3 Help + docs - done (2026-12-02)
 
 **What was built** (decision 69)
