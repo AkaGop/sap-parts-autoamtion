@@ -11,11 +11,21 @@ export function pyFloat(s: string): number | null {
 
 /** Python round() - halves to even. */
 export function pyRound(x: number, digits = 0): number {
-  const f = 10 ** digits;
-  const v = x * f;
-  const r = Math.round(v);
-  const half = Math.abs(v % 1) === 0.5;
-  return (half && r % 2 !== 0 ? r - 1 : r) / f;
+  // Python rounds the exact binary value (11.685 is 11.68500000000000049... -> 11.69); only exact halves go
+  // to the even neighbour. toFixed(100) gives that exact decimal expansion.
+  const a = Math.abs(x);
+  if (!Number.isFinite(x) || a >= 1e15) return x;
+  const exact = a.toFixed(100);
+  const cut = exact.indexOf(".") + (digits > 0 ? digits + 1 : 0);
+  const head = exact.slice(0, cut);
+  const rest = exact.slice(exact.indexOf(".") + 1 + digits);
+  let r: number;
+  if (/^50*$/.test(rest)) {
+    const last = Number(head.replace(".", "").slice(-1));
+    r = last % 2 === 0 ? Number(head) : Number(head) + 10 ** -digits;
+    r = Number(r.toFixed(digits));
+  } else r = Number(a.toFixed(digits));
+  return x < 0 ? -r : r;
 }
 
 /** '1.930,00' (de) / '43,400' (en thousands) / '0,13' -> number (Python `num`). */

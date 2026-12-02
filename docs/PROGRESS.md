@@ -1,5 +1,28 @@
 # Progress
 
+## Phase 4 done (2026-12-02)
+
+Quotes work end to end: upload a supplier PDF or an AT&S spare part list, read in the browser with the Python readers ported 1:1, checks, review with the PDF line highlighted, ticked lines -> prefilled parts in To fill. Smoke test block "phase 4" added (production build: pdf.js worker, checks, highlight, line -> part, spare part list) - 5 passed.
+
+## M4.5 Lines -> parts - done (2026-12-02)
+
+**What was built**
+- **Transfer** (`src/domain/quotes/transfer.ts`, decision 62) = Python `quote_transfer.export_to_fill`: description, German suggestion, unit -> PCS, moving price in EUR (list price / price unit - discount x rate), MOQ, lead time, country, HS code, supplier number and manufacturer name (aliases, then supplier list), class hint (port of `ClassHints`), the Python notes; skips lines already in SAP, already a part, a part number already in parts or twice in the batch. App additions: English suggestion for German-only texts, 40-character shortening with a remark.
+- **Create parts**: tick lines on the quote (or all without a part), dialog with SAP system and the lines, result with links to the new parts and the skipped lines with reasons; lines show their part.
+- **Fix**: `pyRound` now rounds like Python `round()` exactly (binary value: 11.685 -> 11.69, 2.675 -> 2.67, halves to even).
+
+**Screenshots** (`docs/screenshots/M4.5`): 01 create-parts dialog, 02 lines with created parts and skipped line, 03 new part from the Stepan line (EN suggestion, DE shortened, PCS, price, supplier), 04 parts list with the new part.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1293 passed (49 files): + **parity with Python export_to_fill** on all 23 sample lines (`tools/python-parity/gen_quote_transfer.py`), create parts (Stepan, Hirata JPY, SCHMID with a line in SAP, again -> skipped, rights), pyRound vs Python |
+| `npm run build` | passed |
+| `npm run e2e` | 76 passed: + quote -> 2 parts in To fill (C48), part form prefilled |
+| `npm run screenshots` | 55 passed |
+| smoke (production build) | 5 passed (+ phase 4) |
+
 ## M4.4 Validation + review screen - done (2026-12-02)
 
 **What was built**

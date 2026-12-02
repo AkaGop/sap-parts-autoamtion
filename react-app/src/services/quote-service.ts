@@ -3,7 +3,7 @@
  * lines and the file. Local mode keeps the file (base64) in the browser database; SharePoint uses the library
  * SAP_QuoteFiles (Phase 7). Decision 61.
  */
-import { checkDuplicates } from "../domain/duplicates";
+import { checkDuplicates, norm } from "../domain/duplicates";
 import type { Permission } from "../domain/permissions";
 import { extractFromPages } from "../domain/quotes/extract";
 import { readGeneric } from "../domain/quotes/generic";
@@ -11,6 +11,17 @@ import { readHeader, type QuoteHeader } from "../domain/quotes/header";
 import type { QuoteDoc, QuoteLine } from "../domain/quotes/model";
 import { fullText, type PageText, type Word } from "../domain/quotes/pdf-words";
 import { isSpareList, parseSpareList } from "../domain/quotes/spare-list";
+import {
+  aliasFor,
+  ClassHints,
+  transferLines,
+  type AliasRow,
+  type TransferLine,
+  type TransferQuote,
+  type TransferResult,
+} from "../domain/quotes/transfer";
+import { SAP_SYSTEMS } from "../domain/schema";
+import { Translator, type GlossaryRow } from "../domain/translator";
 import { validateQuote, type QuoteIssue, type Validated } from "../domain/quotes/validate";
 import { nameTokens, SupplierIndex } from "../domain/supplier-match";
 import type { RecordOf } from "../domain/types";
@@ -20,6 +31,7 @@ import type { DataService } from "./data-service";
 import { loadDuplicateSource } from "./duplicate-service";
 import { readWorkbook } from "./excel-read";
 import { readPdf, type PdfJsLike } from "./pdf-reader";
+import { MAX_REMARK } from "./remarks-service";
 
 export type Quote = RecordOf<"quotes">;
 export type QuoteLineRec = RecordOf<"quoteLines">;
@@ -187,12 +199,9 @@ export async function loadQuoteRefs(ds: DataService): Promise<QuoteRefs> {
 
 /** SAP supplier number for the name in the quote: supplier aliases first, then the supplier list (score 80+). */
 export function supplierNoFor(name: string, refs: Pick<QuoteRefs, "aliases" | "suppliers">): string {
-  const toks = nameTokens(name);
-  if (!toks.length) return "";
-  for (const a of refs.aliases) {
-    const at = nameTokens(a.quote_name);
-    if (at.length && at.every((w) => toks.includes(w)) && a.supplier_no) return a.supplier_no;
-  }
+  if (!nameTokens(name).length) return "";
+  const a = aliasFor(name, refs.aliases as AliasRow[]);
+  if (a?.supplier_no) return a.supplier_no;
   const best = refs.suppliers?.best([name]);
   const top = best?.candidates[0];
   return top && top.score >= 80 && best?.match ? best.match.no : "";
@@ -329,3 +338,104 @@ export async function deleteQuote(
 }
 
 export const issuesOf = (v: unknown): QuoteIssue[] => (Array.isArray(v) ? (v as QuoteIssue[]) : []);
+
+// ---------------------------------------------------------------- M4.5 lines -> parts
+export interface CreatedFromQuote {
+  created: { line_id: string; pos: string; part: RecordOf<"parts"> }[];
+  skipped: { line_id: string; pos: string; reason: string }[];
+}
+
+/** The remark lines a new part gets: where it comes from, the class hint, the notes (Python "Remarks"). */
+export function transferRemarks(quote: Quote, r: TransferResult, user: string, day: string): string {
+  const head = [
+    `From quote ${quote.id}`,
+    r.pos ? `pos. ${r.pos}` : "",
+    [quote.supplier_name, quote.quote_no].filter(Boolean).join(" "),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const texts = [head];
+  if (r.class_hint)
+    texts.push(`Class hint: ${r.class_hint}${r.class_other ? ` - other possible: ${r.class_other}` : ""}`);
+  texts.push(...r.notes);
+  return texts
+    .map(
+      (t) =>
+        `${day} ${user}: ${t
+          .replace(/[\r\n]+/g, " ")
+          .trim()
+          .slice(0, MAX_REMARK)}`,
+    )
+    .join("\n");
+}
+
+/** Creates a part in To fill for each ticked line (decision 62) and links the line to it. */
+export async function createPartsFromQuote(
+  ds: DataService,
+  quoteId: string,
+  lineIds: readonly string[],
+  input: { sapSystem: string; user: string; can: (p: Permission) => boolean; now?: Date },
+): Promise<CreatedFromQuote> {
+  if (!input.can("parts.create"))
+    throw new ValidationError("parts", [
+      { field: "quote_id", message: 'You do not have the right "parts.create"' },
+    ]);
+  if (!SAP_SYSTEMS.includes(input.sapSystem as never))
+    throw new ValidationError("parts", [
+      { field: "sap_system", message: `SAP system: ${SAP_SYSTEMS.join(" or ")}` },
+    ]);
+  if (!lineIds.length)
+    throw new ValidationError("parts", [{ field: "quote_id", message: "Tick the lines first" }]);
+  const quote = await ds.repo("quotes").get(quoteId);
+  if (!quote)
+    throw new ValidationError("parts", [{ field: "quote_id", message: `Quote ${quoteId} not found` }]);
+  const want = new Set(lineIds);
+  const lines = (await quoteLines(ds, quoteId)).filter((l) => want.has(l.id));
+  const [rates, aliases, suppliers, glossary, classes, parts, profiles] = await Promise.all([
+    ds.repo("exchangeRates").all(),
+    ds.repo("supplierAliases").all(),
+    ds.repo("suppliers").all(),
+    ds.repo("glossary").all(),
+    ds.repo("classes").all(),
+    ds.repo("parts").all(),
+    ds.repo("sapProfiles").all(),
+  ]);
+  const knownParts = new Map<string, string>();
+  for (const p of parts)
+    if (p.status !== "cancelled" && p.mfr_part_no) knownParts.set(norm(p.mfr_part_no), p.id);
+  const results = transferLines(quote as TransferQuote, lines as TransferLine[], {
+    rates: new Map(rates.map((r) => [r.currency.toUpperCase(), r.rate_to_eur])),
+    aliases: aliases as AliasRow[],
+    suppliers: suppliers.length ? new SupplierIndex(suppliers as never) : null,
+    translator: glossary.length ? new Translator(glossary as unknown as GlossaryRow[]) : null,
+    classes: classes.length ? new ClassHints(classes.filter((c) => c.active !== false)) : null,
+    knownParts,
+  });
+  const [profile] = profiles.sort((a, b) => a.name.localeCompare(b.name));
+  const day = (input.now ?? new Date()).toISOString().slice(0, 10);
+  const out: CreatedFromQuote = { created: [], skipped: [] };
+  for (const r of results) {
+    if (!r.part) {
+      out.skipped.push({ line_id: r.line_id, pos: r.pos, reason: r.skip });
+      continue;
+    }
+    const part = await ds.repo("parts").create({
+      status: "to_fill",
+      plant: profile?.plant ?? "0230",
+      sap_profile_id: profile?.id ?? null,
+      sap_system: input.sapSystem,
+      part_category: "New part",
+      military: false,
+      consignment: false,
+      create_anyway: false,
+      ...Object.fromEntries(Object.entries(r.part).map(([k, v]) => [k, v === "" ? null : v])),
+      de_state: r.part.de_state,
+      desc_en_suggested: r.part.desc_en_suggested,
+      remarks: transferRemarks(quote, r, input.user, day),
+    } as never);
+    const line = lines.find((l) => l.id === r.line_id)!;
+    await ds.repo("quoteLines").update(line.id, { part_id: part.id } as never, line.version);
+    out.created.push({ line_id: r.line_id, pos: r.pos, part });
+  }
+  return out;
+}

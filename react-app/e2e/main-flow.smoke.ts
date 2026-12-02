@@ -3,6 +3,7 @@
  * It grows with every phase (see docs/PLAN.md); each block names the phase it covers.
  */
 import { expect, test } from "@playwright/test";
+import { resolve } from "node:path";
 import { en } from "../src/i18n/en";
 import { VIEWS } from "../src/shell/routes";
 
@@ -158,6 +159,43 @@ test("phase 3: parts - create, checks, suggestion, workflow, remarks, attachment
   await page.getByRole("dialog").getByLabel(en["bulk.value"]).fill("M01");
   await page.getByRole("dialog").getByRole("button", { name: "Set on 2 part(s)" }).click();
   await expect(page.getByText("2 changed, 0 unchanged, 0 skipped")).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
+
+test("phase 4: quotes - read a PDF with pdf.js, checks, PDF highlight, spare part list, lines -> parts", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const samples = resolve(import.meta.dirname, "../../samples/quotes");
+
+  // PDF: read in the browser (pdf.js worker from the build), checks, file view with the line highlighted
+  await page.goto("/#/quotes");
+  await page.getByTestId("quote-drop").waitFor({ timeout: 30_000 });
+  await page.locator("#quote-file").setInputFiles(resolve(samples, "Stepan offer 16621-1.pdf"));
+  await expect(page.getByRole("heading", { name: "Stepan GmbH · 16621-1" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("quote-lines").locator("tbody tr")).toHaveCount(1);
+  await expect(page.getByTestId("quote-issues")).toContainText("valid until 30.10.2026");
+  await expect(page.getByTestId("pdf-highlight")).toBeVisible({ timeout: 30_000 });
+
+  // line -> part in To fill
+  await page.getByRole("checkbox", { name: "Tick line 1" }).check();
+  await page.getByRole("button", { name: "Create parts (1)" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Create 1 part(s)" }).click();
+  await page.getByTestId("create-result").getByRole("link").first().click();
+  await expect(page.locator("#pf-mfr_part_no")).toHaveValue("10018994", { timeout: 30_000 });
+  await expect(page.locator(".page-head .chip")).toHaveText(/To fill/i);
+
+  // spare part list (Excel)
+  await page.goto("/#/quotes");
+  await page.getByTestId("quote-drop").waitFor({ timeout: 30_000 });
+  await page
+    .locator("#quote-file")
+    .setInputFiles(resolve(samples, "synthetic/AT&S spare part list F.HTB_ICS.MT-05E-0815.xlsx"));
+  await expect(page.getByText("2 quote(s), 5 line(s) read")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("quotes-table").locator("tbody tr")).toHaveCount(3);
 
   expect(errors).toEqual([]);
 });

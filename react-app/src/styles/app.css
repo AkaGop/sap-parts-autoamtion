@@ -966,3 +966,38 @@ table.grid td.num {
 .quote-review .pdf-page {
   max-width: 900px;
 }
+.quote-lines .sel-col {
+  width: 34px;
+  text-align: center;
+}
+.create-lines {
+  display: grid;
+  gap: 4px;
+  max-height: 260px;
+  overflow: auto;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.create-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.create-result {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--ok-fg, #16a34a);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ok-fg, #16a34a) 8%, transparent);
+  font-size: 14px;
+}
+.create-result p,
+.create-result ul {
+  margin: 0;
+}
+.create-result ul {
+  padding-left: 18px;
+}

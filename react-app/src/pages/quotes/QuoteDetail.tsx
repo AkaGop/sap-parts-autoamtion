@@ -4,6 +4,7 @@ import { useApp } from "../../app/AppContext";
 import type { QuoteIssue } from "../../domain/quotes/validate";
 import { t, type TextKey } from "../../i18n/t";
 import {
+  type CreatedFromQuote,
   deleteQuote,
   issuesOf,
   quoteFile,
@@ -17,6 +18,7 @@ import { downloadBlob } from "../../ui/download";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
+import { CreatePartsDialog } from "./CreatePartsDialog";
 import { PdfView } from "./PdfView";
 import { CHECK_CHIP, LEVEL_CHIP, money, qtyText } from "./quote-format";
 
@@ -40,6 +42,9 @@ export function QuoteDetail({ id }: { id: string }) {
   const [lines, setLines] = useState<QuoteLineRec[]>([]);
   const [file, setFile] = useState<{ name: string; mime: string; bytes: Uint8Array } | null>(null);
   const [sel, setSel] = useState<string | null>(null);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [creating, setCreating] = useState(false);
+  const [result, setResult] = useState<CreatedFromQuote | null>(null);
   useEffect(() => {
     let live = true;
     void Promise.all([ds.repo("quotes").get(id), quoteLines(ds, id)]).then(async ([q, ls]) => {
@@ -56,6 +61,21 @@ export function QuoteDetail({ id }: { id: string }) {
       live = false;
     };
   }, [ds, id]);
+  const canCreate = can("parts.create");
+  const open = lines.filter((l) => !l.part_id);
+  const tick = (id: string, on: boolean) =>
+    setTicked((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const done = async (r: CreatedFromQuote) => {
+    setResult(r);
+    setTicked(new Set());
+    setLines(await quoteLines(ds, id));
+    toast("success", t("quotes.created", { created: r.created.length, skipped: r.skipped.length }));
+  };
   const selected = useMemo(() => lines.find((l) => l.id === sel) ?? null, [lines, sel]);
 
   const back = (
@@ -167,7 +187,45 @@ export function QuoteDetail({ id }: { id: string }) {
         </Panel>
       </div>
       <div className={isPdf ? "quote-review" : undefined}>
-        <Panel title={t("quotes.linesTitle", { count: lines.length })} icon="lots">
+        <Panel
+          title={t("quotes.linesTitle", { count: lines.length })}
+          icon="lots"
+          actions={
+            canCreate && open.length ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={!ticked.size}
+                onClick={() => setCreating(true)}
+              >
+                <Icon name="plus" size={14} />
+                {t("quotes.createParts", { count: ticked.size })}
+              </button>
+            ) : null
+          }
+        >
+          {result ? (
+            <div className="create-result" role="status" data-testid="create-result">
+              {result.created.length ? (
+                <p>
+                  {t("quotes.createdList")}{" "}
+                  {result.created.map((c, i) => (
+                    <span key={c.part.id}>
+                      {i ? ", " : ""}
+                      <a href={hrefFor("parts", c.part.id)}>{c.part.id}</a>
+                    </span>
+                  ))}
+                </p>
+              ) : null}
+              {result.skipped.length ? (
+                <ul>
+                  {result.skipped.map((s) => (
+                    <li key={s.line_id}>{t("quotes.skippedLine", { pos: s.pos, reason: s.reason })}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
           {!lines.length ? (
             <p className="hint">{t("quotes.noLines")}</p>
           ) : (
@@ -175,6 +233,17 @@ export function QuoteDetail({ id }: { id: string }) {
               <table className="grid ref-grid quote-lines" data-testid="quote-lines">
                 <thead>
                   <tr>
+                    {canCreate ? (
+                      <th scope="col" className="sel-col">
+                        <input
+                          type="checkbox"
+                          aria-label={t("quotes.tickAll")}
+                          checked={open.length > 0 && open.every((l) => ticked.has(l.id))}
+                          disabled={!open.length}
+                          onChange={(e) => setTicked(new Set(e.target.checked ? open.map((l) => l.id) : []))}
+                        />
+                      </th>
+                    ) : null}
                     <th scope="col">{t("quotes.col.pos")}</th>
                     <th scope="col">{t("quotes.col.partNo")}</th>
                     <th scope="col">{t("quotes.col.description")}</th>
@@ -188,6 +257,7 @@ export function QuoteDetail({ id }: { id: string }) {
                       {t("quotes.col.eur")}
                     </th>
                     <th scope="col">{t("quotes.col.check")}</th>
+                    <th scope="col">{t("quotes.col.part")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -200,6 +270,17 @@ export function QuoteDetail({ id }: { id: string }) {
                         aria-selected={l.id === sel}
                         onClick={() => setSel(l.id)}
                       >
+                        {canCreate ? (
+                          <td className="sel-col" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              aria-label={t("quotes.tickLine", { pos: l.pos ?? "" })}
+                              checked={ticked.has(l.id)}
+                              disabled={!!l.part_id}
+                              onChange={(e) => tick(l.id, e.target.checked)}
+                            />
+                          </td>
+                        ) : null}
                         <td>
                           <button
                             type="button"
@@ -233,6 +314,9 @@ export function QuoteDetail({ id }: { id: string }) {
                             {t(`quotes.check.${l.check}` as TextKey)}
                           </span>
                         </td>
+                        <td className="nowrap">
+                          {l.part_id ? <a href={hrefFor("parts", l.part_id)}>{l.part_id}</a> : null}
+                        </td>
                       </tr>
                     );
                   })}
@@ -252,6 +336,14 @@ export function QuoteDetail({ id }: { id: string }) {
           </Panel>
         ) : null}
       </div>
+      {creating ? (
+        <CreatePartsDialog
+          quoteId={quote.id}
+          lines={lines.filter((l) => ticked.has(l.id))}
+          onClose={() => setCreating(false)}
+          onDone={(r) => void done(r)}
+        />
+      ) : null}
     </>
   );
 }
