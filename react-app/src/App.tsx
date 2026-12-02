@@ -5,6 +5,8 @@ import { t } from "./i18n/t";
 import { Checks } from "./pages/Checks";
 import { DashboardPage } from "./pages/dashboard/DashboardPage";
 import { MasterListPage } from "./pages/masterlist/MasterListPage";
+import { HELP_TOPICS } from "./i18n/help.en";
+import { HelpPage } from "./pages/help/HelpPage";
 import { Placeholder } from "./pages/Placeholder";
 import { QuotesPage } from "./pages/quotes/QuotesPage";
 import { SapPage } from "./pages/sap/SapPage";
@@ -37,8 +39,17 @@ function pageFor({ view, sub }: Route): ReactNode {
   if (view.key === "master-list") return <MasterListPage />;
   if (view.key === "reference") return <ReferencePage sub={sub} />;
   if (view.key === "settings") return <SettingsPage sub={sub} />;
+  if (view.key === "help") return <HelpPage sub={sub} />;
   return <Placeholder view={view} />;
 }
+
+/** The "?" button opens the help topic of the current page. */
+const helpHref = (view: string) =>
+  HELP_TOPICS.some((h) => h.id === view)
+    ? hrefFor("help", view)
+    : view === "help"
+      ? hrefFor("help")
+      : hrefFor("help", HELP_TOPICS.find((h) => h.page === view)?.id);
 
 export function App() {
   return (
@@ -96,7 +107,7 @@ function Shell() {
         <div className="topbar-right">
           <a
             className="btn-icon"
-            href={hrefFor("help")}
+            href={helpHref(route.view.key)}
             title={t("topbar.help")}
             aria-label={t("topbar.help")}
           >

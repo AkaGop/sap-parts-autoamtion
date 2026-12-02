@@ -8,6 +8,8 @@ Status: **Phase 5 done** - settings, SAP profile, roles and users, audit log, ba
 
 | Document | What is in it |
 |---|---|
+| [docs/HOW_TO_USE.md](docs/HOW_TO_USE.md) | user guide (the same topics as Help in the app) |
+| [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | setup, roles, reference data, settings, backup, trouble |
 | [docs/APP_DECISIONS.md](docs/APP_DECISIONS.md) | everything decided + open questions |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | layers, folders, data model, status flow, permissions, screens, quote pipeline, risks |
 | [docs/PLAN.md](docs/PLAN.md) | phases and milestones, milestone gate (tests + screenshots) |

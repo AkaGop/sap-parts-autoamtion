@@ -1,5 +1,25 @@
 # Progress
 
+## M6.3 Help + docs - done (2026-12-02)
+
+**What was built** (decision 69)
+- **Help page** (`src/pages/help/HelpPage.tsx`): 11 topics with search and contents; each topic links to its page; the **?** button opens the topic of the current page.
+- **docs/HOW_TO_USE.md**: generated from the help topics (`npm run docs`), checked by a test.
+- **docs/ADMIN_GUIDE.md**: data location, first setup, roles, reference data files, settings, backup / restore, audit log, the Python tool, trouble.
+- README lists both documents; every relative link and anchor in the markdown files is checked by a test.
+
+**Screenshots** (`docs/screenshots/M6.3`): 01 help opened from the SAP page (light), 02 help search on a phone (dark).
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1461 passed (57 files): + help topics cover every page, HOW_TO_USE up to date, doc links (all markdown files), Help page (? button, search) |
+| `npm run build` | passed |
+| `npm run e2e` | 90 passed (the axe sweep now covers the real Help page) |
+| `npm run screenshots` | 71 passed |
+| smoke (production build) | 6 passed |
+
 ## M6.2 Quality pass - done (2026-12-02)
 
 **What was built** (decision 68)

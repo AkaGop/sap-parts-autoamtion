@@ -1,0 +1,181 @@
+/**
+ * Help topics (M6.3, decision 69). One source for the Help page in the app and docs/HOW_TO_USE.md
+ * (`npm run docs`, a test keeps the file up to date). `page` = the route the topic is about: the "?" button in
+ * the top bar opens the topic of the page you are on.
+ */
+export interface HelpTopic {
+  id: string;
+  title: string;
+  /** route key of the page this topic explains (link "Open the page") */
+  page?: string;
+  summary: string;
+  steps: string[];
+  tips?: string[];
+}
+
+export const HELP_INTRO =
+  "SAP Parts Automation takes supplier quotes to SAP spare parts: upload the quote, turn the lines into parts, " +
+  "fill and check them, hand them over to SAP with the SAP Spare Part Creator, take the SAP numbers back. " +
+  "Every created part lands in the master spare part list.";
+
+export const HELP_TOPICS: HelpTopic[] = [
+  {
+    id: "start",
+    title: "Getting started",
+    page: "dashboard",
+    summary: "The way of a spare part and who does what.",
+    steps: [
+      "Quotes: upload the supplier PDF or the AT&S spare part list. The app reads the lines and checks the numbers.",
+      "Parts: tick the quote lines you need - each becomes a part in status To fill, already prefilled.",
+      "Fill the red fields of the part (class, material group, German text, Use for ...) and Submit.",
+      "With the approval step on, a manager approves (Ready for check -> Ready for SAP). Otherwise the part goes straight to Ready for SAP.",
+      "SAP hand-over: Export for SAP makes the Excel file for the SAP Spare Part Creator. Run the tool, then import its result file.",
+      "Parts with an SAP number are Created and locked. P50 parts are added to the master list automatically.",
+    ],
+    tips: [
+      "Roles: Requester (quotes, parts, submit), Manager (approve, send back, cancel), Key user (everything except settings), Admin (everything).",
+      "The Dashboard shows what is open, what waits for SAP and how long the way from quote to SAP number takes.",
+    ],
+  },
+  {
+    id: "quotes",
+    title: "Quotes: upload and review",
+    page: "quotes",
+    summary: "Read supplier quotes and turn their lines into parts.",
+    steps: [
+      "Open Quotes and drop one or more PDF / Excel files on the box (or click it to choose files).",
+      "The app reads the lines in the browser: part numbers, descriptions, quantities, prices in EUR, MOQ, delivery time.",
+      "Open a quote. The Check column says OK, NOTE, CHECK (numbers do not add up) or ERROR. Click a line to see it highlighted in the PDF.",
+      "Tick the lines you need and click Create parts (n). Lines that already have a part cannot be ticked again.",
+    ],
+    tips: [
+      "Known layouts: SCHMID, Stepan, Hirata and the AT&S spare part list. Other suppliers come in as UNKNOWN - check them by hand.",
+      "Exchange rates (e.g. JPY) are in Reference data -> Exchange rates.",
+    ],
+  },
+  {
+    id: "parts",
+    title: "Parts: fill and check",
+    page: "parts",
+    summary: "The part form, the checks and the suggestions.",
+    steps: [
+      "Open Parts. Use the status tabs, Only mine, Saved views and the search to find a part; click its number to open it.",
+      "Red fields must be filled before Submit. The checks are the same as in the Python tool and are listed under the form.",
+      "Descriptions are max. 40 characters - they cannot be changed in SAP later.",
+      "German text: the app suggests one from the glossary (yellow). Check it, change it or accept it.",
+      "Use for: line abbreviations separated by ; (DSM; ECP), a group name, one name for several lines (HIRATA, TCM ...) or N/A on purpose.",
+      "Class: pick it from the list - the meaning is shown next to it. Wrong classes are refused.",
+    ],
+    tips: [
+      "Duplicate warning: a part with the same supplier part number or a very similar description is shown before you save.",
+      "Bulk edit (Key user): tick several parts in the list and set one field for all of them (submitted, created and cancelled parts are skipped).",
+      "Remarks and attachments are at the bottom of the part.",
+    ],
+  },
+  {
+    id: "workflow",
+    title: "Submit, approve, send back, cancel",
+    page: "parts",
+    summary: "The status of a part and who can change it.",
+    steps: [
+      "To fill -> Submit -> Ready for check (approval step on) or Ready for SAP (approval step off).",
+      "Ready for check -> Approve -> Ready for SAP. The checks run again.",
+      "Send back returns a part to To fill with a reason; the requester sees the reason on the part.",
+      "Cancel needs a reason. A cancelled part can be reopened.",
+      "In hand-over and Created are set by the SAP hand-over, not by hand.",
+    ],
+    tips: ["Every change is written to the audit log (Settings -> Audit log)."],
+  },
+  {
+    id: "sap",
+    title: "SAP hand-over",
+    page: "sap",
+    summary: "From Ready for SAP to an SAP number.",
+    steps: [
+      "Open SAP hand-over. The queue shows the parts Ready for SAP per system (P50, C48 ...).",
+      "Copy view: open a part to copy its values field by field into MM01 by hand.",
+      "Export for SAP: pick the system and the parts, click Export. You get SP_input_<...>.xlsx in the layout of the SP_input_template; the parts move to In hand-over.",
+      "Save the file, log on to SAP and start the SAP Spare Part Creator with this file (as described in its How to use).",
+      "Back in the app, open the hand-over and click Import SAP results with the file the tool filled. The preview shows created, not created and duplicate rows; click Take n result(s).",
+      "No file? Use Enter SAP number or Not created (with a reason) on the hand-over page.",
+    ],
+    tips: [
+      "Parts that are not created go back to Ready for SAP with the SAP message.",
+      "A row that was changed in the file after the export is not taken - export again instead.",
+    ],
+  },
+  {
+    id: "master-list",
+    title: "Master spare part list",
+    page: "master-list",
+    summary: "One row per part created in SAP.",
+    steps: [
+      "A row is added automatically when a part of a master list system (P50) gets its SAP number.",
+      "Search the list; people fill Standard designation, storage conditions, comments and the transfer flag (Edit).",
+      "Export to Excel writes the layout of Spare_Part_Master_List_HTB3.xlsx with a versioned name (..._v3.xlsx).",
+    ],
+    tips: ["The Python tool can keep appending to the exported file."],
+  },
+  {
+    id: "dashboard",
+    title: "Dashboard",
+    page: "dashboard",
+    summary: "What is open, what waits and how long it takes.",
+    steps: [
+      "Tiles: open parts (and how many still miss key fields), waiting for SAP, created this month, median days from quote to SAP number.",
+      "New parts and created in SAP per week or month: switch Weeks / Months; Show table lists the numbers.",
+      "Missing and waiting lists the open parts that wait longest, with the key fields still empty.",
+      "Quotes with lines to check: quote lines with CHECK / ERROR that have no part yet.",
+    ],
+  },
+  {
+    id: "reference",
+    title: "Reference data",
+    page: "reference",
+    summary: "Classes, material groups, suppliers, glossary, lines, exchange rates.",
+    steps: [
+      "Open Reference data and pick a tab. Search, add, edit or deactivate rows (Key user / Admin).",
+      "Import: choose the Excel file the Python tool uses (e.g. Material_Code.xlsx, Supplier_Master_List.xlsx). The preview shows new, changed and unchanged rows before anything is saved.",
+      "Export writes the table back to Excel in the same layout.",
+    ],
+    tips: ["Rows used by parts are deactivated instead of deleted."],
+  },
+  {
+    id: "settings",
+    title: "Settings (Admin)",
+    page: "settings",
+    summary: "SAP profile, workflow, checks, texts, master list, export, roles, users, audit, backup.",
+    steps: [
+      "SAP profile: the SAP defaults written into the hand-over file (plant, storage location, MRP values ...).",
+      "Workflow: the approval step and the minimum length of a cancel reason.",
+      "Checks: duplicate modes (stop / warn / off), Use for rules, allowed material groups.",
+      "Master list: which SAP systems go to the master list and the line -> machine manufacturer names.",
+      "Export: file name pattern and allowed SAP systems.",
+      "Roles and Users: who may do what. Audit log: every change, with filters.",
+      "Data: download a backup (JSON) and restore it. Restore replaces all data.",
+    ],
+    tips: ["See docs/ADMIN_GUIDE.md for the full admin guide."],
+  },
+  {
+    id: "keyboard",
+    title: "Keyboard and accessibility",
+    summary: "Everything works without a mouse.",
+    steps: [
+      "Tab moves through the page; the first Tab shows Skip to content.",
+      "Enter opens links and buttons, Space ticks boxes, arrow keys switch Weeks / Months.",
+      "Dialogs: Escape closes, the focus goes back to the button you came from.",
+      "The theme button in the top bar switches light, dark, copper and high contrast.",
+    ],
+  },
+  {
+    id: "trouble",
+    title: "When something goes wrong",
+    summary: "Messages you may see and what to do.",
+    steps: [
+      "The data could not be loaded: the data source did not answer. Click Try again; if it keeps failing, tell your admin.",
+      "Someone else saved in the meantime: the newest values are loaded - check them and save again.",
+      "A check is red: the message under the field says what is missing or wrong.",
+      "Test data (this browser) in the menu means local mode - data stays in this browser only.",
+    ],
+  },
+];
