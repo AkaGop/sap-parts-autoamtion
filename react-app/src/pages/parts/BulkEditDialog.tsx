@@ -24,11 +24,13 @@ export function BulkEditDialog({
 }) {
   const { ds, can } = useApp();
   const [lists, setLists] = useState<PartLists | null>(null);
+  // started once; a click before it is done waits for it instead of failing
+  const [loading] = useState(() => loadPartRules(ds));
   const [field, setField] = useState<BulkField>("material_group");
   const [value, setValue] = useState<string | boolean>("");
   useEffect(() => {
-    void loadPartRules(ds).then(setLists);
-  }, [ds]);
+    void loading.then(setLists);
+  }, [loading]);
   const def = PART_FIELD_DEFS[field]!;
   const options =
     field === "material_group"
@@ -43,9 +45,9 @@ export function BulkEditDialog({
       submitLabel={t("bulk.apply", { count: ids.length })}
       onClose={onClose}
       onSubmit={async () => {
-        if (!lists) return t("common.loading");
+        const { rules } = await loading;
         try {
-          onDone(await bulkEditParts(ds, ids, field, value, { can, rules: lists.rules }));
+          onDone(await bulkEditParts(ds, ids, field, value, { can, rules }));
         } catch (e) {
           if (e instanceof ValidationError) return e.issues.map((i) => i.message).join(" ");
           throw e;

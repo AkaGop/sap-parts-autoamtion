@@ -1,5 +1,26 @@
 # Progress
 
+## M4.3 SCHMID, Hirata, general reader, spare part list - done (2026-12-02)
+
+**What was built**
+- **SCHMID** template (text lines: item, quantity / price line, customer material number, discount, totals) and **Hirata** template (price list read by word positions: category, number, name / model split at the widest gap, MOQ with the manufacturer star).
+- **General reader** (`src/domain/quotes/generic.ts`) for unknown suppliers: document fields by German / English labels (supplier, quote number, date, validity, delivery, currency, total), then two ways to read the lines - **table columns** and **item blocks** - and the one whose numbers add up best wins; country of origin, HS code, manufacturer part number, delivery per line; discounts per line; the same part quoted twice is merged.
+- **AT&S spare part list** (Excel): one quote per supplier + currency, lines with an SAP number marked, kits (several part numbers), duplicate descriptions made unique.
+- **Synthetic samples** (`samples/quotes/synthetic/`, made by `tools/python-parity/make_sample_pdfs.py`): SCHMID, Hirata (2 pages), a German table layout like SAT (built from the raw text the Python tool saved), an English block layout, a letter without a table, a scanned page, a spare part list.
+- Fix: bulk edit clicked before the check rules were loaded showed "Loading…" as an error - it now waits.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1241 passed (44 files): + **end-to-end parity**: each sample PDF read by pdf.js + TypeScript gives exactly the result of pdfplumber + Python (6 synthetic + Stepan), the spare part list read by exceljs = Python with openpyxl |
+| `npm run build` | passed |
+| `npm run e2e` | 72 passed |
+| `npm run screenshots` | 50 passed (no new screens in M4.3, as planned) |
+| smoke (production build) | 4 passed |
+
+**New open question:** 15 real sample quotes (only Stepan is real).
+
 ## M4.2 Classify + Stepan template - done (2026-12-02)
 
 **What was built**

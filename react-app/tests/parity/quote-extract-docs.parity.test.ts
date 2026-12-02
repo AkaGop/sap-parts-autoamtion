@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { extractFromPages, extractFromText } from "../../src/domain/quotes/extract";
 import { readGeneric } from "../../src/domain/quotes/generic";
 import type { Word } from "../../src/domain/quotes/pdf-words";
+import { isSpareList, parseSpareList } from "../../src/domain/quotes/spare-list";
+import { readWorkbook } from "../../src/services/excel-read";
 import { readPdf, type PdfJsLike } from "../../src/services/pdf-reader";
 import fixture from "../fixtures/python/quote_extract.json";
 import golden from "../../../samples/quotes/Stepan offer 16621-1.python.json";
@@ -23,6 +25,28 @@ describe("Stepan PDF (golden)", () => {
     const py = fixture.cases.find((c) => c.name === "stepan-pdf")!.result;
     expect(doc).toEqual(py);
     expect(doc).toEqual(golden.result);
+  });
+});
+
+const SAMPLES = resolve(import.meta.dirname, "../../../samples/quotes");
+describe("sample PDFs read by pdf.js = Python with pdfplumber", () => {
+  const pdfs = fixture.cases.filter((c) => c.kind === "pdf" && c.name !== "stepan-pdf");
+  it.each(pdfs.map((c) => [c.name, c] as const))("%s", async (_n, c) => {
+    const pages = await readPdf(
+      pdfjs as unknown as PdfJsLike,
+      new Uint8Array(readFileSync(resolve(SAMPLES, c.file))),
+    );
+    const doc = extractFromPages(c.file.split("/").pop()!, pages, opts);
+    expect(doc).toEqual(c.result);
+  });
+});
+
+describe("AT&S spare part list (Excel) = Python", () => {
+  const spl = fixture.cases.filter((c) => c.kind === "spl");
+  it.each(spl.map((c) => [c.name, c] as const))("%s", async (_n, c) => {
+    const wb = await readWorkbook(new Uint8Array(readFileSync(resolve(SAMPLES, c.file))));
+    expect(isSpareList(wb)).toBe(true);
+    expect(parseSpareList(c.file.split("/").pop()!, wb, TODAY)).toEqual(c.result);
   });
 });
 

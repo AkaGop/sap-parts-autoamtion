@@ -39,6 +39,11 @@ def as_json(doc):
 cases = []
 stepan = qe.extract(ROOT / "samples/quotes/Stepan offer 16621-1.pdf")
 cases.append({"name": "stepan-pdf", "kind": "pdf", "file": "Stepan offer 16621-1.pdf", "result": as_json(stepan)})
+for f in sorted((ROOT / "samples/quotes/synthetic").glob("*.pdf")):
+    cases.append({"name": f.stem, "kind": "pdf", "file": f"synthetic/{f.name}", "result": as_json(qe.extract(f))})
+for f in sorted((ROOT / "samples/quotes/synthetic").glob("*.xlsx")):
+    cases.append({"name": f.stem, "kind": "spl", "file": f"synthetic/{f.name}",
+                  "result": [as_json(d) for d in qe.parse_spare_part_list(f)]})
 
 extra = Path(__file__).with_name("quote_cases.json")
 if extra.exists():
