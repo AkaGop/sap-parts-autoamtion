@@ -4,7 +4,7 @@ Power Apps code app (React + TypeScript, webpack) that replaces the Python "SAP 
 supplier quotes (PDF / Excel) -> spare parts with checks -> hand-over file for SAP -> SAP numbers -> master list.
 Data in SharePoint lists later; local JSON mode for now. Same principles as `abf-tracker`.
 
-Status: **Phase 4 done** - settings, SAP profile, roles and users, audit log, backup/restore; reference data with import / export; parts: list with views, the part form with the Python checks, German / English suggestions, workflow (submit, approve, send back, cancel), remarks, attachments, bulk edit and duplicate warning; quotes: upload supplier PDFs and AT&S spare part lists, read them in the browser (Python readers ported 1:1), checks, review with the PDF line highlighted, ticked lines -> prefilled parts. See [docs/PROGRESS.md](docs/PROGRESS.md).
+Status: **Phase 5 done** - settings, SAP profile, roles and users, audit log, backup/restore; reference data with import / export; parts: list with views, the part form with the Python checks, German / English suggestions, workflow (submit, approve, send back, cancel), remarks, attachments, bulk edit and duplicate warning; quotes: upload supplier PDFs and AT&S spare part lists, read them in the browser (Python readers ported 1:1), checks, review with the PDF line highlighted, ticked lines -> prefilled parts; SAP hand-over: Ready-for-SAP queue with the MM01 copy view, Export for SAP on the real SP_input_template (accepted by the Python tool), SAP results back from the filled file or by hand, and the master spare part list with Export to Excel. See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 | Document | What is in it |
 |---|---|

@@ -10,6 +10,7 @@ import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
 import { loadExcel, readWorkbook } from "./excel-read";
+import { addToMasterList } from "./masterlist-service";
 import { learnPair } from "./parts-service";
 
 type Part = RecordOf<"parts">;
@@ -104,13 +105,14 @@ async function setCreated(
     } as never,
     part.version,
   );
+  await learnPair(ds, saved.desc_en ?? "", saved.desc_de ?? "", v.matnr);
+  const note = await addToMasterList(ds, saved, { user: v.user, now: new Date(v.at) });
   await ds.log({
     entity: "parts",
     record_id: part.id,
     action: "transition",
-    summary: `${from} -> Created (SAP ${v.matnr}, ${v.via})`,
+    summary: `${from} -> Created (SAP ${v.matnr}, ${v.via}); ${note}`,
   });
-  await learnPair(ds, saved.desc_en ?? "", saved.desc_de ?? "", v.matnr);
   return saved;
 }
 

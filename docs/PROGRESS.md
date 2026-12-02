@@ -1,5 +1,28 @@
 # Progress
 
+## Phase 5 done (2026-12-02)
+
+The SAP hand-over works end to end: Ready-for-SAP queue and MM01 copy view, Export for SAP on the real template (the Python tool validates it), results back from the filled file or by hand, parts locked as Created, the master spare part list filled automatically with Export to Excel. Smoke test block "phase 5" added (production build: copy view, export on the shipped template, import, master list, export) - 6 passed.
+
+## M5.4 Master list - done (2026-12-02)
+
+**What was built**
+- **Entry** (`src/domain/master-list.ts`, decision 66): port of Python `build_entry`, `_num`, `manufacturer_from_use_for` and the master file layout; parity test (38 cases incl. edge cases, real supplier list, `tools/python-parity/gen_master_list.py`).
+- **Automatic row** when a part becomes Created (`src/services/masterlist-service.ts`), only for "Master list systems" (P50), once per SAP number, next item no.; the note goes into the part's audit entry.
+- **Master list page**: table with search, people columns editable, **Export to Excel** (master layout + "Columns (tool)", versioned file name). Python `append_to_excel` keeps adding to the exported file (compat test).
+
+**Screenshots** (`docs/screenshots/M5.4`): 01 master list (light), 02 master list (dark).
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1433 passed (54 files): + build_entry / _num / machine manufacturer parity (Python), automatic row (systems setting, once, item no.), people columns, export (layout, versioned name, sample unchanged), Python append_to_excel on the export |
+| `npm run build` | passed |
+| `npm run e2e` | 81 passed: + created parts in the master list, search, edit comment, Export to Excel |
+| `npm run screenshots` | 64 passed |
+| smoke (production build) | 6 passed (new block "phase 5") |
+
 ## M5.3 SAP results back - done (2026-12-02)
 
 **What was built**

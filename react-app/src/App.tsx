@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { t } from "./i18n/t";
 import { Checks } from "./pages/Checks";
+import { MasterListPage } from "./pages/masterlist/MasterListPage";
 import { Placeholder } from "./pages/Placeholder";
 import { QuotesPage } from "./pages/quotes/QuotesPage";
 import { SapPage } from "./pages/sap/SapPage";
@@ -31,6 +32,7 @@ function pageFor({ view, sub }: Route): ReactNode {
   if (view.key === "parts") return <PartsPage sub={sub} />;
   if (view.key === "quotes") return <QuotesPage sub={sub} />;
   if (view.key === "sap") return <SapPage sub={sub} />;
+  if (view.key === "master-list") return <MasterListPage />;
   if (view.key === "reference") return <ReferencePage sub={sub} />;
   if (view.key === "settings") return <SettingsPage sub={sub} />;
   return <Placeholder view={view} />;

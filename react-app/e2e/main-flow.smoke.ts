@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { resolve } from "node:path";
 import { en } from "../src/i18n/en";
 import { VIEWS } from "../src/shell/routes";
+import { exportP50, fillResults } from "./sap-results";
 
 test("phase 0: app starts, loads test data, every page opens, act-as works", async ({ page }) => {
   const errors: string[] = [];
@@ -196,6 +197,39 @@ test("phase 4: quotes - read a PDF with pdf.js, checks, PDF highlight, spare par
     .setInputFiles(resolve(samples, "synthetic/AT&S spare part list F.HTB_ICS.MT-05E-0815.xlsx"));
   await expect(page.getByText("2 quote(s), 5 line(s) read")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("quotes-table").locator("tbody tr")).toHaveCount(3);
+
+  expect(errors).toEqual([]);
+});
+
+test("phase 5: SAP hand-over - copy view, Export for SAP on the shipped template, results back, master list", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+
+  // copy view of a Ready-for-SAP part
+  await page.goto("/#/sap/SP-2026-00010");
+  await expect(page.getByTestId("copy-view").locator("table[data-screen]").first()).toBeVisible({
+    timeout: 30_000,
+  });
+
+  // export (templates/SP_input_template.xlsx from the build), fill as Python, import
+  const file = await fillResults(await exportP50(page), {
+    2: { matnr: "6023101", status: "OK" },
+    3: { status: "ERROR", message: "Material group not allowed" },
+  });
+  await expect(page.getByTestId("handover-preview").locator("tbody tr")).toHaveCount(2);
+  await page.locator("#result-file").setInputFiles(file);
+  await page.getByRole("button", { name: "Take 2 result(s)" }).click();
+  await expect(page.getByTestId("handover-fields")).toContainText("1 created, 1 not created, complete");
+
+  // master list row and export
+  await page.goto("/#/master-list");
+  await expect(page.getByTestId("master-list").locator("tbody tr")).toHaveCount(1, { timeout: 30_000 });
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export to Excel" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^Spare_Part_Master_List_HTB3_.*_v1\.xlsx$/);
 
   expect(errors).toEqual([]);
 });

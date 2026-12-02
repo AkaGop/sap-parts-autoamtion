@@ -8,6 +8,7 @@ const setup = async (page: Page, theme: string, height = 900) => {
   await page.setViewportSize({ width: 1440, height });
 };
 const dismiss = async (page: Page) => {
+  await page.addStyleTag({ content: ".toast { display: none !important; }" });
   for (const b of await page.getByRole("button", { name: "Dismiss" }).all())
     await b.click({ timeout: 2000 }).catch(() => {});
 };
