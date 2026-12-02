@@ -44,7 +44,9 @@ module.exports = (_env, argv) => ({
           options: {
             presets: [
               ["@babel/preset-env", { targets: "defaults, not IE 11" }],
-              ...(react ? [["@babel/preset-react", { runtime: "automatic" }]] : []),
+              ...(react
+                ? [["@babel/preset-react", { runtime: "automatic", development: argv.mode !== "production" }]]
+                : []),
               "@babel/preset-typescript",
             ],
           },

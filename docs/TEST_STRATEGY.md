@@ -37,6 +37,7 @@ Goal: every rule, parser and screen is covered, and every milestone ends with gr
 | `npm run e2e` | Playwright end-to-end + accessibility |
 | `npm run screenshots` | screenshot set for the current milestone |
 | `npm run build` | type check + production build |
+| `npm run smoke` | production build + smoke test of the main flow (end of each phase) |
 | `npm run check` | all of the above (the milestone gate) |
 
 ## Test data

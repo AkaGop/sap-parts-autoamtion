@@ -1,5 +1,16 @@
 # Progress
 
+## Phase 0 smoke test - passed (2026-12-02)
+
+New: `npm run smoke` builds the **production bundle** and runs `e2e/*.smoke.ts` against `dist/` (served by `tools/serve-dist.ts`), i.e. what Power Apps will host. The smoke test is part of `npm run check` and grows every phase.
+
+- Phase 0 pass: app starts, loads the test data, every menu page opens, act-as works, **no console errors**.
+- **Found a real bug:** the production bundle did not start (`jsxDEV is not a function`) - Babel 8 emitted development JSX in production builds. Fixed in `webpack.config.cjs` (`development` follows the webpack mode). Dev server and unit tests could not see this; the smoke test now guards it.
+
+| Check | Result |
+|---|---|
+| `npm run check` | lint, 106 unit, build, 13 e2e, 7 screenshots, 1 smoke - all passed |
+
 ## M0.4 Seed data + identity - done (2026-12-02)
 
 **What was built**

@@ -12,9 +12,11 @@
     "test": "vitest run",
     "e2e": "playwright test --project=e2e --trace off",
     "screenshots": "playwright test --project=screenshots --trace off",
-    "check": "npm run lint && npm test && npm run build && npm run e2e && npm run screenshots",
+    "check": "npm run lint && npm test && npm run build && npm run e2e && npm run screenshots && npm run smoke:dist",
     "blueprint": "tsx tools/build-blueprint.ts",
-    "seed": "tsx tools/build-seed.ts"
+    "seed": "tsx tools/build-seed.ts",
+    "smoke": "npm run build && npm run smoke:dist",
+    "smoke:dist": "playwright test -c playwright.smoke.config.ts --trace off"
   },
   "dependencies": {
     "@microsoft/power-apps": "^1.6.0",
