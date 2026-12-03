@@ -1,7 +1,7 @@
 /**
  * Quotes (M4.4): read an uploaded file (supplier PDF or AT&S spare part list), validate it and keep the quote, its
- * lines and the file. Local mode keeps the file (base64) in the browser database; SharePoint uses the library
- * SAP_QuoteFiles (Phase 7). Decision 61.
+ * lines and the file. Local mode keeps the file (base64) in the browser database; SharePoint keeps it in
+ * the list SAP_Files (decision 71). Decision 61.
  */
 import { checkDuplicates, norm } from "../domain/duplicates";
 import type { Permission } from "../domain/permissions";

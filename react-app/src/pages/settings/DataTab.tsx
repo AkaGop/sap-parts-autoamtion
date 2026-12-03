@@ -1,4 +1,4 @@
-/** Data (M1.4): download a JSON backup of everything; restore one (local mode) after a full check + preview. */
+/** Data (M1.4): download a JSON backup of everything; restore one after a full check + preview; start data (M7.4). */
 import { useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { ENTITY_NAMES, SCHEMA } from "../../domain/schema";
@@ -15,6 +15,7 @@ import { downloadBlob } from "../../ui/download";
 import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
+import { StartDataPanel } from "./StartDataPanel";
 
 export function DataTab() {
   const { ds, can, access, refreshAccess } = useApp();
@@ -67,6 +68,7 @@ export function DataTab() {
   const counts = file?.backup ? countOf(file.backup) : null;
   return (
     <>
+      {ds.backend === "sharepoint" ? <StartDataPanel /> : null}
       <Panel title={t("data.backupTitle")} icon="download">
         <p className="hint group-sub">{t("data.backupSub")}</p>
         <button

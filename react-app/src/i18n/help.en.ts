@@ -152,7 +152,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Master list: which SAP systems go to the master list and the line -> machine manufacturer names.",
       "Export: file name pattern and allowed SAP systems.",
       "Roles and Users: who may do what. Audit log: every change, with filters.",
-      "Data: download a backup (JSON) and restore it. Restore replaces all data.",
+      "Data: download a backup (JSON) and restore it. Restore replaces all data. On a new SharePoint site: Load start data (reference data and roles; you become the first admin).",
     ],
     tips: ["See docs/ADMIN_GUIDE.md for the full admin guide."],
   },

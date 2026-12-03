@@ -3,14 +3,27 @@ import { ENTITY_NAMES } from "../domain/schema";
 import { MemoryDriver, type Row, type StorageDriver } from "../repositories/local/driver";
 import { IndexedDbDriver } from "../repositories/local/indexeddb-driver";
 import { LocalRepository } from "../repositories/local/local-repository";
+import { PowerAppsListClient, type ListClient } from "../repositories/sharepoint/list-client";
+import { SharePointDriver } from "../repositories/sharepoint/sharepoint-driver";
 import { createDataService, type DataService, type ServiceContext } from "./data-service";
 import { makeIdGenerator } from "./ids";
 
 /** Local backend on a driver (IndexedDB in the browser, memory in tests). */
 export function createLocalDataService(driver: StorageDriver, ctx: ServiceContext): DataService {
+  return createDriverDataService(`local (${driver.kind})`, driver, ctx);
+}
+
+/** SharePoint backend: the same repository on SAP_* lists (decision 71). */
+export function createSharePointDataService(client: ListClient, ctx: ServiceContext): DataService {
+  const driver = new SharePointDriver(client);
+  driver.ensureLists();
+  return createDriverDataService("sharepoint", driver, ctx);
+}
+
+function createDriverDataService(backend: string, driver: StorageDriver, ctx: ServiceContext): DataService {
   const newId = makeIdGenerator(driver, ctx.now);
   return createDataService(
-    `local (${driver.kind})`,
+    backend,
     (entity) => new LocalRepository(entity, driver, { ...ctx, newId }),
     ctx,
     () => driver.clear(),
@@ -28,5 +41,5 @@ export function createAppDataService(config: AppConfig, user: () => string): Dat
     const driver = typeof indexedDB === "undefined" ? new MemoryDriver() : new IndexedDbDriver(ENTITY_NAMES);
     return createLocalDataService(driver, ctx);
   }
-  throw new Error("The SharePoint backend comes in Phase 7 (docs/PLAN.md)");
+  return createSharePointDataService(new PowerAppsListClient(), ctx);
 }

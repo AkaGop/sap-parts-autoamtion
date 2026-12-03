@@ -1,0 +1,142 @@
+/**
+ * App record <-> SharePoint list item (M7.2, decision 71, as in abf-tracker).
+ * Every item stores the complete record in `data_json` (what the app reads back) and mirrors it into the list's
+ * own columns (indexes, views, filters, Power BI). The app id is in Title and `app_id` (SharePoint's own ID is
+ * never used by the app). File content is not in the item: it lives in the list SAP_Files, `data_json` keeps a
+ * marker { $file: { rev, parts, length, hash } }.
+ */
+import { SCHEMA, SYSTEM_FIELDS, type EntityDef, type FieldDef } from "../../domain/schema";
+
+/** File content in parts of this many characters (a multi-line text column holds about 63,000). */
+export const PART_CHARS = 60_000;
+export const FILES_LIST = "SAP_Files";
+export const COUNTERS_LIST = "SAP_Counters";
+
+export interface Column {
+  name: string;
+  def: FieldDef;
+}
+
+const defOf = (table: string): EntityDef => {
+  const d = (SCHEMA as Record<string, EntityDef>)[table];
+  if (!d) throw new Error(`Unknown list for table ${table}`);
+  return d;
+};
+
+export const listOf = (table: string) => defOf(table).list;
+
+/** Fields kept in SAP_Files instead of the item. */
+export const fileFields = (table: string) =>
+  Object.entries(defOf(table).fields)
+    .filter(([, d]) => d.file)
+    .map(([n]) => n);
+
+/** The mirror columns of a list: app_id + system fields + the entity's fields without file content. */
+export function columnsOf(table: string): Column[] {
+  const sys = Object.entries(SYSTEM_FIELDS).map(([n, d]) => ({
+    name: n === "id" ? "app_id" : n,
+    def: d as FieldDef,
+  }));
+  const own = Object.entries(defOf(table).fields)
+    .filter(([, d]) => !d.file)
+    .map(([n, d]) => ({ name: n, def: d }));
+  return [...sys, ...own];
+}
+
+/** Columns of the two lists the driver adds (files in parts, id counters). */
+export const SUPPORT_LISTS: { list: string; description: string; columns: Column[] }[] = [
+  {
+    list: FILES_LIST,
+    description: "File content of quotes, hand-overs and attachments, base64 in parts of 60,000 characters.",
+    columns: [
+      {
+        name: "file_key",
+        def: { type: "text", label: "File key (list/id/field)", required: true, indexed: true },
+      },
+      { name: "rev", def: { type: "number", label: "Revision", required: true } },
+      { name: "part_no", def: { type: "number", label: "Part", required: true } },
+      { name: "part_count", def: { type: "number", label: "Parts", required: true } },
+      { name: "content", def: { type: "note", label: "Content (base64)", required: true } },
+    ],
+  },
+  {
+    list: COUNTERS_LIST,
+    description: "Claims for readable ids (SP-2026-00042): the lowest SharePoint ID wins a value.",
+    columns: [
+      { name: "counter", def: { type: "text", label: "Counter", required: true, indexed: true } },
+      { name: "value", def: { type: "number", label: "Value", required: true } },
+    ],
+  },
+];
+
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** One mirror column's value for SharePoint (null = empty). */
+export function columnValue(def: FieldDef, v: unknown): unknown {
+  if (v === undefined || v === null || v === "") return def.type === "bool" ? false : null;
+  switch (def.type) {
+    case "note":
+      return typeof v === "string" ? v : JSON.stringify(v);
+    case "list":
+    case "json":
+      return JSON.stringify(v);
+    case "bool":
+      return Boolean(v);
+    case "number": {
+      const x = typeof v === "string" ? Number(v) : v;
+      return isNum(x) ? x : null;
+    }
+    case "date":
+    case "datetime": {
+      const d = new Date(String(v));
+      if (Number.isNaN(d.getTime())) return null;
+      return def.type === "date" ? String(v).slice(0, 10) : d.toISOString();
+    }
+    case "choice":
+      return { Value: String(v) };
+    default:
+      return String(v).slice(0, 255);
+  }
+}
+
+export type FileMarker = { rev: number; parts: number; length: number; hash: string };
+
+/** Item fields for a record: Title, mirror columns, data_json (file fields replaced by their markers). */
+export function toItem(
+  table: string,
+  row: Record<string, unknown>,
+  markers: Record<string, FileMarker | null>,
+): Record<string, unknown> {
+  const stored: Record<string, unknown> = { ...row };
+  for (const f of fileFields(table)) stored[f] = markers[f] ? { $file: markers[f] } : null;
+  const item: Record<string, unknown> = { Title: String(row.id).slice(0, 255) };
+  for (const c of columnsOf(table))
+    item[c.name] = columnValue(c.def, c.name === "app_id" ? row.id : row[c.name]);
+  item.data_json = JSON.stringify(stored);
+  return item;
+}
+
+/** The record in an item (file fields still as markers), or null when data_json is missing or broken. */
+export function fromItem(item: Record<string, unknown>): Record<string, unknown> | null {
+  const raw = item.data_json;
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const r = JSON.parse(raw) as unknown;
+    return r && typeof r === "object" && "id" in r ? (r as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const markerOf = (v: unknown): FileMarker | null =>
+  v && typeof v === "object" && "$file" in v ? (v as { $file: FileMarker }).$file : null;
+
+/** FNV-1a 32-bit hash: tells whether file content changed without reading the stored parts. */
+export function hashText(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}

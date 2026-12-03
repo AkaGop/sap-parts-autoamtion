@@ -1,5 +1,29 @@
 # Progress
 
+## Phase 7 done (2026-12-02)
+
+The app is ready for go-live on SharePoint: the same repository runs on one `SAP_*` list per record type (decision 71) and passes the same contract tests as local mode; files go to `SAP_Files` in parts; parallel edits and parallel part creation are safe; the lists are created by a Power Automate flow from `sharepoint/sap-lists.json` and connected with `connect-lists.ps1`; `docs/GO_LIVE.md` and `docs/IT_REQUIREMENTS.md` describe every step; an empty site gets its first data with **Load start data** (decision 72). Open: the site (open question 5), a run on the real tenant, and the user test with real data (open question 16).
+
+## M7.1-M7.4 SharePoint go-live - done (2026-12-02)
+
+**What was built** (decisions 71, 72)
+- **SharePoint storage** (`src/repositories/sharepoint/`): `SharePointDriver` under the existing `LocalRepository`; item layout `Title`/`app_id` + typed mirror columns + `data_json`; files in `SAP_Files` (60,000-character parts, new revision before the old one is removed, unchanged files not rewritten, incomplete files reported as "no file"); version check on every save; readable ids by claims in `SAP_Counters`; list reads reused for 10 s. Connector client with paging and filters (`PowerAppsListClient`), in-memory client for tests.
+- **List definitions** generated from the schema (`npm run lists` -> `sharepoint/sap-lists.json`, 21 lists, no Required columns, max. 11 indexes), `sharepoint/CREATE_LISTS.md` (Power Automate flow), `sharepoint/connect-lists.ps1` (pac or pa); the blueprint lists the two support lists.
+- **Go-live**: `docs/GO_LIVE.md`, `docs/IT_REQUIREMENTS.md`, admin guide and help updated; Settings > Data > **Load start data** on an empty site (reference data, roles, SAP profile; the person loading it is the first admin); restore works on SharePoint too; a list not connected stops the start with its name; the menu shows "SharePoint lists".
+- **Fixed on the way**: decisions 67-70 had been added to the SharePoint lists table of APP_DECISIONS - moved back under "Agreed".
+
+**Screenshots**: none new - in local mode the screens are unchanged, and the SharePoint-only panel and start message need a SharePoint data source; they are covered by component tests (`tests/unit/sharepoint-start.test.tsx`). Screenshots on the real tenant follow at go-live.
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1518 passed (61 files) |
+| `npm run build` | passed |
+| `npm run e2e` | 91 passed |
+| `npm run screenshots` | 73 passed |
+| `npm run smoke:dist` | 7 passed (production build) |
+
 ## Phase 6 done (2026-12-02)
 
 Dashboard, quality pass, help and the user test are done: the dashboard shows status, throughput, waiting parts and quote-to-SAP lead time; every page passes axe in four themes and works by keyboard; pages say when data cannot be loaded and offer Try again; 3,000 parts stay within the performance budget; Help in the app and HOW_TO_USE come from one source, the admin guide is written; the whole way quote -> master list runs through every role as a test, also on the production build (smoke "phase 6"). Open: user test with real data (open question 16). Next: Phase 7, SharePoint go-live.

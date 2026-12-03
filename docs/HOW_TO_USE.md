@@ -159,7 +159,7 @@ _SAP profile, workflow, checks, texts, master list, export, roles, users, audit,
 4. Master list: which SAP systems go to the master list and the line -> machine manufacturer names.
 5. Export: file name pattern and allowed SAP systems.
 6. Roles and Users: who may do what. Audit log: every change, with filters.
-7. Data: download a backup (JSON) and restore it. Restore replaces all data.
+7. Data: download a backup (JSON) and restore it. Restore replaces all data. On a new SharePoint site: Load start data (reference data and roles; you become the first admin).
 
 **Good to know**
 

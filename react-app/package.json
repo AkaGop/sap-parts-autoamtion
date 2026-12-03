@@ -15,6 +15,7 @@
     "check": "npm run lint && npm test && npm run build && npm run e2e && npm run screenshots && npm run smoke:dist",
     "blueprint": "tsx tools/build-blueprint.ts",
     "docs": "tsx tools/build-docs.ts",
+    "lists": "tsx tools/build-lists.ts",
     "seed": "tsx tools/build-seed.ts",
     "smoke": "npm run build && npm run smoke:dist",
     "smoke:dist": "playwright test -c playwright.smoke.config.ts --trace off"

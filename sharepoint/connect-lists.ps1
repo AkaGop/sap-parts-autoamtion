@@ -1,0 +1,38 @@
+# Connects the SAP SharePoint lists to the Power Apps code app (run in the react-app folder).
+# The list names come from sap-lists.json (generated from the app's schema), so nothing is typed twice.
+#
+#   cd react-app
+#   ..\sharepoint\connect-lists.ps1 -Site https://ats.sharepoint.com/sites/SAP-Parts
+#
+# Works with either Power Apps CLI (they write the same power.config.json and .power folder):
+#   pac (default):  needs `pac auth create` and `pac code init` done once (docs/GO_LIVE.md)
+#   pa:             add -Tool pa; needs `npx pa auth login` and `npx pa app init` done once
+param(
+  [Parameter(Mandatory = $true)] [string]$Site,
+  [ValidateSet("pac", "pa")] [string]$Tool = "pac"
+)
+$ErrorActionPreference = "Stop"
+
+if (-not (Test-Path "power.config.json")) { throw "Run this in the react-app folder after 'pac code init' (power.config.json not found)." }
+$defs = Get-Content (Join-Path $PSScriptRoot "sap-lists.json") -Raw | ConvertFrom-Json
+$lists = $defs | ForEach-Object { $_.title }
+
+$failed = @()
+foreach ($list in $lists) {
+  Write-Host "Connecting $list ..." -ForegroundColor Cyan
+  if ($Tool -eq "pa") {
+    npx pa app add data-source --connector shared_sharepointonline --dataset $Site --table $list --as table
+  } else {
+    pac code add-data-source -a sharepointonline -t $list -d $Site
+  }
+  if ($LASTEXITCODE -ne 0) { $failed += $list }
+}
+
+Write-Host ""
+if ($failed.Count) {
+  Write-Host "Not connected: $($failed -join ', ')" -ForegroundColor Red
+  Write-Host "Check the list exists on the site (sharepoint/CREATE_LISTS.md) and you can open it, then run this script again."
+  exit 1
+}
+Write-Host "All $($lists.Count) lists connected." -ForegroundColor Green
+Write-Host "Next: set APP_DATA_BACKEND=sharepoint in .env, npm run build, then pac code push (docs/GO_LIVE.md)."

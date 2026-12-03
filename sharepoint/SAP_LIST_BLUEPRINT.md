@@ -5,10 +5,13 @@ A test fails when this file is out of date.
 
 ## Rules for every list
 
-- **Title** holds the app ID (`id`), so SharePoint item IDs are never used by the app.
+- **Title** and the column `app_id` hold the app ID (`id`), so SharePoint item IDs are never used by the app.
+- **`data_json`** (multiple lines of text) holds the complete record - this is what the app reads back. The other columns mirror it for views, filters and Power BI.
 - Every list also has the system columns below (who/when, `version` for parallel-edit checks).
 - **Indexed** columns: create a SharePoint index (needed for filters on lists that can pass 5,000 items).
 - Lists and JSON values are stored as text; the app reads and writes them.
+- **File content** (columns marked *file*) is not a column: it is kept in the list `SAP_Files` (see the end of this file).
+- The lists are created from `sharepoint/sap-lists.json` (generated with `npm run lists`), see `sharepoint/CREATE_LISTS.md`.
 
 ### System columns (every list)
 
@@ -42,7 +45,7 @@ A test fails when this file is out of date.
 | 15 | [SAP_Settings](#sap_settings) | One app setting per row (described in config/settings-registry.ts). | 2 |
 | 16 | [SAP_Users](#sap_users) | People who use the app and their roles (matched to the Microsoft sign-in by email). | 4 |
 | 17 | [SAP_Roles](#sap_roles) | Roles and their permission keys (role names decided later). | 3 |
-| 18 | [SAP_Attachments](#sap_attachments) | Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: library SAP_QuoteFiles, folder parts/<part id>/ (Phase 7). | 7 |
+| 18 | [SAP_Attachments](#sap_attachments) | Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: list SAP_Files, read only when the file is opened (decision 71). | 7 |
 | 19 | [SAP_AuditLog](#sap_auditlog) | Who changed what and when. Written by the app on every save; never edited. | 7 |
 
 ## SAP_Parts
@@ -137,7 +140,7 @@ One uploaded supplier quote (PDF) or AT&S spare part list (Excel). App entity `q
 | `issues` | Document checks | Multiple lines of text (JSON) |  |  |  |
 | `mime` | File type | Single line of text |  |  |  |
 | `size` | Size (bytes) | Number |  |  |  |
-| `content` | File content (local mode, base64) | Multiple lines of text (plain) |  |  | Local mode only; SharePoint keeps the file in the library SAP_QuoteFiles |
+| `content` | File content (base64) | Multiple lines of text (plain) |  |  | file: kept in SAP_Files; SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened |
 
 ## SAP_QuoteLines
 
@@ -188,7 +191,7 @@ One Export for SAP (SP_input_template file) and the results read back. App entit
 | `result_summary` | Result summary | Single line of text |  |  |  |
 | `mime` | File type | Single line of text |  |  |  |
 | `size` | Size (bytes) | Number |  |  |  |
-| `content` | File content (local mode, base64) | Multiple lines of text (plain) |  |  | Local mode only; SharePoint keeps the file in the library SAP_QuoteFiles, folder handovers/ |
+| `content` | File content (base64) | Multiple lines of text (plain) |  |  | file: kept in SAP_Files; SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened |
 
 ## SAP_MasterList
 
@@ -357,7 +360,7 @@ Roles and their permission keys (role names decided later). App entity `roles`; 
 
 ## SAP_Attachments
 
-Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: library SAP_QuoteFiles, folder parts/<part id>/ (Phase 7). App entity `attachments`; record name: `file_name`.
+Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: list SAP_Files, read only when the file is opened (decision 71). App entity `attachments`; record name: `file_name`.
 
 | Column | Label | SharePoint type | Required | Indexed | Notes |
 |---|---|---|---|---|---|
@@ -366,7 +369,7 @@ Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the
 | `kind` | Kind | Choice | yes |  | choices: datasheet, photo, drawing, quote, other |
 | `mime` | File type | Single line of text |  |  |  |
 | `size` | Size (bytes) | Number | yes |  |  |
-| `content` | File content (local mode, base64) | Multiple lines of text (plain) |  |  | Local mode only; SharePoint keeps the file in the library |
+| `content` | File content (base64) | Multiple lines of text (plain) |  |  | file: kept in SAP_Files; SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened |
 | `file_ref` | File in library | Single line of text |  |  |  |
 
 ## SAP_AuditLog
@@ -382,3 +385,26 @@ Who changed what and when. Written by the app on every save; never edited. App e
 | `action` | Action | Choice | yes |  | choices: create, update, delete, transition, import, export, restore |
 | `summary` | Summary | Single line of text |  |  |  |
 | `changes` | Changes (field: old -> new) | Multiple lines of text (JSON) |  |  |  |
+
+## Lists the storage adds
+
+### SAP_Files
+
+File content of quotes, hand-overs and attachments, base64 in parts of 60,000 characters.
+
+| Column | Label | SharePoint type | Required | Indexed | Notes |
+|---|---|---|---|---|---|
+| `file_key` | File key (list/id/field) | Single line of text | yes | yes |  |
+| `rev` | Revision | Number | yes |  |  |
+| `part_no` | Part | Number | yes |  |  |
+| `part_count` | Parts | Number | yes |  |  |
+| `content` | Content (base64) | Multiple lines of text (plain) | yes |  |  |
+
+### SAP_Counters
+
+Claims for readable ids (SP-2026-00042): the lowest SharePoint ID wins a value.
+
+| Column | Label | SharePoint type | Required | Indexed | Notes |
+|---|---|---|---|---|---|
+| `counter` | Counter | Single line of text | yes | yes |  |
+| `value` | Value | Number | yes |  |  |

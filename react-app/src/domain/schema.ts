@@ -29,6 +29,8 @@ export interface FieldDef {
   help?: string;
   /** Not written into the audit log (file content); the log shows "(file, N characters)" instead. */
   noAudit?: boolean;
+  /** File content (base64). SharePoint keeps it in the list SAP_Files (parts of 60,000 characters), not in a column. */
+  file?: boolean;
 }
 
 export interface EntityDef {
@@ -196,9 +198,10 @@ export const SCHEMA = {
       size: num("Size (bytes)"),
       content: {
         type: "note",
-        label: "File content (local mode, base64)",
+        label: "File content (base64)",
         noAudit: true,
-        help: "Local mode only; SharePoint keeps the file in the library SAP_QuoteFiles",
+        file: true,
+        help: "SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened",
       },
     },
   },
@@ -255,9 +258,10 @@ export const SCHEMA = {
       size: num("Size (bytes)"),
       content: {
         type: "note",
-        label: "File content (local mode, base64)",
+        label: "File content (base64)",
         noAudit: true,
-        help: "Local mode only; SharePoint keeps the file in the library SAP_QuoteFiles, folder handovers/",
+        file: true,
+        help: "SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened",
       },
     },
   },
@@ -446,7 +450,7 @@ export const SCHEMA = {
     label: "Attachments",
     title: "file_name",
     description:
-      "Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: library SAP_QuoteFiles, folder parts/<part id>/ (Phase 7).",
+      "Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: list SAP_Files, read only when the file is opened (decision 71).",
     fields: {
       part_id: text("Part", { required: true, indexed: true }),
       file_name: text("File name", { required: true, max: 200 }),
@@ -455,9 +459,10 @@ export const SCHEMA = {
       size: num("Size (bytes)", { required: true }),
       content: {
         type: "note",
-        label: "File content (local mode, base64)",
+        label: "File content (base64)",
         noAudit: true,
-        help: "Local mode only; SharePoint keeps the file in the library",
+        file: true,
+        help: "SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened",
       },
       file_ref: text("File in library"),
     },

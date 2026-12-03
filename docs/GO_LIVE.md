@@ -1,0 +1,135 @@
+# SAP Parts Automation in Power Apps - go-live guide
+
+Step by step, from an empty SharePoint site to people using the app.
+Every step says **who** does it. "You" = the owner of the SharePoint site (open question 5: which site).
+How the data is kept in the lists and why: [APP_DECISIONS.md](APP_DECISIONS.md), decisions 71 and 72.
+
+---
+
+## 0. Before you start
+
+| What | Who | How to check |
+|---|---|---|
+| Code apps switched on in the environment | IT | make.powerapps.com shows the app after `pac code push` (step 4) |
+| Power Apps Premium licence for every user | IT | portal.office.com > My account > Subscriptions |
+| You own the SharePoint site | you | Site > Settings > Site contents > + New > List is available |
+| On your PC: Node.js 20+, git, pac CLI | you | `node -v`, `git --version`, `pac --version` |
+
+What to send IT: [IT_REQUIREMENTS.md](IT_REQUIREMENTS.md).
+
+---
+
+## 1. Try it first in local mode (optional, ~10 min)
+
+Without a `.env` file the app keeps test data in the browser (menu: "Test data (this browser)").
+Use it to show the app to the users and to check the reference data. Nothing of it goes to SharePoint.
+
+---
+
+## 2. Create the SharePoint lists (you, once, ~20 min)
+
+Follow [sharepoint/CREATE_LISTS.md](../sharepoint/CREATE_LISTS.md) (one Power Automate flow).
+It creates the 21 lists from `sharepoint/sap-lists.json`: one `SAP_*` list per kind of record, plus
+`SAP_Files` (file content of quotes, attachments and hand-over files) and `SAP_Counters` (readable part ids).
+
+Check: Site contents shows `SAP_Parts` ... `SAP_Files`, `SAP_Counters` (21 lists).
+Every column is listed in [SAP_LIST_BLUEPRINT.md](../sharepoint/SAP_LIST_BLUEPRINT.md).
+
+---
+
+## 3. Connect the lists to the app (you, once, ~5 min)
+
+In PowerShell:
+
+```powershell
+cd sap-parts-autoamtion
+git pull
+cd react-app
+npm install
+pac auth list                                   # the right environment marked with *? If not:
+pac auth create --environment <environment-id>
+pac code init --environment <environment-id>    # only the first time; creates power.config.json
+..\sharepoint\connect-lists.ps1 -Site https://<tenant>.sharepoint.com/sites/<site>
+```
+
+After `pac code init`, open `power.config.json` and check `buildPath` is `./dist` (where `npm run build`
+puts the app) and the display name is "SAP Parts Automation".
+The script connects every list in `sharepoint/sap-lists.json` and must end with "All 21 lists connected."
+
+**With the `pa` CLI instead of `pac`:** `npm install -D @microsoft/power-apps-cli`, `npx pa auth login`,
+`npx pa app init ...`, then `..\sharepoint\connect-lists.ps1 -Site <url> -Tool pa` and `npx pa app push`.
+Both tools write the same `power.config.json` and `.power` folder; pick one and stay with it.
+
+---
+
+## 4. Switch the app to SharePoint and publish (you; publish again every time the app changes)
+
+1. Copy `react-app/.env.example` to `react-app/.env` and set:
+
+   ```
+   APP_DATA_BACKEND=sharepoint
+   ```
+
+2. Build and publish:
+
+   ```powershell
+   npm run build
+   pac code push
+   ```
+
+3. Open make.powerapps.com > Apps > SAP Parts Automation > Play.
+   The menu now shows "SharePoint lists" instead of "Test data (this browser)".
+
+If the app says **"These SharePoint lists are not connected to the app yet: ..."**, run step 3 again for
+the named lists, then step 4.
+
+---
+
+## 5. First start: fill the data (you, once)
+
+1. Open the app. While no user with the right to manage users exists, **everyone counts as admin**
+   ("First-time setup" in the user menu) - do the next step straight away.
+2. Settings > **Data** > **Load start data**. It loads the reference data made from the Python tool's
+   Excel files (classes, tool lines, material groups, CharMap, 3,552 suppliers, supplier aliases, glossary,
+   exchange rates), the four roles and the SAP profile. No parts, no test users. **You become the first
+   admin**, which ends the first-time setup. Takes a few minutes; keep the app open.
+   - Instead, you can **restore a backup** made in local mode (Settings > Data > Restore a backup) - for
+     example after checking and correcting the reference data there. A restore replaces everything.
+   - Newer Excel files than the ones in the start data: import them afterwards in Reference data
+     (each import shows a preview first, see [ADMIN_GUIDE.md](ADMIN_GUIDE.md) section 4).
+3. Settings > **Users**: add the other people with their Microsoft e-mail address and their roles.
+4. Settings > **SAP profile** and **Workflow**: check the values (approval step on or off).
+5. Test with a colleague: one part from a real quote through every role (open question 16), and two people
+   editing the same part (the second is told "Someone else saved in the meantime" and sees the newest values).
+
+---
+
+## 6. Go live (you)
+
+1. Settings > Data > **Download backup** (keep it; repeat before every app update).
+2. Give users access:
+   - SharePoint: add them to the site's **Members** group (Edit rights, not Owner).
+   - Power Apps: Apps > SAP Parts Automation > Share > add them (or a group).
+3. Send them the app link. Help is in the app (? button); the same text is [HOW_TO_USE.md](HOW_TO_USE.md).
+4. The Python tool stays for the SAP GUI step: Export for SAP in the app -> tool -> Import SAP results.
+
+---
+
+## If something goes wrong
+
+| Message | What to do |
+|---|---|
+| "These SharePoint lists are not connected to the app yet: ..." | Step 3 for the named lists, then step 4. |
+| "The data could not be loaded" with Try again | SharePoint did not answer (network, throttling). Try again; check the person can open the site. |
+| "Someone else saved in the meantime" | Two people edited the same record. The newest values are shown - check and save again. |
+| A quote or attachment shows no file | Its file content in `SAP_Files` is incomplete (a save stopped half way). Upload the file again. |
+| "Start data is only for an empty site" | The site already has data. Use Restore a backup, or import reference data in Reference data. |
+| Someone has no rights | An admin adds them in Settings > Users with the e-mail they sign in with. |
+
+**Do not edit the `SAP_*` lists by hand** in SharePoint: the app keeps the whole record in the column
+`data_json` and the other columns only mirror it for views and filters. Change data in the app.
+
+## Moving to Dataverse later
+
+Same app, new storage: a Dataverse driver next to `src/repositories/sharepoint/`, `APP_DATA_BACKEND=dataverse`,
+and the data moves with Download backup / Restore a backup.

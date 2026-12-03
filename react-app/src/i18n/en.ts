@@ -630,6 +630,18 @@ export const en = {
   "help.none": "No help topic contains “{q}”.",
   "help.open": "Open {page}",
   "help.tips": "Good to know",
+  "nav.dataSharePoint": "SharePoint lists",
+  "data.startTitle": "Start data for a new SharePoint site",
+  "data.startSub":
+    "Loads the reference data (classes, tool lines, material groups, CharMap, suppliers, supplier aliases, glossary, exchange rates), the roles and the SAP profile - the same data as the test data, made from the Python tool's Excel files. No parts and no test users: you become the first admin. Only possible while the site is empty.",
+  "data.startPlan": "{count} rows will be loaded.",
+  "data.startBlocked": "Not available: the site already has data ({lists}). Use Restore a backup instead.",
+  "data.startLoad": "Load start data",
+  "data.startConfirm":
+    "Load {count} rows into the SharePoint lists? This takes a few minutes - keep the app open.",
+  "data.startBusy": "Loading {list}\u2026",
+  "data.startDone":
+    "Start data loaded ({count} rows). You are the first admin - add the other people in Users.",
   "att.title": "Attachments ({count})",
   "att.none": "No files yet.",
   "att.add": "Add files",
@@ -748,7 +760,7 @@ export const en = {
   "data.downloaded": "Backup downloaded ({count} records)",
   "data.restoreTitle": "Restore a backup",
   "data.restoreSub":
-    "Replaces ALL data in this browser with a backup file. The file is checked completely first, and you see what it contains before anything changes.",
+    "Replaces ALL data (this browser in local mode, the SharePoint lists with SharePoint) with a backup file. The file is checked completely first, and you see what it contains before anything changes.",
   "data.restoreLocalOnly":
     "Restore is only available in local mode. With SharePoint, use the list version history.",
   "data.choose": "Choose backup file…",
@@ -757,7 +769,7 @@ export const en = {
   "data.colList": "List",
   "data.colNow": "Now",
   "data.colBackup": "In the backup",
-  "data.replaceWarning": "Everything now in this browser will be replaced by the backup.",
+  "data.replaceWarning": "Everything now in the app will be replaced by the backup.",
   "data.restore": "Replace all data with this backup",
   "data.restoreConfirm":
     "Replace ALL data with the backup? This cannot be undone (download a backup first if unsure).",

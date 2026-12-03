@@ -1,5 +1,6 @@
 /** App shell (ABF layout): top bar, left menu, main area with one error boundary per page. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useApp } from "./app/AppContext";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { t } from "./i18n/t";
 import { Checks } from "./pages/Checks";
@@ -61,6 +62,7 @@ export function App() {
 
 function Shell() {
   const route = useHashRoute();
+  const { ds } = useApp();
   const [theme, setTheme] = useState<Theme["key"]>(savedTheme);
   const [collapsed, setCollapsed] = useState(() => readFlag(NAV_KEY));
 
@@ -152,7 +154,7 @@ function Shell() {
           <div className="nav-foot">
             <div className="nav-folder">
               <Icon name="folder" size={12} />
-              {t("nav.dataLocal")}
+              {ds.backend === "sharepoint" ? t("nav.dataSharePoint") : t("nav.dataLocal")}
             </div>
           </div>
           <button

@@ -8,11 +8,13 @@ Why things are the way they are: [APP_DECISIONS.md](APP_DECISIONS.md).
 | Mode | Where | When |
 |---|---|---|
 | **Local (test data)** | IndexedDB of the browser. The menu shows "Test data (this browser)". | now: development, demo, user test |
-| **SharePoint** | SharePoint lists `SAP_*` (see [SAP_LIST_BLUEPRINT.md](../sharepoint/SAP_LIST_BLUEPRINT.md)), files in the library `SAP_QuoteFiles` | after go-live (Phase 7) |
+| **SharePoint** | SharePoint lists `SAP_*` (see [SAP_LIST_BLUEPRINT.md](../sharepoint/SAP_LIST_BLUEPRINT.md)), file content in the list `SAP_Files` | after go-live, see [GO_LIVE.md](GO_LIVE.md) |
 
 In local mode every browser has its own data. Move data between browsers or PCs with a backup (section 6).
 
 ## 2. First setup
+
+On SharePoint, first follow [GO_LIVE.md](GO_LIVE.md) (lists, connect, publish, **Load start data**). Then:
 
 1. Settings -> **Users**: add every person with their e-mail address and give them one or more roles.
 2. Settings -> **SAP profile**: check plant, storage location, MRP values and the other defaults the hand-over file carries
@@ -67,7 +69,8 @@ Every change is in the audit log with old and new value.
 Settings -> **Data**:
 
 - **Download backup** writes one JSON file with all lists (parts, quotes and their files, reference data, settings, users, audit log).
-- **Replace all data with this backup** checks the file first and lists every problem; a good file replaces **all** data. Download a backup before you restore.
+- **Replace all data with this backup** checks the file first and lists every problem; a good file replaces **all** data (in local mode the browser, with SharePoint the lists). Download a backup before you restore. On SharePoint a restore writes every row and takes a few minutes.
+- **Load start data** (SharePoint only, empty site): reference data, roles and SAP profile from the Python tool's Excel files; you become the first admin.
 
 Make a backup before big imports and before every update of the app.
 
@@ -97,6 +100,8 @@ Keep the Python tool's reference files and the app's reference data the same (im
 | Message | What to do |
 |---|---|
 | The data could not be loaded | network / SharePoint did not answer. Try again; check the connection; check the user still has access to the SharePoint site. |
+| These SharePoint lists are not connected to the app yet | a list is missing in the app: [GO_LIVE.md](GO_LIVE.md) step 3, then publish again. |
+| A quote or attachment shows no file | its content in `SAP_Files` is incomplete (a save stopped half way) - upload the file again. |
 | Someone else saved in the meantime | two people edited the same record. The newest values are loaded - check and save again. |
 | ... cannot be restored | the backup file is not complete or not from this app - the list says what is wrong. |
 | Used by n part(s) - deactivate it instead | a reference row is still used; deactivate it. |

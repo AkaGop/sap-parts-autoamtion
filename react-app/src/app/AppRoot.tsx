@@ -27,6 +27,8 @@ export interface AppRootProps {
   setActor: (email: string) => void;
   loadSeed?: () => Promise<SeedFile>;
   signIn?: (local: SignedInUser) => Promise<SignedInUser>;
+  /** Set when the data service could not be made (e.g. a SharePoint list not connected): shown instead of the app. */
+  startError?: string;
   children: ReactNode;
 }
 
@@ -38,9 +40,12 @@ export function AppRoot({
   setActor,
   loadSeed = fetchSeed,
   signIn = loadSignedInUser,
+  startError,
   children,
 }: AppRootProps) {
-  const [phase, setPhase] = useState<Phase>({ kind: "starting" });
+  const [phase, setPhase] = useState<Phase>(
+    startError ? { kind: "error", message: startError } : { kind: "starting" },
+  );
   const [signedIn, setSignedIn] = useState<SignedInUser | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
@@ -54,7 +59,7 @@ export function AppRoot({
   }, [ds]);
 
   useEffect(() => {
-    if (started.current) return;
+    if (started.current || startError) return;
     started.current = true;
     void (async () => {
       try {
@@ -69,7 +74,7 @@ export function AppRoot({
         setPhase({ kind: "error", message: e instanceof Error ? e.message : String(e) });
       }
     })();
-  }, [config, ds, loadSeed, refreshAccess, setActor, signIn]);
+  }, [config, ds, loadSeed, refreshAccess, setActor, signIn, startError]);
 
   const access = useMemo(
     () => (signedIn ? resolveAccess(signedIn, users, roles, actAsEmail) : null),
