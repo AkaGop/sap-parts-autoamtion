@@ -5,10 +5,10 @@ import type { RecordOf } from "../../src/domain/types";
 import { ValidationError } from "../../src/repositories/errors";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import type { DataService } from "../../src/services/data-service";
-import { createPart, savePartForm } from "../../src/services/parts-service";
+import { createPart, duplicatePart, savePartForm } from "../../src/services/parts-service";
 import { saveSetting, loadSettings } from "../../src/services/settings-service";
 import { createLocalDataService } from "../../src/services/service-factory";
-import { partErrors, runAction } from "../../src/services/workflow-service";
+import { partErrors, runAction, submitMany } from "../../src/services/workflow-service";
 
 let ds: DataService;
 const all = () => true;
@@ -116,5 +116,50 @@ describe("workflow service", () => {
     expect(
       log.some((l) => l.summary?.startsWith("Admin correction of a created part (price changed in SAP)")),
     ).toBe(true);
+  });
+});
+
+describe("M7.6 submit selected and duplicate part", () => {
+  it("submits the complete parts; incomplete ones stay in To fill with the reason", async () => {
+    const a = await completePart();
+    const b = await completePart();
+    const half = await createPart(ds, { desc_en: "Valve", sap_system: "P50" });
+    const r = await submitMany(ds, [a, half, b], base);
+    expect(r.submitted.map((p) => [p.id, p.status])).toEqual([
+      [a.id, "ready_for_sap"],
+      [b.id, "ready_for_sap"],
+    ]);
+    expect(r.kept).toHaveLength(1);
+    expect(r.kept[0]!.part.id).toBe(half.id);
+    expect(r.kept[0]!.reason).toMatch(/^\d+ field\(s\) missing: Description DE, Base unit of measure/);
+    expect((await ds.repo("parts").get(half.id))!.status).toBe("to_fill");
+  });
+
+  it("keeps parts that are not in To fill, and a part changed meanwhile", async () => {
+    const a = await completePart();
+    const done = await runAction(ds, await completePart(), "submit", base);
+    await ds.repo("parts").update(a.id, { remarks: "changed by someone else" } as never, a.version);
+    const r = await submitMany(ds, [done, a], base);
+    expect(r.submitted).toEqual([]);
+    expect(r.kept.map((k) => k.reason)[0]).toBe("not in To fill");
+    expect(r.kept[1]!.part.id).toBe(a.id);
+  });
+
+  it("duplicate part: a new To fill part with the same data, without workflow, SAP and quote fields", async () => {
+    const c = await completePart();
+    const sent = await runAction(ds, c, "submit", base);
+    const d = await duplicatePart(ds, sent, all, "anna@x.invalid", NOW);
+    expect(d.id).not.toBe(c.id);
+    expect(d).toMatchObject({
+      status: "to_fill",
+      desc_en: "Sensor",
+      class_name: "ECL_B_12345678",
+      price: 10,
+      submitted_by: null,
+      sap_matnr: null,
+      quote_id: null,
+    });
+    expect(d.remarks).toBe('2026-12-02 anna@x.invalid: copied from "Sensor"');
+    await expect(duplicatePart(ds, c, () => false, "x", NOW)).rejects.toThrow(/parts.create/);
   });
 });

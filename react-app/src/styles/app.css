@@ -1307,3 +1307,209 @@ table.grid td.num {
   margin: 0 0 10px;
   color: var(--fg-muted);
 }
+
+/* M7.6 parts: preview next to the list, clickable rows, next step, filters popover, sticky actions */
+.parts-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .parts-split {
+    grid-template-columns: 1fr;
+  }
+}
+.part-preview {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel, 10px);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+}
+.part-preview:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.part-preview-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.part-preview-head h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+.part-preview-step,
+.part-preview-missing {
+  margin: 0;
+}
+.part-preview-missing {
+  color: var(--warning-fg);
+  font-size: 13px;
+}
+.part-preview-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 14px;
+  margin: 0;
+}
+.part-preview-facts dt {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.part-preview-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.part-preview-facts .missing-fact dd {
+  color: var(--warning-fg);
+}
+.part-preview-id {
+  margin: 0;
+  font-size: 11px;
+}
+.parts-grid tr.click-row {
+  cursor: pointer;
+}
+.parts-grid tr.click-row:hover td,
+.parts-grid tr.selected td {
+  background: var(--accent-soft);
+}
+.parts-grid .part-name .link-btn {
+  font-weight: 600;
+  text-align: left;
+}
+.parts-grid .act-col {
+  width: 40px;
+  text-align: center;
+}
+.next-step {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.next-step.missing,
+.next-step.fix {
+  color: var(--warning-fg);
+}
+.next-step.submit {
+  color: var(--ok-fg);
+  font-weight: 600;
+}
+.filter-pop {
+  left: 0;
+  right: auto;
+}
+.col-chooser > summary.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.views-box {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.views-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.views-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+/* form: progress line, amber for empty required fields, sticky action bar, More menu */
+.progress-bar {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.progress-bar progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.progress-bar.complete {
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+}
+.progress-bar .mistakes {
+  color: var(--danger-fg);
+}
+.progress-bar ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.pf-field.missing input,
+.pf-field.missing select,
+.pf-field.missing textarea {
+  border-color: var(--warning);
+}
+.pf-msgs .missing-text {
+  color: var(--warning-fg);
+}
+.form-actions-sticky {
+  position: sticky;
+  bottom: 12px;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel, 10px);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+.form-actions-sticky.dirty {
+  border-color: var(--accent);
+}
+.form-actions-sticky .spacer {
+  flex: 1;
+}
+.more-menu {
+  position: relative;
+}
+.more-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.more-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.more-menu .more-list {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 7;
+  display: grid;
+  gap: 4px;
+  min-width: 200px;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+.more-menu .more-list button {
+  justify-content: flex-start;
+}
+.part-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

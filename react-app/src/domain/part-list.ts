@@ -1,14 +1,32 @@
-/** Parts list (M3.1): columns, filters, search, sort, status counts, saved views - pure functions. */
+/**
+ * Parts list (M3.1, M7.6): columns, filters, search, sort, tab counts, saved views - pure functions.
+ * M7.6 (decision 74): tabs group the statuses (To fill · [Ready for check] · With SAP · Created · All); cancelled
+ * parts only in All with "Show cancelled"; the internal id is not a column (users never see it).
+ */
 import { PART_STATUSES, SAP_SYSTEMS, SCHEMA, type FieldDef } from "./schema";
 
 export type PartStatus = (typeof PART_STATUSES)[number];
+/** List tabs; the statuses in the data are unchanged. */
+export type PartTab = "to_fill" | "ready_for_check" | "with_sap" | "created" | "all";
+export const PART_TABS: readonly PartTab[] = ["to_fill", "ready_for_check", "with_sap", "created", "all"];
+
+/** The tab a status belongs to (cancelled: only All, with "Show cancelled"). */
+export function tabOf(status: unknown): PartTab | null {
+  if (status === "ready_for_sap" || status === "in_handover") return "with_sap";
+  if (status === "to_fill" || status === "ready_for_check" || status === "created") return status;
+  return null;
+}
+
+/** Tabs shown: "Ready for check" only while the approval step is on (or a part still waits there). */
+export function tabsFor(approvalOn: boolean, waitingForCheck = 0): PartTab[] {
+  return PART_TABS.filter((t) => t !== "ready_for_check" || approvalOn || waitingForCheck > 0);
+}
 type Row = Record<string, unknown> & { id: string };
 
 const FIELDS: Record<string, FieldDef> = SCHEMA.parts.fields;
 
 /** Columns the user can show. `id` and system dates are not schema fields, so they get their own labels. */
 export const PART_COLUMNS: readonly { key: string; label: string; type: string }[] = [
-  { key: "id", label: "Part", type: "text" },
   ...[
     "status",
     "desc_en",
@@ -33,12 +51,15 @@ export const PART_COLUMNS: readonly { key: string; label: string; type: string }
   ].map((k) => ({ key: k, label: FIELDS[k]!.label, type: FIELDS[k]!.type })),
   { key: "created_by", label: "Created by", type: "text" },
   { key: "modified_at", label: "Changed", type: "datetime" },
+  { key: "next_step", label: "Next step", type: "text" },
 ];
+/** Columns that are not sortable (computed per row). */
+export const UNSORTABLE = new Set(["next_step"]);
 
 export const DEFAULT_COLUMNS = [
-  "id",
-  "status",
   "desc_en",
+  "status",
+  "next_step",
   "mfr_part_no",
   "manufacturer_name",
   "material_group",
@@ -64,21 +85,24 @@ export const SEARCH_FIELDS = [
 ];
 
 export interface PartQuery {
-  status: PartStatus | "all";
+  /** the tab */
+  status: PartTab;
   search: string;
   sapSystem: string; // "" = all
   materialGroup: string; // "" = all
   mine: boolean;
+  showCancelled: boolean;
   sort: { field: string; dir: "asc" | "desc" };
   columns: string[];
 }
 
 export const DEFAULT_QUERY: PartQuery = {
-  status: "all",
+  status: "to_fill",
   search: "",
   sapSystem: "",
   materialGroup: "",
   mine: false,
+  showCancelled: false,
   sort: { field: "modified_at", dir: "desc" },
   columns: DEFAULT_COLUMNS,
 };
@@ -115,8 +139,14 @@ export function comparePartValues(a: unknown, b: unknown): number {
 
 const STATUS_ORDER = new Map(PART_STATUSES.map((s, i) => [s as string, i]));
 
+/** The part belongs in this tab (All: everything except cancelled, unless "Show cancelled"). */
+export function inTab(p: Row, q: Pick<PartQuery, "status" | "showCancelled">): boolean {
+  if (q.status === "all") return p.status !== "cancelled" || q.showCancelled;
+  return tabOf(p.status) === q.status;
+}
+
 export function applyPartQuery<T extends Row>(parts: T[], q: PartQuery, me: string): T[] {
-  const out = parts.filter((p) => (q.status === "all" || p.status === q.status) && matchesFilters(p, q, me));
+  const out = parts.filter((p) => inTab(p, q) && matchesFilters(p, q, me));
   const { field, dir } = q.sort;
   const sign = dir === "desc" ? -1 : 1;
   return out.sort((a, b) => {
@@ -131,20 +161,24 @@ export function applyPartQuery<T extends Row>(parts: T[], q: PartQuery, me: stri
   });
 }
 
-/** Counts per status tab (and "all") for the current filters. */
-export function statusCounts(parts: Row[], q: PartQuery, me: string): Record<PartStatus | "all", number> {
-  const out = Object.fromEntries([["all", 0], ...PART_STATUSES.map((s) => [s, 0])]) as Record<
-    PartStatus | "all",
-    number
-  >;
+/** Counts per tab for the current filters. */
+export function statusCounts(parts: Row[], q: PartQuery, me: string): Record<PartTab, number> {
+  const out = Object.fromEntries(PART_TABS.map((t) => [t, 0])) as Record<PartTab, number>;
   for (const p of parts)
     if (matchesFilters(p, q, me)) {
-      out.all++;
-      const s = p.status as PartStatus;
-      if (s in out) out[s]++;
+      if (inTab(p, { status: "all", showCancelled: q.showCancelled })) out.all++;
+      const t = tabOf(p.status);
+      if (t) out[t]++;
     }
   return out;
 }
+
+/** Old saved tab values (before M7.6 the tabs were statuses). */
+const OLD_TABS: Record<string, PartTab> = {
+  ready_for_sap: "with_sap",
+  in_handover: "with_sap",
+  cancelled: "all",
+};
 
 /* ---------------- saved views (decision 53: per person, in this browser) ---------------- */
 
@@ -162,10 +196,9 @@ export function cleanQuery(raw: unknown): PartQuery {
   const columns = Array.isArray(r.columns)
     ? r.columns.filter((c): c is string => typeof c === "string" && COLUMN_KEYS.has(c))
     : [];
-  const status =
-    r.status === "all" || PART_STATUSES.includes(r.status as PartStatus)
-      ? (r.status as PartStatus | "all")
-      : "all";
+  const status: PartTab = PART_TABS.includes(r.status as PartTab)
+    ? (r.status as PartTab)
+    : (OLD_TABS[r.status as string] ?? DEFAULT_QUERY.status);
   return {
     status,
     search: typeof r.search === "string" ? r.search.slice(0, 200) : "",
@@ -173,9 +206,12 @@ export function cleanQuery(raw: unknown): PartQuery {
     materialGroup:
       typeof r.materialGroup === "string" && /^\d{0,4}$/.test(r.materialGroup) ? r.materialGroup : "",
     mine: r.mine === true,
+    showCancelled: r.showCancelled === true || r.status === "cancelled",
     sort: {
       field:
-        typeof sort.field === "string" && COLUMN_KEYS.has(sort.field) ? sort.field : DEFAULT_QUERY.sort.field,
+        typeof sort.field === "string" && COLUMN_KEYS.has(sort.field) && !UNSORTABLE.has(sort.field)
+          ? sort.field
+          : DEFAULT_QUERY.sort.field,
       dir: sort.dir === "asc" ? "asc" : sort.dir === "desc" ? "desc" : DEFAULT_QUERY.sort.dir,
     },
     columns: columns.length ? [...new Set(columns)] : [...DEFAULT_COLUMNS],

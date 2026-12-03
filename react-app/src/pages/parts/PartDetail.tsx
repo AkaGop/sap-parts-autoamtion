@@ -1,4 +1,7 @@
-/** One part: head with status, the part form with live checks (M3.2). */
+/**
+ * One part: head with status, the part form with live checks (M3.2). M7.6: no internal id shown, "Part 3 of 9" with
+ * ← / → through the list the user came from, and Save and next in the sticky bar.
+ */
 import { useEffect, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { EDITABLE_STATUSES, LOCKED_STATUSES } from "../../domain/workflow";
@@ -8,19 +11,28 @@ import { loadPartRules, type PartLists } from "../../services/part-rules";
 import { hrefFor } from "../../shell/routes";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead } from "../../ui/kit";
+import { useToast } from "../../ui/Toasts";
 import { LoadFailed, errorText } from "../../ui/useLoad";
 import { AttachmentsPanel, RemarksPanel } from "./PartExtras";
 import { PartForm } from "./PartForm";
-import { WorkflowBar } from "./WorkflowBar";
-import { STATUS_CHIP, statusLabel } from "./part-format";
+import { WorkflowActions, WorkflowInfo } from "./WorkflowBar";
+import { partLabel, readNav, STATUS_CHIP, statusLabel } from "./part-format";
 
 export function PartDetail({ id }: { id: string }) {
   const { ds, can } = useApp();
+  const toast = useToast();
   const [part, setPart] = useState<RecordOf<"parts"> | null | undefined>(undefined);
   const [lists, setLists] = useState<PartLists | null>(null);
   const [admin, setAdmin] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  // another part opened (← / →, Save and next): the old one must not stay on screen while the new one loads
+  const [shownId, setShownId] = useState(id);
+  if (shownId !== id) {
+    setShownId(id);
+    setPart(undefined);
+    setAdmin(false);
+  }
   useEffect(() => {
     let live = true;
     Promise.all([ds.repo("parts").get(id), loadPartRules(ds)]).then(
@@ -71,9 +83,53 @@ export function PartDetail({ id }: { id: string }) {
     setAdmin(false);
     setPart(p);
   };
+  const nav = readNav();
+  const at = nav.findIndex((e) => e.id === id);
+  const prev = at > 0 ? nav[at - 1] : undefined;
+  const next = at >= 0 ? nav[at + 1] : undefined;
+  // Save and next: the next part still to fill in the same list (the list is a snapshot: checked again on click)
+  const laterToFill = at >= 0 ? nav.slice(at + 1).filter((e) => e.s === "to_fill") : [];
+  const go = (to: string) => (window.location.hash = hrefFor("parts", to));
+  const goNextToFill = async () => {
+    for (const e of laterToFill) {
+      const p = await ds.repo("parts").get(e.id);
+      if (p?.status === "to_fill") return go(e.id);
+    }
+    toast("info", t("parts.noNextToFill"));
+  };
   return (
     <>
-      <PageHead title={part.desc_en || id} sub={`${id} · ${part.sap_system}`}>
+      <PageHead
+        title={partLabel(part)}
+        sub={t("parts.headSub", { system: part.sap_system, status: statusLabel(part.status) })}
+      >
+        {at >= 0 && nav.length > 1 ? (
+          <span className="part-nav">
+            <button
+              type="button"
+              className="btn-icon"
+              aria-label={t("parts.prevPart")}
+              title={t("parts.prevPart")}
+              disabled={!prev}
+              onClick={() => prev && go(prev.id)}
+            >
+              <Icon name="chevron_left" size={14} />
+            </button>
+            <span className="hint" data-testid="part-position">
+              {t("parts.position", { n: at + 1, total: nav.length })}
+            </span>
+            <button
+              type="button"
+              className="btn-icon"
+              aria-label={t("parts.nextPart")}
+              title={t("parts.nextPart")}
+              disabled={!next}
+              onClick={() => next && go(next.id)}
+            >
+              <Icon name="chevron_right" size={14} />
+            </button>
+          </span>
+        ) : null}
         <span className={`chip ${STATUS_CHIP[part.status as keyof typeof STATUS_CHIP]}`}>
           {statusLabel(part.status)}
         </span>
@@ -103,8 +159,27 @@ export function PartDetail({ id }: { id: string }) {
         editable={editable}
         admin={inAdmin}
         onSaved={changed}
-        toolbar={(s) => (
-          <WorkflowBar part={part} lists={lists} dirty={s.dirty} errors={s.errors} onChanged={changed} />
+        toolbar={() => <WorkflowInfo part={part} />}
+        actions={(form) => (
+          <>
+            <WorkflowActions part={part} lists={lists} form={form} onChanged={changed} />
+            {editable && laterToFill.length ? (
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={form.busy}
+                onClick={() =>
+                  void form
+                    .save()
+                    .then((ok) => (ok ? goNextToFill() : undefined))
+                    .catch((e: unknown) => toast("error", errorText(e)))
+                }
+              >
+                {t("parts.saveNext")}
+                <Icon name="chevron_right" size={14} />
+              </button>
+            ) : null}
+          </>
         )}
       />
       <div className="part-extras">

@@ -27,7 +27,7 @@ async function setField(page: Page, id: string, value: string) {
 
 export async function quoteToMasterList(page: Page, shot: Shot = async () => {}) {
   const checks = page.getByTestId("part-checks");
-  const workflow = page.getByTestId("workflow");
+  const workflow = page.getByTestId("part-actions");
   const chip = page.locator(".page-head .chip");
 
   // Admin: approval step on
@@ -50,8 +50,10 @@ export async function quoteToMasterList(page: Page, shot: Shot = async () => {})
   await page.getByRole("dialog").getByRole("button", { name: "Create 1 part(s)" }).click();
   await page.getByTestId("create-result").getByRole("link").first().click();
   await expect(page.locator("#pf-mfr_part_no")).toHaveValue("10018994", { timeout: 30_000 });
-  const id = (await page.locator(".page-head").innerText()).match(/SP-\d{4}-\d{5}/)![0];
-  await expect(checks).toContainText("8 errors");
+  // the internal id is not on the screen (decision 74); it is in the address
+  const id = page.url().match(/SP-\d{4}-\d{5}/)![0];
+  await expect(page.locator(".page-head")).not.toContainText(id);
+  await expect(checks).toContainText("required fields filled");
   await shot("02-part-prefilled");
 
   // Requester: confirm the texts, fill the rest, submit
@@ -63,9 +65,10 @@ export async function quoteToMasterList(page: Page, shot: Shot = async () => {})
   await setField(page, "country_origin", "DE");
   await setField(page, "reorder_point", "2");
   await setField(page, "planned_deliv_time", "10");
-  await expect(checks).not.toContainText("errors", { timeout: 10_000 });
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(`Part ${id} saved`)).toBeVisible();
+  await expect(checks).toContainText("All required fields are filled", { timeout: 10_000 });
+  await expect(checks).not.toContainText("mistake");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByText(/” saved$/)).toBeVisible();
   await workflow.getByRole("button", { name: "Submit (complete)" }).click();
   await expect(chip).toHaveText(/Ready for check/i);
 

@@ -16,8 +16,8 @@ type Source = Material & { partId: string };
 export interface DuplicateSource {
   materials: Source[];
   modes: DupModes;
-  /** ids of parts (to link the hit to the part) */
-  partIds: ReadonlySet<string>;
+  /** id -> description of parts (to link the hit to the part by its name, decision 74) */
+  partNames: ReadonlyMap<string, string>;
 }
 
 const s = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
@@ -45,7 +45,7 @@ export function buildDuplicateSource(
         desc: s(p.desc_en),
         partId: p.id,
       });
-  return { materials, modes, partIds: new Set(parts.map((p) => p.id)) };
+  return { materials, modes, partNames: new Map(parts.map((p) => [p.id, s(p.desc_en) || s(p.mfr_part_no)])) };
 }
 
 export async function loadDuplicateSource(ds: DataService): Promise<DuplicateSource> {

@@ -24,6 +24,7 @@ import { Empty, PageHead, Panel } from "../../ui/kit";
 import { LoadFailed, errorText } from "../../ui/useLoad";
 import { SegFilter } from "../../ui/SegFilter";
 import { useToast } from "../../ui/Toasts";
+import { partLabel } from "../parts/part-format";
 import { CreatePartsDialog } from "./CreatePartsDialog";
 import { PdfView } from "./PdfView";
 import { CHECK_CHIP, LEVEL_CHIP, money, qtyText } from "./quote-format";
@@ -71,6 +72,8 @@ export function QuoteDetail({ id }: { id: string }) {
   const toast = useToast();
   const [quote, setQuote] = useState<Quote | null | undefined>(undefined);
   const [lines, setLines] = useState<QuoteLineRec[]>([]);
+  // names of the parts created from this quote (decision 74: the internal id is not shown)
+  const [partNames, setPartNames] = useState<Map<string, string>>(new Map());
   const [file, setFile] = useState<{ name: string; mime: string; bytes: Uint8Array } | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
@@ -82,6 +85,11 @@ export function QuoteDetail({ id }: { id: string }) {
   const [result_, setResultFilter] = useState<ResultFilter>("all");
   useEffect(() => {
     let live = true;
+    // part names only label the "Created as" links: if they cannot be read, the links say "Open"
+    ds.repo("parts")
+      .all({ quote_id: id } as never)
+      .then((ps) => live && setPartNames(new Map(ps.map((p) => [p.id, partLabel(p)]))))
+      .catch(() => undefined);
     Promise.all([ds.repo("quotes").get(id), quoteLines(ds, id)])
       .then(async ([q, ls]) => {
         if (!live) return;
@@ -122,6 +130,7 @@ export function QuoteDetail({ id }: { id: string }) {
     setResult(r);
     setTicked(new Set());
     setLines(await quoteLines(ds, id));
+    setPartNames((m) => new Map([...m, ...r.created.map((c) => [c.part.id, partLabel(c.part)] as const)]));
     toast("success", t("quotes.created", { created: r.created.length, skipped: r.skipped.length }));
   };
   const selected = useMemo(() => lines.find((l) => l.id === sel) ?? null, [lines, sel]);
@@ -273,7 +282,7 @@ export function QuoteDetail({ id }: { id: string }) {
                   {result.created.map((c, i) => (
                     <span key={c.part.id}>
                       {i ? ", " : ""}
-                      <a href={hrefFor("parts", c.part.id)}>{c.part.id}</a>
+                      <a href={hrefFor("parts", c.part.id)}>{partLabel(c.part)}</a>
                     </span>
                   ))}
                 </p>
@@ -422,7 +431,11 @@ export function QuoteDetail({ id }: { id: string }) {
                           </span>
                         </td>
                         <td className="center nowrap">
-                          {l.part_id ? <a href={hrefFor("parts", l.part_id)}>{l.part_id}</a> : null}
+                          {l.part_id ? (
+                            <a href={hrefFor("parts", l.part_id)}>
+                              {partNames.get(l.part_id) ?? t("parts.open")}
+                            </a>
+                          ) : null}
                         </td>
                       </tr>
                     );

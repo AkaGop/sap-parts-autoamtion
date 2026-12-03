@@ -52,7 +52,13 @@ describe("delete vs. deactivate in the reference table", () => {
     const again = await screen.findByRole("dialog", { hidden: true });
     expect(again).toHaveTextContent(t("ref.alreadyInactive"));
     expect(within(again).queryByRole("button", { name: t("ref.deactivate"), hidden: true })).toBeNull();
-    fireEvent.click(within(again).getByRole("button", { name: t("common.cancel"), hidden: true }));
+    // an informing dialog has one Close button and nothing to cancel
+    expect(within(again).queryByRole("button", { name: t("common.cancel"), hidden: true })).toBeNull();
+    fireEvent.click(
+      within(again)
+        .getAllByRole("button", { name: t("common.close"), hidden: true })
+        .at(-1)!,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Delete ECL_B_00000002" }));
     const del = await screen.findByRole("dialog", { hidden: true });

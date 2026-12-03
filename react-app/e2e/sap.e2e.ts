@@ -73,7 +73,7 @@ test("SAP results: a wrong file is refused, the number can be typed by hand", as
     .setInputFiles(resolve(import.meta.dirname, "../../samples/reference/Tool_lines.xlsx"));
   const dlg = page.getByRole("dialog", { name: /SAP results from/ });
   await expect(dlg.getByTestId("import-problem")).toContainText("not an SP_input file");
-  await dlg.getByRole("button", { name: "Cancel" }).click();
+  await dlg.getByRole("button", { name: "Close", exact: true }).last().click(); // it only informs: one Close button
   const first = page.getByTestId("handover-parts").locator("tbody tr").first();
   await first.getByRole("button", { name: "Enter SAP number" }).click();
   const enter = page.getByRole("dialog", { name: /SAP number for/ });

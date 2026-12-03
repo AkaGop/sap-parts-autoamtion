@@ -34,8 +34,8 @@ test("M3.5 parts list with selection (dark)", async ({ page }) => {
   await setup(page, "dark", 760);
   await page.goto("/#/parts");
   await page.locator("table.parts-grid tbody tr[data-row]").first().waitFor({ timeout: 30_000 });
-  for (const id of ["SP-2026-00001", "SP-2026-00002", "SP-2026-00004"])
-    await page.getByRole("checkbox", { name: `Select ${id}` }).check();
+  for (const n of ["M12 Inductive Sensor", "Pneumatic cylinder DSBC-32-100", "Energy chain link E2.15"])
+    await page.getByRole("checkbox", { name: `Select ${n}`, exact: true }).check();
   await shot(page, "02-list-selection");
 });
 
@@ -43,8 +43,9 @@ test("M3.5 bulk edit dialog (copper)", async ({ page }) => {
   await setup(page, "copper", 760);
   await page.goto("/#/parts");
   await page.locator("table.parts-grid tbody tr[data-row]").first().waitFor({ timeout: 30_000 });
-  for (const id of ["SP-2026-00001", "SP-2026-00002", "SP-2026-00013"])
-    await page.getByRole("checkbox", { name: `Select ${id}` }).check();
+  await page.getByRole("tab", { name: /^All/ }).click();
+  for (const n of ["M12 Inductive Sensor", "Pneumatic cylinder DSBC-32-100", "Gear motor 0.37 kW"])
+    await page.getByRole("checkbox", { name: `Select ${n}`, exact: true }).check();
   await page.getByRole("button", { name: "Edit selected (3)" }).click();
   const dlg = page.getByRole("dialog");
   await dlg.getByLabel("Field").selectOption("mrp_controller");

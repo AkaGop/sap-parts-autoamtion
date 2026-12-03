@@ -25,7 +25,7 @@ test("M3.6 duplicate flags in the parts list (dark)", async ({ page }) => {
   await page.locator(".part-form").waitFor({ timeout: 30_000 });
   await page.getByLabel("Manufacturer part number *").fill("DSBC-32-100-PPVA-N3");
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByText("Part SP-2026-00003 saved").waitFor();
+  await page.getByText("“Pressure regulator AW20” saved").waitFor();
   await page.goto("/#/parts");
   await page.locator("table.parts-grid tbody tr[data-row]").first().waitFor({ timeout: 30_000 });
   await page.getByRole("img", { name: "Possible duplicate of SP-2026-00002" }).hover();

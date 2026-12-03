@@ -60,14 +60,21 @@ test("ticked quote lines become prefilled parts in To fill", async ({ page }) =>
   const links = page.getByTestId("create-result").getByRole("link");
   await expect(links).toHaveCount(2);
   await expect(page.getByRole("checkbox", { name: "Tick pos. 01" })).toBeDisabled();
-  const id = (await links.first().textContent())!;
+  // the result names the part by its description, never by the internal id (decision 74)
+  await expect(links.first()).toHaveText("Bottom Frame");
+  const quoteUrl = page.url();
   await links.first().click();
   await expect(page.getByRole("heading", { name: "Bottom Frame" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText(`${id} · C48`)).toBeVisible();
+  await expect(page.getByText("C48 · To fill")).toBeVisible();
+  await expect(page.locator(".page-head")).not.toContainText("SP-20");
   await expect(page.locator("#pf-mfr_part_no")).toHaveValue("320-A272-M04-101");
   await expect(page.locator("#pf-manufacturer_no")).toHaveValue("467470");
+  await page.goto(quoteUrl); // "Created as" shows the name too
+  await page.getByTestId("quote-lines").waitFor({ timeout: 30_000 });
+  await expect(page.getByTestId("quote-lines")).toContainText("Bottom Frame");
+  await expect(page.getByTestId("quote-lines")).not.toContainText("SP-20");
   await page.goto("/#/parts");
-  await expect(page.locator("table.parts-grid")).toContainText(id);
+  await expect(page.locator("table.parts-grid")).toContainText("Bottom Frame");
 });
 
 test("M7.5: search, result buttons, summary, tidy text, PCS; list search and progress", async ({ page }) => {

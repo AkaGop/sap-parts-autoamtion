@@ -9,17 +9,26 @@ const count = (page: Page) => page.getByTestId("parts-count");
 test("status tabs with counts, search, filters, sort", async ({ page }) => {
   await page.goto("/#/parts");
   await ready(page);
-  await expect(count(page)).toHaveText("16 of 16 parts");
-  await page.getByRole("tab", { name: "To fill (5)" }).click();
+  // opens on To fill; Ready for check is shown because 3 parts wait there; cancelled parts are not in All
+  await expect(page.getByRole("tab", { name: "To fill (5)" })).toHaveAttribute("aria-selected", "true");
   await expect(count(page)).toHaveText("5 of 16 parts");
-  await page.getByRole("tab", { name: "All (16)" }).click();
+  await expect(page.getByRole("tab", { name: "Ready for check (3)" })).toBeVisible();
+  await page.getByRole("tab", { name: "With SAP (4)" }).click();
+  await expect(count(page)).toHaveText("4 of 16 parts");
+  await page.getByRole("tab", { name: "All (15)" }).click();
+  await expect(count(page)).toHaveText("15 of 16 parts");
   await page.getByRole("searchbox", { name: en["parts.search"] }).fill("sensor m12");
   await expect(count(page)).toHaveText("1 of 16 parts");
   await expect(page.getByRole("tab", { name: "To fill (1)" })).toBeVisible();
   await page.getByRole("button", { name: en["parts.clear"] }).click();
+  await page.getByText(en["parts.filters"], { exact: true }).click();
   await page.getByRole("combobox", { name: en["parts.filterSystem"] }).selectOption("C48");
   await expect(count(page)).toHaveText("1 of 16 parts");
-  await page.getByRole("button", { name: en["parts.clear"] }).click();
+  await expect(page.getByText("Filters (1)")).toBeVisible();
+  await page.getByRole("combobox", { name: en["parts.filterSystem"] }).selectOption("");
+  await page.getByLabel(en["parts.showCancelled"]).check();
+  await expect(page.getByRole("tab", { name: "All (16)" })).toBeVisible();
+  await page.getByLabel(en["parts.showCancelled"]).uncheck();
   const price = page.getByRole("columnheader", { name: /Moving price/ });
   await price.getByRole("button").click();
   await expect(price).toHaveAttribute("aria-sort", "ascending");
@@ -33,8 +42,8 @@ test("column choice and a saved view survive a reload", async ({ page }) => {
   await page.getByRole("checkbox", { name: "SAP system", exact: true }).check();
   await page.getByRole("checkbox", { name: "Changed", exact: true }).uncheck();
   await expect(page.getByRole("columnheader", { name: "SAP system" })).toBeVisible();
-  await page.getByRole("tab", { name: /^Ready for SAP/ }).click();
-  await page.getByRole("button", { name: en["parts.saveView"] }).click();
+  await page.getByRole("tab", { name: /^With SAP/ }).click();
+  await page.getByRole("button", { name: en["parts.saveThisView"] }).click();
   await page.getByRole("dialog").getByLabel(en["parts.viewName"]).fill("SAP queue");
   await page.getByRole("dialog").getByRole("button", { name: en["common.saveShort"] }).click();
   await expect(page.getByText("View “SAP queue” saved")).toBeVisible();
@@ -42,12 +51,13 @@ test("column choice and a saved view survive a reload", async ({ page }) => {
   await page.getByRole("tab", { name: /^All/ }).click();
   await page.reload();
   await ready(page);
-  await page.getByRole("combobox", { name: en["parts.views"] }).selectOption("SAP queue");
-  await expect(count(page)).toHaveText("3 of 16 parts");
+  await page.getByText(/^Columns \(10\)$/).click();
+  await page.getByRole("button", { name: "SAP queue", exact: true }).click();
+  await expect(count(page)).toHaveText("4 of 16 parts");
   await expect(page.getByRole("columnheader", { name: "SAP system" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Changed" })).toHaveCount(0);
   await page.getByRole("button", { name: "Delete view SAP queue" }).click();
-  await expect(page.getByRole("combobox", { name: en["parts.views"] }).locator("option")).toHaveCount(1);
+  await expect(page.getByText(en["parts.noViews"])).toBeVisible();
 });
 
 test("create a part, open it, find it in the list", async ({ page }) => {
@@ -60,7 +70,8 @@ test("create a part, open it, find it in the list", async ({ page }) => {
   await expect(dlg.getByRole("alert")).toContainText("At most 40 characters");
   await dlg.getByLabel(en["parts.descEn"]).fill("Vacuum gauge VSP 3000");
   await dlg.getByRole("button", { name: en["parts.create"] }).click();
-  await expect(page.getByText("Part SP-2026-00017 created")).toBeVisible();
+  await expect(page.getByText("New part “Vacuum gauge VSP 3000” created")).toBeVisible();
+  await expect(page.locator(".page-head")).not.toContainText("SP-2026");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vacuum gauge VSP 3000");
   await page.getByRole("link", { name: en["parts.back"] }).click();
   await ready(page);
@@ -89,16 +100,17 @@ test("parts list and detail pass axe", async ({ page }) => {
 test("part form: live checks, pickers, save, locked part", async ({ page }) => {
   await page.goto("/#/parts/SP-2026-00002");
   const checks = page.getByTestId("part-checks");
-  await expect(checks).toContainText("2 errors, 0 warnings");
+  await expect(checks).toContainText("10 of 12 required fields filled");
+  await expect(page.locator('[data-field="desc_de"]')).toHaveClass(/missing/); // empty = amber, not red
   await page.getByLabel("Description DE *").fill("Pneumatikzylinder DSBC-32-100");
   await page.getByLabel("Reorder point *").fill("2");
-  await expect(checks).toContainText(en["parts.checksOk"]);
+  await expect(checks).toContainText(en["parts.allFilled"]);
 
   // class: typo -> error with suggestions; click one
   await page.getByLabel("Class *").fill("ECL_B_27290391");
-  await expect(checks).toContainText("1 errors");
+  await expect(checks).toContainText("1 mistake(s) to fix");
   await page.getByRole("group", { name: en["parts.didYouMean"] }).getByRole("button").first().click();
-  await expect(checks).toContainText(en["parts.checksOk"]);
+  await expect(checks).not.toContainText("mistake");
 
   // Use for: unknown line with "did you mean", then pick from the list
   await page.getByLabel("Use for (lines) *").fill("dms");
@@ -109,11 +121,11 @@ test("part form: live checks, pickers, save, locked part", async ({ page }) => {
   await expect(page.locator('[data-field="use_for"]')).toContainText("SAP text: DSM, ECP (8/30 characters)");
 
   await page.getByRole("button", { name: en["common.save"] }).click();
-  await expect(page.getByText("Part SP-2026-00002 saved")).toBeVisible();
+  await expect(page.getByText("“Pneumatic cylinder DSBC-32-100” saved")).toBeVisible();
   await expect(page.getByLabel("Use for (lines) *")).toHaveValue("DSM, ECP");
   await page.reload();
   await expect(page.getByLabel("Description DE *")).toHaveValue("Pneumatikzylinder DSBC-32-100");
-  await expect(checks).toContainText(en["parts.checksOk"]);
+  await expect(checks).toContainText(en["parts.allFilled"]);
 
   // a created part is locked
   await page.goto("/#/parts/SP-2026-00013");
@@ -141,7 +153,7 @@ test("German and English suggestions: use, confirm, save", async ({ page }) => {
   await page.getByTestId("desc_en-suggestion").getByRole("button", { name: en["parts.sugUse"] }).click();
   await expect(checks).toContainText("English description is only a SUGGESTION");
   await page.getByRole("button", { name: en["common.save"] }).click();
-  await expect(page.getByText("Part SP-2026-00002 saved")).toBeVisible();
+  await expect(page.getByText("“Pneumatic cylinder DSBC-32-100” saved")).toBeVisible();
   await page.reload();
   await expect(page.getByTestId("desc_en-pending")).toBeVisible(); // state is saved
   await page.getByLabel("Description EN *").fill("Pneumatic cylinder DSBC-32-100 Festo");
@@ -150,21 +162,20 @@ test("German and English suggestions: use, confirm, save", async ({ page }) => {
 
 test("workflow: submit when complete, send back, cancel with reason, reopen", async ({ page }) => {
   await page.goto("/#/parts/SP-2026-00001");
+  const bar = page.getByTestId("part-actions");
   const wf = page.getByTestId("workflow");
-  const submit = wf.getByRole("button", { name: en["wf.action.submit"] });
+  const submit = bar.getByRole("button", { name: en["wf.action.submit"] });
   await expect(submit).toBeDisabled(); // German text is only a suggestion
-  await expect(wf).toContainText("Fix 1 check error(s) first");
+  await bar.getByRole("button", { name: "1 mistake(s) - show the first" }).click();
   await page.getByTestId("desc_de-pending").getByRole("button", { name: en["parts.sugConfirm"] }).click();
-  await expect(wf).toContainText(en["wf.saveFirst"]);
-  await page.getByRole("button", { name: en["common.save"] }).click();
   await expect(submit).toBeEnabled();
-  await submit.click();
-  await expect(page.getByText("Part SP-2026-00001 submitted")).toBeVisible();
+  await submit.click(); // the unsaved change is saved first
+  await expect(page.getByText("“M12 Inductive Sensor” submitted")).toBeVisible();
   await expect(page.locator(".page-head .chip")).toHaveText(/Ready for SAP/i); // approval is off
   await expect(wf).toContainText("Submitted by local.admin@example.invalid");
   await expect(page.getByLabel("Description EN *")).toBeDisabled();
 
-  await wf.getByRole("button", { name: en["wf.action.send_back"] }).click();
+  await bar.getByRole("button", { name: en["wf.action.send_back"] }).click();
   const dlg = page.getByRole("dialog");
   await dlg.getByLabel(en["wf.reason"]).fill("no");
   await dlg.getByRole("button", { name: en["wf.action.send_back"] }).click();
@@ -174,12 +185,14 @@ test("workflow: submit when complete, send back, cancel with reason, reopen", as
   await expect(page.locator(".page-head .chip")).toHaveText(/To fill/i);
   await expect(page.getByTestId("remarks")).toContainText("sent back - please check the class");
 
-  await wf.getByRole("button", { name: en["wf.action.cancel"] }).click();
-  await dlg.getByLabel(en["wf.reason"]).fill("duplicate of SP-2026-00016");
+  // Cancel part is in the More menu
+  await bar.getByText(en["parts.more"], { exact: true }).click();
+  await bar.getByRole("button", { name: en["wf.action.cancel"] }).click();
+  await dlg.getByLabel(en["wf.reason"]).fill("duplicate of the M18 sensor");
   await dlg.getByRole("button", { name: en["wf.action.cancel"] }).click();
   await expect(page.locator(".page-head .chip")).toHaveText(/Cancelled/i);
-  await expect(wf).toContainText("duplicate of SP-2026-00016");
-  await wf.getByRole("button", { name: en["wf.action.reopen"] }).click();
+  await expect(wf).toContainText("duplicate of the M18 sensor");
+  await bar.getByRole("button", { name: en["wf.action.reopen"] }).click();
   await expect(page.locator(".page-head .chip")).toHaveText(/To fill/i);
 });
 
@@ -189,7 +202,7 @@ test("Manager: no edit, no submit; admin correction of a created part asks for a
   await page.addInitScript(() => sessionStorage.setItem("sap.actAs", "manager@example.invalid"));
   await page.goto("/#/parts/SP-2026-00006");
   await expect(page.getByLabel("Description EN *")).toBeDisabled();
-  const wf = page.getByTestId("workflow");
+  const wf = page.getByTestId("part-actions");
   await expect(wf.getByRole("button", { name: en["wf.action.approve"] })).toBeVisible();
   await expect(wf.getByRole("button", { name: en["wf.action.submit"] })).toHaveCount(0);
   await page.goto("/#/parts/SP-2026-00013");
@@ -206,7 +219,7 @@ test("admin correction of a created part", async ({ page }) => {
   const dlg = page.getByRole("dialog");
   await dlg.getByLabel(en["wf.reason"]).fill("price corrected in SAP");
   await dlg.getByRole("button", { name: en["common.save"] }).click();
-  await expect(page.getByText("Part SP-2026-00013 saved")).toBeVisible();
+  await expect(page.getByText("“Gear motor 0.37 kW” saved")).toBeVisible();
   await expect(page.getByLabel("Moving price (EUR) *")).toHaveValue("199");
   await expect(page.getByLabel("Moving price (EUR) *")).toBeDisabled(); // correction mode ends after saving
 });
@@ -247,8 +260,9 @@ test("attachments: upload, refuse a bad type, download, remove", async ({ page }
 test("bulk edit: set a field on selected parts, locked parts are skipped", async ({ page }) => {
   await page.goto("/#/parts");
   await ready(page);
-  for (const id of ["SP-2026-00001", "SP-2026-00002", "SP-2026-00013"])
-    await page.getByRole("checkbox", { name: `Select ${id}` }).check();
+  await page.getByRole("tab", { name: /^All/ }).click();
+  for (const name of ["M12 Inductive Sensor", "Pneumatic cylinder DSBC-32-100", "Gear motor 0.37 kW"])
+    await page.getByRole("checkbox", { name: `Select ${name}`, exact: true }).check();
   await page.getByRole("button", { name: "Edit selected (3)" }).click();
   const dlg = page.getByRole("dialog");
   await dlg.getByLabel(en["bulk.field"]).selectOption({ label: "Planned delivery time (days)" });
@@ -258,7 +272,7 @@ test("bulk edit: set a field on selected parts, locked parts are skipped", async
   await dlg.getByLabel(en["bulk.value"]).fill("21");
   await dlg.getByRole("button", { name: "Set on 3 part(s)" }).click();
   await expect(page.getByText("2 changed, 0 unchanged, 1 skipped")).toBeVisible();
-  await expect(page.getByText(/Skipped: SP-2026-00013 \(status created\)/)).toBeVisible();
+  await expect(page.getByText(/Skipped: Gear motor 0\.37 kW \(status created\)/)).toBeVisible();
   await expect(page.getByRole("button", { name: /Edit selected/ })).toHaveCount(0);
   await page.goto("/#/parts/SP-2026-00002");
   await expect(page.getByLabel(/Planned delivery time/)).toHaveValue("21");
@@ -268,7 +282,7 @@ test("bulk edit is not offered without the right", async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem("sap.actAs", "manager@example.invalid"));
   await page.goto("/#/parts");
   await ready(page);
-  await expect(page.getByRole("checkbox", { name: /^Select SP-/ })).toHaveCount(0);
+  await expect(page.locator("table.parts-grid input[type=checkbox]")).toHaveCount(0);
 });
 
 test("duplicate warning: live in the form (orange, does not block), flag in the list", async ({ page }) => {
@@ -277,17 +291,22 @@ test("duplicate warning: live in the form (orange, does not block), flag in the 
   await page.getByLabel("Manufacturer part number *").fill("dsbc 32 100 ppva n3");
   const dup = page.getByTestId("part-duplicates");
   await expect(dup).toContainText("Possible duplicates (1)");
-  await expect(dup).toContainText("SP-2026-00002 (same Mfr Part Number)");
-  await expect(dup.getByRole("link", { name: "SP-2026-00002" })).toHaveAttribute(
+  await expect(dup).toContainText("Pneumatic cylinder DSBC-32-100 (same Mfr Part Number)");
+  await expect(dup).not.toContainText("SP-2026");
+  await expect(dup.getByRole("link", { name: "Pneumatic cylinder DSBC-32-100" })).toHaveAttribute(
     "href",
     "#/parts/SP-2026-00002",
   );
   await page.getByRole("button", { name: en["common.save"] }).click();
-  await expect(page.getByText("Part SP-2026-00003 saved")).toBeVisible();
+  await expect(page.getByText("“Pressure regulator AW20” saved")).toBeVisible();
   await page.goto("/#/parts");
   await ready(page);
-  await expect(page.getByRole("img", { name: "Possible duplicate of SP-2026-00002" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Possible duplicate of SP-2026-00003" })).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Possible duplicate of Pneumatic cylinder DSBC-32-100" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Possible duplicate of Pressure regulator AW20" }),
+  ).toBeVisible();
   await expect(page.getByRole("img", { name: /^Possible duplicate/ })).toHaveCount(2);
   const results = await new AxeBuilder({ page }).include("table.parts-grid").analyze();
   expect(results.violations).toEqual([]);

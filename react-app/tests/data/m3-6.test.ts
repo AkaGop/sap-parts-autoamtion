@@ -45,7 +45,7 @@ describe("duplicate service", () => {
     expect(r.hits.map((h) => h.matnr)).toEqual(["40001234", b.id]);
     expect(r.warn[0]).toBe("40001234 (same Mfr Part Number)");
     expect(r.stop).toEqual([]);
-    expect(src.partIds.has(b.id)).toBe(true);
+    expect(src.partNames.has(b.id)).toBe(true);
     const flags = listDuplicateFlags(src, await ds.repo("parts").all());
     expect(flags.get(a.id)).toEqual(["40001234"]);
     expect(flags.has(b.id)).toBe(false); // only similar: shown in the form, not flagged in the list

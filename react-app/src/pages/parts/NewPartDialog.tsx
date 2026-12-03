@@ -12,7 +12,7 @@ export function NewPartDialog({
   onCreated,
 }: {
   onClose: () => void;
-  onCreated: (id: string) => void;
+  onCreated: (id: string, name: string) => void;
 }) {
   const { ds } = useApp();
   const [desc, setDesc] = useState("");
@@ -25,7 +25,7 @@ export function NewPartDialog({
       onSubmit={async () => {
         try {
           const p = await createPart(ds, { desc_en: desc, sap_system: system });
-          onCreated(p.id);
+          onCreated(p.id, p.desc_en ?? "");
         } catch (e) {
           if (e instanceof ValidationError) return e.issues.map((i) => i.message).join(" ");
           throw e;

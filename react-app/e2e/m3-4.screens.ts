@@ -29,6 +29,7 @@ test("M3.4 Ready for check as Manager: approve / send back / cancel (light)", as
 
 test("M3.4 cancel dialog (copper)", async ({ page }) => {
   await open(page, "SP-2026-00006", "copper");
+  await page.getByTestId("part-actions").getByText("More", { exact: true }).click();
   await page.getByRole("button", { name: "Cancel part" }).click();
   await page.getByRole("dialog").getByLabel("Reason *").fill("Duplicate of SP-2026-00009");
   await shot(page, "03-cancel-dialog");

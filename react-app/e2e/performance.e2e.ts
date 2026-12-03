@@ -77,7 +77,8 @@ test("large data: parts, dashboard, master list and SAP queue stay within the bu
   );
   await time(
     "parts: search",
-    () => page.getByRole("searchbox").first().fill("SP-2025-02999"),
+    // the list opens on To fill: part 2995 is To fill (every 6th part); the search still finds the internal id
+    () => page.getByRole("searchbox").first().fill("SP-2025-02995"),
     () => expect(page.locator("tbody tr")).toHaveCount(1),
   );
   await time(

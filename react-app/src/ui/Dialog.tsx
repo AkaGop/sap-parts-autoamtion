@@ -77,8 +77,9 @@ export function Dialog({ title, onClose, onSubmit, submitLabel, danger, wide, ch
           ) : null}
         </div>
         <div className="modal-foot">
-          <button type="button" className="btn" onClick={onClose}>
-            {t("common.cancel")}
+          {/* a dialog without an action only informs: one Close button, nothing to cancel */}
+          <button type="button" className={onSubmit ? "btn" : "btn-primary"} onClick={onClose}>
+            {onSubmit ? t("common.cancel") : t("common.close")}
           </button>
           {onSubmit ? (
             <button type="submit" className={danger ? "btn-danger" : "btn-primary"} disabled={busy}>

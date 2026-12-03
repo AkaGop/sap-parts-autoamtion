@@ -2,7 +2,7 @@
  * The part form (M3.2): fields grouped like the SAP views, pickers for unit, material group, class (with its
  * meaning), Use for and supplier, and live checks (port of the Python validate_row) on every key stroke.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApp } from "../../app/AppContext";
 import { checkPart, ClassIndex, suggestionIssues, type PartIssue } from "../../domain/part-checks";
 import {
@@ -16,6 +16,7 @@ import {
 import { PART_REQUIRED } from "../../domain/part-checks";
 import { PART_CATEGORIES } from "../../domain/schema";
 import type { RecordOf } from "../../domain/types";
+import { errorText } from "../../ui/useLoad";
 import { expandLines } from "../../domain/use-for";
 import { t, type TextKey } from "../../i18n/t";
 import { ConflictError, ValidationError } from "../../repositories/errors";
@@ -27,8 +28,8 @@ import type { DupResult } from "../../domain/duplicates";
 import { Dialog, Field } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
-import { SaveBar } from "../../ui/SaveBar";
 import { useToast } from "../../ui/Toasts";
+import { partLabel, takeFocusField } from "./part-format";
 
 const REQUIRED = new Set<string>(PART_REQUIRED);
 const fid = (k: string) => `pf-${k}`;
@@ -40,6 +41,7 @@ export function PartForm({
   admin = false,
   onSaved,
   toolbar,
+  actions,
 }: {
   part: RecordOf<"parts">;
   lists: PartLists;
@@ -48,8 +50,11 @@ export function PartForm({
   admin?: boolean;
   onSaved: (p: RecordOf<"parts">) => void;
   toolbar?: (state: { dirty: boolean; errors: number }) => ReactNode;
+  /** buttons in the sticky bar next to Save (M7.6): workflow, Save and next, More */
+  actions?: (state: FormActionsState) => ReactNode;
 }) {
   const { ds, can } = useApp();
+  const formId = `part-form-${part.id}`;
   const [askReason, setAskReason] = useState(false);
   const [reason, setReason] = useState("");
   const toast = useToast();
@@ -91,8 +96,22 @@ export function PartForm({
   const byField = (k: string) => check.issues.filter((i) => i.field === k);
   const errors = check.issues.filter((i) => i.level === "error");
   const warnings = check.issues.filter((i) => i.level === "warning");
+  // M7.6: an empty required field is "missing" (amber), not a mistake (red)
+  const missing = errors.filter((i) => i.code === "required").map((i) => i.field);
+  const mistakes = errors.filter((i) => i.code !== "required");
+  // opened from the list at a field ("3 fields missing")
+  useEffect(() => {
+    const f = takeFocusField();
+    if (!f) return;
+    const el = document.getElementById(fid(f));
+    el?.scrollIntoView({ block: "center" });
+    el?.focus();
+  }, []);
 
+  let ok = true;
+  let lastSaved: RecordOf<"parts"> | null = null;
   async function save(adminReason?: string): Promise<string | void> {
+    ok = true;
     if (admin && adminReason === undefined) {
       setReason("");
       setAskReason(true);
@@ -109,9 +128,11 @@ export function PartForm({
         admin ? { reason: adminReason ?? "", can } : undefined,
       );
       setForm(toForm(p as never));
+      lastSaved = p;
       onSaved(p);
-      toast("success", t("parts.saved", { id: p.id }));
+      toast("success", t("parts.saved", { name: partLabel(p) }));
     } catch (e) {
+      ok = false;
       if (e instanceof ValidationError && admin && e.issues.some((i) => i.field === "reason"))
         return e.issues.map((i) => i.message).join(" ");
       if (e instanceof ValidationError)
@@ -321,7 +342,10 @@ export function PartForm({
     return (
       <div id={`${fid(k)}-msg`} className="pf-msgs">
         {issues.map((i, n) => (
-          <span key={n} className={i.level === "error" ? "error" : "warn-text"}>
+          <span
+            key={n}
+            className={i.code === "required" ? "missing-text" : i.level === "error" ? "error" : "warn-text"}
+          >
             {i.message}
           </span>
         ))}
@@ -341,6 +365,7 @@ export function PartForm({
     <>
       {toolbar?.({ dirty: changed.length > 0, errors: errors.length })}
       <form
+        id={formId}
         className="part-form"
         onSubmit={(e) => {
           e.preventDefault();
@@ -353,8 +378,10 @@ export function PartForm({
             {t("wf.adminNotice")}
           </p>
         ) : null}
-        {part.status !== "cancelled" ? <ChecksPanel errors={errors} warnings={warnings} /> : null}
-        {dups && dups.hits.length ? <DuplicatesPanel result={dups} partIds={dupSrc.partIds} /> : null}
+        {part.status !== "cancelled" ? (
+          <ProgressPanel missing={missing} mistakes={mistakes} warnings={warnings} />
+        ) : null}
+        {dups && dups.hits.length ? <DuplicatesPanel result={dups} partNames={dupSrc.partNames} /> : null}
         {error ? (
           <p className="form-error" role="alert">
             {error}
@@ -368,11 +395,13 @@ export function PartForm({
                 const label =
                   REQUIRED.has(k) || (k === "use_for" && rules.useForRequired) ? `${d.label} *` : d.label;
                 const issues = byField(k);
-                const cls = issues.some((i) => i.level === "error")
+                const cls = issues.some((i) => i.level === "error" && i.code !== "required")
                   ? " invalid"
-                  : issues.length
-                    ? " warned"
-                    : "";
+                  : issues.some((i) => i.code === "required")
+                    ? " missing"
+                    : issues.length
+                      ? " warned"
+                      : "";
                 return (
                   <div
                     key={k}
@@ -408,13 +437,58 @@ export function PartForm({
             <option key={c} value={c} label={kw} />
           ))}
         </datalist>
-        {editable ? (
-          <SaveBar count={changed.length} busy={busy} canSave={!busy} onDiscard={() => setForm(saved)} />
-        ) : null}
       </form>
+      {editable || actions ? (
+        <div
+          className={`form-actions-sticky${changed.length ? " dirty" : ""}`}
+          role="region"
+          aria-label={t("parts.actions")}
+          data-testid="part-actions"
+        >
+          {changed.length ? (
+            <>
+              <span>{t("common.unsaved", { count: changed.length })}</span>
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setForm(saved)}>
+                {t("common.discard")}
+              </button>
+            </>
+          ) : null}
+          <span className="spacer" />
+          {editable ? (
+            <button type="submit" form={formId} className="btn btn-sm" disabled={busy || !changed.length}>
+              <Icon name="save" size={14} />
+              {busy ? t("common.saving") : t("common.save")}
+            </button>
+          ) : null}
+          {actions?.({
+            dirty: changed.length > 0,
+            busy,
+            missing,
+            mistakes,
+            focus: (f) => {
+              const el = document.getElementById(fid(f));
+              el?.scrollIntoView({ block: "center" });
+              el?.focus();
+            },
+            save: async () => {
+              if (!changed.length) return part;
+              // an admin correction needs its reason first: Save opens that dialog, actions wait
+              if (admin) return null;
+              lastSaved = null;
+              try {
+                await save();
+              } catch (e) {
+                setError(errorText(e));
+                return null;
+              }
+              return ok ? lastSaved : null;
+            },
+          })}
+        </div>
+      ) : null}
       {askReason ? (
         <Dialog
-          title={t("wf.adminTitle", { id: part.id })}
+          title={t("wf.adminTitle", { name: partLabel(part) })}
           submitLabel={t("common.save")}
           onClose={() => setAskReason(false)}
           onSubmit={() => save(reason)}
@@ -434,42 +508,68 @@ export function PartForm({
   );
 }
 
-function ChecksPanel({ errors, warnings }: { errors: PartIssue[]; warnings: PartIssue[] }) {
+/** What the sticky bar needs from the form (M7.6). */
+export interface FormActionsState {
+  dirty: boolean;
+  busy: boolean;
+  /** required fields still empty */
+  missing: string[];
+  /** real mistakes (red) */
+  mistakes: PartIssue[];
+  focus: (field: string) => void;
+  /** saves if something changed; the part as saved now (new version), null when the save failed */
+  save: () => Promise<RecordOf<"parts"> | null>;
+}
+
+/** M7.6: "8 of 12 required fields filled" + a bar; only real mistakes listed in red, warnings below. */
+function ProgressPanel({
+  missing,
+  mistakes,
+  warnings,
+}: {
+  missing: string[];
+  mistakes: PartIssue[];
+  warnings: PartIssue[];
+}) {
   const go = (field: string) => document.getElementById(fid(field))?.focus();
-  const all = [...errors, ...warnings];
+  const total = PART_REQUIRED.length;
+  const filled = total - PART_REQUIRED.filter((f) => missing.includes(f)).length;
+  const done = !missing.length && !mistakes.length;
+  const item = (i: PartIssue, n: number) => (
+    <li key={n}>
+      <button type="button" className="link-btn" onClick={() => go(i.field)}>
+        {i.code === "too_long"
+          ? i.message
+          : t("parts.issue", { label: PART_FIELD_DEFS[i.field]?.label ?? i.field, message: i.message })}
+      </button>
+    </li>
+  );
   return (
     <section
-      className={`checks-bar${errors.length ? " has-errors" : warnings.length ? " has-warnings" : " ok"}`}
+      className={`progress-bar${done ? " complete" : ""}`}
       aria-label={t("parts.checks")}
       data-testid="part-checks"
     >
-      <Icon name={errors.length ? "alert" : "check"} size={16} />
-      <strong>
-        {errors.length || warnings.length
-          ? t("parts.checksCount", { errors: errors.length, warnings: warnings.length })
-          : t("parts.checksOk")}
-      </strong>
-      {all.length ? (
-        <ul>
-          {all.map((i, n) => (
-            <li key={n}>
-              <button type="button" className="link-btn" onClick={() => go(i.field)}>
-                {i.code === "required" || i.code === "too_long"
-                  ? i.message
-                  : t("parts.issue", {
-                      label: PART_FIELD_DEFS[i.field]?.label ?? i.field,
-                      message: i.message,
-                    })}
-              </button>
-            </li>
-          ))}
-        </ul>
+      <strong>{done ? t("parts.allFilled") : t("parts.progress", { filled, total })}</strong>
+      <progress max={total} value={filled} aria-label={t("parts.progress", { filled, total })} />
+      {mistakes.length ? (
+        <div className="mistakes">
+          <span>{t("parts.mistakes", { count: mistakes.length })}</span>
+          <ul>{mistakes.map(item)}</ul>
+        </div>
       ) : null}
+      {warnings.length ? <ul className="warn-text">{warnings.map(item)}</ul> : null}
     </section>
   );
 }
 
-function DuplicatesPanel({ result, partIds }: { result: DupResult; partIds: ReadonlySet<string> }) {
+function DuplicatesPanel({
+  result,
+  partNames,
+}: {
+  result: DupResult;
+  partNames: ReadonlyMap<string, string>;
+}) {
   return (
     <section
       className="checks-bar has-warnings dup-bar"
@@ -484,14 +584,18 @@ function DuplicatesPanel({ result, partIds }: { result: DupResult; partIds: Read
           const rest = h.text.slice(h.matnr.length);
           return (
             <li key={h.matnr}>
-              {partIds.has(h.matnr) ? (
-                <a href={hrefFor("parts", h.matnr)} className="mono">
-                  {h.matnr}
-                </a>
+              {partNames.has(h.matnr) ? (
+                // another part in the app: named by its text, not its internal id (decision 74)
+                <>
+                  <a href={hrefFor("parts", h.matnr)}>{partNames.get(h.matnr) || t("parts.newPartName")}</a>
+                  {rest}
+                </>
               ) : (
-                <span className="mono">{h.matnr}</span>
+                <>
+                  <span className="mono">{h.matnr}</span>
+                  {rest}
+                </>
               )}
-              {rest}
             </li>
           );
         })}

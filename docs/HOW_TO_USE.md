@@ -61,16 +61,21 @@ _Read supplier quotes and turn their parts into app parts._
 
 _The part form, the checks and the suggestions._
 
-1. Open Parts. Use the status tabs, Only mine, Saved views and the search to find a part; click its number to open it.
-2. Red fields must be filled before Submit. The checks are the same as in the Python tool and are listed under the form.
-3. Descriptions are max. 40 characters - they cannot be changed in SAP later.
-4. German text: the app suggests one from the glossary (yellow). Check it, change it or accept it.
-5. Use for: line abbreviations separated by ; (DSM; ECP), a group name, one name for several lines (HIRATA, TCM ...) or N/A on purpose.
-6. Class: pick it from the list - the meaning is shown next to it. Wrong classes are refused.
+1. Open Parts. It opens on To fill. The tabs are To fill, With SAP (ready for and in hand-over), Created and All; Ready for check only while the approval step is on.
+2. Use the search, All parts / My parts and Filters (SAP system, material group, Show cancelled). Columns holds the column choice and your saved views.
+3. Click a row to see the part in the panel on the right; Edit (or the pencil) opens the form. Next step tells you what to do and opens the part at the first missing field.
+4. The form shows how many required fields are filled. Empty required fields are amber, real mistakes are red. The checks are the same as in the Python tool.
+5. Save and next saves and opens the next part to fill; the arrows next to Part 3 of 9 move through the list.
+6. Descriptions are max. 40 characters - they cannot be changed in SAP later.
+7. German text: the app suggests one from the glossary (yellow). Check it, change it or accept it.
+8. Use for: line abbreviations separated by ; (DSM; ECP), a group name, one name for several lines (HIRATA, TCM ...) or N/A on purpose.
+9. Class: pick it from the list - the meaning is shown next to it. Wrong classes are refused.
 
 **Good to know**
 
+- Parts are named by their description; the internal ID is only shown small at the bottom of the preview.
 - Duplicate warning: a part with the same supplier part number or a very similar description is shown before you save.
+- Duplicate part (More menu) makes a new part to fill with the same data, without status and SAP results.
 - Bulk edit (Key user): tick several parts in the list and set one field for all of them (submitted, created and cancelled parts are skipped).
 - Remarks and attachments are at the bottom of the part.
 
@@ -80,11 +85,12 @@ _The part form, the checks and the suggestions._
 
 _The status of a part and who can change it._
 
-1. To fill -> Submit -> Ready for check (approval step on) or Ready for SAP (approval step off).
-2. Ready for check -> Approve -> Ready for SAP. The checks run again.
-3. Send back returns a part to To fill with a reason; the requester sees the reason on the part.
-4. Cancel needs a reason. A cancelled part can be reopened.
-5. In hand-over and Created are set by the SAP hand-over, not by hand.
+1. To fill -> Submit -> Ready for check (approval step on) or With SAP (approval step off). Submit sits in the bar at the bottom of the form; if fields are missing, the bar says how many - click it to go to the first.
+2. Submit selected: tick parts in To fill and submit them together. Complete parts go on; the others stay with the reason.
+3. Ready for check -> Approve -> Ready for SAP. The checks run again.
+4. Send back returns a part to To fill with a reason; the requester sees the reason on the part.
+5. Cancel part is in the More menu and needs a reason. A cancelled part can be reopened (All tab, Show cancelled).
+6. In hand-over and Created are set by the SAP hand-over, not by hand.
 
 **Good to know**
 

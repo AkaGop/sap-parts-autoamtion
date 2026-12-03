@@ -1,5 +1,28 @@
 # Progress
 
+## M7.6 Parts streamlined - done (2026-12-03)
+
+**What was changed** (decision 74, answers given one by one)
+- **Fewer tabs:** To fill · With SAP · Created · All (Ready for check only with the approval step on). Cancelled parts only in All with Show cancelled. The list opens on To fill.
+- **Calm toolbar:** search, All parts / My parts, Filters (n) (SAP system, material group, Show cancelled), Columns with saved views.
+- **Preview panel:** click a row - key facts, missing fields in amber, Edit / Open; Esc closes. The pencil opens the form.
+- **Next step column:** "3 field(s) missing", "Ready - submit", "Waiting for SAP number", "Done · SAP ..."; click opens the form at the first missing field.
+- **Friendlier form:** "8 of 12 required fields filled" with a bar; empty required fields amber, real mistakes red; sticky bar with Save, Save and next, Submit and why Submit is not possible yet; More menu with Duplicate part and Cancel part; "Part 3 of 9" with arrows.
+- **Submit selected** in To fill: complete parts go on, the others stay with the reason.
+- **No internal ID on the screen:** parts are named by their description (also Quotes "Created as", toasts, dialogs); the ID is only shown small at the bottom of the preview.
+- Statuses in the data are unchanged, so SAP hand-over, dashboard and SharePoint lists are not affected. No "Delete draft" (decision 25).
+
+**Fixed after the code review** (before this commit)
+- Submit with unsaved changes failed with "someone else saved" (the old version was submitted) - the saved version is submitted now.
+- Cancel / Send back / Duplicate with unsaved changes would have thrown the edits away - they wait until you save or discard ("Save or discard your changes first").
+- The duplicate warning showed "(same Mfr Part Number)" without the part's name - it names the part now.
+- Moving to another part (← / →, Save and next) showed the old part for a moment - it shows "Loading" now; Save and next skips parts that were submitted in the meantime.
+- A saved view on a tab that is not shown (Ready for check with approval off) showed To fill highlighted but other rows - it goes to To fill.
+- Errors from Duplicate, Submit selected and saving before Submit are shown instead of being lost; the quote page opens even when part names cannot be read; a duplicate no longer copies the quote source fields.
+- Dialogs that only inform show one **Close** button (no Cancel next to Close).
+
+**Tests:** unit (tabs, old views mapped, progress, next step, Submit selected, Duplicate), component (tabs, preview, Filters badge, My parts, no ID in list and form head), e2e flows updated; screenshots in [docs/screenshots/M7.6](screenshots/M7.6).
+
 ## M7.5 Quotes polish - done (2026-12-03)
 
 **What was changed** (decision 73, answers given one by one)

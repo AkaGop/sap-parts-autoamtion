@@ -2,7 +2,7 @@
 import { EDITABLE_STATUSES, fromForm, toForm, type FormValues } from "../domain/part-form";
 import type { Permission } from "../domain/permissions";
 import { LOCKED_STATUSES } from "../domain/workflow";
-import { SAP_SYSTEMS } from "../domain/schema";
+import { SAP_SYSTEMS, SCHEMA } from "../domain/schema";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
@@ -35,6 +35,63 @@ export async function createPart(ds: DataService, input: NewPartInput): Promise<
     military: false,
     consignment: false,
     create_anyway: false,
+  } as never);
+}
+
+/** Fields a duplicate does not take over: workflow, SAP results, quote link, attachments' owner. */
+const NOT_COPIED = new Set([
+  "status",
+  "quote_id",
+  "quote_line_id",
+  // the copy did not come from the quote, and its texts were typed by a person
+  "src_desc",
+  "src_mfr_part",
+  "src_qty",
+  "src_ref",
+  "desc_en_suggested",
+  "remarks",
+  "create_anyway",
+  "submitted_by",
+  "submitted_at",
+  "approved_by",
+  "approved_at",
+  "cancel_reason",
+  "cancelled_by",
+  "cancelled_at",
+  "handover_batch_id",
+  "sap_matnr",
+  "sap_main",
+  "sap_new",
+  "sap_unv",
+  "sap_message",
+  "sap_created_by",
+  "sap_created_at",
+]);
+
+/** Duplicate part (M7.6): a new part in To fill with the same data (e.g. the same motor for another line). */
+export async function duplicatePart(
+  ds: DataService,
+  part: RecordOf<"parts">,
+  can: (p: Permission) => boolean,
+  user: string,
+  now = new Date(),
+): Promise<RecordOf<"parts">> {
+  if (!can("parts.create"))
+    throw new ValidationError("parts", [
+      { field: "status", message: 'You do not have the right "parts.create"' },
+    ]);
+  const fields = SCHEMA.parts.fields as Record<string, unknown>;
+  const data = Object.fromEntries(
+    Object.keys(fields)
+      .filter((k) => !NOT_COPIED.has(k))
+      .map((k) => [k, (part as unknown as Record<string, unknown>)[k] ?? null]),
+  );
+  const label = part.desc_en || part.mfr_part_no || "a part";
+  return ds.repo("parts").create({
+    ...data,
+    status: "to_fill",
+    create_anyway: false,
+    remarks: `${now.toISOString().slice(0, 10)} ${user}: copied from "${label}"`,
   } as never);
 }
 
