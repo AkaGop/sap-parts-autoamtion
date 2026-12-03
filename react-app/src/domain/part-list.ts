@@ -4,6 +4,7 @@
  * parts only in All with "Show cancelled"; the internal id is not a column (users never see it).
  */
 import { PART_STATUSES, SAP_SYSTEMS, SCHEMA, type FieldDef } from "./schema";
+import { asText } from "./text";
 
 export type PartStatus = (typeof PART_STATUSES)[number];
 /** List tabs; the statuses in the data are unchanged. */
@@ -107,7 +108,7 @@ export const DEFAULT_QUERY: PartQuery = {
   columns: DEFAULT_COLUMNS,
 };
 
-const text = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+const text = asText;
 
 /** A part is "mine" when I created, submitted or am the MNT engineer of it (any case). */
 export function isMine(p: Row, me: string): boolean {

@@ -35,7 +35,6 @@ export const PAGES = [
   "sap",
   "master-list",
   "help",
-  "checks",
   ...REF.map((r) => `reference/${r}`),
   ...SETTINGS.map((s) => `settings/${s}`),
 ];

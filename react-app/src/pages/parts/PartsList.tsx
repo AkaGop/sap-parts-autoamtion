@@ -8,7 +8,6 @@ import { useApp } from "../../app/AppContext";
 import {
   applyPartQuery,
   cleanQuery,
-  DEFAULT_QUERY,
   PART_COLUMNS,
   parseViews,
   statusCounts,
@@ -20,7 +19,6 @@ import {
   type SavedView,
 } from "../../domain/part-list";
 import { nextStep, partProgress, type NextStep } from "../../domain/part-progress";
-import { SAP_SYSTEMS } from "../../domain/schema";
 import type { RecordOf } from "../../domain/types";
 import { EDITABLE_STATUSES } from "../../domain/workflow";
 import { t } from "../../i18n/t";
@@ -33,9 +31,11 @@ import { Dialog, Field } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
 import { LoadFailed, errorText } from "../../ui/useLoad";
-import { SegFilter } from "../../ui/SegFilter";
 import { Tabs, type TabItem } from "../../ui/Tabs";
 import { useToast } from "../../ui/Toasts";
+import { SpacerRow } from "../../ui/SpacerRow";
+import { PartsToolbar } from "./PartsToolbar";
+import { readJson, readStored, writeJson } from "../../ui/storage";
 import { useVirtualRows } from "../../ui/useVirtualRows";
 import { BulkEditDialog } from "./BulkEditDialog";
 import { NewPartDialog } from "./NewPartDialog";
@@ -53,21 +53,6 @@ import {
 type Row = Record<string, unknown> & { id: string };
 type Part = RecordOf<"parts">;
 
-const read = (key: string) => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-const write = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // not remembered in private mode
-  }
-};
-
 export function PartsList() {
   const { ds, access, can } = useApp();
   const toast = useToast();
@@ -78,8 +63,8 @@ export function PartsList() {
   const [groups, setGroups] = useState<string[]>([]);
   const [lists, setLists] = useState<PartLists | null>(null);
   const [approval, setApproval] = useState(false);
-  const [q, setQ] = useState<PartQuery>(() => cleanQuery(JSON.parse(read(qKey) ?? "null")));
-  const [views, setViews] = useState<SavedView[]>(() => parseViews(read(vKey)));
+  const [q, setQ] = useState<PartQuery>(() => cleanQuery(readJson<unknown>(qKey, null)));
+  const [views, setViews] = useState<SavedView[]>(() => parseViews(readStored(vKey)));
   const [creating, setCreating] = useState(false);
   const [naming, setNaming] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -92,10 +77,11 @@ export function PartsList() {
 
   const reload = useCallback(async () => {
     setError(null);
-    const [p, mg, l, a] = await Promise.all([
-      ds.repo("parts").all(),
+    // parts are read once: the rules (duplicate check) reuse them
+    const p = await ds.repo("parts").all();
+    const [mg, l, a] = await Promise.all([
       ds.repo("materialGroups").all(),
-      loadPartRules(ds),
+      loadPartRules(ds, p),
       getSetting<boolean>(ds, "workflow.approval"),
     ]);
     setParts(p as unknown as Row[]);
@@ -106,7 +92,7 @@ export function PartsList() {
   useEffect(() => {
     reload().catch((e: unknown) => setError(errorText(e)));
   }, [reload]);
-  useEffect(() => write(qKey, JSON.stringify(q)), [q, qKey]);
+  useEffect(() => writeJson(qKey, q), [q, qKey]);
 
   const set = (patch: Partial<PartQuery>) => setQ((x) => ({ ...x, ...patch }));
   const shown = useMemo(() => (parts ? applyPartQuery(parts, q, me) : []), [parts, q, me]);
@@ -152,8 +138,6 @@ export function PartsList() {
   }));
   const tab = tabMissing ? "to_fill" : q.status;
   const cols = q.columns.map((k) => PART_COLUMNS.find((c) => c.key === k)!).filter(Boolean);
-  const activeFilters = [q.sapSystem, q.materialGroup, q.showCancelled].filter(Boolean).length;
-  const filtered = q.search || activeFilters || q.mine;
   const step = (p: Row): NextStep =>
     nextStep(p, p.status === "to_fill" && lists ? partProgress(p, lists.rules) : null);
 
@@ -180,7 +164,7 @@ export function PartsList() {
 
   function saveViews(next: SavedView[]) {
     setViews(next);
-    write(vKey, JSON.stringify(next));
+    writeJson(vKey, next);
   }
 
   async function submitSelected() {
@@ -243,146 +227,15 @@ export function PartsList() {
       <div className="tab-body" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         <div className={previewPart ? "parts-split" : undefined}>
           <Panel>
-            <div className="parts-tools">
-              <input
-                type="search"
-                className="profile-search"
-                aria-label={t("parts.search")}
-                placeholder={t("parts.search")}
-                value={q.search}
-                onChange={(e) => set({ search: e.target.value })}
-              />
-              <SegFilter
-                name="parts-scope"
-                label={t("parts.scope")}
-                value={q.mine ? "mine" : "all"}
-                onChange={(v) => set({ mine: v === "mine" })}
-                options={[
-                  { value: "all", label: t("parts.allParts") },
-                  { value: "mine", label: t("parts.myParts") },
-                ]}
-              />
-              <details className="col-chooser">
-                <summary className={`btn btn-sm${activeFilters ? " active" : ""}`}>
-                  <Icon name="sliders" size={14} />
-                  {activeFilters ? t("parts.filtersCount", { count: activeFilters }) : t("parts.filters")}
-                </summary>
-                <div className="col-list filter-pop">
-                  <select
-                    className="input"
-                    aria-label={t("parts.filterSystem")}
-                    value={q.sapSystem}
-                    onChange={(e) => set({ sapSystem: e.target.value })}
-                  >
-                    <option value="">{t("parts.allSystems")}</option>
-                    {SAP_SYSTEMS.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="input"
-                    aria-label={t("parts.filterGroup")}
-                    value={q.materialGroup}
-                    onChange={(e) => set({ materialGroup: e.target.value })}
-                  >
-                    <option value="">{t("parts.allGroups")}</option>
-                    {groups.map((g) => (
-                      <option key={g} value={g}>
-                        {g}
-                      </option>
-                    ))}
-                  </select>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={q.showCancelled}
-                      onChange={(e) => set({ showCancelled: e.target.checked })}
-                    />
-                    {t("parts.showCancelled")}
-                  </label>
-                </div>
-              </details>
-              {filtered ? (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() =>
-                    set({ search: "", sapSystem: "", materialGroup: "", mine: false, showCancelled: false })
-                  }
-                >
-                  {t("parts.clear")}
-                </button>
-              ) : null}
-              <span className="spacer" />
-              <details className="col-chooser">
-                <summary className="btn btn-sm">
-                  <Icon name="grid" size={14} />
-                  {t("parts.columns", { count: cols.length })}
-                </summary>
-                <div className="col-list">
-                  <fieldset className="plain-fieldset">
-                    <legend className="sr-only">{t("parts.columnsLegend")}</legend>
-                    {PART_COLUMNS.map((c) => (
-                      <label key={c.key} className="check">
-                        <input
-                          type="checkbox"
-                          checked={q.columns.includes(c.key)}
-                          disabled={c.key === "desc_en"}
-                          onChange={(e) =>
-                            set({
-                              columns: e.target.checked
-                                ? PART_COLUMNS.map((x) => x.key).filter(
-                                    (k) => k === c.key || q.columns.includes(k),
-                                  )
-                                : q.columns.filter((k) => k !== c.key),
-                            })
-                          }
-                        />
-                        {c.label}
-                      </label>
-                    ))}
-                  </fieldset>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => set({ columns: DEFAULT_QUERY.columns })}
-                  >
-                    {t("parts.defaultColumns")}
-                  </button>
-                  <div className="views-box">
-                    <strong>{t("parts.viewsTitle")}</strong>
-                    {views.length ? (
-                      <ul className="views-list">
-                        {views.map((v) => (
-                          <li key={v.name}>
-                            <button type="button" className="link-btn" onClick={() => setQ(v.query)}>
-                              {v.name}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-icon"
-                              aria-label={t("parts.deleteView", { name: v.name })}
-                              title={t("parts.deleteView", { name: v.name })}
-                              onClick={() => saveViews(views.filter((x) => x.name !== v.name))}
-                            >
-                              <Icon name="trash" size={13} />
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="hint">{t("parts.noViews")}</p>
-                    )}
-                    <button type="button" className="btn btn-sm" onClick={() => setNaming(true)}>
-                      <Icon name="save" size={14} />
-                      {t("parts.saveThisView")}
-                    </button>
-                  </div>
-                </div>
-              </details>
-            </div>
+            <PartsToolbar
+              q={q}
+              set={set}
+              setQ={setQ}
+              groups={groups}
+              views={views}
+              onDeleteView={(name) => saveViews(views.filter((x) => x.name !== name))}
+              onSaveView={() => setNaming(true)}
+            />
             <div className="parts-count-row">
               <p className="hint" data-testid="parts-count">
                 {t("parts.count", { count: shown.length, total: parts.length })}
@@ -482,11 +335,7 @@ export function PartsList() {
                     </tr>
                   </thead>
                   <tbody>
-                    {win.top ? (
-                      <tr aria-hidden="true" className="spacer-row" style={{ height: win.top }}>
-                        <td colSpan={span} />
-                      </tr>
-                    ) : null}
+                    <SpacerRow height={win.top} colSpan={span} />
                     {shown.slice(win.first, win.last).map((p, i) => {
                       const name = partLabel(p);
                       return (
@@ -570,11 +419,7 @@ export function PartsList() {
                         </tr>
                       );
                     })}
-                    {win.bottom ? (
-                      <tr aria-hidden="true" className="spacer-row" style={{ height: win.bottom }}>
-                        <td colSpan={span} />
-                      </tr>
-                    ) : null}
+                    <SpacerRow height={win.bottom} colSpan={span} />
                   </tbody>
                 </table>
               </div>

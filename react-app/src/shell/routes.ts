@@ -54,14 +54,6 @@ export const VIEWS: View[] = [
     inMenu: true,
   },
   { key: "help", label: "nav.help", sub: "page.help.sub", icon: "help", milestone: "M6.3", inMenu: false },
-  {
-    key: "checks",
-    label: "page.checks.title",
-    sub: "page.checks.sub",
-    icon: "activity",
-    milestone: "M0.1",
-    inMenu: false,
-  },
 ];
 
 export const DEFAULT_VIEW = "dashboard";

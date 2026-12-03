@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** M7.4: the app on (in-memory) SharePoint lists - first start on an empty site, start data, list not connected. */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { App } from "../../src/App";
@@ -45,23 +45,27 @@ describe("first start on an empty SharePoint site", () => {
   it("loads the start data from the panel", async () => {
     const { ds } = renderOnSharePoint();
     await screen.findByRole("heading", { name: t("data.startTitle") });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     // a second panel with the seed injected, inside the same app context
     const { AppContext } = await import("../../src/app/AppContext");
     const { ToastProvider } = await import("../../src/ui/Toasts");
+    const { ConfirmProvider } = await import("../../src/ui/Confirm");
     const state = { ds, can: () => true, access: { ...kelly }, refreshAccess: async () => {} };
     render(
       <AppContext.Provider value={state as never}>
         <ToastProvider>
-          <div data-testid="injected">
-            <StartDataPanel loadSeed={async () => structuredClone(seed)} />
-          </div>
+          <ConfirmProvider>
+            <div data-testid="injected">
+              <StartDataPanel loadSeed={async () => structuredClone(seed)} />
+            </div>
+          </ConfirmProvider>
         </ToastProvider>
       </AppContext.Provider>,
     );
     const btn = screen.getByTestId("injected").querySelector("button.btn-primary") as HTMLButtonElement;
     await waitFor(() => expect(btn).toBeEnabled());
     fireEvent.click(btn);
+    const dlg = await screen.findByRole("dialog", { hidden: true });
+    fireEvent.click(within(dlg).getByRole("button", { name: t("data.startShort"), hidden: true }));
     await screen.findByText(/Start data loaded/, undefined, { timeout: 20_000 });
     expect((await ds.repo("users").all()).map((u) => u.email)).toEqual(["kelly@ats.net"]);
     expect(await ds.repo("suppliers").count()).toBe(3552);

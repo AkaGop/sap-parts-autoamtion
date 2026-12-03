@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useConfirm } from "../ui/Confirm";
+import { useToast } from "../ui/Toasts";
 import { useApp } from "../app/AppContext";
 import { t } from "../i18n/t";
 import { Icon } from "../ui/Icon";
@@ -17,9 +19,10 @@ export function initials(name: string) {
 
 export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (key: Theme["key"]) => void }) {
   const { access, testUsers, actAs, resetTestData } = useApp();
+  const confirm = useConfirm();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -37,12 +40,13 @@ export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (ke
   }, [open]);
 
   async function onReset() {
-    if (!resetTestData || !window.confirm(t("menu.resetConfirm"))) return;
+    if (!resetTestData) return;
+    if (!(await confirm({ message: t("menu.resetConfirm"), action: t("menu.reset"), danger: true }))) return;
     setBusy(true);
     try {
       await resetTestData();
       actAs(null);
-      setNote(t("menu.resetDone"));
+      toast("success", t("menu.resetDone")); // the menu has closed by now (the confirm dialog took the click)
     } finally {
       setBusy(false);
     }
@@ -141,7 +145,7 @@ export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (ke
                   {t("menu.reset")}
                 </button>
               ) : null}
-              <div className="menu-row muted">{note || t("menu.localMode")}</div>
+              <div className="menu-row muted">{t("menu.localMode")}</div>
             </>
           ) : null}
         </div>

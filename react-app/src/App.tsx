@@ -1,9 +1,8 @@
 /** App shell (ABF layout): top bar, left menu, main area with one error boundary per page. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "./app/AppContext";
-import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { t } from "./i18n/t";
-import { Checks } from "./pages/Checks";
 import { DashboardPage } from "./pages/dashboard/DashboardPage";
 import { MasterListPage } from "./pages/masterlist/MasterListPage";
 import { HELP_TOPICS } from "./i18n/help.en";
@@ -11,6 +10,7 @@ import { HelpPage } from "./pages/help/HelpPage";
 import { Placeholder } from "./pages/Placeholder";
 import { QuotesPage } from "./pages/quotes/QuotesPage";
 import { SapPage } from "./pages/sap/SapPage";
+import { ConfirmProvider } from "./ui/Confirm";
 import { ToastProvider } from "./ui/Toasts";
 import { PartsPage } from "./pages/parts/PartsPage";
 import { ReferencePage } from "./pages/reference/ReferencePage";
@@ -19,21 +19,15 @@ import { hrefFor, VIEWS, type Route } from "./shell/routes";
 import { useHashRoute } from "./shell/useHashRoute";
 import { UserMenu } from "./shell/UserMenu";
 import { Icon } from "./ui/Icon";
+import { readStored, writeStored } from "./ui/storage";
 import { applyTheme, nextTheme, savedTheme, saveTheme, type Theme } from "./ui/themes";
 
 const NAV_KEY = "sap.nav.collapsed";
 
-function readFlag(key: string) {
-  try {
-    return localStorage.getItem(key) === "1";
-  } catch {
-    return false;
-  }
-}
+const readFlag = (key: string) => readStored(key) === "1";
 
 function pageFor({ view, sub }: Route): ReactNode {
   if (view.key === "dashboard") return <DashboardPage />;
-  if (view.key === "checks") return <Checks />;
   if (view.key === "parts") return <PartsPage sub={sub} />;
   if (view.key === "quotes") return <QuotesPage sub={sub} />;
   if (view.key === "sap") return <SapPage sub={sub} />;
@@ -55,7 +49,9 @@ const helpHref = (view: string) =>
 export function App() {
   return (
     <ToastProvider>
-      <Shell />
+      <ConfirmProvider>
+        <Shell />
+      </ConfirmProvider>
     </ToastProvider>
   );
 }
@@ -78,11 +74,7 @@ function Shell() {
       document.getElementById("main")?.focus({ preventScroll: true });
   }, [route.view.key, route.sub]);
   useEffect(() => {
-    try {
-      localStorage.setItem(NAV_KEY, collapsed ? "1" : "0");
-    } catch {
-      // not remembered in private mode
-    }
+    writeStored(NAV_KEY, collapsed ? "1" : "0");
     if (collapsed) document.documentElement.setAttribute("data-nav", "collapsed");
     else document.documentElement.removeAttribute("data-nav");
   }, [collapsed]);

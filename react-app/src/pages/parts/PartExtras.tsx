@@ -1,5 +1,6 @@
 /** Remarks log and attachments of one part (M3.5). */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useConfirm } from "../../ui/Confirm";
 import { useApp } from "../../app/AppContext";
 import { ATTACHMENT_KINDS } from "../../domain/schema";
 import type { RecordOf } from "../../domain/types";
@@ -100,6 +101,7 @@ const size = (n: number) =>
 export function AttachmentsPanel({ part }: { part: Part }) {
   const { ds, can } = useApp();
   const toast = useToast();
+  const confirm = useConfirm();
   const [rows, setRows] = useState<Attachment[] | null>(null);
   const [kind, setKind] = useState<string>("datasheet");
   const [error, setError] = useState("");
@@ -169,8 +171,9 @@ export function AttachmentsPanel({ part }: { part: Part }) {
                   type="button"
                   className="btn-icon"
                   aria-label={t("att.remove", { name: a.file_name })}
-                  onClick={() => {
-                    if (!window.confirm(t("att.removeConfirm", { name: a.file_name }))) return;
+                  onClick={async () => {
+                    const msg = t("att.removeConfirm", { name: a.file_name });
+                    if (!(await confirm({ message: msg, action: t("common.remove"), danger: true }))) return;
                     void removeAttachment(ds, part, a, can).then(reload);
                   }}
                 >

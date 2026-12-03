@@ -4,7 +4,13 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApp } from "../../app/AppContext";
-import { checkPart, ClassIndex, suggestionIssues, type PartIssue } from "../../domain/part-checks";
+import {
+  checkPart,
+  ClassIndex,
+  PART_REQUIRED,
+  suggestionIssues,
+  type PartIssue,
+} from "../../domain/part-checks";
 import {
   changedFields,
   FORM_GROUPS,
@@ -13,26 +19,23 @@ import {
   UNITS,
   type FormValues,
 } from "../../domain/part-form";
-import { PART_REQUIRED } from "../../domain/part-checks";
 import { PART_CATEGORIES } from "../../domain/schema";
 import type { RecordOf } from "../../domain/types";
-import { errorText } from "../../ui/useLoad";
 import { expandLines } from "../../domain/use-for";
 import { t, type TextKey } from "../../i18n/t";
 import { ConflictError, ValidationError } from "../../repositories/errors";
 import type { PartLists } from "../../services/part-rules";
 import { partDuplicates } from "../../services/duplicate-service";
 import { savePartForm } from "../../services/parts-service";
-import { hrefFor } from "../../shell/routes";
-import type { DupResult } from "../../domain/duplicates";
 import { Dialog, Field } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
+import { errorText } from "../../ui/useLoad";
 import { partLabel, takeFocusField } from "./part-format";
+import { DuplicatesPanel, fieldId, ProgressPanel } from "./PartFormPanels";
 
 const REQUIRED = new Set<string>(PART_REQUIRED);
-const fid = (k: string) => `pf-${k}`;
 
 export function PartForm({
   part,
@@ -103,7 +106,7 @@ export function PartForm({
   useEffect(() => {
     const f = takeFocusField();
     if (!f) return;
-    const el = document.getElementById(fid(f));
+    const el = document.getElementById(fieldId(f));
     el?.scrollIntoView({ block: "center" });
     el?.focus();
   }, []);
@@ -151,10 +154,10 @@ export function PartForm({
     const d = PART_FIELD_DEFS[k]!;
     const issues = byField(k);
     const common = {
-      id: fid(k),
+      id: fieldId(k),
       disabled: !editable || busy,
       "aria-invalid": issues.some((i) => i.level === "error") || undefined,
-      "aria-describedby": `${fid(k)}-msg`,
+      "aria-describedby": `${fieldId(k)}-msg`,
     };
     if (d.type === "bool")
       return (
@@ -340,7 +343,7 @@ export function PartForm({
     const notes = check.notes.filter((n) => n.field === k);
     const sap = check.clean[k];
     return (
-      <div id={`${fid(k)}-msg`} className="pf-msgs">
+      <div id={`${fieldId(k)}-msg`} className="pf-msgs">
         {issues.map((i, n) => (
           <span
             key={n}
@@ -415,7 +418,7 @@ export function PartForm({
                       </label>
                     ) : (
                       <>
-                        <label htmlFor={fid(k)}>{label}</label>
+                        <label htmlFor={fieldId(k)}>{label}</label>
                         {control(k)}
                       </>
                     )}
@@ -466,7 +469,7 @@ export function PartForm({
             missing,
             mistakes,
             focus: (f) => {
-              const el = document.getElementById(fid(f));
+              const el = document.getElementById(fieldId(f));
               el?.scrollIntoView({ block: "center" });
               el?.focus();
             },
@@ -519,88 +522,4 @@ export interface FormActionsState {
   focus: (field: string) => void;
   /** saves if something changed; the part as saved now (new version), null when the save failed */
   save: () => Promise<RecordOf<"parts"> | null>;
-}
-
-/** M7.6: "8 of 12 required fields filled" + a bar; only real mistakes listed in red, warnings below. */
-function ProgressPanel({
-  missing,
-  mistakes,
-  warnings,
-}: {
-  missing: string[];
-  mistakes: PartIssue[];
-  warnings: PartIssue[];
-}) {
-  const go = (field: string) => document.getElementById(fid(field))?.focus();
-  const total = PART_REQUIRED.length;
-  const filled = total - PART_REQUIRED.filter((f) => missing.includes(f)).length;
-  const done = !missing.length && !mistakes.length;
-  const item = (i: PartIssue, n: number) => (
-    <li key={n}>
-      <button type="button" className="link-btn" onClick={() => go(i.field)}>
-        {i.code === "too_long"
-          ? i.message
-          : t("parts.issue", { label: PART_FIELD_DEFS[i.field]?.label ?? i.field, message: i.message })}
-      </button>
-    </li>
-  );
-  return (
-    <section
-      className={`progress-bar${done ? " complete" : ""}`}
-      aria-label={t("parts.checks")}
-      data-testid="part-checks"
-    >
-      <strong>{done ? t("parts.allFilled") : t("parts.progress", { filled, total })}</strong>
-      <progress max={total} value={filled} aria-label={t("parts.progress", { filled, total })} />
-      {mistakes.length ? (
-        <div className="mistakes">
-          <span>{t("parts.mistakes", { count: mistakes.length })}</span>
-          <ul>{mistakes.map(item)}</ul>
-        </div>
-      ) : null}
-      {warnings.length ? <ul className="warn-text">{warnings.map(item)}</ul> : null}
-    </section>
-  );
-}
-
-function DuplicatesPanel({
-  result,
-  partNames,
-}: {
-  result: DupResult;
-  partNames: ReadonlyMap<string, string>;
-}) {
-  return (
-    <section
-      className="checks-bar has-warnings dup-bar"
-      aria-label={t("dup.title", { count: result.hits.length })}
-      data-testid="part-duplicates"
-    >
-      <Icon name="alert" size={16} />
-      <strong>{t("dup.title", { count: result.hits.length })}</strong>
-      <span className="dup-hint">{t("dup.hint")}</span>
-      <ul>
-        {result.hits.map((h) => {
-          const rest = h.text.slice(h.matnr.length);
-          return (
-            <li key={h.matnr}>
-              {partNames.has(h.matnr) ? (
-                // another part in the app: named by its text, not its internal id (decision 74)
-                <>
-                  <a href={hrefFor("parts", h.matnr)}>{partNames.get(h.matnr) || t("parts.newPartName")}</a>
-                  {rest}
-                </>
-              ) : (
-                <>
-                  <span className="mono">{h.matnr}</span>
-                  {rest}
-                </>
-              )}
-            </li>
-          );
-        })}
-        {result.more ? <li>{t("dup.more", { count: result.more })}</li> : null}
-      </ul>
-    </section>
-  );
 }

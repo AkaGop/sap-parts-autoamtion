@@ -28,6 +28,6 @@ test("M3.6 duplicate flags in the parts list (dark)", async ({ page }) => {
   await page.getByText("“Pressure regulator AW20” saved").waitFor();
   await page.goto("/#/parts");
   await page.locator("table.parts-grid tbody tr[data-row]").first().waitFor({ timeout: 30_000 });
-  await page.getByRole("img", { name: "Possible duplicate of SP-2026-00002" }).hover();
+  await page.getByRole("img", { name: "Possible duplicate of Pneumatic cylinder DSBC-32-100" }).hover();
   await page.screenshot({ path: `${OUT}/02-list-flags.png`, animations: "disabled" });
 });

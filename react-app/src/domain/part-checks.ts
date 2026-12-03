@@ -12,6 +12,7 @@ import { SCHEMA, type FieldDef } from "./schema";
 import { nameTokens, type SupplierIndex } from "./supplier-match";
 import { UNREADABLE_SUPPLIER } from "./reference-parsers";
 import { expandLines, norm, USE_FOR_NA, type ToolLines } from "./use-for";
+import { trimText } from "./text";
 
 // ---------------------------------------------------------------- classes (Python ClassList)
 export const CLASS_RE = /ECL[\s_-]*B[\s_-]*(\d{8})/i;
@@ -171,10 +172,7 @@ export function allowedMaterialGroups(
 }
 
 // ---------------------------------------------------------------- helpers (Python cell_str / to_float)
-function cellStr(v: unknown): string {
-  if (v === null || v === undefined) return "";
-  return String(v).trim();
-}
+const cellStr = trimText;
 
 const PY_FLOAT = /^[+-]?(?:(?:\d+(?:_\d+)*)?\.?\d+(?:_\d+)*|\d+(?:_\d+)*\.)(?:[eE][+-]?\d+(?:_\d+)*)?$/;
 

@@ -3,6 +3,7 @@ import { allowedMaterialGroups, ClassIndex, type PartRules } from "../domain/par
 import { SupplierIndex } from "../domain/supplier-match";
 import { Translator } from "../domain/translator";
 import { buildToolLines } from "../domain/use-for";
+import type { RecordOf } from "../domain/types";
 import type { DataService } from "./data-service";
 import { loadDuplicateSource, type DuplicateSource } from "./duplicate-service";
 import { loadSettings } from "./settings-service";
@@ -19,7 +20,11 @@ export interface PartLists {
   duplicates: DuplicateSource;
 }
 
-export async function loadPartRules(ds: DataService): Promise<PartLists> {
+/** `parts`: pass them when already loaded (the parts list), so the duplicate check does not read them again. */
+export async function loadPartRules(
+  ds: DataService,
+  parts?: readonly RecordOf<"parts">[],
+): Promise<PartLists> {
   const [classes, lines, suppliers, groups, glossary, snap, duplicates] = await Promise.all([
     ds.repo("classes").all(),
     ds.repo("toolLines").all(),
@@ -27,7 +32,7 @@ export async function loadPartRules(ds: DataService): Promise<PartLists> {
     ds.repo("materialGroups").all(),
     ds.repo("glossary").all(),
     loadSettings(ds),
-    loadDuplicateSource(ds),
+    loadDuplicateSource(ds, parts),
   ]);
   const v = (k: string) => snap.values[k]!.value;
   const spec = String(v("checks.allowedMaterialGroups") ?? "");

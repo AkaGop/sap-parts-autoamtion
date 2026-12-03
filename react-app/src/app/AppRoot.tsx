@@ -9,16 +9,11 @@ import { ensureSeeded, fetchSeed, resetTestData } from "../seed/load-seed";
 import type { SeedFile } from "../seed/seed-format";
 import type { DataService } from "../services/data-service";
 import { AppContext, type AppState } from "./AppContext";
+import { readStored, writeStored } from "../ui/storage";
 
 const ACT_AS_KEY = "sap.actAs";
 
-function readActAs() {
-  try {
-    return sessionStorage.getItem(ACT_AS_KEY);
-  } catch {
-    return null;
-  }
-}
+const readActAs = () => readStored(ACT_AS_KEY, "session");
 
 export interface AppRootProps {
   config: AppConfig;
@@ -96,12 +91,7 @@ export function AppRoot({
           : [],
       actAs: (email) => {
         setActAsEmail(email);
-        try {
-          if (email) sessionStorage.setItem(ACT_AS_KEY, email);
-          else sessionStorage.removeItem(ACT_AS_KEY);
-        } catch {
-          // not remembered
-        }
+        writeStored(ACT_AS_KEY, email || null, "session");
       },
       refreshAccess,
       resetTestData:

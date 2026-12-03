@@ -2,6 +2,7 @@
 import type { PartStatus } from "../../domain/part-list";
 import type { NextStep } from "../../domain/part-progress";
 import { t, type TextKey } from "../../i18n/t";
+import { readJson, readStored, writeJson, writeStored } from "../../ui/storage";
 
 export const statusLabel = (s: unknown) => t(`status.${String(s)}` as TextKey);
 
@@ -56,34 +57,13 @@ export interface NavEntry {
   s: string;
 }
 export function readNav(): NavEntry[] {
-  try {
-    const v: unknown = JSON.parse(sessionStorage.getItem(NAV_KEY) ?? "[]");
-    return Array.isArray(v) ? (v as NavEntry[]).filter((e) => e && typeof e.id === "string") : [];
-  } catch {
-    return [];
-  }
+  const v = readJson<unknown>(NAV_KEY, [], "session");
+  return Array.isArray(v) ? (v as NavEntry[]).filter((e) => e && typeof e.id === "string") : [];
 }
-export function writeNav(entries: NavEntry[]) {
-  try {
-    sessionStorage.setItem(NAV_KEY, JSON.stringify(entries.slice(0, 5000)));
-  } catch {
-    // not remembered
-  }
-}
-export function openAtField(field: string | null) {
-  try {
-    if (field) sessionStorage.setItem(FOCUS_KEY, field);
-    else sessionStorage.removeItem(FOCUS_KEY);
-  } catch {
-    // ignored
-  }
-}
+export const writeNav = (entries: NavEntry[]) => writeJson(NAV_KEY, entries.slice(0, 5000), "session");
+export const openAtField = (field: string | null) => writeStored(FOCUS_KEY, field || null, "session");
 export function takeFocusField(): string | null {
-  try {
-    const f = sessionStorage.getItem(FOCUS_KEY);
-    sessionStorage.removeItem(FOCUS_KEY);
-    return f;
-  } catch {
-    return null;
-  }
+  const f = readStored(FOCUS_KEY, "session");
+  writeStored(FOCUS_KEY, null, "session");
+  return f;
 }

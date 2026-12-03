@@ -11,6 +11,7 @@ import {
 import type { RecordOf } from "../domain/types";
 import type { DataService } from "./data-service";
 import { loadSettings } from "./settings-service";
+import { trimText } from "../domain/text";
 
 type Source = Material & { partId: string };
 export interface DuplicateSource {
@@ -20,7 +21,7 @@ export interface DuplicateSource {
   partNames: ReadonlyMap<string, string>;
 }
 
-const s = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
+const s = trimText;
 
 export function buildDuplicateSource(
   parts: readonly RecordOf<"parts">[],
@@ -48,9 +49,13 @@ export function buildDuplicateSource(
   return { materials, modes, partNames: new Map(parts.map((p) => [p.id, s(p.desc_en) || s(p.mfr_part_no)])) };
 }
 
-export async function loadDuplicateSource(ds: DataService): Promise<DuplicateSource> {
+/** `parts`: already loaded by the caller (the parts list), so they are not read a second time. */
+export async function loadDuplicateSource(
+  ds: DataService,
+  loaded?: readonly RecordOf<"parts">[],
+): Promise<DuplicateSource> {
   const [parts, master, snap] = await Promise.all([
-    ds.repo("parts").all(),
+    loaded ?? ds.repo("parts").all(),
     ds.repo("masterList").all(),
     loadSettings(ds),
   ]);

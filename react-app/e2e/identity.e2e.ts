@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { en } from "../src/i18n/en";
+import { confirmWith } from "./confirm";
 
 const userMenu = (page: import("@playwright/test").Page) =>
   page.getByRole("button", { name: new RegExp(en["topbar.userMenu"]) });
@@ -40,7 +41,7 @@ test("act as a test user: roles change and survive a reload", async ({ page }) =
 test("reset test data asks first, then reloads the data", async ({ page }) => {
   await page.goto("/");
   await userMenu(page).click();
-  page.once("dialog", (d) => void d.accept());
   await page.getByRole("menuitem", { name: en["menu.reset"] }).click();
+  await confirmWith(page, en["menu.reset"]);
   await expect(page.getByText(en["menu.resetDone"])).toBeVisible({ timeout: 30_000 });
 });

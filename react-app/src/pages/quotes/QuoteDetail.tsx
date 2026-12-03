@@ -3,6 +3,7 @@
  * highlighted. M7.5: search, filter by result with counts, summary line, centred short columns.
  */
 import { useEffect, useMemo, useState } from "react";
+import { useConfirm } from "../../ui/Confirm";
 import { useApp } from "../../app/AppContext";
 import type { QuoteIssue } from "../../domain/quotes/validate";
 import { t, type TextKey } from "../../i18n/t";
@@ -70,6 +71,7 @@ type ResultFilter = "all" | (typeof RESULTS)[number];
 export function QuoteDetail({ id }: { id: string }) {
   const { ds, can } = useApp();
   const toast = useToast();
+  const confirm = useConfirm();
   const [quote, setQuote] = useState<Quote | null | undefined>(undefined);
   const [lines, setLines] = useState<QuoteLineRec[]>([]);
   // names of the parts created from this quote (decision 74: the internal id is not shown)
@@ -214,8 +216,9 @@ export function QuoteDetail({ id }: { id: string }) {
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => {
-              if (!window.confirm(t("quotes.deleteConfirm", { id: quote.id }))) return;
+            onClick={async () => {
+              const msg = t("quotes.deleteConfirm", { id: quote.id });
+              if (!(await confirm({ message: msg, action: t("common.delete"), danger: true }))) return;
               void deleteQuote(ds, quote, can).then(() => {
                 toast("success", t("quotes.deleted", { id: quote.id }));
                 window.location.hash = hrefFor("quotes");

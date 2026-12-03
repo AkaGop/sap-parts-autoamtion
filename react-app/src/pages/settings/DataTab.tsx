@@ -1,5 +1,6 @@
 /** Data (M1.4): download a JSON backup of everything; restore one after a full check + preview; start data (M7.4). */
 import { useState } from "react";
+import { useConfirm } from "../../ui/Confirm";
 import { useApp } from "../../app/AppContext";
 import { ENTITY_NAMES, SCHEMA } from "../../domain/schema";
 import { t } from "../../i18n/t";
@@ -20,6 +21,7 @@ import { StartDataPanel } from "./StartDataPanel";
 export function DataTab() {
   const { ds, can, access, refreshAccess } = useApp();
   const toast = useToast();
+  const confirm = useConfirm();
   const editable = can("settings.edit");
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<{
@@ -51,7 +53,12 @@ export function DataTab() {
 
   async function restore() {
     if (!file?.backup) return;
-    if (!window.confirm(t("data.restoreConfirm"))) return;
+    const sure = await confirm({
+      message: t("data.restoreConfirm"),
+      action: t("data.restoreShort"),
+      danger: true,
+    });
+    if (!sure) return;
     setBusy(true);
     try {
       const n = await restoreBackup(ds, file.backup);

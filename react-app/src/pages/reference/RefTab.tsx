@@ -11,6 +11,7 @@ import { Dialog } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { Empty, Panel } from "../../ui/kit";
 import { downloadBlob } from "../../ui/download";
+import { SpacerRow } from "../../ui/SpacerRow";
 import { useToast } from "../../ui/Toasts";
 import { START_ROW_H, useVirtualRows } from "../../ui/useVirtualRows";
 import { cellText, compareCells, matches, type Row } from "./ref-format";
@@ -166,11 +167,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
                 </tr>
               </thead>
               <tbody>
-                {win.top ? (
-                  <tr aria-hidden="true" className="spacer-row" style={{ height: win.top }}>
-                    <td colSpan={colCount} />
-                  </tr>
-                ) : null}
+                <SpacerRow height={win.top} colSpan={colCount} />
                 {shown.slice(win.first, win.last).map((r, i) => (
                   <tr key={r.id} data-row={title(r)} aria-rowindex={win.first + i + 2}>
                     {cfg.columns.map((c) => (
@@ -197,11 +194,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
                     ) : null}
                   </tr>
                 ))}
-                {win.bottom ? (
-                  <tr aria-hidden="true" className="spacer-row" style={{ height: win.bottom }}>
-                    <td colSpan={colCount} />
-                  </tr>
-                ) : null}
+                <SpacerRow height={win.bottom} colSpan={colCount} />
               </tbody>
             </table>
           </div>

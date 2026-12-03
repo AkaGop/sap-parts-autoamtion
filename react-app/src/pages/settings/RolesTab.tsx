@@ -1,5 +1,6 @@
 /** Rights matrix (M1.3): rows = rights by area, columns = roles. Save changes many roles at once. */
 import { useCallback, useEffect, useState } from "react";
+import { useConfirm } from "../../ui/Confirm";
 import { useApp } from "../../app/AppContext";
 import { PERMISSION_AREAS, permissionLabel, usersWithRole } from "../../domain/access-rules";
 import type { Role, User } from "../../domain/types";
@@ -256,6 +257,7 @@ function EditRoleDialog({
   onDelete: () => Promise<void>;
 }) {
   const [name, setName] = useState(role.name);
+  const confirm = useConfirm();
   const [error, setError] = useState<string | null>(null);
   return (
     <Dialog
@@ -277,7 +279,8 @@ function EditRoleDialog({
         type="button"
         className="btn-ghost danger-text"
         onClick={async () => {
-          if (!window.confirm(t("roles.deleteConfirm", { name: role.name }))) return;
+          const msg = t("roles.deleteConfirm", { name: role.name });
+          if (!(await confirm({ message: msg, action: t("common.delete"), danger: true }))) return;
           try {
             await onDelete();
             onClose();

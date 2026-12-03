@@ -3,10 +3,11 @@
  * valuation_values, po_text_en / po_text_de, char_values - plus the screen-by-screen copy view in MM01 order.
  * Parity test against Python (tools/python-parity/gen_sap_values.py). Decision 63.
  */
+import { trimText } from "./text";
 export type Row = Record<string, string | number>;
 export type Defaults = Record<string, string>;
 
-const str = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
+const str = trimText;
 /** Python norm() */
 export const pnorm = (s: unknown) =>
   str(s)

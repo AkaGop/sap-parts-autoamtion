@@ -1,5 +1,6 @@
 /** Settings -> Data on SharePoint (M7.4, decision 72): load the start data into an empty site. */
 import { useEffect, useState } from "react";
+import { useConfirm } from "../../ui/Confirm";
 import { useApp } from "../../app/AppContext";
 import { SCHEMA, type EntityName } from "../../domain/schema";
 import { t } from "../../i18n/t";
@@ -13,6 +14,7 @@ import { useToast } from "../../ui/Toasts";
 export function StartDataPanel({ loadSeed = fetchSeed }: { loadSeed?: () => Promise<SeedFile> }) {
   const { ds, can, access, refreshAccess } = useApp();
   const toast = useToast();
+  const confirm = useConfirm();
   const [blockers, setBlockers] = useState<EntityName[] | null>(null);
   const [busy, setBusy] = useState<EntityName | "start" | null>(null);
 
@@ -29,7 +31,8 @@ export function StartDataPanel({ loadSeed = fetchSeed }: { loadSeed?: () => Prom
     try {
       const seed = await loadSeed();
       const count = Object.values(startDataPlan(seed)).reduce((a, b) => a + (b ?? 0), 0) + 1;
-      if (!window.confirm(t("data.startConfirm", { count }))) return;
+      if (!(await confirm({ message: t("data.startConfirm", { count }), action: t("data.startShort") })))
+        return;
       const n = await loadStartData(ds, seed, access, (e) => setBusy(e));
       setBlockers(await startDataBlockers(ds));
       await refreshAccess();

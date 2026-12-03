@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { en } from "../src/i18n/en";
+import { confirmWith } from "./confirm";
 
 const ready = (page: Page) =>
   page.locator("table.parts-grid tbody tr[data-row]").first().waitFor({ timeout: 30_000 });
@@ -252,8 +253,8 @@ test("attachments: upload, refuse a bad type, download, remove", async ({ page }
   const dl = page.waitForEvent("download");
   await list.getByRole("button", { name: "6205 datasheet.pdf", exact: true }).click();
   expect((await dl).suggestedFilename()).toBe("6205 datasheet.pdf");
-  page.once("dialog", (d) => void d.accept());
   await list.getByRole("button", { name: "Remove 6205 datasheet.pdf" }).click();
+  await confirmWith(page, "Remove");
   await expect(page.getByText(en["att.none"])).toBeVisible();
 });
 

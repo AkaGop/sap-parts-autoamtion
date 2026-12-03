@@ -1,5 +1,5 @@
 /** Master spare part list (M5.4): every part created in SAP (P50 by default), search, people columns, Export to Excel. */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { t } from "../../i18n/t";
 import { ValidationError } from "../../repositories/errors";
@@ -14,8 +14,10 @@ import { hrefFor } from "../../shell/routes";
 import { Dialog, Field } from "../../ui/Dialog";
 import { downloadBlob } from "../../ui/download";
 import { Icon } from "../../ui/Icon";
+import { SpacerRow } from "../../ui/SpacerRow";
+import { useVirtualRows } from "../../ui/useVirtualRows";
 import { Empty, PageHead, Panel } from "../../ui/kit";
-import { LoadFailed, errorText } from "../../ui/useLoad";
+import { LoadFailed, useLoad } from "../../ui/useLoad";
 import { useToast } from "../../ui/Toasts";
 
 /** Columns shown (the export has all 24 columns of the master file). */
@@ -55,30 +57,32 @@ const cell = (v: unknown) => {
 export function MasterListPage() {
   const { ds, can } = useApp();
   const toast = useToast();
-  const [rows, setRows] = useState<MasterRow[] | null>(null);
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<MasterRow | null>(null);
-  const [reload, setReload] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    listMaster(ds).then(
-      (r) => live && setRows(r),
-      (e: unknown) => live && setError(errorText(e)),
-    );
-    return () => {
-      live = false;
-    };
-  }, [ds, reload]);
+  const { data: rows, error, retry } = useLoad(() => listMaster(ds), [ds]);
+  // the search text of each row is built once per load, not on every key press (thousands of rows)
+  const hay = useMemo(
+    () =>
+      new Map(
+        (rows ?? []).map((r) => [
+          r.id,
+          COLS.map((c) => cell(r[c.key]))
+            .join(" ")
+            .toLowerCase(),
+        ]),
+      ),
+    [rows],
+  );
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return (rows ?? []).filter((r) => {
-      const hay = COLS.map((c) => cell(r[c.key]))
-        .join(" ")
-        .toLowerCase();
-      return words.every((w) => hay.includes(w));
+      const h = hay.get(r.id) ?? "";
+      return words.every((w) => h.includes(w));
     });
-  }, [rows, q]);
+  }, [rows, hay, q]);
+  // only the rows in view are drawn (same helper as the parts list): the list grows with every created part
+  const { win, bind } = useVirtualRows(true, shown.length, [q]);
+  const editable = can("masterlist.edit");
 
   return (
     <>
@@ -104,7 +108,7 @@ export function MasterListPage() {
             try {
               await updatePeopleFields(ds, editing, patch, can);
               toast("success", t("ml.saved", { item: editing.item_no ?? "" }));
-              setReload((n) => n + 1);
+              retry();
             } catch (e) {
               if (e instanceof ValidationError) return e.issues.map((i) => i.message).join(" ");
               throw e;
@@ -114,13 +118,7 @@ export function MasterListPage() {
       ) : null}
       <Panel title={t("ml.title", { count: rows?.length ?? 0 })} icon="archive">
         {error ? (
-          <LoadFailed
-            error={error}
-            retry={() => {
-              setError(null);
-              setReload((n) => n + 1);
-            }}
-          />
+          <LoadFailed error={error} retry={retry} />
         ) : !rows ? (
           <p className="hint">{t("common.loading")}</p>
         ) : !rows.length ? (
@@ -131,7 +129,7 @@ export function MasterListPage() {
               <label htmlFor="ml-search">{t("common.search")}</label>
               <input id="ml-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <div className="table-wrap">
+            <div {...bind} className="table-wrap tall">
               <table className="grid ref-grid" data-testid="master-list">
                 <thead>
                   <tr>
@@ -140,12 +138,13 @@ export function MasterListPage() {
                         {c.label}
                       </th>
                     ))}
-                    {can("masterlist.edit") ? <th scope="col">{t("sap.col.actions")}</th> : null}
+                    {editable ? <th scope="col">{t("sap.col.actions")}</th> : null}
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((r) => (
-                    <tr key={r.id}>
+                  <SpacerRow height={win.top} colSpan={COLS.length + (editable ? 1 : 0)} />
+                  {shown.slice(win.first, win.last).map((r) => (
+                    <tr key={r.id} data-row={r.id}>
                       {COLS.map((c) => (
                         <td key={c.key} className={c.num ? "num" : undefined}>
                           {c.key === "sap_matnr" && r.part_id ? (
@@ -155,7 +154,7 @@ export function MasterListPage() {
                           )}
                         </td>
                       ))}
-                      {can("masterlist.edit") ? (
+                      {editable ? (
                         <td>
                           <button
                             type="button"
@@ -170,6 +169,7 @@ export function MasterListPage() {
                       ) : null}
                     </tr>
                   ))}
+                  <SpacerRow height={win.bottom} colSpan={COLS.length + (editable ? 1 : 0)} />
                 </tbody>
               </table>
             </div>

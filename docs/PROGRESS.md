@@ -1,5 +1,18 @@
 # Progress
 
+## M8.0 Code health - done (2026-12-03)
+
+**What was changed** (decision 75, details in [CODE_REVIEW.md](CODE_REVIEW.md), questions in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md))
+- **Faster master list:** only the rows in view are drawn and the search text is built once - opening 2,000 rows went from 2-6 s to 0.3 s, searching from up to 1 s to 0.04 s.
+- **Parts list reads the parts once** (the duplicate check reuses them).
+- **The app's own "Please confirm" dialog** instead of the browser pop-up (delete quote, reset test data, delete role, load start data, restore backup, remove attachment) - pop-ups may be blocked inside Power Apps.
+- **Shared building blocks instead of copies:** safe browser storage (`ui/storage.ts`), the empty rows of long lists (`ui/SpacerRow.tsx`), "value as text" (`domain/text.ts`), `useLoad` for the master list.
+- **Smaller files:** Parts list toolbar -> `PartsToolbar.tsx`, part form boxes -> `PartFormPanels.tsx`.
+- **Removed** the M0 spike code and its hidden `#/checks` page; `components/` merged into `ui/`; the folder map in ARCHITECTURE.md shows the real structure.
+- A damaged stored list setting no longer breaks the Parts page; informing dialogs have one Close button.
+
+**Tests:** all unit, data, e2e, screenshot and smoke tests; tests that accepted the browser pop-up now click the app's dialog (`e2e/confirm.ts`).
+
 ## M7.6 Parts streamlined - done (2026-12-03)
 
 **What was changed** (decision 74, answers given one by one)

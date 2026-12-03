@@ -5,6 +5,7 @@
  */
 import { partToRow, type Defaults } from "./sap-values";
 import { TEMPLATE_COLUMNS } from "./sap-template";
+import { trimText } from "./text";
 
 export type ExportCell = string | number | null;
 
@@ -38,9 +39,7 @@ export function exportRow(
 
 const NUMERIC = new Set(["reorder_point", "planned_deliv_time", "price", "moq", "src_qty"]);
 
-function str(v: unknown): string {
-  return v === null || v === undefined ? "" : String(v).trim();
-}
+const str = trimText;
 
 function num(v: unknown): number | string | null {
   if (v === null || v === undefined || v === "") return null;

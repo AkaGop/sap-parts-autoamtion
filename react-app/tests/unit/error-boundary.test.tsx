@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import { ErrorBoundary } from "../../src/components/ErrorBoundary";
+import { ErrorBoundary } from "../../src/ui/ErrorBoundary";
 import { t } from "../../src/i18n/t";
 
 function Boom(): never {

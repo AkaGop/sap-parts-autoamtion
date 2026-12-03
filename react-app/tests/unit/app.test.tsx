@@ -87,9 +87,11 @@ describe("App shell", () => {
     const { ds } = renderApp();
     await screen.findByRole("navigation");
     await ds.repo("classes").create({ class_name: "ECL_B_2", keyword: "PUMP", active: true });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: new RegExp(t("topbar.userMenu")) }));
     fireEvent.click(screen.getByRole("menuitem", { name: t("menu.reset") }));
+    // the app's own confirm dialog (not window.confirm)
+    const dlg = await screen.findByRole("dialog", { hidden: true });
+    fireEvent.click(within(dlg).getByRole("button", { name: t("menu.reset"), hidden: true }));
     expect(await screen.findByText(t("menu.resetDone"))).toBeInTheDocument();
     expect(await ds.repo("classes").count()).toBe(1);
   });

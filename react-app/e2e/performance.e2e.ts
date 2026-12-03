@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { en } from "../src/i18n/en";
+import { confirmWith } from "./confirm";
 
 const PARTS = 3000;
 const MASTER = 2000;
@@ -59,8 +60,8 @@ test("large data: parts, dashboard, master list and SAP queue stay within the bu
   const file = info.outputPath("large-backup.json");
   writeFileSync(file, JSON.stringify(backup));
   await page.locator('input[type="file"]').setInputFiles(file);
-  page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: en["data.restore"] }).click();
+  await confirmWith(page, "Restore");
   await expect(page.getByText(/Backup restored/)).toBeVisible({ timeout: 120_000 });
 
   const times: Record<string, number> = {};

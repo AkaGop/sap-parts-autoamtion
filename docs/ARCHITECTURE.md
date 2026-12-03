@@ -35,43 +35,41 @@ repositories/             interface + adapters: local (browser storage + seed JS
 
 Rule: `domain/` imports nothing from the other layers, so it is unit-tested in Node like ABF's domain tests.
 
-## 3. Folder structure (planned)
+## 3. Folder structure (as built, tidied in M8.0)
+
+One rule per folder: **domain** is pure (no React, no I/O), **services** do the work with a `DataService`,
+**pages** only show and call services, **ui** holds building blocks every page shares. A page never talks to a
+repository directly, and `domain/` imports nothing from the other folders.
 
 ```
-react-app/
-  src/
-    domain/
-      types.ts                 all record types (one place, mirrors the SharePoint blueprint)
-      status.ts                part status machine + allowed transitions
-      permissions.ts           permission keys + check(role set, action)
-      validation/              part checks (port of validate_row, ClassList, ToolLines, supplier check)
-      german/                  glossary translator (port of de_translator, glossary part)
-      duplicates.ts            warning score vs master list / parts
-      sap-handover/            part + SAP profile + CharMap -> export rows; import of results
-      quotes/
-        pdf-text.ts            pdf.js -> words/lines with positions (pdfplumber-like layer)
-        layouts/schmid.ts, stepan.ts, hirata.ts, general.ts
-        spare-part-list.ts     AT&S SPL Excel reader
-        checks.ts              price/MOQ/AT&S-number checks, merging same parts
-      master-list.ts           part -> master list row (port of master_list.build_entry)
-    repositories/
-      repository.ts            interface: list/get/save/delete per entity, with version check
-      local/                   browser storage + seed loader
-      sharepoint/              (later) one adapter per list, generated services
-    services/                  parts, quotes, import, export, users, settings, audit
-    config/
-      settings-registry.ts     every setting: key, type, default, validation, help text, group
-      app-config.ts            .env values
-    identity/current-user.ts   Power Apps user / local stand-in + role switcher
-    i18n/en.ts                 all UI texts (German file added later)
-    ui/                        ABF kit: panels, tables, dialogs, tiles, icons, toasts
-    pages/                     see section 7
-  public/seed/                 local JSON test data
-  tools/seed-from-excel        converts today's Excel files to seed JSON
-  tests/                       Vitest (domain, services, screens)
-  tests/golden/                Python outputs used to check the TypeScript ports
-sharepoint/SAP_LIST_BLUEPRINT.md   list + column definitions (kept up to date every phase)
-docs/                              decisions, plan, architecture, later GO_LIVE / IT_REQUIREMENTS
+react-app/src/
+  domain/          pure rules, tested in Node
+    schema.ts, types.ts          every entity and field (also feeds the SharePoint list definitions)
+    part-checks.ts, part-form.ts the part checks (Python validate_row port) and the form fields
+    part-list.ts, part-progress.ts  list tabs / filters / views, progress and next step of a part
+    workflow.ts, permissions.ts, access-rules.ts   status changes, roles and rights
+    duplicates.ts, supplier-match.ts, use-for.ts, translator.ts   checks and suggestions (Python ports)
+    sap-*.ts                     SAP profile, export rows, template, result reading
+    master-list.ts, dashboard.ts, reference-*.ts, settings-registry.ts
+    quotes/                      PDF / spare part list readers (Python ports - kept 1:1 for parity)
+    text.ts, text-case.ts        small text helpers (asText / trimText, Title Case)
+  repositories/    storage behind one interface (version check on every save)
+    local/                       browser storage (IndexedDB) and the in-memory driver for tests
+    sharepoint/                  one SharePoint list per entity, files in SAP_Files
+  services/        one file per job: parts, workflow, quotes, sap-export / sap-results, master list,
+                   reference data, import / export, backup, users, settings, audit (data-service.ts)
+  pages/           one folder per menu entry; big screens are split into small files
+    parts/                       PartsList + PartsToolbar, PartDetail + PartForm + PartFormPanels,
+                                 PartPreview, WorkflowBar, BulkEditDialog, part-format.ts (labels, nav)
+  ui/              shared building blocks: Panel / PageHead, Dialog, Confirm (instead of window.confirm),
+                   Toasts, Tabs, SegFilter, Icon, ErrorBoundary, useLoad (load / error / retry),
+                   useVirtualRows + SpacerRow (long lists), storage.ts (safe browser storage), themes
+  shell/           menu routes, hash router, user menu
+  app/, identity/, config/       app context, who is signed in, .env settings
+  i18n/            every text on screen (en.ts) and the help topics (help.en.ts -> docs/HOW_TO_USE.md)
+  seed/            demo and start data
+e2e/               Playwright: flows (*.e2e.ts), screenshots (*.screens.ts), helpers (confirm.ts ...)
+tests/             Vitest: unit (domain, components), data (services against the local and SharePoint drivers)
 ```
 
 ## 4. Data model

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { en } from "../src/i18n/en";
+import { confirmWith } from "./confirm";
 
 const usersReady = (page: Page) => page.locator("tr[data-user]").first().waitFor({ timeout: 30_000 });
 const userMenu = (page: Page) => page.getByRole("button", { name: new RegExp(en["topbar.userMenu"]) });
@@ -71,8 +72,8 @@ test("add, rename and delete a role", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: en["common.saveShort"] }).click();
   await expect(page.getByRole("columnheader", { name: /Checker/ })).toBeVisible();
   await page.getByRole("button", { name: "Edit Checker" }).click();
-  page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: en["roles.deleteRole"] }).click();
+  await confirmWith(page, "Delete");
   await expect(page.getByRole("columnheader", { name: /Checker/ })).toHaveCount(0);
 });
 

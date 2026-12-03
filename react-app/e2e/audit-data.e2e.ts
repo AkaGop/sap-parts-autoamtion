@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { en } from "../src/i18n/en";
+import { confirmWith } from "./confirm";
 
 async function changeApproval(page: Page) {
   await page.goto("/#/settings/workflow");
@@ -49,8 +50,8 @@ test("backup download, change, restore: the change is undone", async ({ page }) 
   await page.goto("/#/settings/data");
   await page.locator('input[type="file"]').setInputFiles(file);
   await expect(page.locator('tr[data-entity="suppliers"]')).toContainText("3552");
-  page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: en["data.restore"] }).click();
+  await confirmWith(page, "Restore");
   await expect(page.getByText(/Backup restored/)).toBeVisible({ timeout: 30_000 });
   await page.goto("/#/settings/workflow");
   await page.locator(".setting-row").first().waitFor();
