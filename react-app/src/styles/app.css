@@ -1293,3 +1293,17 @@ table.grid td.num {
     position: static;
   }
 }
+
+/* M7.5 quotes: centred short columns, missing values, summary line */
+.grid th.center,
+.grid td.center {
+  text-align: center;
+}
+.missing {
+  color: var(--warning-fg);
+  cursor: help;
+}
+.quote-summary {
+  margin: 0 0 10px;
+  color: var(--fg-muted);
+}

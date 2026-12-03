@@ -1,4 +1,7 @@
-/** One quote (M4.4): header, document checks, lines with their checks and the file with the line highlighted. */
+/**
+ * One quote (M4.4): header, document checks, the parts read from it with their checks and the file with the part
+ * highlighted. M7.5: search, filter by result with counts, summary line, centred short columns.
+ */
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import type { QuoteIssue } from "../../domain/quotes/validate";
@@ -7,6 +10,7 @@ import {
   type CreatedFromQuote,
   deleteQuote,
   issuesOf,
+  matchesSearch,
   quoteFile,
   quoteLines,
   type Quote,
@@ -18,10 +22,32 @@ import { downloadBlob } from "../../ui/download";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
 import { LoadFailed, errorText } from "../../ui/useLoad";
+import { SegFilter } from "../../ui/SegFilter";
 import { useToast } from "../../ui/Toasts";
 import { CreatePartsDialog } from "./CreatePartsDialog";
 import { PdfView } from "./PdfView";
 import { CHECK_CHIP, LEVEL_CHIP, money, qtyText } from "./quote-format";
+
+/** A value the reader did not find: a dash, with the reason on hover and for screen readers. */
+function Missing() {
+  return (
+    <span className="missing" title={t("quotes.missing")}>
+      {t("common.dash")}
+      <span className="sr-only">{t("quotes.missing")}</span>
+    </span>
+  );
+}
+
+/** Qty (M7.5): the quantity; price lists without one (Hirata) give their MOQ as the quantity; neither -> a dash. */
+function QtyCell({ qty, moq, unit }: { qty: number | null; moq: number | null; unit: string | null }) {
+  const n = qty ?? moq;
+  if (n !== null) return <>{`${qtyText(n)} ${unit ?? ""}`.trim()}</>;
+  return (
+    <>
+      <Missing /> {unit ?? ""}
+    </>
+  );
+}
 
 function Issues({ issues }: { issues: readonly QuoteIssue[] }) {
   return (
@@ -36,6 +62,10 @@ function Issues({ issues }: { issues: readonly QuoteIssue[] }) {
   );
 }
 
+/** Result values in the order of the filter buttons. */
+const RESULTS = ["OK", "CHECK", "ERROR", "IN_SAP", "NOTE"] as const;
+type ResultFilter = "all" | (typeof RESULTS)[number];
+
 export function QuoteDetail({ id }: { id: string }) {
   const { ds, can } = useApp();
   const toast = useToast();
@@ -48,6 +78,8 @@ export function QuoteDetail({ id }: { id: string }) {
   const [result, setResult] = useState<CreatedFromQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [search, setSearch] = useState("");
+  const [result_, setResultFilter] = useState<ResultFilter>("all");
   useEffect(() => {
     let live = true;
     Promise.all([ds.repo("quotes").get(id), quoteLines(ds, id)])
@@ -67,7 +99,18 @@ export function QuoteDetail({ id }: { id: string }) {
     };
   }, [ds, id, reload]);
   const canCreate = can("parts.create");
-  const open = lines.filter((l) => !l.part_id);
+  const visible = lines.filter(
+    (l) =>
+      (result_ === "all" || l.check === result_) &&
+      (!search.trim() ||
+        matchesSearch(
+          `${l.pos ?? ""} ${l.mfr_part_no ?? ""} ${l.supplier_part_no ?? ""} ${l.description ?? ""}`,
+          search,
+        )),
+  );
+  // "tick all" takes the visible parts not created yet
+  const open = visible.filter((l) => !l.part_id);
+  const countOf = (c: string) => lines.filter((l) => l.check === c).length;
   const tick = (id: string, on: boolean) =>
     setTicked((prev) => {
       const next = new Set(prev);
@@ -244,8 +287,46 @@ export function QuoteDetail({ id }: { id: string }) {
               ) : null}
             </div>
           ) : null}
+          {lines.length ? (
+            <>
+              <p className="quote-summary" data-testid="quote-summary">
+                {t("quotes.summary", {
+                  total: lines.length,
+                  ok: countOf("OK"),
+                  check: countOf("CHECK") + countOf("ERROR"),
+                  created: lines.filter((l) => l.part_id).length,
+                })}
+              </p>
+              <div className="parts-tools">
+                <input
+                  type="search"
+                  className="profile-search"
+                  aria-label={t("quotes.search")}
+                  placeholder={t("quotes.search")}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                <SegFilter
+                  name="quote-result"
+                  label={t("quotes.resultLabel")}
+                  value={result_}
+                  onChange={setResultFilter}
+                  options={[
+                    { value: "all" as ResultFilter, label: t("quotes.filterAll", { count: lines.length }) },
+                    ...RESULTS.map((c) => ({
+                      value: c as ResultFilter,
+                      label: t("quotes.filterLevel", { label: t(`quotes.check.${c}`), count: countOf(c) }),
+                      disabled: !countOf(c),
+                    })),
+                  ]}
+                />
+              </div>
+            </>
+          ) : null}
           {!lines.length ? (
             <p className="hint">{t("quotes.noLines")}</p>
+          ) : !visible.length ? (
+            <p className="hint">{t("quotes.noMatch")}</p>
           ) : (
             <div className="table-wrap">
               <table className="grid ref-grid quote-lines" data-testid="quote-lines">
@@ -262,10 +343,12 @@ export function QuoteDetail({ id }: { id: string }) {
                         />
                       </th>
                     ) : null}
-                    <th scope="col">{t("quotes.col.pos")}</th>
+                    <th scope="col" className="center">
+                      {t("quotes.col.pos")}
+                    </th>
                     <th scope="col">{t("quotes.col.partNo")}</th>
                     <th scope="col">{t("quotes.col.description")}</th>
-                    <th scope="col" className="num">
+                    <th scope="col" className="center">
                       {t("quotes.col.qty")}
                     </th>
                     <th scope="col" className="num">
@@ -274,12 +357,16 @@ export function QuoteDetail({ id }: { id: string }) {
                     <th scope="col" className="num">
                       {t("quotes.col.eur")}
                     </th>
-                    <th scope="col">{t("quotes.col.check")}</th>
-                    <th scope="col">{t("quotes.col.part")}</th>
+                    <th scope="col" className="center">
+                      {t("quotes.col.check")}
+                    </th>
+                    <th scope="col" className="center">
+                      {t("quotes.col.part")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {lines.map((l) => {
+                  {visible.map((l) => {
                     const li = issuesOf(l.issues);
                     return (
                       <tr
@@ -299,7 +386,7 @@ export function QuoteDetail({ id }: { id: string }) {
                             />
                           </td>
                         ) : null}
-                        <td>
+                        <td className="center">
                           <button
                             type="button"
                             className="link-btn"
@@ -319,20 +406,22 @@ export function QuoteDetail({ id }: { id: string }) {
                           <div>{l.description}</div>
                           {li.length ? <Issues issues={li} /> : null}
                         </td>
-                        <td className="num">{`${qtyText(l.qty)} ${l.unit ?? ""}`.trim()}</td>
+                        <td className="center nowrap">
+                          <QtyCell qty={l.qty} moq={l.moq} unit={l.unit} />
+                        </td>
                         <td className="num">
-                          {money(l.unit_price, l.currency)}
+                          {l.unit_price === null ? <Missing /> : money(l.unit_price, l.currency)}
                           {l.price_per && l.price_per !== 1 ? (
                             <div className="hint">{t("quotes.per", { n: l.price_per })}</div>
                           ) : null}
                         </td>
                         <td className="num">{money(l.net_price_eur)}</td>
-                        <td>
+                        <td className="center">
                           <span className={`chip ${CHECK_CHIP[l.check] ?? "neutral"}`}>
                             {t(`quotes.check.${l.check}` as TextKey)}
                           </span>
                         </td>
-                        <td className="nowrap">
+                        <td className="center nowrap">
                           {l.part_id ? <a href={hrefFor("parts", l.part_id)}>{l.part_id}</a> : null}
                         </td>
                       </tr>

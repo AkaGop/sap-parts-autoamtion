@@ -2,7 +2,7 @@
 
 <!-- Generated from react-app/src/i18n/help.en.ts by `npm run docs` - edit the topics there. -->
 
-SAP Parts Automation takes supplier quotes to SAP spare parts: upload the quote, turn the lines into parts, fill and check them, hand them over to SAP with the SAP Spare Part Creator, take the SAP numbers back. Every created part lands in the master spare part list.
+SAP Parts Automation takes supplier quotes to SAP spare parts: upload the quote, turn its parts into app parts, fill and check them, hand them over to SAP with the SAP Spare Part Creator, take the SAP numbers back. Every created part lands in the master spare part list.
 
 The same text is in the app under **Help** (the ? button in the top bar opens the topic of the page you are on).
 Admins: see also [ADMIN_GUIDE.md](ADMIN_GUIDE.md).
@@ -10,7 +10,7 @@ Admins: see also [ADMIN_GUIDE.md](ADMIN_GUIDE.md).
 ## Contents
 
 - [Getting started](#start) - The way of a spare part and who does what.
-- [Quotes: upload and review](#quotes) - Read supplier quotes and turn their lines into parts.
+- [Quotes: upload and review](#quotes) - Read supplier quotes and turn their parts into app parts.
 - [Parts: fill and check](#parts) - The part form, the checks and the suggestions.
 - [Submit, approve, send back, cancel](#workflow) - The status of a part and who can change it.
 - [SAP hand-over](#sap) - From Ready for SAP to an SAP number.
@@ -27,8 +27,8 @@ Admins: see also [ADMIN_GUIDE.md](ADMIN_GUIDE.md).
 
 _The way of a spare part and who does what._
 
-1. Quotes: upload the supplier PDF or the AT&S spare part list. The app reads the lines and checks the numbers.
-2. Parts: tick the quote lines you need - each becomes a part in status To fill, already prefilled.
+1. Quotes: upload the supplier PDF or the AT&S spare part list. The app reads the parts and checks the numbers.
+2. Parts: tick the quote parts you need - each becomes a part in status To fill, already prefilled.
 3. Fill the red fields of the part (class, material group, German text, Use for ...) and Submit.
 4. With the approval step on, a manager approves (Ready for check -> Ready for SAP). Otherwise the part goes straight to Ready for SAP.
 5. SAP hand-over: Export for SAP makes the Excel file for the SAP Spare Part Creator. Run the tool, then import its result file.
@@ -43,12 +43,12 @@ _The way of a spare part and who does what._
 
 ## Quotes: upload and review
 
-_Read supplier quotes and turn their lines into parts._
+_Read supplier quotes and turn their parts into app parts._
 
 1. Open Quotes and drop one or more PDF / Excel files on the box (or click it to choose files).
-2. The app reads the lines in the browser: part numbers, descriptions, quantities, prices in EUR, MOQ, delivery time.
-3. Open a quote. The Check column says OK, NOTE, CHECK (numbers do not add up) or ERROR. Click a line to see it highlighted in the PDF.
-4. Tick the lines you need and click Create parts (n). Lines that already have a part cannot be ticked again.
+2. The app reads the parts in the browser: part numbers, descriptions, quantities, prices in EUR, MOQ, delivery time. English descriptions are tidied (Bottom Frame, codes like RFID or M8 stay); German texts stay as written; the unit for pieces is PCS.
+3. Open a quote. The line above the table counts the parts, OK, to check and already created. The Result column says OK, Note, Check (numbers do not add up), Error or In SAP; the buttons All / OK / Check / ... show only those parts, and the search finds a part no. or description. Price lists without a quantity (Hirata) show their minimum order quantity as Qty. A dash means the value was not read - check the PDF. Click a part to see it highlighted in the PDF.
+4. Tick the parts you need and click Create parts (n). Parts already created show their part in Created as and cannot be ticked again. In the quotes list, Progress shows how many parts of each quote are created; Open / Done filter the list, and the search also finds part numbers and descriptions inside the quotes.
 
 **Good to know**
 
@@ -131,7 +131,7 @@ _What is open, what waits and how long it takes._
 1. Tiles: open parts (and how many still miss key fields), waiting for SAP, created this month, median days from quote to SAP number.
 2. New parts and created in SAP per week or month: switch Weeks / Months; Show table lists the numbers.
 3. Missing and waiting lists the open parts that wait longest, with the key fields still empty.
-4. Quotes with lines to check: quote lines with CHECK / ERROR that have no part yet.
+4. Quotes with parts to check: quote parts with Check / Error that are not created yet.
 
 <a id="reference"></a>
 

@@ -44,7 +44,7 @@ export async function quoteToMasterList(page: Page, shot: Shot = async () => {})
   await page.locator("#quote-file").setInputFiles(resolve(SAMPLES, "Stepan offer 16621-1.pdf"));
   await expect(page.getByRole("heading", { name: "Stepan GmbH · 16621-1" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("pdf-highlight")).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("checkbox", { name: "Tick line 1" }).check();
+  await page.getByRole("checkbox", { name: "Tick pos. 1" }).check();
   await shot("01-quote-read");
   await page.getByRole("button", { name: "Create parts (1)" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Create 1 part(s)" }).click();

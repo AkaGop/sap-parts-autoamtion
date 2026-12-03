@@ -1,5 +1,29 @@
 # Progress
 
+## M7.5 Quotes polish - done (2026-12-03)
+
+**What was changed** (decision 73, answers given one by one)
+- **Words:** rows read from a quote are **parts** ("Parts (9)", "Tick all parts not created yet"); the column with the app part is **Created as**.
+- **Search** by part no. or description inside a quote and in the quotes list (also finds parts inside quotes).
+- **Result buttons with counts** (All / OK / Check / Error / In SAP / Note) and a **summary line** ("9 parts · 9 OK · 0 to check · 1 already created"); the list has a **Progress** column ("1 of 9 created") and **Open / Done** buttons.
+- **Alignment:** Pos., Qty, Result, Created as centred; part no. and description left; prices right.
+- **Qty** shows "1 PCS", "6 PCS"; price lists without a quantity (Hirata) show their MOQ there, as in the PDF; a value not read shows a dash ("not read - check the PDF").
+- **Tidy text when read:** "BOTTOM FRAME" -> "Bottom Frame", codes stay (RFID, SUS, M8, 24V ...), German texts stay as written; the German suggestion starts with a capital.
+- **Unit PCS everywhere** (the Python master list uses PCS); PC / ST / STK / EA from quotes become PCS; the unit list offers PCS instead of PC and ST. The Python-ported readers are unchanged. Quotes uploaded before keep their old text and units.
+- **Fixed on the way:** an e2e helper wrote a fixed SAP processing time (2026-12-03 09:15), which made the dashboard lead-time check fail from that day on; it now writes the current time.
+
+**Screenshots** (`docs/screenshots/M7.5`): 01 quote parts with summary and result buttons, 02 search "frame", 03 quotes list with progress (light and dark).
+
+**Milestone gate**
+| Check | Result |
+|---|---|
+| `npm run lint` | passed |
+| `npm test` | 1534 passed (62 files) |
+| `npm run build` | passed |
+| `npm run e2e` | 92 passed (the flow test after the helper fix) |
+| `npm run screenshots` | 75 passed |
+| `npm run smoke:dist` | 7 passed (production build) |
+
 ## Phase 7 done (2026-12-02)
 
 The app is ready for go-live on SharePoint: the same repository runs on one `SAP_*` list per record type (decision 71) and passes the same contract tests as local mode; files go to `SAP_Files` in parts; parallel edits and parallel part creation are safe; the lists are created by a Power Automate flow from `sharepoint/sap-lists.json` and connected with `connect-lists.ps1`; `docs/GO_LIVE.md` and `docs/IT_REQUIREMENTS.md` describe every step; an empty site gets its first data with **Load start data** (decision 72). Open: the site (open question 5), a run on the real tenant, and the user test with real data (open question 16).

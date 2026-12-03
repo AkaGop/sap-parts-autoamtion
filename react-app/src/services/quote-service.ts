@@ -4,6 +4,7 @@
  * the list SAP_Files (decision 71). Decision 61.
  */
 import { checkDuplicates, norm } from "../domain/duplicates";
+import { tidyCase } from "../domain/text-case";
 import type { Permission } from "../domain/permissions";
 import { extractFromPages } from "../domain/quotes/extract";
 import { readGeneric } from "../domain/quotes/generic";
@@ -15,6 +16,7 @@ import {
   aliasFor,
   ClassHints,
   transferLines,
+  UNIT_MAP,
   type AliasRow,
   type TransferLine,
   type TransferQuote,
@@ -118,6 +120,28 @@ export function locateLines(lines: readonly QuoteLine[], pages: readonly PageTex
   });
 }
 
+/**
+ * After the (Python-ported) readers: descriptions in tidy case and units as SAP writes them (PC, ST, EA -> PCS).
+ * Decision 73. The readers themselves stay 1:1 with Python.
+ */
+export function tidyDoc<D extends { lines: { description: string; unit: string; notes?: string[] }[] }>(
+  doc: D,
+): D {
+  return {
+    ...doc,
+    lines: doc.lines.map((ln) => {
+      const u = (ln.unit ?? "").trim().toUpperCase();
+      // German nouns keep their capital and adjectives stay small: German texts are left as written
+      const german = ln.notes?.includes("description is German");
+      return {
+        ...ln,
+        description: german ? ln.description : tidyCase(ln.description),
+        unit: u ? (UNIT_MAP[u] ?? u) : ln.unit,
+      };
+    }),
+  };
+}
+
 /** Reads the file into quotes (a PDF is one quote, a spare part list one per supplier). Nothing is saved. */
 export async function readQuoteFile(
   file: { name: string; bytes: Uint8Array },
@@ -143,7 +167,10 @@ export async function readQuoteFile(
       kind: "pdf",
       mime: MIME.pdf,
       bytes: file.bytes,
-      quotes: [{ doc, head: readHeader(doc, fullText(pages)), areas: locateLines(doc.lines, pages) }],
+      // find the lines in the PDF with the supplier's own text, then tidy
+      quotes: [
+        { doc: tidyDoc(doc), head: readHeader(doc, fullText(pages)), areas: locateLines(doc.lines, pages) },
+      ],
     };
   }
   let wb;
@@ -160,7 +187,11 @@ export async function readQuoteFile(
     kind: "spare_part_list",
     mime: MIME.xlsx,
     bytes: file.bytes,
-    quotes: docs.map((doc) => ({ doc, head: readHeader(doc, ""), areas: doc.lines.map(() => null) })),
+    quotes: docs.map((doc) => ({
+      doc: tidyDoc(doc),
+      head: readHeader(doc, ""),
+      areas: doc.lines.map(() => null),
+    })),
   };
 }
 
@@ -310,6 +341,27 @@ export async function listQuotes(ds: DataService): Promise<Quote[]> {
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
 }
 
+/** Per quote: how many of its parts are created already, and its parts' numbers and descriptions for the search. */
+export async function quoteLineIndex(
+  ds: DataService,
+): Promise<Map<string, { created: number; text: string }>> {
+  const out = new Map<string, { created: number; text: string }>();
+  for (const l of await ds.repo("quoteLines").all()) {
+    const e = out.get(l.quote_id) ?? { created: 0, text: "" };
+    if (l.part_id) e.created++;
+    e.text += ` ${l.mfr_part_no ?? ""} ${l.supplier_part_no ?? ""} ${l.description ?? ""}`.toLowerCase();
+    out.set(l.quote_id, e);
+  }
+  return out;
+}
+
+/** Search text matches: every word of the query appears (any order, any case). */
+export function matchesSearch(text: string, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = text.toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+
 export async function quoteLines(ds: DataService, quoteId: string): Promise<QuoteLineRec[]> {
   const rows = await ds.repo("quoteLines").all({ quote_id: quoteId } as never);
   const n = (p: string | null) => (p && /^\d+$/.test(p) ? Number(p) : Number.MAX_SAFE_INTEGER);
@@ -429,6 +481,8 @@ export async function createPartsFromQuote(
       consignment: false,
       create_anyway: false,
       ...Object.fromEntries(Object.entries(r.part).map(([k, v]) => [k, v === "" ? null : v])),
+      // tidy English input gives "unterer Rahmen": a description starts with a capital
+      desc_de: r.part.desc_de ? r.part.desc_de.charAt(0).toUpperCase() + r.part.desc_de.slice(1) : null,
       de_state: r.part.de_state,
       desc_en_suggested: r.part.desc_en_suggested,
       remarks: transferRemarks(quote, r, input.user, day),

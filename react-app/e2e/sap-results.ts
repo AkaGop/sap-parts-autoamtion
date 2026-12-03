@@ -19,6 +19,13 @@ export async function exportP50(page: Page): Promise<string> {
   return path;
 }
 
+/** "YYYY-MM-DD HH:mm" (local time, as the Python tool writes it) one minute from now - always after the upload. */
+function processedNow(): string {
+  const d = new Date(Date.now() + 60_000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 /** Write SAP results into rows (2 = first part) like Spare_Part_Creator does after MM01. */
 export async function fillResults(
   path: string,
@@ -37,7 +44,7 @@ export async function fillResults(
     }
     row.getCell(col("Status")).value = v.status;
     row.getCell(col("Message")).value = v.message ?? null;
-    row.getCell(col("Processed at")).value = "2026-12-03 09:15";
+    row.getCell(col("Processed at")).value = processedNow();
   }
   const out = path.replace(/\.xlsx$/, "-results.xlsx");
   await wb.xlsx.writeFile(out);

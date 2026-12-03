@@ -28,7 +28,7 @@ test("M4.5 create parts dialog and result (light)", async ({ page }) => {
   await setup(page, "light", 900);
   await open(page, "synthetic/SCHMID quotation 20261234.pdf");
   await dismiss(page);
-  await page.getByRole("checkbox", { name: "Tick all lines without a part" }).check();
+  await page.getByRole("checkbox", { name: "Tick all parts not created yet" }).check();
   await page.getByRole("button", { name: "Create parts (3)" }).click();
   await page.getByRole("dialog").getByTestId("create-lines").waitFor();
   await page.mouse.move(0, 0);
@@ -46,7 +46,7 @@ test("M4.5 create parts dialog and result (light)", async ({ page }) => {
 test("M4.5 new part from a quote line (dark)", async ({ page }) => {
   await setup(page, "dark", 1100);
   await open(page, "Stepan offer 16621-1.pdf");
-  await page.getByRole("checkbox", { name: "Tick line 1" }).check();
+  await page.getByRole("checkbox", { name: "Tick pos. 1" }).check();
   await page.getByRole("button", { name: "Create parts (1)" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Create 1 part(s)" }).click();
   await page.getByTestId("create-result").getByRole("link").first().click();

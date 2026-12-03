@@ -97,8 +97,8 @@ describe("lines -> parts", () => {
     expect(res.created).toHaveLength(9);
     const first = res.created.find((c) => c.pos === "01")!.part;
     expect(first).toMatchObject({
-      desc_en: "BOTTOM FRAME",
-      desc_de: "UNTERER RAHMEN",
+      desc_en: "Bottom Frame",
+      desc_de: "Unterer Rahmen",
       price: 264.74,
       moq: 1,
       manufacturer_no: "467470",

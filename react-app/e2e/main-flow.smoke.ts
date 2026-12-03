@@ -183,7 +183,7 @@ test("phase 4: quotes - read a PDF with pdf.js, checks, PDF highlight, spare par
   await expect(page.getByTestId("pdf-highlight")).toBeVisible({ timeout: 30_000 });
 
   // line -> part in To fill
-  await page.getByRole("checkbox", { name: "Tick line 1" }).check();
+  await page.getByRole("checkbox", { name: "Tick pos. 1" }).check();
   await page.getByRole("button", { name: "Create parts (1)" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Create 1 part(s)" }).click();
   await page.getByTestId("create-result").getByRole("link").first().click();
@@ -196,7 +196,7 @@ test("phase 4: quotes - read a PDF with pdf.js, checks, PDF highlight, spare par
   await page
     .locator("#quote-file")
     .setInputFiles(resolve(samples, "synthetic/AT&S spare part list F.HTB_ICS.MT-05E-0815.xlsx"));
-  await expect(page.getByText("2 quote(s), 5 line(s) read")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("2 quote(s), 5 part(s) read")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("quotes-table").locator("tbody tr")).toHaveCount(3);
 
   expect(errors).toEqual([]);

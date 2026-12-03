@@ -26,7 +26,7 @@ const good = () =>
     manufacturer_part_no: "KQG2L12-02S",
     description: "Push-in elbow fitting 12 mm",
     qty: 10,
-    unit: "PC",
+    unit: "PCS",
     unit_price: 9.5,
     line_value: 95,
   });

@@ -16,7 +16,7 @@ const shot = async (page: Page, name: string, full = false) => {
 const upload = async (page: Page, file: string) => {
   await page.locator("#quote-file").setInputFiles(resolve(SAMPLES, file));
   await page
-    .getByText(/quote\(s\), \d+ line\(s\) read/)
+    .getByText(/quote\(s\), \d+ part\(s\) read/)
     .last()
     .waitFor({ timeout: 30_000 });
 };
@@ -49,7 +49,7 @@ test("M4.4 quote detail with PDF highlight (dark)", async ({ page }) => {
   await dropFile(page, resolve(SAMPLES, "synthetic/Hirata Quote for Magazine Parts List.pdf"));
   await page.getByTestId("quote-lines").waitFor({ timeout: 30_000 });
   await page
-    .getByRole("button", { name: /^Show line .* in the file$/ })
+    .getByRole("button", { name: /^Show pos\. .* in the file$/ })
     .nth(2)
     .click();
   await page.getByTestId("pdf-highlight").waitFor({ timeout: 30_000 });
