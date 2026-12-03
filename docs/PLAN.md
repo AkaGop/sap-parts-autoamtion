@@ -31,7 +31,7 @@ Tests and screenshots: [TEST_STRATEGY.md](TEST_STRATEGY.md)
 | 4 | Quotes: PDF/Excel reading pipeline, review, create parts | M4.1 - M4.5 |
 | 5 | SAP hand-over + master list | M5.1 - M5.4 |
 | 6 | Dashboard, polish, help, user test | M6.1 - M6.4 |
-| 7 | (later) SharePoint go-live | M7.1 - M7.4 |
+| 7 | SharePoint go-live (**done**, ready for the chosen site) | M7.1 - M7.4 |
 | 8 | (later) SAP automation, triggers, notifications | open questions decide |
 
 ## Phase 0 - Foundation
@@ -100,7 +100,7 @@ Tests and screenshots: [TEST_STRATEGY.md](TEST_STRATEGY.md)
 | **M6.3 Help + docs** | Help page, README, HOW_TO_USE, admin guide | doc links checked | help |
 | **M6.4 User test** | you run the full flow with real data; fixes | full e2e "quote to master list" | final set |
 
-## Phase 7 (later) - SharePoint go-live
+## Phase 7 - SharePoint go-live (done, decisions 71-72)
 
 M7.1 list creation script + `CREATE_LISTS.md` · M7.2 SharePoint adapter (passes the same repository contract
 tests as local) · M7.3 connect + `pa app push` + `GO_LIVE.md` / `IT_REQUIREMENTS.md` · M7.4 first data load + go-live.
