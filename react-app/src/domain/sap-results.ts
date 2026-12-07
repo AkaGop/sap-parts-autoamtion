@@ -1,7 +1,8 @@
 /**
- * SAP results back (M5.3, decision 65): what the Python Spare_Part_Creator wrote into the hand-over file
- * (SAP Material No, Main record, Val. type NEW / UNV, Status, Message, Processed at), row by row. Row n of the
- * Parts sheet is part n-1 of the batch; a row whose description or part number was changed is not taken.
+ * SAP results back (M5.3, decisions 65 and 76): what the Python Spare_Part_Creator wrote into the exported file
+ * (SAP Material No, Main record, Val. type NEW / UNV, Status, Message, Processed at), row by row. A row belongs
+ * to the part sent to SAP with the same Description EN and Mfr Part Number - the tool needs both to create the
+ * material, so they always come back. No hand-over number: any results file can be dropped.
  */
 import type { Cell, Workbook } from "./reference-parsers";
 
@@ -20,10 +21,12 @@ export interface ResultRow {
   /** why the row is not taken / what to check */
   note: string;
   desc_en: string;
+  mfr_part_no: string;
 }
 
 export interface ResultPart {
   id: string;
+  status: string;
   desc_en?: string | null;
   mfr_part_no?: string | null;
 }
@@ -74,23 +77,23 @@ export interface ReadResults {
   rows: ResultRow[];
 }
 
-export function readResults(
-  wb: Workbook,
-  batch: { id: string; part_ids: string[] },
-  parts: ReadonlyMap<string, ResultPart>,
-  subject?: string | null,
-): ReadResults {
+/**
+ * `parts`: the parts sent to SAP (In hand-over) and the created ones (so a file read twice says "already done").
+ * A row matching two parts still waiting is not taken (enter the number by hand) - the duplicate warning makes
+ * that rare.
+ */
+export function readResults(wb: Workbook, parts: readonly ResultPart[]): ReadResults {
   const sheet = partsSheet(wb);
   if (!sheet) return { problem: "This is not an SP_input file (no sheet Parts)", rows: [] };
   const header = (sheet[0] ?? []).map(text);
   const missing = Object.values(H).filter((h) => !header.includes(h));
   if (missing.length)
     return { problem: `This is not an SP_input file (columns missing: ${missing.join(", ")})`, rows: [] };
-  if (subject && subject !== batch.id)
-    return {
-      problem: `This file belongs to hand-over ${subject}, not ${batch.id} - open that hand-over to import it`,
-      rows: [],
-    };
+  const byKey = new Map<string, ResultPart[]>();
+  for (const p of parts) {
+    const k = `${norm(p.desc_en)}|${norm(p.mfr_part_no)}`;
+    byKey.set(k, [...(byKey.get(k) ?? []), p]);
+  }
   const at = (k: keyof typeof H) => header.indexOf(H[k]);
   const rows: ResultRow[] = [];
   for (let i = 1; i < sheet.length; i++) {
@@ -101,29 +104,33 @@ export function readResults(
     const status = v("status").toUpperCase();
     const matnr = v("matnr").replace(/\.0$/, "");
     if (!desc && !mfr && !status && !matnr) continue;
-    const partId = batch.part_ids[i - 1] ?? null;
+    const found = byKey.get(`${norm(desc)}|${norm(mfr)}`) ?? [];
+    const waiting = found.filter((p) => p.status === "in_handover");
+    const part = waiting.length === 1 ? waiting[0] : waiting.length ? undefined : found[0];
     const base = {
       row: i + 1,
-      part_id: partId,
+      part_id: part?.id ?? null,
       matnr,
       status,
       steps: { main: v("main"), new: v("new"), unv: v("unv") },
       message: v("message"),
       time: v("time"),
       desc_en: desc,
+      mfr_part_no: mfr,
     };
-    if (!partId) {
-      rows.push({ ...base, outcome: "extra", note: "Row added in the file - not part of the hand-over" });
-      continue;
-    }
-    const p = parts.get(partId);
-    if (!p || norm(p.desc_en) !== norm(desc) || norm(p.mfr_part_no) !== norm(mfr)) {
+    if (waiting.length > 1) {
       rows.push({
         ...base,
         outcome: "changed",
-        note: p
-          ? `Row changed in the file (part ${partId}: "${p.desc_en ?? ""}" / ${p.mfr_part_no ?? ""}) - enter the result by hand`
-          : `Part ${partId} not found`,
+        note: `${waiting.length} parts sent to SAP have this description and part number - enter the SAP number by hand`,
+      });
+      continue;
+    }
+    if (!part) {
+      rows.push({
+        ...base,
+        outcome: "extra",
+        note: "No part sent to SAP has this description and part number",
       });
       continue;
     }

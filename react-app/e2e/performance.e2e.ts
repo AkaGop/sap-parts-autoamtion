@@ -101,7 +101,7 @@ test("large data: parts, dashboard, master list and SAP queue stay within the bu
   await time(
     "SAP queue: open",
     () => page.goto("/#/sap"),
-    () => expect(page.getByTestId("sap-queue").locator("tbody tr").first()).toBeVisible({ timeout: 30_000 }),
+    () => expect(page.getByTestId("sap-export").locator("tbody tr").first()).toBeVisible({ timeout: 30_000 }),
   );
   console.log(JSON.stringify(times));
   await info.attach("times", { body: JSON.stringify(times, null, 2), contentType: "application/json" });

@@ -7,10 +7,10 @@ const setup = async (page: Page, theme: string, height = 900) => {
   await page.setViewportSize({ width: 1440, height });
 };
 
-test("M5.1 Ready-for-SAP queue (light)", async ({ page }) => {
+test("M5.1 SAP hand-over list (light)", async ({ page }) => {
   await setup(page, "light", 760);
   await page.goto("/#/sap");
-  await page.getByTestId("sap-queue").waitFor({ timeout: 30_000 });
+  await page.getByTestId("sap-export").waitFor({ timeout: 30_000 });
   await page.screenshot({ path: `${OUT}/01-queue.png`, animations: "disabled" });
 });
 

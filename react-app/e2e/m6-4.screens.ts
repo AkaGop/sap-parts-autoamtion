@@ -26,7 +26,7 @@ const FINAL: [string, string, string][] = [
   ["dashboard", "dash-kpis", "10-dashboard"],
   ["quotes", "quote-drop", "11-quotes"],
   ["parts", "parts-count", "12-parts"],
-  ["sap", "sap-queue", "13-sap-hand-over"],
+  ["sap", "sap-export", "13-sap-hand-over"],
   ["master-list", "", "14-master-list"],
   ["reference/classes", "", "15-reference-data"],
   ["settings/workflow", "", "16-settings"],

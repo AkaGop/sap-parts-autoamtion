@@ -13,7 +13,7 @@ Admins: see also [ADMIN_GUIDE.md](ADMIN_GUIDE.md).
 - [Quotes: upload and review](#quotes) - Read supplier quotes and turn their parts into app parts.
 - [Parts: fill and check](#parts) - The part form, the checks and the suggestions.
 - [Submit, approve, send back, cancel](#workflow) - The status of a part and who can change it.
-- [SAP hand-over](#sap) - From Ready for SAP to an SAP number.
+- [SAP hand-over](#sap) - From an approved part to an SAP number.
 - [Master spare part list](#master-list) - One row per part created in SAP.
 - [Dashboard](#dashboard) - What is open, what waits and how long it takes.
 - [Reference data](#reference) - Classes, material groups, suppliers, glossary, lines, exchange rates.
@@ -90,7 +90,7 @@ _The status of a part and who can change it._
 3. Ready for check -> Approve -> Ready for SAP. The checks run again.
 4. Send back returns a part to To fill with a reason; the requester sees the reason on the part.
 5. Cancel part is in the More menu and needs a reason. A cancelled part can be reopened (All tab, Show cancelled).
-6. In hand-over and Created are set by the SAP hand-over, not by hand.
+6. Sent to SAP and Created are set by the SAP hand-over, not by hand.
 
 **Good to know**
 
@@ -100,19 +100,20 @@ _The status of a part and who can change it._
 
 ## SAP hand-over
 
-_From Ready for SAP to an SAP number._
+_From an approved part to an SAP number._
 
-1. Open SAP hand-over. The queue shows the parts Ready for SAP per system (P50, C48 ...).
-2. Copy view: open a part to copy its values field by field into MM01 by hand.
-3. Export for SAP: pick the system and the parts, click Export. You get SP_input_<...>.xlsx in the layout of the SP_input_template; the parts move to In hand-over.
+1. Open SAP hand-over. One list in three tabs: To export (approved parts), Waiting for SAP number (sent to SAP) and Done (created in the last 30 days). Filter by SAP system with All / C48 / P50.
+2. Click a row to open its copy view: the values screen by screen in MM01 order, a copy button per value and Copy all per screen. Type the number MM01 gave into SAP number at the bottom and click Save.
+3. Export for SAP: pick the system and the parts, click Export. You get SP_input_<date>_<time>_<system>.xlsx in the layout of the SP_input_template; the parts move to Waiting for SAP number.
 4. Save the file, log on to SAP and start the SAP Spare Part Creator with this file (as described in its How to use).
-5. Back in the app, open the hand-over and click Import SAP results with the file the tool filled. The preview shows created, not created and duplicate rows; click Take n result(s).
-6. No file? Use Enter SAP number or Not created (with a reason) on the hand-over page.
+5. Back in the app, open the Waiting tab and drop the file the tool filled on the box (or Choose file). Rows are matched to parts by Description EN and Mfr part number, so any results file works. The preview shows created, not created and already-in-SAP rows; click Take n result(s).
+6. No file? Use Enter SAP number or Not created (with a reason) on the row.
 
 **Good to know**
 
-- Parts that are not created go back to Ready for SAP with the SAP message.
-- A row that was changed in the file after the export is not taken - export again instead.
+- Parts that are not created go back to To export with the SAP message.
+- If two waiting parts have the same description and part number, the row is not taken - enter those SAP numbers by hand.
+- A part already created shows Already created - SAP <number> instead of the values.
 
 <a id="master-list"></a>
 

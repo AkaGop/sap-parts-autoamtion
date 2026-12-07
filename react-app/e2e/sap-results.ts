@@ -5,8 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export async function exportP50(page: Page): Promise<string> {
-  await page.goto("/#/sap");
-  await page.getByTestId("sap-queue").locator("tbody tr").first().waitFor({ timeout: 30_000 });
+  await openSapTab(page, "To export");
   await page.getByRole("button", { name: "Export for SAP" }).click();
   const dlg = page.getByRole("dialog", { name: "Export for SAP" });
   await dlg.locator("#ex-system").selectOption("P50");
@@ -15,8 +14,14 @@ export async function exportP50(page: Page): Promise<string> {
   await dlg.getByRole("button", { name: "Export 2 part(s)" }).click();
   const path = join(tmpdir(), `sap-export-${Date.now()}-${Math.random().toString(36).slice(2)}.xlsx`);
   await (await download).saveAs(path);
-  await page.getByTestId("handover-parts").waitFor();
+  await page.getByTestId("sap-waiting").waitFor();
   return path;
+}
+
+/** Open the SAP hand-over page on a tab ("To export", "Waiting for SAP number", "Done"). */
+export async function openSapTab(page: Page, tab: string) {
+  await page.goto("/#/sap");
+  await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click({ timeout: 30_000 });
 }
 
 /** "YYYY-MM-DD HH:mm" (local time, as the Python tool writes it) one minute from now - always after the upload. */

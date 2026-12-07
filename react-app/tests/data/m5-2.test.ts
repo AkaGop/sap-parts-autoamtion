@@ -1,4 +1,4 @@
-/** M5.2: Export for SAP - hand-over batch, the filled SP_input_template, compatibility with Python (decision 64). */
+/** M5.2: Export for SAP - the filled SP_input_template, compatibility with Python (decisions 64 and 76). */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -11,12 +11,7 @@ import { ensureSeeded } from "../../src/seed/load-seed";
 import type { SeedFile } from "../../src/seed/seed-format";
 import type { DataService } from "../../src/services/data-service";
 import { readWorkbook } from "../../src/services/excel-read";
-import {
-  exportCandidates,
-  exportForSap,
-  handoverFile,
-  listHandovers,
-} from "../../src/services/sap-export-service";
+import { exportCandidates, exportForSap, sentFile, sentInfo } from "../../src/services/sap-export-service";
 import { createLocalDataService } from "../../src/services/service-factory";
 import { loadSettings, saveSetting } from "../../src/services/settings-service";
 
@@ -49,20 +44,21 @@ async function exportP50() {
 describe("export rules", () => {
   it("names the file from the setting", () => {
     const d = new Date("2026-12-02T10:00:00Z");
-    expect(exportFileName("SP_input_{date}_{system}.xlsx", { date: d, system: "P50", batch: "HO-1" })).toBe(
+    expect(exportFileName("SP_input_{date}_{system}.xlsx", { date: d, system: "P50" })).toBe(
       "SP_input_2026-12-02_P50.xlsx",
     );
-    expect(exportFileName("{batch} {system}", { date: d, system: "C48", batch: "HO-2026-00001" })).toBe(
-      "HO-2026-00001 C48.xlsx",
-    );
-    expect(exportFileName("", { date: d, system: "C48", batch: "x" })).toBe("SP_input_2026-12-02_C48.xlsx");
+    expect(exportFileName("{batch} {system}", { date: d, system: "C48" })).toBe("1000 C48.xlsx");
+    expect(exportFileName("", { date: d, system: "C48" })).toBe("SP_input_2026-12-02_1000_C48.xlsx");
   });
 
   it("refuses parts of another status or system", () => {
-    const p = { id: "SP-1", status: "ready_for_sap", sap_system: "P50" };
+    const p = { id: "SP-1", status: "ready_for_sap", sap_system: "P50", desc_en: "Gear motor" };
     expect(exportProblem(p, "P50", [])).toBe("");
-    expect(exportProblem({ ...p, status: "to_fill" }, "P50", [])).toMatch(/not Ready for SAP/);
-    expect(exportProblem(p, "C48", [])).toMatch(/is for P50, the batch is for C48/);
+    expect(exportProblem({ ...p, status: "to_fill" }, "P50", [])).toMatch(
+      /"Gear motor" is not Ready for SAP/,
+    );
+    expect(exportProblem(p, "C48", [])).toMatch(/is for P50, the export is for C48/);
+    expect(exportProblem(p, "C48", [])).not.toMatch(/SP-1/);
     expect(exportProblem(p, "P50", ["C48"])).toMatch(/P50 is not allowed for export/);
   });
 
@@ -74,7 +70,7 @@ describe("export rules", () => {
     expect(rows).toEqual([
       { setting: "plant", value: "0230", note: "Org" },
       { setting: "master_list_systems", value: "P50, C48", note: "" },
-      { setting: "allowed_systems", value: "C48", note: "Set by Export for SAP (this batch)" },
+      { setting: "allowed_systems", value: "C48", note: "Set by Export for SAP (this export)" },
     ]);
   });
 
@@ -105,23 +101,20 @@ describe("export rules", () => {
 });
 
 describe("Export for SAP", () => {
-  it("creates a batch, keeps the file and moves the parts to In hand-over", async () => {
+  it("keeps the file and moves the parts to Sent to SAP", async () => {
     const res = await exportP50();
-    expect(res.fileName).toBe("SP_input_2026-12-02_P50.xlsx");
-    expect(res.handover.part_ids).toHaveLength(2);
-    expect(res.handover.exported_by).toBe("kelly@x.invalid");
-    for (const id of res.handover.part_ids as string[]) {
-      const p = (await ds.repo("parts").get(id))!;
+    expect(res.fileName).toMatch(/^SP_input_2026-12-02_\d{4}_P50\.xlsx$/);
+    expect(res.parts).toHaveLength(2);
+    const info = await sentInfo(ds);
+    for (const part of res.parts) {
+      const p = (await ds.repo("parts").get(part.id))!;
       expect(p.status).toBe("in_handover");
-      expect(p.handover_batch_id).toBe(res.handover.id);
+      const sent = info.get(p.handover_batch_id!)!;
+      expect(sent).toMatchObject({ by: "kelly@x.invalid", file: res.fileName, hasFile: true });
+      expect((await sentFile(ds, p)).bytes).toEqual(res.bytes);
     }
-    const list = await listHandovers(ds);
-    expect(list[0]!.id).toBe(res.handover.id);
-    expect(list[0]!.content).toBeNull();
-    const file = await handoverFile(ds, res.handover.id);
-    expect(file.bytes).toEqual(res.bytes);
-    const audit = await ds.repo("audit").all({ record_id: res.handover.part_ids[0] } as never);
-    expect(audit.some((a) => a.action === "transition" && /In hand-over/.test(a.summary ?? ""))).toBe(true);
+    const audit = await ds.repo("audit").all({ record_id: res.parts[0]!.id } as never);
+    expect(audit.some((a) => a.action === "transition" && /Sent to SAP/.test(a.summary ?? ""))).toBe(true);
     expect((await exportCandidates(ds, "P50")).parts).toHaveLength(0);
   });
 
@@ -158,7 +151,7 @@ describe("Export for SAP", () => {
 
     const x = new ExcelJS.Workbook();
     await x.xlsx.load(res.bytes as unknown as ArrayBuffer);
-    expect(x.subject).toBe(res.handover.id);
+    expect(x.title).toMatch(/^SAP export P50 2026-12-02/);
     const ws = x.getWorksheet("Parts")!;
     expect(ws.views[0]).toMatchObject({ state: "frozen", xSplit: 2, ySplit: 1 });
     expect(ws.getCell("A1").fill).toMatchObject({ fgColor: { argb: "FFC00000" } });
@@ -175,7 +168,7 @@ describe("Export for SAP", () => {
     const base = { system: "P50", partIds: parts.map((p) => p.id), user: "u", now: today, template };
     await expect(exportForSap(ds, { ...base, can: () => false })).rejects.toThrow(/cannot export/);
     await expect(exportForSap(ds, { ...base, system: "C48", can: all })).rejects.toThrow(
-      /is for P50, the batch is for C48/,
+      /is for P50, the export is for C48/,
     );
     await saveSetting(ds, "export.allowedSystems", ["C48"], await loadSettings(ds));
     const err = await exportForSap(ds, { ...base, can: all }).catch((e: unknown) => e);

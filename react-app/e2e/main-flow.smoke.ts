@@ -213,7 +213,7 @@ test("phase 5: SAP hand-over - copy view, Export for SAP on the shipped template
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
-  // copy view of a Ready-for-SAP part
+  // copy view of a part To export
   await page.goto("/#/sap/SP-2026-00010");
   await expect(page.getByTestId("copy-view").locator("table[data-screen]").first()).toBeVisible({
     timeout: 30_000,
@@ -224,10 +224,10 @@ test("phase 5: SAP hand-over - copy view, Export for SAP on the shipped template
     2: { matnr: "6023101", status: "OK" },
     3: { status: "ERROR", message: "Material group not allowed" },
   });
-  await expect(page.getByTestId("handover-preview").locator("tbody tr")).toHaveCount(2);
+  await expect(page.getByTestId("result-drop")).toBeVisible();
   await page.locator("#result-file").setInputFiles(file);
   await page.getByRole("button", { name: "Take 2 result(s)" }).click();
-  await expect(page.getByTestId("handover-fields")).toContainText("1 created, 1 not created, complete");
+  await expect(page.getByText("1 part(s) created, 1 not created")).toBeVisible();
 
   // master list row and export
   await page.goto("/#/master-list");

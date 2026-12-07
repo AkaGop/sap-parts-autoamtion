@@ -1,7 +1,10 @@
-/** MM01 copy view (M5.1): the part screen by screen in MM01 order, each value with a copy button. */
-import { useEffect, useState } from "react";
+/**
+ * MM01 copy view (M5.1, decision 76): the part screen by screen in MM01 order, each value with a copy button and
+ * "Copy all" per screen; at the bottom the SAP number MM01 gave is typed and saved. A part already created shows
+ * its SAP number instead of the values to type.
+ */
+import { useEffect, useState, type FormEvent } from "react";
 import { useApp } from "../../app/AppContext";
-import { EnterNumberDialog } from "./ResultDialogs";
 import type { CopyField, CopyScreen } from "../../domain/sap-values";
 import type { RecordOf } from "../../domain/types";
 import { t, type TextKey } from "../../i18n/t";
@@ -11,7 +14,9 @@ import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
 import { LoadFailed, errorText } from "../../ui/useLoad";
 import { useToast } from "../../ui/Toasts";
-import { STATUS_CHIP, statusLabel } from "../parts/part-format";
+import { ValidationError } from "../../repositories/errors";
+import { enterSapNumber } from "../../services/sap-results-service";
+import { partLabel, STATUS_CHIP, statusLabel } from "../parts/part-format";
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -21,6 +26,13 @@ async function copyText(text: string): Promise<boolean> {
     return false;
   }
 }
+
+/** "Label<TAB>value" per line - the values one would type, for pasting into notes or a mail. */
+const screenText = (s: CopyScreen) =>
+  s.fields
+    .filter((f) => f.kind !== "proposed" && f.kind !== "check" && f.value)
+    .map((f) => `${f.label}\t${f.value}`)
+    .join("\n");
 
 function FieldRow({ f, onCopy }: { f: CopyField; onCopy: (f: CopyField) => void }) {
   const empty = f.kind === "proposed" || (f.kind !== "check" && !f.value);
@@ -60,9 +72,11 @@ function FieldRow({ f, onCopy }: { f: CopyField; onCopy: (f: CopyField) => void 
 }
 
 export function SapCopyView({ id }: { id: string }) {
-  const { ds, can } = useApp();
+  const { ds, can, access } = useApp();
   const toast = useToast();
-  const [entering, setEntering] = useState(false);
+  const [matnr, setMatnr] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [part, setPart] = useState<RecordOf<"parts"> | null | undefined>(undefined);
   const [ctx, setCtx] = useState<SapContext | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +120,7 @@ export function SapCopyView({ id }: { id: string }) {
     return (
       <>
         <PageHead title={t("nav.sap")}>{back}</PageHead>
-        <Empty icon="search" title={t("parts.notFound", { id })} />
+        <Empty icon="search" title={t("sap.partMissing")} />
       </>
     );
   const screens: CopyScreen[] = partScreens(ctx, part, new Date());
@@ -115,10 +129,32 @@ export function SapCopyView({ id }: { id: string }) {
     const ok = await copyText(text);
     toast(ok ? "success" : "error", ok ? t("sap.copied", { field: label }) : t("sap.copyFailed"));
   };
+  const canEnter =
+    (part.status === "ready_for_sap" || part.status === "in_handover") && can("sap.enter_number");
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setSaveError("");
+    try {
+      const p = await enterSapNumber(ds, part.id, matnr, {
+        user: access.email || "local",
+        can,
+        now: new Date(),
+      });
+      toast("success", t("sap.enteredToast", { name: partLabel(p), matnr: p.sap_matnr ?? "" }));
+      setPart(p);
+      setMatnr("");
+    } catch (err) {
+      if (!(err instanceof ValidationError)) throw err;
+      setSaveError(err.issues.map((i) => i.message).join(" "));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <>
-      <PageHead title={part.desc_en || id} sub={t("sap.copySub", { id, system: part.sap_system })}>
+      <PageHead title={partLabel(part)} sub={t("sap.copySub", { system: part.sap_system })}>
         <span className={`chip ${STATUS_CHIP[part.status as keyof typeof STATUS_CHIP]}`}>
           {statusLabel(part.status)}
         </span>
@@ -127,42 +163,92 @@ export function SapCopyView({ id }: { id: string }) {
           <Icon name="edit" size={14} />
           {t("sap.openPart")}
         </a>
-        {(part.status === "ready_for_sap" || part.status === "in_handover") && can("sap.enter_number") ? (
-          <button type="button" className="btn btn-sm btn-primary" onClick={() => setEntering(true)}>
-            {t("sap.enterNumber")}
-          </button>
-        ) : null}
       </PageHead>
-      {entering ? (
-        <EnterNumberDialog
-          part={part}
-          onClose={() => setEntering(false)}
-          onDone={(p) => {
-            toast("success", t("sap.enteredToast", { id: p.id, matnr: p.sap_matnr ?? "" }));
-            setPart(p);
-          }}
-        />
+      {part.status === "created" ? (
+        <div className="sap-done-banner" role="status" data-testid="sap-done">
+          <Icon name="check" size={18} />
+          <div>
+            <strong>{t("sap.alreadyCreated", { matnr: part.sap_matnr ?? "" })}</strong>
+            <div className="hint">
+              {t("sap.createdBy", {
+                date: String(part.sap_created_at ?? "").slice(0, 10),
+                user: part.sap_created_by ?? "",
+              })}
+            </div>
+          </div>
+        </div>
       ) : null}
-      {problem ? (
+      {problem && part.status !== "created" ? (
         <p className="form-error" role="alert">
           {problem}
         </p>
       ) : null}
-      {part.status !== "ready_for_sap" ? <p className="hint">{t("sap.notReady")}</p> : null}
-      <p className="hint">{t("sap.copyHint")}</p>
-      <div className="copy-screens" data-testid="copy-view">
-        {screens.map((s, i) => (
-          <Panel key={s.id} title={`${i + 1}. ${t(`mm01.${s.id}` as TextKey)}`} icon="grid">
-            <table className="copy-table" data-screen={s.id}>
-              <tbody>
-                {s.fields.map((f) => (
-                  <FieldRow key={f.key} f={f} onCopy={(x) => void copy(x.label, x.value)} />
-                ))}
-              </tbody>
-            </table>
-          </Panel>
-        ))}
-      </div>
+      {part.status === "created" ? null : (
+        <>
+          {part.status !== "ready_for_sap" && part.status !== "in_handover" ? (
+            <p className="hint">{t("sap.notReady")}</p>
+          ) : null}
+          <p className="hint">{t("sap.copyHint")}</p>
+          <div className="copy-screens" data-testid="copy-view">
+            {screens.map((s, i) => {
+              const title = `${i + 1}. ${t(`mm01.${s.id}` as TextKey)}`;
+              const all = screenText(s);
+              return (
+                <Panel
+                  key={s.id}
+                  title={title}
+                  icon="grid"
+                  actions={
+                    all ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        aria-label={t("sap.copyAllOf", { screen: title })}
+                        onClick={() => void copy(title, all)}
+                      >
+                        <Icon name="copy" size={14} />
+                        {t("sap.copyAll")}
+                      </button>
+                    ) : undefined
+                  }
+                >
+                  <table className="copy-table" data-screen={s.id}>
+                    <tbody>
+                      {s.fields.map((f) => (
+                        <FieldRow key={f.key} f={f} onCopy={(x) => void copy(x.label, x.value)} />
+                      ))}
+                    </tbody>
+                  </table>
+                </Panel>
+              );
+            })}
+          </div>
+          {canEnter ? (
+            <form className="sap-number-bar" onSubmit={(e) => void save(e)} data-testid="sap-number-bar">
+              <label htmlFor="sap-matnr">{t("sap.matnrBar")}</label>
+              <input
+                id="sap-matnr"
+                inputMode="numeric"
+                maxLength={18}
+                value={matnr}
+                aria-invalid={saveError ? true : undefined}
+                aria-describedby={saveError ? "sap-matnr-error" : undefined}
+                onChange={(e) => setMatnr(e.target.value)}
+              />
+              <button type="submit" className="btn btn-primary" disabled={saving || !matnr.trim()}>
+                {t("sap.matnrSave")}
+              </button>
+              {saveError ? (
+                <p id="sap-matnr-error" className="form-error" role="alert">
+                  {saveError}
+                </p>
+              ) : (
+                <p className="hint">{t("sap.matnrHint")}</p>
+              )}
+            </form>
+          ) : null}
+        </>
+      )}
     </>
   );
 }

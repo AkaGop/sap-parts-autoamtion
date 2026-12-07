@@ -7,7 +7,7 @@ import { expect, type Page } from "@playwright/test";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { SAMPLES } from "./quote-drop";
-import { fillResults } from "./sap-results";
+import { fillResults, openSapTab } from "./sap-results";
 
 export type Shot = (name: string) => Promise<void>;
 
@@ -81,8 +81,8 @@ export async function quoteToMasterList(page: Page, shot: Shot = async () => {})
 
   // Key user: Export for SAP (only this part)
   await actAs(page, /Key User/i);
-  await page.goto("/#/sap");
-  await page.getByTestId("sap-queue").locator("tbody tr").first().waitFor({ timeout: 30_000 });
+  await openSapTab(page, "To export");
+  await page.getByTestId("sap-export").locator("tbody tr").first().waitFor({ timeout: 30_000 });
   await page.getByRole("button", { name: "Export for SAP" }).click();
   const dlg = page.getByRole("dialog", { name: "Export for SAP" });
   await dlg.locator("#ex-system").selectOption("P50");
@@ -95,7 +95,7 @@ export async function quoteToMasterList(page: Page, shot: Shot = async () => {})
   await dlg.getByRole("button", { name: "Export 1 part(s)" }).click();
   const file = join(tmpdir(), `user-flow-${Date.now()}.xlsx`);
   await (await download).saveAs(file);
-  await expect(page.getByTestId("handover-parts")).toContainText(id);
+  await expect(page.getByTestId("sap-waiting").locator(`tr[data-row="${id}"]`)).toBeVisible();
 
   // the SAP Spare Part Creator fills the file; the Key user imports it
   const results = await fillResults(file, { 2: { matnr: "6024242", status: "OK" } });
@@ -103,7 +103,7 @@ export async function quoteToMasterList(page: Page, shot: Shot = async () => {})
   await expect(page.getByTestId("import-preview")).toContainText("6024242");
   await shot("05-results-preview");
   await page.getByRole("button", { name: "Take 1 result(s)" }).click();
-  await expect(page.getByTestId("handover-fields")).toContainText("1 created, complete");
+  await expect(page.getByText("1 part(s) created, 0 not created")).toBeVisible();
 
   // the part is Created and locked; the master list has its row
   await page.goto(`/#/parts/${id}`);

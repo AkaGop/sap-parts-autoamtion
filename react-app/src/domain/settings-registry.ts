@@ -5,7 +5,7 @@
  *  - store "app":     one row in SAP_Settings (key -> JSON value).
  *  - store "profile": a value of the SAP profile (= the Defaults sheet of SP_input_template). These are rules the
  *                     Python tool also reads, so they stay in the profile and go out with Export for SAP unchanged.
- *                     The profile stores text ("Y"/"N", "3601-3608", "KO;ZH"); `encode`/`decode` convert.
+ *                     The profile stores text ("Y"/"N", "3601-3608", "KO"); `encode`/`decode` convert.
  *
  * Labels and help texts live in i18n/en.ts as `setting.<key>.label` / `setting.<key>.help` (test enforces it).
  */
@@ -207,7 +207,7 @@ export const SETTINGS: readonly SettingDef[] = [
     store: "profile",
     profileKey: "extra_desc_languages",
     kind: "list",
-    default: ["KO", "ZH"],
+    default: ["KO"],
     item: /^[A-Z]{2}$/,
     itemHint: "2-letter SAP language keys, e.g. KO",
     optional: true,
@@ -254,7 +254,7 @@ export const SETTINGS: readonly SettingDef[] = [
     group: "export",
     store: "app",
     kind: "text",
-    default: "SP_input_{date}_{system}.xlsx",
+    default: "SP_input_{date}_{time}_{system}.xlsx",
     maxLength: 120,
     check: checkExportFileName,
   },

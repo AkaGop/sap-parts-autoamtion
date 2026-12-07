@@ -25,7 +25,7 @@ import { BarList, ColumnChart } from "../../ui/charts";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
 import { LoadFailed, useLoad } from "../../ui/useLoad";
-import { STATUS_CHIP, statusLabel } from "../parts/part-format";
+import { partLabel, STATUS_CHIP, statusLabel } from "../parts/part-format";
 
 interface Data {
   parts: DashPart[];
@@ -196,8 +196,8 @@ export function DashboardPage() {
               <table className="grid ref-grid" data-testid="dash-waiting">
                 <thead>
                   <tr>
-                    <th scope="col">{t("sap.col.id")}</th>
-                    <th scope="col">{t("sap.col.status")}</th>
+                    <th scope="col">{t("dash.col.part")}</th>
+                    <th scope="col">{t("dash.col.status")}</th>
                     <th scope="col">{t("dash.col.days")}</th>
                     <th scope="col">{t("dash.col.missing")}</th>
                   </tr>
@@ -205,9 +205,8 @@ export function DashboardPage() {
                 <tbody>
                   {f.waiting.map((w) => (
                     <tr key={w.id}>
-                      <td className="nowrap">
-                        <a href={hrefFor("parts", w.id)}>{w.id}</a>
-                        <div className="hint">{w.desc_en}</div>
+                      <td>
+                        <a href={hrefFor("parts", w.id)}>{partLabel(w)}</a>
                       </td>
                       <td>
                         <span className={`chip ${STATUS_CHIP[w.status as keyof typeof STATUS_CHIP]}`}>

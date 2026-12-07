@@ -1,4 +1,4 @@
-/** Export for SAP (M5.2): pick the SAP system and the parts, then one hand-over file (SP_input_template). */
+/** Export for SAP (M5.2, decision 76): pick the SAP system and the parts, then one file (SP_input_template). */
 import { useEffect, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { exportFileName } from "../../domain/sap-export";
@@ -13,6 +13,7 @@ import {
   type ExportResult,
 } from "../../services/sap-export-service";
 import { Dialog, Field } from "../../ui/Dialog";
+import { partLabel } from "../parts/part-format";
 
 type Part = RecordOf<"parts">;
 
@@ -80,7 +81,7 @@ export function ExportDialog({
       }}
     >
       <p className="hint">{t("sap.exportHint")}</p>
-      <Field label={t("parts.system")} hint={t("sap.exportSystemHint")} htmlFor="ex-system">
+      <Field label={t("parts.system")} htmlFor="ex-system">
         <select id="ex-system" value={system} onChange={(e) => setSystem(e.target.value)}>
           {SAP_SYSTEMS.map((s) => (
             <option key={s} value={s}>
@@ -109,17 +110,17 @@ export function ExportDialog({
                 onChange={() => toggle(p.id)}
               />
               <label htmlFor={`ex-${p.id}`}>
-                <strong>{p.id}</strong>
+                <strong>{partLabel(p)}</strong>
               </label>
               <span>{p.mfr_part_no}</span>
-              <span className="hint">{p.desc_en}</span>
+              <span className="hint">{p.manufacturer_name}</span>
             </li>
           ))}
         </ul>
       )}
       <p className="hint" data-testid="export-file-name">
         {t("sap.exportFile", {
-          name: exportFileName(pattern, { date: new Date(), system, batch: t("sap.newBatch") }),
+          name: exportFileName(pattern, { date: new Date(), system }),
         })}
       </p>
     </Dialog>

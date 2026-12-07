@@ -1,5 +1,18 @@
 # Progress
 
+## M8.1 SAP hand-over without hand-over numbers - done (2026-12-04)
+
+**What changed** (decision 76, approved by the user one point at a time)
+- **No hand-over numbers.** The HO-... number and the hand-over page are gone. Results files are matched to parts by **Description EN + Mfr part number**, so any results file from the SAP tool can be dropped.
+- **One list with three tabs:** *To export* · *Waiting for SAP number* · *Done (30 days)*, with All / C48 / P50. The whole row opens the part. The drop box for the results file sits on the Waiting tab; each waiting row shows when, by whom and in which file it was sent (click to download), plus *Enter SAP number* / *Not created*. A part that failed in SAP shows "Last SAP try: ..." on To export.
+- **Better copy view for MM01 by hand:** *Copy all* per screen, the SAP number box at the bottom (type, Save), and "Already created - SAP 6024242" instead of the values once the part is created.
+- Export file name gets the time: `SP_input_2026-12-04_0948_P50.xlsx`. Status *In hand-over* is now called *Sent to SAP*.
+- **No Chinese description:** extra description languages are only KO now (setting default, Defaults sheet, test data).
+- Reusable drop box (`ui/DropZone.tsx`) shared with Quotes. Files dropped while the previous ones are still being read now wait and are read afterwards (before, the new box ignored them).
+- Tests: Playwright starts Chromium with `--disable-dev-shm-usage` (the Codespace has only 64 MB shared memory). No internal part ids in SAP messages, dialogs or the dashboard's waiting list.
+
+**Tests:** results matching (case, spaces, row order, twins, created parts read twice), export without batch, SAP e2e rewritten (tabs, copy all, number box, drop file), user flow and smoke updated. Screens: [docs/screenshots/M8.1](screenshots/M8.1).
+
 ## M8.0 Code health - done (2026-12-03)
 
 **What was changed** (decision 75, details in [CODE_REVIEW.md](CODE_REVIEW.md), questions in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md))

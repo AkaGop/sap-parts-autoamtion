@@ -13,6 +13,7 @@ import {
   type ResultPreview,
 } from "../../services/sap-results-service";
 import { Dialog, Field } from "../../ui/Dialog";
+import { partLabel, statusLabel } from "../parts/part-format";
 
 type Part = RecordOf<"parts">;
 
@@ -43,7 +44,7 @@ export function EnterNumberDialog({
   const [matnr, setMatnr] = useState("");
   return (
     <Dialog
-      title={t("sap.enterTitle", { id: part.id })}
+      title={t("sap.enterTitle", { name: partLabel(part) })}
       submitLabel={t("sap.enterSubmit")}
       onClose={onClose}
       onSubmit={async () => {
@@ -87,7 +88,7 @@ export function NotCreatedDialog({
   const [reason, setReason] = useState("");
   return (
     <Dialog
-      title={t("sap.notCreatedTitle", { id: part.id })}
+      title={t("sap.notCreatedTitle", { name: partLabel(part) })}
       submitLabel={t("sap.notCreatedSubmit")}
       danger
       onClose={onClose}
@@ -115,14 +116,12 @@ export function NotCreatedDialog({
 }
 
 export function ImportResultsDialog({
-  handoverId,
   fileName,
   bytes,
   preview,
   onClose,
   onDone,
 }: {
-  handoverId: string;
   fileName: string;
   bytes: Uint8Array;
   preview: ResultPreview;
@@ -145,7 +144,7 @@ export function ImportResultsDialog({
           : async () => {
               try {
                 onDone(
-                  await applyResults(ds, handoverId, bytes, {
+                  await applyResults(ds, bytes, {
                     user: access.email || "local",
                     can,
                     now: new Date(),
@@ -170,7 +169,7 @@ export function ImportResultsDialog({
               <thead>
                 <tr>
                   <th scope="col">{t("sap.col.row")}</th>
-                  <th scope="col">{t("sap.col.id")}</th>
+                  <th scope="col">{t("dash.col.part")}</th>
                   <th scope="col">{t("sap.col.outcome")}</th>
                   <th scope="col">{t("sap.matnr")}</th>
                   <th scope="col">{t("sap.col.message")}</th>
@@ -180,16 +179,16 @@ export function ImportResultsDialog({
                 {preview.rows.map((r) => (
                   <tr key={r.row} data-outcome={r.outcome}>
                     <td className="num">{r.row}</td>
-                    <td className="nowrap">
-                      {r.part_id ?? t("common.dash")}
-                      <div className="hint">{r.desc_en}</div>
+                    <td>
+                      {r.name || t("common.dash")}
+                      {r.mfr_part_no ? <div className="hint">{r.mfr_part_no}</div> : null}
                     </td>
                     <td>
                       <span className={`chip ${OUTCOME_CHIP[r.outcome]}`}>
                         {t(`sap.outcome.${r.outcome}` as TextKey)}
                       </span>
                       {r.part_id && r.current !== "in_handover" && r.current ? (
-                        <div className="hint">{t("sap.alreadyDone", { status: r.current })}</div>
+                        <div className="hint">{t("sap.alreadyDone", { status: statusLabel(r.current) })}</div>
                       ) : null}
                     </td>
                     <td className="nowrap">{r.matnr}</td>

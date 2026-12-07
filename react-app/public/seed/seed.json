@@ -40772,7 +40772,7 @@
             "note": "Basic data 1"
           },
           "extra_desc_languages": {
-            "value": "KO;ZH",
+            "value": "KO",
             "note": "Additional data – these languages get the EN text"
           },
           "purchasing_group": {

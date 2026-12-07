@@ -433,7 +433,7 @@ export function mm01Screens(
   for (const s of SCREENS) {
     out.push({ id: s.id, fields: s.fields.map((f) => toField(f, vals[s.source]?.[f.key])) });
     if (s.id === "basic1") {
-      const langs = (d.extra_desc_languages ?? "KO;ZH")
+      const langs = (d.extra_desc_languages ?? "KO")
         .split(";")
         .map((l) => l.trim().toUpperCase())
         .filter(Boolean);

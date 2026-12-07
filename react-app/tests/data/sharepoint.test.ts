@@ -9,7 +9,7 @@ import { SharePointDriver } from "../../src/repositories/sharepoint/sharepoint-d
 import { ensureSeeded } from "../../src/seed/load-seed";
 import type { SeedFile } from "../../src/seed/seed-format";
 import { listMaster } from "../../src/services/masterlist-service";
-import { exportCandidates, exportForSap, handoverFile } from "../../src/services/sap-export-service";
+import { exportCandidates, exportForSap, sentFile } from "../../src/services/sap-export-service";
 import { enterSapNumber } from "../../src/services/sap-results-service";
 import { createSharePointDataService } from "../../src/services/service-factory";
 
@@ -184,7 +184,7 @@ describe("the app on SharePoint lists", () => {
       now: new Date(),
       template: async () => template,
     });
-    expect((await handoverFile(ds, r.handover.id)).bytes.length).toBeGreaterThan(10_000);
+    expect((await sentFile(ds, r.parts[0]!)).bytes.length).toBeGreaterThan(10_000);
     expect((await client.read(FILES_LIST)).length).toBeGreaterThan(0);
     await enterSapNumber(ds, p!.id, "6025001", { user: "kelly@x.invalid", can: all, now: new Date() });
     expect((await listMaster(ds)).map((m) => m.sap_matnr)).toEqual(["6025001"]);

@@ -1,5 +1,5 @@
 /**
- * Export for SAP (M5.2, decision 64): the rows of the SP_input_template "Parts" sheet for a hand-over batch,
+ * Export for SAP (M5.2, decision 64): the rows of the SP_input_template "Parts" sheet for one export,
  * the "Defaults" sheet from the SAP profile and the file name. Pure; the workbook is written by
  * sap-export-service.ts on the real template, so the Python Spare_Part_Creator reads it unchanged.
  */
@@ -55,7 +55,7 @@ export interface DefaultsRow {
 
 /**
  * The Defaults sheet: every profile value in profile order, lists as "C48, P50". allowed_systems is set to
- * the batch's system so the Python tool refuses the file in the other system.
+ * the export's system so the Python tool refuses the file in the other system.
  */
 export function defaultsRows(
   values: Record<string, { value?: unknown; note?: string | null } | undefined>,
@@ -73,7 +73,7 @@ export function defaultsRows(
     rows.push({ setting, value, note: str(v?.note) });
   }
   if (!hasAllowed)
-    rows.push({ setting: "allowed_systems", value: system, note: "Set by Export for SAP (this batch)" });
+    rows.push({ setting: "allowed_systems", value: system, note: "Set by Export for SAP (this export)" });
   return rows;
 }
 
@@ -81,29 +81,34 @@ export function defaultsOf(rows: readonly DefaultsRow[]): Defaults {
   return Object.fromEntries(rows.map((r) => [r.setting, r.value]));
 }
 
-/** "SP_input_{date}_{system}.xlsx" with {date} = YYYY-MM-DD, {system}, {batch}. */
-export function exportFileName(
-  pattern: string,
-  input: { date: Date; system: string; batch: string },
-): string {
-  const date = input.date.toISOString().slice(0, 10);
-  const name = (pattern || "SP_input_{date}_{system}.xlsx")
-    .replaceAll("{date}", date)
+export const DEFAULT_EXPORT_FILE = "SP_input_{date}_{time}_{system}.xlsx";
+
+/**
+ * "SP_input_{date}_{time}_{system}.xlsx" with {date} = YYYY-MM-DD, {time} = HHMM (UTC, so two exports on one
+ * day get different names), {system}. {batch} (old saved patterns) means the same as {time}.
+ */
+export function exportFileName(pattern: string, input: { date: Date; system: string }): string {
+  const iso = input.date.toISOString();
+  const time = iso.slice(11, 13) + iso.slice(14, 16);
+  const name = (pattern || DEFAULT_EXPORT_FILE)
+    .replaceAll("{date}", iso.slice(0, 10))
+    .replaceAll("{time}", time)
+    .replaceAll("{batch}", time)
     .replaceAll("{system}", input.system)
-    .replaceAll("{batch}", input.batch)
     .replace(/[\\/:*?"<>|]/g, "_");
   return /\.xlsx$/i.test(name) ? name : `${name}.xlsx`;
 }
 
-/** Why a part cannot go into the batch ("" = it can). */
+/** Why a part cannot be exported for this system ("" = it can). Parts are named by their description. */
 export function exportProblem(
-  part: { id: string; status: string; sap_system?: string | null },
+  part: { id: string; status: string; sap_system?: string | null; desc_en?: unknown; mfr_part_no?: unknown },
   system: string,
   allowed: readonly string[],
 ): string {
-  if (part.status !== "ready_for_sap") return `${part.id} is not Ready for SAP (${part.status})`;
-  if (!part.sap_system) return `${part.id} has no SAP system`;
-  if (part.sap_system !== system) return `${part.id} is for ${part.sap_system}, the batch is for ${system}`;
+  const name = `"${trimText(part.desc_en) || trimText(part.mfr_part_no) || "New part"}"`;
+  if (part.status !== "ready_for_sap") return `${name} is not Ready for SAP (${part.status})`;
+  if (!part.sap_system) return `${name} has no SAP system`;
+  if (part.sap_system !== system) return `${name} is for ${part.sap_system}, the export is for ${system}`;
   if (allowed.length && !allowed.includes(system))
     return `SAP system ${system} is not allowed for export (Settings > Export for SAP: ${allowed.join(", ")})`;
   return "";

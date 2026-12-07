@@ -1001,7 +1001,65 @@ table.grid td.num {
 .create-result ul {
   padding-left: 18px;
 }
-/* ---- SAP hand-over (M5.1) */
+/* ---- SAP hand-over (M5.1, decision 76) */
+.sap-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 12px 0;
+}
+.sap-toolbar .hint {
+  margin: 0;
+}
+.row-title {
+  font-weight: 600;
+}
+.sap-last-message {
+  color: var(--warning-fg);
+}
+.sap-done-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-left: 3px solid var(--ok-fg, #16a34a);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ok-fg, #16a34a) 8%, transparent);
+  color: var(--ok-fg, #16a34a);
+}
+.sap-done-banner strong {
+  font-size: 16px;
+}
+.sap-done-banner .hint {
+  color: var(--fg-muted);
+}
+.sap-number-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.sap-number-bar label {
+  font-weight: 600;
+}
+.sap-number-bar input {
+  width: 180px;
+}
+.sap-number-bar p {
+  flex-basis: 100%;
+  margin: 0;
+}
 .copy-screens {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
@@ -1374,10 +1432,10 @@ table.grid td.num {
   margin: 0;
   font-size: 11px;
 }
-.parts-grid tr.click-row {
+tr.click-row {
   cursor: pointer;
 }
-.parts-grid tr.click-row:hover td,
+tr.click-row:hover td,
 .parts-grid tr.selected td {
   background: var(--accent-soft);
 }

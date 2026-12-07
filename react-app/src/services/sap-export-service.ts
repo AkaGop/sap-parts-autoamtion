@@ -1,8 +1,9 @@
 /**
- * Export for SAP (M5.2, decision 64): one hand-over batch per SAP system. The parts go into a copy of the
- * real SP_input_template.xlsx (formatting, help sheet, formulas kept), with Defaults from the SAP profile,
- * CharMap, Classes, Material groups and Use for list from the reference data. The batch is saved with the
- * file, and the parts move to In hand-over. The Python Spare_Part_Creator opens the file unchanged.
+ * Export for SAP (M5.2, decisions 64 and 76): one file per SAP system. The parts go into a copy of the real
+ * SP_input_template.xlsx (formatting, help sheet, formulas kept), with Defaults from the SAP profile, CharMap,
+ * Classes, Material groups and Use for list from the reference data. The parts move to Sent to SAP
+ * (status in_handover). The file is kept (an internal record users never see by number) so each part can offer
+ * "download the file it was sent in". The Python Spare_Part_Creator opens the file unchanged.
  */
 import ExcelJS from "exceljs";
 import type { Permission } from "../domain/permissions";
@@ -21,7 +22,6 @@ import type { DataService } from "./data-service";
 import { loadSettings } from "./settings-service";
 
 type Part = RecordOf<"parts">;
-export type Handover = RecordOf<"handovers">;
 
 export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 export const TEMPLATE_URL = "templates/SP_input_template.xlsx";
@@ -29,8 +29,9 @@ export const TEMPLATE_URL = "templates/SP_input_template.xlsx";
 const TEMPLATE_ROWS = 499;
 
 export interface SheetData {
-  batch: string;
   system: string;
+  /** shown as the workbook title, e.g. "2026-12-04 09:30" */
+  when: string;
   parts: Record<string, ExportCell>[];
   defaults: DefaultsRow[];
   charMap: [string, string][];
@@ -182,8 +183,7 @@ export async function buildSapWorkbook(template: Uint8Array, d: SheetData): Prom
     ["Use for (line or name)", "Meaning"],
     [...d.useFor].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
   );
-  wb.title = `SAP hand-over ${d.batch}`;
-  wb.subject = d.batch;
+  wb.title = `SAP export ${d.system} ${d.when}`;
   wb.keywords = `${d.system} ${d.parts.length}`;
   wb.creator = "SAP Parts Automation";
   return new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer);
@@ -217,12 +217,12 @@ export async function sheetReferences(ds: DataService) {
 }
 
 export interface ExportResult {
-  handover: Handover;
+  parts: Part[];
   fileName: string;
   bytes: Uint8Array;
 }
 
-/** Parts that may go into a batch for this system, and why the others may not. */
+/** Parts that may be exported for this system, and why the others may not. */
 export async function exportCandidates(ds: DataService, system: string) {
   const [parts, snap] = await Promise.all([
     ds.repo("parts").all({ status: "ready_for_sap" } as never),
@@ -266,7 +266,7 @@ export async function exportForSap(
   const parts: Part[] = [];
   for (const id of input.partIds) {
     const p = await ds.repo("parts").get(id);
-    if (!p) issues.push({ field: "parts", message: `Part ${id} not found` });
+    if (!p) issues.push({ field: "parts", message: "A chosen part was not found - open the list again" });
     else {
       const why = exportProblem(p, input.system, allowed);
       if (why) issues.push({ field: "parts", message: why });
@@ -283,18 +283,18 @@ export async function exportForSap(
 
   const groupMeaning = new Map(refs.materialGroups);
   const pattern = String(snap.values["export.fileName"]?.value ?? "");
+  const fileName = exportFileName(pattern, { date: input.now, system: input.system });
   const handover = await ds.repo("handovers").create({
     sap_system: input.system,
     part_ids: parts.map((p) => p.id),
-    file_name: exportFileName(pattern, { date: input.now, system: input.system, batch: "new" }),
+    file_name: fileName,
     exported_by: input.user,
     exported_at: input.now.toISOString(),
   } as never);
   try {
-    const fileName = exportFileName(pattern, { date: input.now, system: input.system, batch: handover.id });
     const bytes = await buildSapWorkbook(await input.template(), {
-      batch: handover.id,
       system: input.system,
+      when: input.now.toISOString().slice(0, 16).replace("T", " "),
       parts: parts.map((p) => exportRow(p as never, (c) => groupMeaning.get(c) ?? "")),
       defaults: defaultsRows(
         (profile!.values ?? {}) as Record<string, { value?: unknown; note?: string | null }>,
@@ -302,11 +302,11 @@ export async function exportForSap(
       ),
       ...refs,
     });
-    const saved = await ds
+    await ds
       .repo("handovers")
       .update(
         handover.id,
-        { file_name: fileName, mime: XLSX_MIME, size: bytes.length, content: toBase64(bytes) } as never,
+        { mime: XLSX_MIME, size: bytes.length, content: toBase64(bytes) } as never,
         handover.version,
       );
     const done: Part[] = [];
@@ -321,7 +321,7 @@ export async function exportForSap(
           entity: "parts",
           record_id: p.id,
           action: "transition",
-          summary: `Ready for SAP -> In hand-over (${handover.id}, ${fileName})`,
+          summary: `Ready for SAP -> Sent to SAP (${fileName})`,
         });
       }
     } catch (e) {
@@ -331,7 +331,7 @@ export async function exportForSap(
           .update(p.id, { status: "ready_for_sap", handover_batch_id: null } as never, p.version);
       throw e;
     }
-    return { handover: saved, fileName, bytes };
+    return { parts: done, fileName, bytes };
   } catch (e) {
     const cur = await ds.repo("handovers").get(handover.id);
     if (cur) await ds.repo("handovers").remove(cur.id, cur.version);
@@ -339,16 +339,29 @@ export async function exportForSap(
   }
 }
 
-/** Hand-over batches, newest first, without the file content. */
-export async function listHandovers(ds: DataService): Promise<Handover[]> {
-  const rows = await ds.repo("handovers").all();
-  return rows
-    .map((r) => ({ ...r, content: null }))
-    .sort((a, b) => String(b.exported_at).localeCompare(String(a.exported_at)) || b.id.localeCompare(a.id));
+/** When, by whom and in which file a part was sent to SAP (the export record itself is never shown). */
+export interface SentInfo {
+  at: string;
+  by: string;
+  file: string;
+  /** false when the file content is not kept */
+  hasFile: boolean;
 }
 
-export async function handoverFile(ds: DataService, id: string) {
-  const h = await ds.repo("handovers").get(id);
-  if (!h?.content) throw new Error("The file of this hand-over is not kept");
+/** Sent info per export record id (parts carry it in handover_batch_id). */
+export async function sentInfo(ds: DataService): Promise<Map<string, SentInfo>> {
+  const rows = await ds.repo("handovers").all();
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      { at: r.exported_at ?? "", by: r.exported_by ?? "", file: r.file_name ?? "", hasFile: !!r.content },
+    ]),
+  );
+}
+
+/** The file a part was sent to SAP in. */
+export async function sentFile(ds: DataService, part: { handover_batch_id?: string | null }) {
+  const h = part.handover_batch_id ? await ds.repo("handovers").get(part.handover_batch_id) : null;
+  if (!h?.content) throw new Error("The file this part was sent in is not kept");
   return { name: h.file_name, mime: h.mime ?? XLSX_MIME, bytes: fromBase64(h.content) };
 }

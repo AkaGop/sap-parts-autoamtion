@@ -6,7 +6,12 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   reporter: [["list"]],
-  use: { baseURL: `http://127.0.0.1:${PORT}`, ...devices["Desktop Chrome"] },
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    ...devices["Desktop Chrome"],
+    // containers (Codespace, CI) have a 64 MB /dev/shm - Chromium crashes on big pages without this
+    launchOptions: { args: ["--disable-dev-shm-usage"] },
+  },
   projects: [
     { name: "e2e", testMatch: /.*\.e2e\.ts/ },
     {

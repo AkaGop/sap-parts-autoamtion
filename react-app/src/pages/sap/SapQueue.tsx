@@ -1,43 +1,99 @@
 /**
- * Ready-for-SAP queue (M5.1): the approved parts per SAP system, each with its MM01 copy view; Export for SAP
- * and the hand-over batches (M5.2).
+ * SAP hand-over (M5.1-M5.3, decision 76): one list of the parts on their way into SAP, in three tabs -
+ * To export (Ready for SAP), Waiting for SAP number (sent in an export file) and Done (created in the last
+ * 30 days). No hand-over numbers: the results file the SAP tool filled is dropped on the Waiting tab and each
+ * row is matched to its part by Description EN + Mfr part number. Every row opens the part's MM01 copy view.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { useApp } from "../../app/AppContext";
 import { SAP_SYSTEMS } from "../../domain/schema";
 import type { RecordOf } from "../../domain/types";
 import { t } from "../../i18n/t";
-import { listHandovers, type Handover } from "../../services/sap-export-service";
-import { loadSapContext, sapQueue, systemProblem, type SapContext } from "../../services/sap-service";
+import { sentFile, sentInfo, XLSX_MIME, type SentInfo } from "../../services/sap-export-service";
+import { previewResults, type ResultPreview } from "../../services/sap-results-service";
+import { loadSapContext, systemProblem, type SapContext } from "../../services/sap-service";
 import { hrefFor } from "../../shell/routes";
+import { DropZone } from "../../ui/DropZone";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
-import { LoadFailed, errorText } from "../../ui/useLoad";
+import { SegFilter } from "../../ui/SegFilter";
+import { readStored, writeStored } from "../../ui/storage";
 import { Tabs, type TabItem } from "../../ui/Tabs";
 import { useToast } from "../../ui/Toasts";
+import { LoadFailed, errorText } from "../../ui/useLoad";
 import { downloadBlob } from "../../ui/download";
+import { partLabel } from "../parts/part-format";
 import { ExportDialog } from "./ExportDialog";
+import { EnterNumberDialog, ImportResultsDialog, NotCreatedDialog } from "./ResultDialogs";
 
 type Part = RecordOf<"parts">;
+type TabKey = "export" | "waiting" | "done";
+const TAB_KEYS: TabKey[] = ["export", "waiting", "done"];
+const TAB_STORE = "sap.sapTab";
+/** Done shows the parts created in SAP in the last 30 days (older ones are in the master list). */
+const DONE_DAYS = 30;
+
+interface Lists {
+  export: Part[];
+  waiting: Part[];
+  done: Part[];
+}
+
+async function loadLists(ds: ReturnType<typeof useApp>["ds"], now: Date): Promise<Lists> {
+  const [ready, waiting, created] = await Promise.all([
+    ds.repo("parts").all({ status: "ready_for_sap" } as never),
+    ds.repo("parts").all({ status: "in_handover" } as never),
+    ds.repo("parts").all({ status: "created" } as never),
+  ]);
+  const since = new Date(now.getTime() - DONE_DAYS * 86_400_000).toISOString();
+  const at = (p: Part) => String(p.sap_created_at ?? "");
+  return {
+    export: [...ready].sort((a, b) =>
+      String(a.approved_at ?? a.submitted_at ?? "").localeCompare(
+        String(b.approved_at ?? b.submitted_at ?? ""),
+      ),
+    ),
+    waiting: [...waiting].sort((a, b) => a.modified_at.localeCompare(b.modified_at)),
+    done: created.filter((p) => at(p) >= since).sort((a, b) => at(b).localeCompare(at(a))),
+  };
+}
+
+const day = (iso: unknown) => String(iso ?? "").slice(0, 10);
 
 export function SapQueue() {
   const { ds, can } = useApp();
   const toast = useToast();
-  const [rows, setRows] = useState<Part[] | null>(null);
+  const [lists, setLists] = useState<Lists | null>(null);
   const [ctx, setCtx] = useState<SapContext | null>(null);
-  const [batches, setBatches] = useState<Handover[]>([]);
-  const [tab, setTab] = useState<string>("all");
+  const [sent, setSent] = useState<Map<string, SentInfo>>(new Map());
+  const [tab, setTabState] = useState<TabKey>(() => {
+    const s = readStored(TAB_STORE, "session") as TabKey | null;
+    return s && TAB_KEYS.includes(s) ? s : "export";
+  });
+  const [system, setSystem] = useState<string>("all");
   const [exporting, setExporting] = useState(false);
+  const [entering, setEntering] = useState<Part | null>(null);
+  const [failing, setFailing] = useState<Part | null>(null);
+  const [importing, setImporting] = useState<{
+    name: string;
+    bytes: Uint8Array;
+    preview: ResultPreview;
+  } | null>(null);
+  const [reading, setReading] = useState(false);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const setTab = (k: TabKey) => {
+    setTabState(k);
+    writeStored(TAB_STORE, k, "session");
+  };
   useEffect(() => {
     let live = true;
-    Promise.all([sapQueue(ds), loadSapContext(ds), listHandovers(ds)]).then(
-      ([q, c, h]) => {
+    Promise.all([loadLists(ds, new Date()), loadSapContext(ds), sentInfo(ds)]).then(
+      ([l, c, s]) => {
         if (!live) return;
-        setRows(q);
+        setLists(l);
         setCtx(c);
-        setBatches(h);
+        setSent(s);
       },
       (e: unknown) => live && setError(errorText(e)),
     );
@@ -45,165 +101,298 @@ export function SapQueue() {
       live = false;
     };
   }, [ds, reload]);
-  const tabs = useMemo<TabItem<string>[]>(
-    () => [
-      { key: "all", label: t("sap.tabCount", { label: t("sap.tab.all"), count: rows?.length ?? 0 }) },
-      ...SAP_SYSTEMS.map((s) => ({
-        key: s,
-        label: t("sap.tabCount", { label: s, count: rows?.filter((p) => p.sap_system === s).length ?? 0 }),
+  const refresh = () => setReload((n) => n + 1);
+
+  const tabs = useMemo<TabItem<TabKey>[]>(
+    () =>
+      TAB_KEYS.map((k) => ({
+        key: k,
+        label: t("sap.tabCount", { label: t(`sap.tab.${k}`), count: lists?.[k].length ?? 0 }),
       })),
-    ],
-    [rows],
+    [lists],
   );
-  const shown = (rows ?? []).filter((p) => tab === "all" || p.sap_system === tab);
+  const inTab = lists?.[tab] ?? [];
+  const shown = inTab.filter((p) => system === "all" || p.sap_system === system);
+  const systems = [
+    { value: "all", label: t("sap.tabCount", { label: t("sap.tab.all"), count: inTab.length }) },
+    ...SAP_SYSTEMS.map((s) => ({
+      value: s,
+      label: t("sap.tabCount", { label: s, count: inTab.filter((p) => p.sap_system === s).length }),
+    })),
+  ];
+
+  const open = (p: Part) => (location.hash = hrefFor("sap", p.id));
+  /** A click on a row opens the copy view, except on its buttons and links. */
+  const rowClick = (p: Part) => (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest("a, button, input, label")) return;
+    open(p);
+  };
+
+  async function readResults(files: File[]) {
+    const f = files[0];
+    if (!f) return;
+    setReading(true);
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      setImporting({ name: f.name, bytes, preview: await previewResults(ds, bytes) });
+    } catch (e) {
+      toast("error", errorText(e));
+    } finally {
+      setReading(false);
+    }
+  }
+  async function download(p: Part) {
+    try {
+      const f = await sentFile(ds, p);
+      downloadBlob(new Blob([f.bytes as BlobPart], { type: f.mime }), f.name);
+    } catch (e) {
+      toast("error", errorText(e));
+    }
+  }
+
+  const head = (
+    <PageHead title={t("nav.sap")} sub={t("page.sap.sub")}>
+      {can("sap.export") ? (
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!lists?.export.length}
+          onClick={() => setExporting(true)}
+        >
+          <Icon name="download" size={14} />
+          {t("sap.export")}
+        </button>
+      ) : null}
+    </PageHead>
+  );
+
+  const descCell = (p: Part) => (
+    <td>
+      <a href={hrefFor("sap", p.id)} className="row-title">
+        {partLabel(p)}
+      </a>
+      {p.desc_de ? <div className="hint">{p.desc_de}</div> : null}
+    </td>
+  );
+  const systemCell = (p: Part) => {
+    const problem = ctx ? systemProblem(p, ctx.allowedSystems) : "";
+    return (
+      <td>
+        <span className={`chip ${problem ? "critical" : "neutral"}`} title={problem || undefined}>
+          {p.sap_system}
+        </span>
+        {problem ? <div className="hint">{problem}</div> : null}
+      </td>
+    );
+  };
+  const partNoCell = (p: Part) => (
+    <td>
+      {p.mfr_part_no}
+      {p.manufacturer_name ? <div className="hint">{p.manufacturer_name}</div> : null}
+    </td>
+  );
+
+  const table = () => {
+    if (!shown.length)
+      return (
+        <Empty
+          icon="check"
+          title={t(`sap.empty.${tab}`)}
+          text={t(`sap.emptyHint.${tab}`, { days: DONE_DAYS })}
+        />
+      );
+    return (
+      <div className="table-wrap">
+        <table className="grid ref-grid" data-testid={`sap-${tab}`}>
+          <thead>
+            <tr>
+              <th scope="col">{t("sap.col.desc")}</th>
+              <th scope="col">{t("sap.col.system")}</th>
+              <th scope="col">{t("sap.col.partNo")}</th>
+              {tab === "export" ? (
+                <>
+                  <th scope="col">{t("sap.col.approved")}</th>
+                  <th scope="col">{t("sap.col.next")}</th>
+                </>
+              ) : tab === "waiting" ? (
+                <>
+                  <th scope="col">{t("sap.col.sent")}</th>
+                  <th scope="col">{t("sap.col.actions")}</th>
+                </>
+              ) : (
+                <>
+                  <th scope="col">{t("sap.matnr")}</th>
+                  <th scope="col">{t("sap.col.createdAt")}</th>
+                </>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((p) => {
+              const info = p.handover_batch_id ? sent.get(p.handover_batch_id) : undefined;
+              return (
+                <tr key={p.id} data-row={p.id} className="click-row" onClick={rowClick(p)}>
+                  {descCell(p)}
+                  {systemCell(p)}
+                  {partNoCell(p)}
+                  {tab === "export" ? (
+                    <>
+                      <td className="nowrap">
+                        {day(p.approved_at ?? p.submitted_at)}
+                        <div className="hint">{p.approved_by ?? p.submitted_by ?? ""}</div>
+                      </td>
+                      <td>
+                        <span className="next-step export">{t("sap.nextExport")}</span>
+                        {p.sap_message ? (
+                          <div className="hint sap-last-message">
+                            {t("sap.lastMessage", { message: p.sap_message })}
+                          </div>
+                        ) : null}
+                      </td>
+                    </>
+                  ) : tab === "waiting" ? (
+                    <>
+                      <td className="nowrap">
+                        {info ? (
+                          <>
+                            {day(info.at)}
+                            <div className="hint">{info.by}</div>
+                            {info.hasFile ? (
+                              <button
+                                type="button"
+                                className="link-btn hint"
+                                onClick={() => void download(p)}
+                              >
+                                {info.file}
+                              </button>
+                            ) : (
+                              <div className="hint">{info.file}</div>
+                            )}
+                          </>
+                        ) : (
+                          t("common.dash")
+                        )}
+                      </td>
+                      <td className="row-actions nowrap">
+                        {can("sap.enter_number") ? (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-primary"
+                            onClick={() => setEntering(p)}
+                          >
+                            {t("sap.enterNumber")}
+                          </button>
+                        ) : null}
+                        {can("sap.enter_number") ? (
+                          <button type="button" className="btn btn-sm" onClick={() => setFailing(p)}>
+                            {t("sap.notCreated")}
+                          </button>
+                        ) : null}
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="nowrap mono">{p.sap_matnr}</td>
+                      <td className="nowrap">
+                        {day(p.sap_created_at)}
+                        <div className="hint">{p.sap_created_by ?? ""}</div>
+                      </td>
+                    </>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
 
   return (
     <>
-      <PageHead title={t("nav.sap")} sub={t("page.sap.sub")}>
-        {can("sap.export") ? (
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!rows?.length}
-            onClick={() => setExporting(true)}
-          >
-            <Icon name="download" size={14} />
-            {t("sap.export")}
-          </button>
-        ) : null}
-      </PageHead>
+      {head}
       {exporting ? (
         <ExportDialog
-          initialSystem={tab === "all" ? (rows?.[0]?.sap_system ?? "P50") : tab}
+          initialSystem={system === "all" ? (lists?.export[0]?.sap_system ?? "P50") : system}
           onClose={() => setExporting(false)}
           onDone={(r) => {
-            downloadBlob(
-              new Blob([r.bytes as BlobPart], {
-                type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-              }),
-              r.fileName,
-            );
-            toast("success", t("sap.exported", { count: r.handover.part_ids.length, id: r.handover.id }));
-            location.hash = hrefFor("sap", r.handover.id);
-            setReload((n) => n + 1);
+            downloadBlob(new Blob([r.bytes as BlobPart], { type: XLSX_MIME }), r.fileName);
+            toast("success", t("sap.exported", { count: r.parts.length, file: r.fileName }));
+            setTab("waiting");
+            refresh();
           }}
         />
       ) : null}
-      <Panel title={t("sap.queueTitle", { count: rows?.length ?? 0 })} icon="move">
+      {entering ? (
+        <EnterNumberDialog
+          part={entering}
+          onClose={() => setEntering(null)}
+          onDone={(p) => {
+            toast("success", t("sap.enteredToast", { name: partLabel(p), matnr: p.sap_matnr ?? "" }));
+            refresh();
+          }}
+        />
+      ) : null}
+      {failing ? (
+        <NotCreatedDialog
+          part={failing}
+          onClose={() => setFailing(null)}
+          onDone={(p) => {
+            toast("success", t("sap.notCreatedToast", { name: partLabel(p) }));
+            refresh();
+          }}
+        />
+      ) : null}
+      {importing ? (
+        <ImportResultsDialog
+          fileName={importing.name}
+          bytes={importing.bytes}
+          preview={importing.preview}
+          onClose={() => setImporting(null)}
+          onDone={(r) => {
+            toast("success", t("sap.importedToast", { created: r.created.length, failed: r.failed.length }));
+            refresh();
+          }}
+        />
+      ) : null}
+      <Panel title={t("sap.listTitle")} icon="move">
         {error ? (
           <LoadFailed
             error={error}
             retry={() => {
               setError(null);
-              setReload((n) => n + 1);
+              refresh();
             }}
           />
-        ) : !rows || !ctx ? (
+        ) : !lists || !ctx ? (
           <p className="hint">{t("common.loading")}</p>
         ) : (
           <>
             <Tabs items={tabs} active={tab} onChange={setTab} label={t("sap.tabsLabel")} />
-            {!shown.length ? (
-              <Empty icon="check" title={t("sap.queueEmpty")} text={t("sap.queueEmptyHint")} />
-            ) : (
-              <div className="table-wrap">
-                <table className="grid ref-grid" data-testid="sap-queue">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t("sap.col.id")}</th>
-                      <th scope="col">{t("sap.col.system")}</th>
-                      <th scope="col">{t("sap.col.desc")}</th>
-                      <th scope="col">{t("sap.col.partNo")}</th>
-                      <th scope="col">{t("sap.col.supplier")}</th>
-                      <th scope="col">{t("sap.col.approved")}</th>
-                      <th scope="col">{t("sap.col.copy")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.map((p) => {
-                      const problem = systemProblem(p, ctx.allowedSystems);
-                      return (
-                        <tr key={p.id}>
-                          <td className="nowrap">
-                            <a href={hrefFor("parts", p.id)}>{p.id}</a>
-                          </td>
-                          <td>
-                            <span
-                              className={`chip ${problem ? "critical" : "neutral"}`}
-                              title={problem || undefined}
-                            >
-                              {p.sap_system}
-                            </span>
-                            {problem ? <div className="hint">{problem}</div> : null}
-                          </td>
-                          <td>
-                            <div>{p.desc_en}</div>
-                            <div className="hint">{p.desc_de}</div>
-                          </td>
-                          <td>{p.mfr_part_no}</td>
-                          <td>
-                            {p.manufacturer_name}
-                            {p.manufacturer_no ? (
-                              <span className="hint supplier-no">{p.manufacturer_no}</span>
-                            ) : null}
-                          </td>
-                          <td className="nowrap">
-                            {String(p.approved_at ?? p.submitted_at ?? "").slice(0, 10)}
-                            <div className="hint">{p.approved_by ?? p.submitted_by ?? ""}</div>
-                          </td>
-                          <td>
-                            <a className="btn btn-sm" href={hrefFor("sap", p.id)}>
-                              <Icon name="expand" size={14} />
-                              {t("sap.openCopy")}
-                            </a>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <div className="sap-toolbar">
+              <SegFilter
+                name="sap-system"
+                label={t("sap.systemLabel")}
+                value={system}
+                options={systems}
+                onChange={setSystem}
+              />
+              <p className="hint">{t(`sap.tabHint.${tab}`)}</p>
+            </div>
+            {tab === "waiting" && can("sap.import_results") && lists.waiting.length ? (
+              <DropZone
+                id="result-file"
+                testId="result-drop"
+                title={reading ? t("sap.reading") : t("sap.dropTitle")}
+                hint={t("sap.dropHint")}
+                chooseLabel={t("sap.chooseResults")}
+                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                busy={reading}
+                onFiles={readResults}
+              />
+            ) : null}
+            {table()}
           </>
-        )}
-      </Panel>
-      <Panel title={t("sap.handoversTitle", { count: batches.length })} icon="archive">
-        {!batches.length ? (
-          <Empty icon="inbox" title={t("sap.handoversEmpty")} text={t("sap.handoversEmptyHint")} />
-        ) : (
-          <div className="table-wrap">
-            <table className="grid ref-grid" data-testid="handovers">
-              <thead>
-                <tr>
-                  <th scope="col">{t("sap.col.batch")}</th>
-                  <th scope="col">{t("sap.col.system")}</th>
-                  <th scope="col">{t("sap.col.parts")}</th>
-                  <th scope="col">{t("sap.fileName")}</th>
-                  <th scope="col">{t("sap.exportedBy")}</th>
-                  <th scope="col">{t("sap.col.result")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {batches.map((b) => (
-                  <tr key={b.id}>
-                    <td className="nowrap">
-                      <a href={hrefFor("sap", b.id)}>{b.id}</a>
-                    </td>
-                    <td>
-                      <span className="chip neutral">{b.sap_system}</span>
-                    </td>
-                    <td className="num">{(b.part_ids ?? []).length}</td>
-                    <td>{b.file_name}</td>
-                    <td className="nowrap">
-                      {String(b.exported_at ?? "").slice(0, 10)}
-                      <div className="hint">{b.exported_by}</div>
-                    </td>
-                    <td>{b.result_summary || t("sap.waitingResults")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         )}
       </Panel>
     </>

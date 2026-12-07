@@ -16,6 +16,8 @@ test("dashboard: KPI tiles, weeks / months, table view, links", async ({ page })
   await expect(chart.locator("svg")).toBeVisible();
   await expect(page.getByTestId("dash-suppliers")).toContainText("RS components");
   await expect(page.getByTestId("dash-waiting").locator("tbody tr")).toHaveCount(10);
-  await page.getByTestId("dash-waiting").getByRole("link", { name: "SP-2026-00009" }).click();
-  await expect(page).toHaveURL(/#\/parts\/SP-2026-00009/);
+  // parts are named by description, never by their internal id
+  await expect(page.getByTestId("dash-waiting")).not.toContainText("SP-2026");
+  await page.getByTestId("dash-waiting").getByRole("link").first().click();
+  await expect(page).toHaveURL(/#\/parts\/SP-2026-\d+/);
 });
