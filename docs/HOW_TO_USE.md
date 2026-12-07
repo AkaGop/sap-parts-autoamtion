@@ -31,7 +31,7 @@ _The way of a spare part and who does what._
 2. Parts: tick the quote parts you need - each becomes a part in status To fill, already prefilled.
 3. Fill the red fields of the part (class, material group, German text, Use for ...) and Submit.
 4. With the approval step on, a manager approves (Ready for check -> Ready for SAP). Otherwise the part goes straight to Ready for SAP.
-5. SAP hand-over: Export for SAP makes the Excel file for the SAP Spare Part Creator. Run the tool, then import its result file.
+5. SAP hand-over: Create in SAP makes the request file for the SAP script (create_in_sap.vbs). Drag it onto the script, then drop the results file it writes on the Waiting tab.
 6. Parts with an SAP number are Created and locked. P50 parts are added to the master list automatically.
 
 **Good to know**
@@ -106,10 +106,8 @@ _From an approved part to an SAP number._
 2. Click a row to open its copy view: the values screen by screen in MM01 order, a copy button per value and Copy all per screen. Type the number MM01 gave into SAP number at the bottom and click Save.
 3. Create in SAP (needs the right Create in SAP): pick C48 (test) or P50 (real) and the parts, click Create. You get SAP_request_<date>_<time>_<system>.txt; the parts move to Waiting for SAP number.
 4. Drag that file onto create_in_sap.vbs (button SAP script, once). The script opens the SAP system with single sign-on, checks in MM03 that each part is not in SAP yet, creates it in MM01 with valuation types NEW and UNV and writes SAP_results_....txt next to the request file. Drop that file on the Waiting tab.
-5. Export for SAP: pick the system and the parts, click Export. You get SP_input_<date>_<time>_<system>.xlsx in the layout of the SP_input_template; the parts move to Waiting for SAP number.
-6. Save the file, log on to SAP and start the SAP Spare Part Creator with this file (as described in its How to use).
-7. Back in the app, open the Waiting tab and drop the file the tool filled on the box (or Choose file). Rows are matched to parts by Description EN and Mfr part number, so any results file works. The preview shows created, not created and already-in-SAP rows; click Take n result(s).
-8. No file? Use Enter SAP number or Not created (with a reason) on the row.
+5. Back in the app, open the Waiting tab and drop the SAP_results file on the box (or Choose file). Rows are matched to parts by Description EN and Mfr part number, so any results file works. The preview shows created, not created and already-in-SAP rows; click Take n result(s).
+6. No file? Use Enter SAP number or Not created (with a reason) on the row.
 
 **Good to know**
 

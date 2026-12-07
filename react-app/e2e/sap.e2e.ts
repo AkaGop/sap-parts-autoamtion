@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { en } from "../src/i18n/en";
+import { confirmWith } from "./confirm";
 import { exportP50, fillResults, openSapTab } from "./sap-results";
 
 test("To export per system; a row opens the MM01 copy view, values and screens are copied", async ({
@@ -55,21 +57,22 @@ test("SAP number typed in the copy view: the part is created and shows its numbe
   await expect(page.getByTestId("sap-done")).toContainText("6023301");
 });
 
-test("Export for SAP: one file per system, the parts wait for their SAP number", async ({ page }) => {
+test("Create in SAP: one file per system, the parts wait for their SAP number; no Excel button", async ({
+  page,
+}) => {
   await openSapTab(page, "To export");
   await expect(page.getByTestId("sap-export").locator("tbody tr")).toHaveCount(3, { timeout: 30_000 });
-  await page.getByRole("button", { name: "Export for SAP" }).click();
-  const dlg = page.getByRole("dialog", { name: "Export for SAP" });
+  // Export for SAP (Excel for the old Python tool) is hidden since M8.2c (decision 79)
+  await expect(page.getByRole("button", { name: "Export for SAP" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Create in SAP" }).click();
+  const dlg = page.getByRole("dialog", { name: "Create in SAP" });
   await dlg.locator("#ex-system").selectOption("P50");
   await expect(dlg.getByTestId("export-parts").locator("li")).toHaveCount(2);
   await expect(dlg.getByTestId("export-parts")).not.toContainText(/SP-\d{4}-/);
-  await expect(dlg.getByTestId("export-file-name")).toContainText(
-    /SP_input_\d{4}-\d{2}-\d{2}_\d{4}_P50\.xlsx/,
-  );
   const download = page.waitForEvent("download");
-  await dlg.getByRole("button", { name: "Export 2 part(s)" }).click();
+  await dlg.getByRole("button", { name: "Create 2 part(s) in SAP" }).click();
   const fileName = (await download).suggestedFilename();
-  expect(fileName).toMatch(/^SP_input_\d{4}-\d{2}-\d{2}_\d{4}_P50\.xlsx$/);
+  expect(fileName).toMatch(/^SAP_request_\d{4}-\d{2}-\d{2}_\d{4}_P50\.txt$/);
   // the page moves to the Waiting tab; the rows say when, by whom and in which file
   const waiting = page.getByTestId("sap-waiting");
   await expect(waiting.getByRole("button", { name: fileName })).toHaveCount(2);
@@ -193,4 +196,22 @@ test("Create in SAP needs its own right: a Requester sees neither the button nor
   await expect(page.locator("main h1")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Create in SAP" })).toHaveCount(0);
   await expect(page.getByTestId("get-script")).toHaveCount(0);
+});
+
+test("Speed test data: the menu adds 50 C48 test parts that Create in SAP offers (M8.2d)", async ({
+  page,
+}) => {
+  await openSapTab(page, "To export");
+  await expect(page.getByRole("radio", { name: "C48 (1)" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: /User menu/ }).click();
+  await page.getByRole("menuitem", { name: en["menu.addSapTest"] }).click();
+  await confirmWith(page, en["menu.addSapTest"]);
+  await expect(page.getByText(/50 test parts added \(code T[0-9A-Z]{4}\)/)).toBeVisible({ timeout: 30_000 });
+  await page.waitForEvent("load"); // the app opens SAP hand-over fresh
+  await page.getByRole("tab", { name: /^To export/ }).click({ timeout: 30_000 });
+  await expect(page.getByRole("radio", { name: "C48 (51)" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Create in SAP" }).click();
+  const dlg = page.getByRole("dialog", { name: "Create in SAP" });
+  await dlg.locator("#ex-system").selectOption("C48");
+  await expect(dlg.getByTestId("export-parts").locator("li")).toHaveCount(51);
 });

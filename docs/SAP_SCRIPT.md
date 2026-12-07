@@ -4,6 +4,9 @@ Until Power Automate Desktop is installed, parts are created in SAP by a small s
 the Python Spare Part Creator did, but takes everything from the app. Later the Power Automate robot will run
 the same script, so nothing tested now is lost.
 
+Use **Create in SAP** (a .txt request file). The Excel button *Export for SAP* (SP_input .xlsx for the old
+Python tool) is hidden since M8.2c; the app still reads old Python results files.
+
 ## What you need
 
 - SAP GUI installed. SAP does not need to be open; the script opens it with single sign-on.
@@ -97,6 +100,19 @@ Kept on purpose:
 - The **duplicate check searches** (part number, then description) and the **PO text check in MM03**. These
   are business checks. They can be switched off later in the SAP profile (`duplicate_check_description`,
   `duplicate_check_similar_description`, `verify_po_text`). Each saves one SAP search or one MM03 per part.
+
+## Speed test with 50 parts (C48 only)
+
+1. In the app (test data), open the menu at the top right and click **Add 50 test parts for C48**.
+   Each batch gets its own code, like `T1A2B07`, in the description and the Mfr part number, so SAP sees new parts.
+2. **SAP hand-over > To export > C48 > Create in SAP**. Tick all 50 and click Create. The request .txt downloads.
+3. Drag it onto **create_in_sap.vbs**. Don't use the PC for SAP while it runs.
+4. At the end, **SAP_log_....txt** has a **Speed summary**: whole run, average seconds per part, parts per hour,
+   and per step (open SAP, duplicate check, main record, NEW, UNV, PO text check) the average, the slowest and
+   the share of the part's time, plus the 5 slowest parts. The summary is written after a stop too.
+5. Send the log and the results file. The step with the biggest share is the one to make faster first.
+
+Stopped in the middle? Start the script again with the **same** request file: finished parts are skipped.
 
 ## For Power Automate Desktop (later)
 

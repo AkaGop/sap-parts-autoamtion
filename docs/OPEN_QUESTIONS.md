@@ -50,7 +50,7 @@ after go-live.
 
 ## For the SAP robot (Power Automate)
 
-11. **Power Automate Desktop** is not installed yet (IT). Until then the SAP script is started by hand.
+11. ~~Power Automate Desktop is not installed yet~~ **Answered 2026-12-07:** PAD is installed on the user's PC. Next: M8.3 robot guide (PAD starts SAP and runs the script). Until that is built, the script is started by hand.
 12. **Environment:** test in *AT&S Personal Productivity (Default)*. Before go-live ask IT for its own environment
     (Premium connectors, desktop flows, code apps switched on).
 13. **First C48 run of create_in_sap.vbs** - the script could not be run here (needs Windows and SAP). Please send

@@ -11,7 +11,7 @@ export const PERMISSIONS = {
   "parts.approve": "Approve parts",
   "parts.send_back": "Send parts back to To fill",
   "parts.cancel": "Cancel parts",
-  "sap.export": "Export for SAP",
+  "sap.export": "Export for SAP (Excel, not shown at the moment)",
   "sap.create": "Create in SAP (SAP script / robot)",
   "sap.import_results": "Import SAP results",
   "sap.enter_number": "Enter SAP numbers by hand",

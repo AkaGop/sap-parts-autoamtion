@@ -1,6 +1,6 @@
 /**
  * M6.4 user test: the whole way of one spare part through every role (shared by user-flow.e2e.ts and the
- * M6.4 screenshots): supplier quote (PDF) -> part -> filled, submitted -> approved -> Export for SAP ->
+ * M6.4 screenshots): supplier quote (PDF) -> part -> filled, submitted -> approved -> Create in SAP ->
  * results back -> master list -> dashboard.
  */
 import { expect, type Page } from "@playwright/test";
@@ -79,12 +79,13 @@ export async function quoteToMasterList(page: Page, shot: Shot = async () => {})
   await expect(chip).toHaveText(/Ready for SAP/i);
   await shot("03-approved");
 
-  // Key user: Export for SAP (only this part)
+  // Key user: Create in SAP (only this part)
   await actAs(page, /Key User/i);
   await openSapTab(page, "To export");
   await page.getByTestId("sap-export").locator("tbody tr").first().waitFor({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Export for SAP" }).click();
-  const dlg = page.getByRole("dialog", { name: "Export for SAP" });
+  await expect(page.getByRole("button", { name: "Export for SAP" })).toHaveCount(0); // hidden (decision 79)
+  await page.getByRole("button", { name: "Create in SAP" }).click();
+  const dlg = page.getByRole("dialog", { name: "Create in SAP" });
   await dlg.locator("#ex-system").selectOption("P50");
   await dlg.getByTestId("export-parts").locator("li").first().waitFor();
   for (const box of await dlg.getByTestId("export-parts").getByRole("checkbox").all())
@@ -92,12 +93,12 @@ export async function quoteToMasterList(page: Page, shot: Shot = async () => {})
   await dlg.locator(`#ex-${id}`).check();
   await shot("04-export");
   const download = page.waitForEvent("download");
-  await dlg.getByRole("button", { name: "Export 1 part(s)" }).click();
-  const file = join(tmpdir(), `user-flow-${Date.now()}.xlsx`);
+  await dlg.getByRole("button", { name: "Create 1 part(s) in SAP" }).click();
+  const file = join(tmpdir(), `SAP_request_user-flow-${Date.now()}_P50.txt`);
   await (await download).saveAs(file);
   await expect(page.getByTestId("sap-waiting").locator(`tr[data-row="${id}"]`)).toBeVisible();
 
-  // the SAP Spare Part Creator fills the file; the Key user imports it
+  // create_in_sap.vbs writes the results file; the Key user imports it
   const results = await fillResults(file, { 2: { matnr: "6024242", status: "OK" } });
   await page.locator("#result-file").setInputFiles(results);
   await expect(page.getByTestId("import-preview")).toContainText("6024242");

@@ -58,6 +58,7 @@ Dim quiet                   ' True with /quiet (Power Automate Desktop): no mess
 Dim p50Confirmed            ' True with /confirm-p50 (needed for P50 in quiet mode)
 Dim oldHistory, oldSysMsg, locked   ' SAP GUI settings to restore at the end
 Dim stepStart, stepTimes    ' timing per step (log)
+Dim runStart, statSum, statCnt, statMax, partTimes   ' speed summary at the end of the log
 Dim exitCode
 
 Main
@@ -74,6 +75,11 @@ Sub Main()
     Set colCache = CreateObject("Scripting.Dictionary")
     Set treeIds = CreateObject("Scripting.Dictionary")
     treeMode = "": locked = False
+    runStart = Timer
+    Set statSum = CreateObject("Scripting.Dictionary")
+    Set statCnt = CreateObject("Scripting.Dictionary")
+    Set statMax = CreateObject("Scripting.Dictionary")
+    Set partTimes = CreateObject("Scripting.Dictionary")
     On Error Resume Next
     RunAll
     If Err.Number <> 0 Then
@@ -83,6 +89,8 @@ Sub Main()
         Say fatal & vbCrLf & vbCrLf & "The results file has the parts finished so far.", vbCritical
         exitCode = 1
     End If
+    If logFile <> "" Then LogSpeedSummary   ' also after a stop: the parts done so far
+    Err.Clear
     RestoreSapGui
     On Error GoTo 0
 End Sub
@@ -114,7 +122,9 @@ Sub RunAll()
         End If
     End If
 
+    StepBegin
     Dim connectError: connectError = ConnectSap()
+    AddStat "open SAP", SecsSince(stepStart)
     If connectError <> "" Then
         LogLine "STOP: " & connectError
         Say connectError & vbCrLf & vbCrLf & "Nothing was created.", vbCritical
@@ -236,7 +246,10 @@ Function ProcessPart(p)
         If HasWarning("PO TEXT MISSING") Then status = "PARTIAL"
     End If
     message = JoinWarnings(message)
-    Dim secs: secs = Elapsed(started)
+    Dim secsNum: secsNum = SecsSince(started)
+    Dim secs: secs = Fmt1(secsNum)
+    AddStat "whole part", secsNum
+    partTimes.Add partTimes.Count, Array(secsNum, p("name"), status)
     LogLine "  time: " & secs & " s (" & StepSummary() & ")"
     resultLines.Add resultLines.Count, Join(Array(Esc(p("id")), Esc(Info(p, "desc_en")), Esc(Info(p, "mfr_part_no")), _
         Esc(matnr), Esc(stepMain), Esc(stepNew), Esc(stepUnv), Esc(status), Esc(Left(message, 900)), _
@@ -259,14 +272,87 @@ Sub StepBegin()
 End Sub
 
 Sub StepEnd(name)
-    stepTimes(name) = Elapsed(stepStart)
+    Dim s: s = SecsSince(stepStart)
+    stepTimes(name) = Fmt1(s)
+    AddStat name, s
 End Sub
 
-Function Elapsed(fromTimer)
+' Seconds since a Timer value, as a number.
+Function SecsSince(fromTimer)
     Dim s: s = Timer - fromTimer
     If s < 0 Then s = s + 86400            ' past midnight
-    Elapsed = Replace(FormatNumber(s, 1, -1, 0, 0), ",", ".")
+    SecsSince = s
 End Function
+
+' One decimal with a dot, whatever the Windows number format.
+Function Fmt1(s)
+    Fmt1 = Replace(FormatNumber(s, 1, -1, 0, 0), ",", ".")
+End Function
+
+Function Elapsed(fromTimer)
+    Elapsed = Fmt1(SecsSince(fromTimer))
+End Function
+
+' Totals per step for the speed summary.
+Sub AddStat(name, s)
+    If Not statSum.Exists(name) Then
+        statSum(name) = 0: statCnt(name) = 0: statMax(name) = 0
+    End If
+    statSum(name) = statSum(name) + s
+    statCnt(name) = statCnt(name) + 1
+    If s > statMax(name) Then statMax(name) = s
+End Sub
+
+' End of the log: whole run, average per part, parts per hour, each step (average / slowest / share) and the
+' slowest parts. This is what to send when the run is too slow.
+Sub LogSpeedSummary()
+    Dim total, k, n, avg, partSum, i, j, a, b, top, share
+    total = SecsSince(runStart)
+    LogLine ""
+    LogLine "==== Speed summary ===="
+    LogLine "Whole run: " & Fmt1(total) & " s (" & Fmt1(total / 60) & " min), screen reading: " & treeMode
+    If Not statCnt.Exists("whole part") Then
+        LogLine "No part was processed."
+        Exit Sub
+    End If
+    n = statCnt("whole part")
+    partSum = statSum("whole part")
+    avg = partSum / n
+    LogLine "Parts processed: " & n & ", average " & Fmt1(avg) & " s per part, slowest " & _
+            Fmt1(statMax("whole part")) & " s"
+    If avg > 0 Then LogLine "Speed: about " & Round(3600 / avg) & " parts per hour"
+    LogLine "Step                 count   average   slowest   share of part time"
+    For Each k In statSum.Keys
+        If k <> "whole part" Then
+            share = ""
+            If k <> "open SAP" And partSum > 0 Then share = Right(Space(9) & Round(100 * statSum(k) / partSum) & " %", 11)
+            LogLine "  " & Left(k & Space(19), 19) & Right(Space(6) & statCnt(k), 6) & _
+                    Right(Space(9) & Fmt1(statSum(k) / statCnt(k)), 9) & " s" & _
+                    Right(Space(8) & Fmt1(statMax(k)), 8) & " s" & share
+        End If
+    Next
+    ' the 5 slowest parts (simple selection, n is small)
+    Set top = CreateObject("Scripting.Dictionary")
+    For i = 0 To partTimes.Count - 1
+        top.Add i, partTimes(i)
+    Next
+    LogLine "Slowest parts:"
+    For j = 1 To 5
+        If top.Count = 0 Then Exit For
+        b = -1
+        For Each i In top.Keys
+            If b = -1 Then
+                b = i
+            ElseIf top(i)(0) > top(b)(0) Then
+                b = i
+            End If
+        Next
+        a = top(b)
+        LogLine "  " & Fmt1(a(0)) & " s  " & a(1) & "  (" & a(2) & ")"
+        top.Remove b
+    Next
+    LogLine "Fixed waits in the profile: po_text_wait " & Setting("po_text_wait", "1.5") & " s per PO text"
+End Sub
 
 Function StepSummary()
     Dim k, out
@@ -1188,6 +1274,30 @@ Function SetValue(el, value, kind)
     If UCase(Trim(el.Text)) <> UCase(Trim(value)) Then el.Text = value: SetValue = True
 End Function
 
+' Picks the first wanted entry (key or text) of a dropdown. Not there: False, and the log lists what SAP offered.
+Function PickCombo(el, wanted)
+    Dim w, i, e, offered
+    PickCombo = False
+    On Error Resume Next
+    offered = ""
+    For Each w In wanted
+        For i = 0 To el.Entries.Count - 1
+            Set e = el.Entries.ElementAt(i)
+            If Norm(e.Key) = Norm(w) Or Norm(e.Value) = Norm(w) Then
+                el.Key = e.Key
+                If Err.Number = 0 Then PickCombo = True: Exit Function
+                Err.Clear
+            End If
+        Next
+    Next
+    For i = 0 To el.Entries.Count - 1
+        Set e = el.Entries.ElementAt(i)
+        offered = offered & " [" & e.Key & "=" & e.Value & "]"
+    Next
+    Err.Clear
+    LogLine "  dropdown " & ElName(el) & ": none of the wanted values, SAP offered:" & IIf(offered = "", " nothing", offered)
+End Function
+
 Function FindButton(wnd, texts, areas)
     Dim area, all, i, rec, blob, w
     Set FindButton = Nothing
@@ -2102,7 +2212,7 @@ Sub ConfirmPoScreen()
 End Sub
 
 Sub PoTexts(p)
-    Dim ed, textEn, textDe, btn, all, i, el, newLang, copyFrom, copied
+    Dim ed, textEn, textDe, btn, all, i, el, newLang, copyFrom, copied, didCopy
     currentStep = "Purchase order text"
     If Not p("po").Exists("EN") Then Exit Sub
     Set ed = Editor()
@@ -2128,8 +2238,11 @@ Sub PoTexts(p)
     Set newLang = Find("wnd[1]/usr/cmbDESC_LANGU_NEW")
     If newLang Is Nothing Then AddWarning "German PO text not created (Create Text popup did not open) - add it in MM02": Exit Sub
     SetValue newLang, Setting("po_de_language_key", "D"), "combo"
+    ' "Copy from" offers only languages SAP already holds. In C48 (2026-12-07) English was not in the list yet,
+    ' so copying is optional: without it the script types the German text itself.
+    didCopy = False
     Set copyFrom = Find("wnd[1]/usr/cmbDESC_LANGU_NEW_VORLAGE")
-    If Not copyFrom Is Nothing Then SetValue copyFrom, Setting("po_copy_from_key", "E"), "combo"
+    If Not copyFrom Is Nothing Then didCopy = PickCombo(copyFrom, Array(Setting("po_copy_from_key", "E"), "EN", "English"))
     If Not PressId("wnd[1]/tbar[0]/btn[0]") Then PressEnter 1
     If HasPopup(1) Then
         AddWarning "German PO text not created (" & PopupText(1) & ") - add it in MM02"
@@ -2137,16 +2250,20 @@ Sub PoTexts(p)
         Exit Sub
     End If
     Set ed = Editor()
-    copied = ""
-    If Not ed Is Nothing Then copied = Trim(Replace(Replace(ed.Text & "", vbCr, ""), vbLf, ""))
-    If Replace(copied, " ", "") <> Replace(Replace(Replace(textEn, vbCr, ""), vbLf, ""), " ", "") Then
-        AddWarning "PO text EN may not be saved (SAP did not receive it) - check in MM03"
-    End If
     textDe = ""
     If p("po").Exists("DE") Then textDe = p("po")("DE")
-    If textDe <> "" And textDe <> textEn And Not ed Is Nothing Then
-        If Not WriteEditor(ed, textDe, "DE") Then AddWarning "German PO text stayed empty - add it in MM02"
+    If textDe = "" Then textDe = textEn
+    If didCopy Then
+        ' SAP copied the English text into the new German text: if it is there, SAP received EN
+        copied = ""
+        If Not ed Is Nothing Then copied = Trim(Replace(Replace(ed.Text & "", vbCr, ""), vbLf, ""))
+        If Replace(copied, " ", "") <> Replace(Replace(Replace(textEn, vbCr, ""), vbLf, ""), " ", "") Then
+            AddWarning "PO text EN may not be saved (SAP did not receive it) - check in MM03"
+        End If
+        If textDe = textEn Then Exit Sub
     End If
+    If ed Is Nothing Then AddWarning "German PO text editor not found - add it in MM02": Exit Sub
+    If Not WriteEditor(ed, textDe, "DE") Then AddWarning "German PO text stayed empty - add it in MM02"
 End Sub
 
 ' ---------------------------------------------------------------- main record

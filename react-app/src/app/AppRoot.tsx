@@ -6,6 +6,7 @@ import { t } from "../i18n/t";
 import { resolveAccess } from "../identity/access";
 import { loadSignedInUser, type SignedInUser } from "../identity/current-user";
 import { ensureSeeded, fetchSeed, resetTestData } from "../seed/load-seed";
+import { addSapTestParts } from "../seed/sap-test-parts";
 import type { SeedFile } from "../seed/seed-format";
 import type { DataService } from "../services/data-service";
 import { AppContext, type AppState } from "./AppContext";
@@ -101,6 +102,7 @@ export function AppRoot({
               await refreshAccess();
             }
           : undefined,
+      addSapTestParts: config.backend === "local" ? () => addSapTestParts(ds) : undefined,
     };
   }, [access, signedIn, ds, users, refreshAccess, config.backend, loadSeed]);
 

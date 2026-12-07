@@ -19,6 +19,7 @@ import {
 import { readResults } from "../../src/domain/sap-results";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
+import { addSapTestParts, makeSapTestParts, runCode } from "../../src/seed/sap-test-parts";
 import type { SeedFile } from "../../src/seed/seed-format";
 import type { DataService } from "../../src/services/data-service";
 import {
@@ -143,6 +144,21 @@ describe("file format", () => {
     expect(script).toContain(`HasSwitch("/quiet")`);
     expect(script).toContain(`HasSwitch("/confirm-p50")`);
     expect(script).toContain("WScript.Quit exitCode");
+  });
+
+  it("no Sub or Function is defined twice (VBScript would take the last one silently)", () => {
+    const names = [...script.matchAll(/^(?:Sub|Function)\s+(\w+)/gim)].map((m) => m[1]!.toLowerCase());
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+  });
+
+  it("the log ends with a speed summary, also after a stop (M8.2d)", () => {
+    expect(script).toMatch(/Sub StepEnd\(name\)[\s\S]{0,120}AddStat name, s/);
+    expect(script).toContain(`AddStat "whole part", secsNum`);
+    expect(script).toContain(`AddStat "open SAP", SecsSince(stepStart)`);
+    expect(script).toContain(`If logFile <> "" Then LogSpeedSummary`);
+    expect(script).toContain(`LogLine "==== Speed summary ===="`);
+    expect(script).toMatch(/parts per hour/);
+    expect(script).toMatch(/Slowest parts:/);
   });
 
   it("builds one block per part with its fields, descriptions, class, characteristics and PO texts", () => {
@@ -376,5 +392,38 @@ describe("Create in SAP", () => {
     expect(pb2.sap_matnr).toBe("6021770");
     expect(pb2.sap_new).toBe("failed");
     expect(pb2.sap_message).toMatch(/NEW: save failed/);
+  });
+});
+
+describe("SAP test parts for the speed test (M8.2d)", () => {
+  it("copies the Ready for SAP parts with a new test code, max 40 characters, Ready for SAP in C48", async () => {
+    const before = await ds.repo("parts").count();
+    const r = await addSapTestParts(ds, 50, "C48");
+    expect(r.count).toBe(50);
+    expect(r.run).toMatch(/^[0-9A-Z]{4}$/);
+    const copies = (await ds.repo("parts").all()).filter((p) => String(p.desc_en).includes(` T${r.run}`));
+    expect(copies).toHaveLength(50);
+    expect(await ds.repo("parts").count()).toBe(before + 50);
+    expect(new Set(copies.map((p) => p.mfr_part_no)).size).toBe(50);
+    expect(new Set(copies.map((p) => p.desc_en)).size).toBe(50);
+    for (const p of copies) {
+      expect(p.status).toBe("ready_for_sap");
+      expect(p.sap_system).toBe("C48");
+      expect(String(p.desc_en).length).toBeLessThanOrEqual(40);
+      expect(p.sap_matnr ?? "").toBe("");
+      expect(p.class_name).toBeTruthy();
+    }
+    // they go to SAP like any other part: Create in SAP offers all of them for C48
+    const { parts } = await exportCandidates(ds, "C48");
+    expect(parts.filter((p) => String(p.desc_en).includes(` T${r.run}`))).toHaveLength(50);
+  });
+
+  it("a second batch gets a new code and never copies a copy", () => {
+    expect(runCode(1_000_000_000)).not.toBe(runCode(1_000_001_000));
+    const t = { id: "x", desc_en: "Ball valve DN15 PVC", mfr_part_no: "ART-546", status: "ready_for_sap" };
+    const [c] = makeSapTestParts([t as never], 1, "C48", "AB12");
+    expect(c).toMatchObject({ desc_en: "Ball valve DN15 PVC TAB1201", mfr_part_no: "ART-546-TAB1201" });
+    expect((c as Record<string, unknown>).id).toBeUndefined();
+    expect(() => makeSapTestParts([], 1, "C48", "AB12")).toThrow(/No part is Ready for SAP/);
   });
 });

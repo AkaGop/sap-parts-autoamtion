@@ -1,5 +1,21 @@
 # Progress
 
+## M8.2d Speed test: 50 test parts and a speed summary - done (2026-12-07)
+
+**What changed** (decision 80, the user's request)
+- **Add 50 test parts for C48** in the user menu (test data only). Copies of the Ready for SAP parts with a new test code in the description and Mfr part number, so C48 sees new parts every time. The app then opens SAP hand-over with them.
+- **Speed summary** at the end of SAP_log_....txt: whole run, seconds per part, parts per hour, per step average / slowest / share, the 5 slowest parts. Written after a stop too.
+- How to run the test: [SAP_SCRIPT.md](SAP_SCRIPT.md#speed-test-with-50-parts-c48-only).
+- New script test: no Sub or Function defined twice.
+
+## M8.2c Excel button hidden - done (2026-12-07)
+
+**What changed** (decision 79, the user's choice)
+- SAP hand-over no longer shows **Export for SAP** (the .xlsx for the old Python tool). Only **SAP script** and **Create in SAP** stay, so the .txt request file for create_in_sap.vbs is the one way to SAP.
+- Help texts and HOW_TO_USE describe Create in SAP only. Old Python results files can still be dropped on the Waiting tab.
+- The Excel code stays (tested), so the button can come back if ever needed.
+- e2e tests now create the request file with Create in SAP and answer with a results .txt as the script writes it; a test checks the Excel button is gone.
+
 ## M8.2b Faster SAP script - done (2026-12-07)
 
 **What changed** (decision 78, plan approved by the user after checking SAP's and Microsoft's documentation)

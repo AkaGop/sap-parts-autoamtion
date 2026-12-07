@@ -18,7 +18,7 @@ export function initials(name: string) {
 }
 
 export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (key: Theme["key"]) => void }) {
-  const { access, testUsers, actAs, resetTestData } = useApp();
+  const { access, testUsers, actAs, resetTestData, addSapTestParts } = useApp();
   const confirm = useConfirm();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -47,6 +47,25 @@ export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (ke
       await resetTestData();
       actAs(null);
       toast("success", t("menu.resetDone")); // the menu has closed by now (the confirm dialog took the click)
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onAddSapTest() {
+    if (!addSapTestParts) return;
+    if (!(await confirm({ message: t("menu.addSapTestConfirm"), action: t("menu.addSapTest") }))) return;
+    setBusy(true);
+    try {
+      const r = await addSapTestParts();
+      toast("success", t("menu.addSapTestDone", { count: r.count, run: r.run }));
+      // pages read their data once: open SAP hand-over fresh, so the new parts show at once (test data only)
+      window.setTimeout(() => {
+        window.location.hash = "#/sap";
+        window.location.reload();
+      }, 1500);
+    } catch (e) {
+      toast("error", e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -143,6 +162,18 @@ export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (ke
                 >
                   <Icon name="refresh" size={16} />
                   {t("menu.reset")}
+                </button>
+              ) : null}
+              {addSapTestParts ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item"
+                  disabled={busy}
+                  onClick={() => void onAddSapTest()}
+                >
+                  <Icon name="plus" size={16} />
+                  {t("menu.addSapTest")}
                 </button>
               ) : null}
               <div className="menu-row muted">{t("menu.localMode")}</div>

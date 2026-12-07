@@ -206,9 +206,7 @@ test("phase 4: quotes - read a PDF with pdf.js, checks, PDF highlight, spare par
   expect(errors).toEqual([]);
 });
 
-test("phase 5: SAP hand-over - copy view, Export for SAP on the shipped template, results back, master list", async ({
-  page,
-}) => {
+test("phase 5: SAP hand-over - copy view, Create in SAP, results back, master list", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -219,7 +217,7 @@ test("phase 5: SAP hand-over - copy view, Export for SAP on the shipped template
     timeout: 30_000,
   });
 
-  // export (templates/SP_input_template.xlsx from the build), fill as Python, import
+  // Create in SAP (request file), results file as create_in_sap.vbs writes it, import
   const file = await fillResults(await exportP50(page), {
     2: { matnr: "6023101", status: "OK" },
     3: { status: "ERROR", message: "Material group not allowed" },
@@ -247,7 +245,7 @@ test("phase 6: the whole way quote -> master list through every role, dashboard,
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
-  // user test (M6.4): quote PDF -> part -> submit -> approve -> Export for SAP -> results -> master list -> dashboard
+  // user test (M6.4): quote PDF -> part -> submit -> approve -> Create in SAP -> results -> master list -> dashboard
   await quoteToMasterList(page);
 
   // help: the ? button opens the topic of the current page

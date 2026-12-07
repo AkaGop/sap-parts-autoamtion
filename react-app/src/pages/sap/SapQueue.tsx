@@ -175,17 +175,8 @@ export function SapQueue() {
           {t("sap.getScript")}
         </a>
       ) : null}
-      {can("sap.export") ? (
-        <button
-          type="button"
-          className={can("sap.create") ? "btn" : "btn btn-primary"}
-          disabled={!lists?.export.length}
-          onClick={() => setSending("excel")}
-        >
-          <Icon name="download" size={14} />
-          {t("sap.export")}
-        </button>
-      ) : null}
+      {/* Export for SAP (Excel for the old Python tool) is hidden since M8.2c (decision 79): Create in SAP
+          replaces it. The Excel code stays (sap-export-service, format "excel") so it can come back here. */}
       {can("sap.create") ? (
         <button
           type="button"
