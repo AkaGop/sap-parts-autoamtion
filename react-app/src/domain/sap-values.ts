@@ -152,7 +152,10 @@ export function valuationValues(r: Row, d: Defaults, which: "NEW" | "UNV"): Reco
   return {
     valuation_class: isNew ? (d.unv_val_class_new ?? "") : (d.unv_val_class_consumable ?? ""),
     price_control: d.unv_price_control ?? "",
-    standard_price: sapNum(d.unv_standard_price, dec),
+    // UNV is created with price control V and moving price 0 (user, 2026-12-07, decision 82). The profile key keeps
+    // its old name "unv_standard_price"; filling the standard price made SAP warn "With price control V, enter a
+    // moving average price".
+    moving_price: sapNum(d.unv_standard_price, dec),
   };
 }
 
@@ -401,7 +404,7 @@ const SCREENS: { id: string; source: "profile" | "main" | "new" | "unv"; fields:
         F("val_type", "Valuation type", "RMMG1-BWTAR"),
         F("valuation_class", "Valuation Class", "MBEW-BKLAS"),
         F("price_control", "Price control", "MBEW-VPRSV"),
-        F("standard_price", "Standard price", "MBEW-STPRS"),
+        F("moving_price", "Moving price", "MBEW-VERPR"),
       ],
     },
   ];

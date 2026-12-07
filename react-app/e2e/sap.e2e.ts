@@ -198,7 +198,7 @@ test("Create in SAP needs its own right: a Requester sees neither the button nor
   await expect(page.getByTestId("get-script")).toHaveCount(0);
 });
 
-test("Speed test data: the menu adds 50 C48 test parts that Create in SAP offers (M8.2d)", async ({
+test("Test data: the menu adds 3 C48 test parts that Create in SAP offers (M8.2d, M8.2e)", async ({
   page,
 }) => {
   await openSapTab(page, "To export");
@@ -206,12 +206,12 @@ test("Speed test data: the menu adds 50 C48 test parts that Create in SAP offers
   await page.getByRole("button", { name: /User menu/ }).click();
   await page.getByRole("menuitem", { name: en["menu.addSapTest"] }).click();
   await confirmWith(page, en["menu.addSapTest"]);
-  await expect(page.getByText(/50 test parts added \(code T[0-9A-Z]{4}\)/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/3 test parts added \(code T[0-9A-Z]{4}\)/)).toBeVisible({ timeout: 30_000 });
   await page.waitForEvent("load"); // the app opens SAP hand-over fresh
   await page.getByRole("tab", { name: /^To export/ }).click({ timeout: 30_000 });
-  await expect(page.getByRole("radio", { name: "C48 (51)" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("radio", { name: "C48 (4)" })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Create in SAP" }).click();
   const dlg = page.getByRole("dialog", { name: "Create in SAP" });
   await dlg.locator("#ex-system").selectOption("C48");
-  await expect(dlg.getByTestId("export-parts").locator("li")).toHaveCount(51);
+  await expect(dlg.getByTestId("export-parts").locator("li")).toHaveCount(4);
 });

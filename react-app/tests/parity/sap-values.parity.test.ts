@@ -21,7 +21,9 @@ describe("MM01 values = Python", () => {
     const r = partToRow(fx.parts[c.part] as Record<string, unknown>);
     expect(mainValues(r, d, today)).toEqual(c.main);
     expect(valuationValues(r, d, "NEW")).toEqual(c.new);
-    expect(valuationValues(r, d, "UNV")).toEqual(c.unv);
+    // Decision 82: UNV puts the price into the moving price (V), Python used the standard price.
+    const { standard_price, ...unv } = c.unv as Record<string, string>;
+    expect(valuationValues(r, d, "UNV")).toEqual({ ...unv, moving_price: standard_price });
     expect(poTextEn(r, d)).toBe(c.po_en);
     expect(poTextDe(r, d)).toBe(c.po_de);
     expect(charValues(r, d, charmap)).toEqual({ values: c.chars, extra: c.extra, warnings: c.warnings });

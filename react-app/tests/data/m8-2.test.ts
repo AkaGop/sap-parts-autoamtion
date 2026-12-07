@@ -19,7 +19,13 @@ import {
 import { readResults } from "../../src/domain/sap-results";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
-import { addSapTestParts, makeSapTestParts, runCode } from "../../src/seed/sap-test-parts";
+import {
+  SAP_TEST_COUNT,
+  TEST_TAG,
+  addSapTestParts,
+  makeSapTestParts,
+  runCode,
+} from "../../src/seed/sap-test-parts";
 import type { SeedFile } from "../../src/seed/seed-format";
 import type { DataService } from "../../src/services/data-service";
 import {
@@ -140,7 +146,7 @@ describe("file format", () => {
     // SAP_request_<stamp>_<system>.txt -> SAP_results_<stamp>_<system>.txt
     expect(script).toContain(`ResultsNameFor = "SAP_results_" & Mid(requestName, 13)`);
     expect("SAP_request_".length + 1).toBe(13);
-    expect(script).toMatch(/Case "OK", "PARTIAL", "DUPLICATE"/);
+    expect(script).toMatch(/Case "OK", "DUPLICATE"/);
     expect(script).toContain(`HasSwitch("/quiet")`);
     expect(script).toContain(`HasSwitch("/confirm-p50")`);
     expect(script).toContain("WScript.Quit exitCode");
@@ -155,10 +161,46 @@ describe("file format", () => {
     expect(script).toMatch(/Sub StepEnd\(name\)[\s\S]{0,120}AddStat name, s/);
     expect(script).toContain(`AddStat "whole part", secsNum`);
     expect(script).toContain(`AddStat "open SAP", SecsSince(stepStart)`);
-    expect(script).toContain(`If logFile <> "" Then LogSpeedSummary`);
+    expect(script).toContain(`If logFile <> "" And Not summaryDone Then LogSpeedSummary`);
     expect(script).toContain(`LogLine "==== Speed summary ===="`);
     expect(script).toMatch(/parts per hour/);
     expect(script).toMatch(/Slowest parts:/);
+  });
+
+  it("NEW/UNV: the view list may come after the org. levels; a just-saved material is still locked (M8.2e)", () => {
+    // C48 2026-12-07: SAP opened the Org. Levels popup first and SetViews failed ("View selection table not found")
+    const open = script.slice(script.indexOf("Sub OpenViews("), script.indexOf("Sub SetViews("));
+    expect(open).toMatch(/ElseIf ViewTableShown\(\) Then[\s\S]{0,120}SetViews views/);
+    expect(open).not.toMatch(/Or HasPopup\(1\) Then\s+SetViews/);
+    expect(open).toContain(`PressId "wnd[1]/tbar[0]/btn[5]"`); // Select View(s) on the Org. Levels popup
+    expect(open).toContain("WaitWhileLocked");
+    expect(script).toMatch(/Sub WaitWhileLocked\(\)[\s\S]{0,400}WScript\.Sleep 2000/);
+    expect(script).toMatch(/InStr\(t, "locked by"\) > 0/);
+    // an existing valuation type is still recognised
+    expect(script).toMatch(/IsAlreadyMaintained\(note\)/);
+    expect(script).toMatch(/ERR_ROW And IsAlreadyMaintained\(msg\)/);
+  });
+
+  it("stops when the SAP connection is lost instead of failing every later part (M8.2e)", () => {
+    expect(script).toMatch(/Function SessionAlive\(\)[\s\S]{0,300}session\.Info\.SystemName/);
+    expect(script).toMatch(
+      /If Not SessionAlive\(\) Then\s+If Not Reconnect\(\) Then lostAt = i \+ 1: Exit Do/,
+    );
+    expect(script).toMatch(
+      /If outcome = "ERROR" And Not SessionAlive\(\) Then\s+[^\n]*\n\s+resultLines\.Remove/,
+    );
+    expect(script).toContain(`LogLine "STOP: connection to SAP lost at part "`);
+    expect(script).toContain("If nErr = 0 And lostAt = 0 Then exitCode = 0");
+  });
+
+  it("a second run finishes NEW/UNV of parts created earlier instead of making a second material (M8.2e)", () => {
+    expect(script).toMatch(
+      /Case "PARTIAL"[\s\S]{0,200}Unesc\(f\(3\)\)\) <> "" And \(f\(5\) <> "OK" Or f\(6\) <> "OK"\)/,
+    );
+    expect(script).toContain("finishParts(Unesc(f(0))) = Trim(Unesc(f(3)))");
+    expect(script).toContain("outcome = ProcessPart(p, known)");
+    expect(script).toMatch(/dupOn = IsYes\(Setting\("duplicate_check", "Y"\)\) And known = ""/);
+    expect(script).toContain(`If errText = "" And status = "" And known = "" Then`);
   });
 
   it("builds one block per part with its fields, descriptions, class, characteristics and PO texts", () => {
@@ -395,11 +437,12 @@ describe("Create in SAP", () => {
   });
 });
 
-describe("SAP test parts for the speed test (M8.2d)", () => {
+describe("SAP test parts for the speed test (M8.2d, M8.2e)", () => {
   it("copies the Ready for SAP parts with a new test code, max 40 characters, Ready for SAP in C48", async () => {
     const before = await ds.repo("parts").count();
     const r = await addSapTestParts(ds, 50, "C48");
     expect(r.count).toBe(50);
+    expect(r.removed).toBe(0);
     expect(r.run).toMatch(/^[0-9A-Z]{4}$/);
     const copies = (await ds.repo("parts").all()).filter((p) => String(p.desc_en).includes(` T${r.run}`));
     expect(copies).toHaveLength(50);
@@ -416,6 +459,28 @@ describe("SAP test parts for the speed test (M8.2d)", () => {
     // they go to SAP like any other part: Create in SAP offers all of them for C48
     const { parts } = await exportCandidates(ds, "C48");
     expect(parts.filter((p) => String(p.desc_en).includes(` T${r.run}`))).toHaveLength(50);
+  });
+
+  it("a new batch has 3 parts and first removes the earlier test parts not sent yet; real parts stay", async () => {
+    expect(SAP_TEST_COUNT).toBe(3);
+    const real = (await ds.repo("parts").all({ status: "ready_for_sap" })).filter(
+      (p) => !TEST_TAG.test(String(p.desc_en)),
+    );
+    const first = await addSapTestParts(ds);
+    await new Promise((r) => setTimeout(r, 1100)); // new run code
+    const second = await addSapTestParts(ds);
+    expect(second.count).toBe(3);
+    expect(second.removed).toBeGreaterThanOrEqual(first.count);
+    const ready = await ds.repo("parts").all({ status: "ready_for_sap" });
+    const tests = ready.filter((p) => TEST_TAG.test(String(p.desc_en)));
+    expect(tests).toHaveLength(3);
+    expect(tests.every((p) => String(p.desc_en).includes(` T${second.run}`))).toBe(true);
+    expect(
+      ready
+        .filter((p) => !TEST_TAG.test(String(p.desc_en)))
+        .map((p) => p.id)
+        .sort(),
+    ).toEqual(real.map((p) => p.id).sort());
   });
 
   it("a second batch gets a new code and never copies a copy", () => {

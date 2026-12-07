@@ -36,9 +36,9 @@ export const en = {
   "menu.reset": "Reset test data",
   "menu.resetConfirm": "Delete all data in this browser and load the test data again?",
   "menu.resetDone": "Test data loaded again",
-  "menu.addSapTest": "Add 50 test parts for C48",
+  "menu.addSapTest": "Add 3 test parts for C48",
   "menu.addSapTestConfirm":
-    "Add 50 copies of the Ready for SAP parts, Ready for SAP in C48? Each gets a new test code (T....) in the description and Mfr part number, for the SAP script speed test.",
+    "Add 3 copies of the Ready for SAP parts, Ready for SAP in C48? Each gets a new test code (T....) in the description and Mfr part number, for the SAP script test. Earlier test parts that were not sent yet are removed first.",
   "menu.addSapTestDone": "{count} test parts added (code T{run}) - SAP hand-over > To export > C48",
 
   "start.title": "Starting\u2026",

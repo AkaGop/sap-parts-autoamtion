@@ -1,0 +1,13 @@
+{
+  // Ports tab: only the app (npm run dev). VS Code, extensions, tests and the codespace open many internal
+  // ports; they are not forwarded any more.
+  "remote.portsAttributes": {
+    "5175": {
+      "label": "SAP Parts app",
+      "onAutoForward": "notify"
+    }
+  },
+  "remote.otherPortsAttributes": {
+    "onAutoForward": "ignore"
+  }
+}

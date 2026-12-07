@@ -78,7 +78,8 @@ describe("SAP hand-over", () => {
     expect(v("poText", "po_en")!.value).toBe(`${part.mfr_part_no}\n${part.desc_en}`);
     expect(v("accounting1", "moving_price")!.value).toBe(String(part.price).replace(".", ","));
     expect(v("valNew", "val_type")!.value).toBe("NEW");
-    expect(v("valUnv", "standard_price")!.value).toBe("0");
+    expect(v("valUnv", "moving_price")).toMatchObject({ tech: "MBEW-VERPR", value: "0" });
+    expect(v("valUnv", "price_control")!.value).toBe("V");
     if (!part.comm_code) expect(v("foreignTrade", "comm_code")!.kind).toBe("proposed");
   });
 });

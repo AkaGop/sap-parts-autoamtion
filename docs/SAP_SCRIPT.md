@@ -4,7 +4,7 @@ Until Power Automate Desktop is installed, parts are created in SAP by a small s
 the Python Spare Part Creator did, but takes everything from the app. Later the Power Automate robot will run
 the same script, so nothing tested now is lost.
 
-Use **Create in SAP** (a .txt request file). The Excel button *Export for SAP* (SP_input .xlsx for the old
+Use **Create in SAP** (a .txt request file). The Excel button _Export for SAP_ (SP_input .xlsx for the old
 Python tool) is hidden since M8.2c; the app still reads old Python results files.
 
 ## What you need
@@ -66,22 +66,22 @@ unlocked.
 
 ## If something goes wrong
 
-| What you see | What it means / what to do |
-|---|---|
-| Windows does not run the script, or says it is blocked | Running `.vbs` files may be blocked by AT&S policy. **Stop here.** Do not work around it. Tell me, and create the parts with the copy view in the meantime. |
-| "SAP GUI scripting is not available" | Scripting must be allowed for your SAP user and in SAP GUI options (Accessibility & Scripting). It worked for the Python tool, so ask IT if it was switched off. |
-| "SAP asks for a password" | Single sign-on did not work. Log on to the system by hand, then start the script again. It uses the open session. |
-| "Connected to X, but the file is for Y" | Another system was open. Nothing was done. Close it or open the right one. |
-| A part shows ERROR | The message says where (e.g. `[SP09] ...` = Purchasing screen) and SAP's own text. The log file lists every screen element at that moment. |
-| PARTIAL | The material was created (it has an SAP number), but a later step failed, e.g. valuation type UNV or the PO text. Finish that step in MM01 / MM02 by hand. |
+| What you see                                           | What it means / what to do                                                                                                                                       |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows does not run the script, or says it is blocked | Running `.vbs` files may be blocked by AT&S policy. **Stop here.** Do not work around it. Tell me, and create the parts with the copy view in the meantime.      |
+| "SAP GUI scripting is not available"                   | Scripting must be allowed for your SAP user and in SAP GUI options (Accessibility & Scripting). It worked for the Python tool, so ask IT if it was switched off. |
+| "SAP asks for a password"                              | Single sign-on did not work. Log on to the system by hand, then start the script again. It uses the open session.                                                |
+| "Connected to X, but the file is for Y"                | Another system was open. Nothing was done. Close it or open the right one.                                                                                       |
+| A part shows ERROR                                     | The message says where (e.g. `[SP09] ...` = Purchasing screen) and SAP's own text. The log file lists every screen element at that moment.                       |
+| PARTIAL                                                | The material was created (it has an SAP number), but a later step failed, e.g. valuation type UNV or the PO text. Finish that step in MM01 / MM02 by hand.       |
 
 **What to send me when a part fails:** the results file and the log file (`SAP_log_....txt`). They contain the
 part's description and SAP messages, but no passwords.
 
 ## Speed
 
-What makes the script faster than the Python tool (checked against SAP's *SAP GUI Scripting API* and
-Microsoft's *RPA SAP playbook*):
+What makes the script faster than the Python tool (checked against SAP's _SAP GUI Scripting API_ and
+Microsoft's _RPA SAP playbook_):
 
 - **One call per screen.** Reading a screen element by element costs one call into SAP GUI for every property,
   and SAP calls that "very time consuming". With SAP GUI 7.70 PL3+ the script asks for the whole screen at once
@@ -95,24 +95,37 @@ Microsoft's *RPA SAP playbook*):
   has a "Seconds" column too.
 
 Kept on purpose:
+
 - The **1.5 s pause after each PO text**. SAP GUI hands the text over in the background, and there is no signal
   for "done". Lowering it can lose the PO text, so it stays until the C48 runs show it is safe.
 - The **duplicate check searches** (part number, then description) and the **PO text check in MM03**. These
   are business checks. They can be switched off later in the SAP profile (`duplicate_check_description`,
   `duplicate_check_similar_description`, `verify_po_text`). Each saves one SAP search or one MM03 per part.
 
-## Speed test with 50 parts (C48 only)
+## Test run with 3 parts (C48 only)
 
-1. In the app (test data), open the menu at the top right and click **Add 50 test parts for C48**.
+1. In the app (test data), open the menu at the top right and click **Add 3 test parts for C48**.
    Each batch gets its own code, like `T1A2B07`, in the description and the Mfr part number, so SAP sees new parts.
-2. **SAP hand-over > To export > C48 > Create in SAP**. Tick all 50 and click Create. The request .txt downloads.
+   Test parts of an earlier batch that were not sent yet are removed first, so a request never holds two batches.
+2. **SAP hand-over > To export > C48 > Create in SAP**. Tick the 3 test parts and click Create. The request .txt downloads.
 3. Drag it onto **create_in_sap.vbs**. Don't use the PC for SAP while it runs.
-4. At the end, **SAP_log_....txt** has a **Speed summary**: whole run, average seconds per part, parts per hour,
+4. At the end, **SAP_log\_....txt** has a **Speed summary**: whole run, average seconds per part, parts per hour,
    and per step (open SAP, duplicate check, main record, NEW, UNV, PO text check) the average, the slowest and
    the share of the part's time, plus the 5 slowest parts. The summary is written after a stop too.
 5. Send the log and the results file. The step with the biggest share is the one to make faster first.
 
 Stopped in the middle? Start the script again with the **same** request file: finished parts are skipped.
+Parts that got an SAP number but no NEW or UNV are **finished**: the script does only NEW, UNV and the PO text
+check for them (no second material).
+
+What the script handles by itself (M8.2e, from the C48 run of 2026-12-07):
+
+- SAP shows the **Org. Levels** box before the view list (default views saved): the script opens the view list
+  from that box (Select View(s)), so only Accounting 1 is used for NEW and UNV.
+- "The group data for the material ... is **locked** by <you>" right after saving: it waits 2 s and tries again,
+  up to 10 s. The log says how long it waited.
+- **SAP closed or the connection lost**: it connects once more. If that fails it stops with
+  "STOP: connection to SAP lost at part N". The parts not done stay in _To export_; start again with the same file.
 
 ## For Power Automate Desktop (later)
 
@@ -132,18 +145,19 @@ So PAD opens SAP and starts the script; the script fills MM01.
 Power Automate also has a **SAP ERP** connector (Premium). It calls SAP's own functions directly, so there
 are no screens at all.
 
-| | SAP script / PAD (screens) | SAP ERP connector |
-|---|---|---|
-| Speed | seconds to minutes per part | about a second per part |
-| Breaks when SAP screens change | yes | no |
-| Needs a PC with SAP GUI | yes | no, runs in the cloud |
-| Unattended, at night | limited | yes |
-| SAP number and errors | read from the screen | returned as data |
-| Ready | now (C48 test next) | needs IT (below) |
+|                                | SAP script / PAD (screens)  | SAP ERP connector       |
+| ------------------------------ | --------------------------- | ----------------------- |
+| Speed                          | seconds to minutes per part | about a second per part |
+| Breaks when SAP screens change | yes                         | no                      |
+| Needs a PC with SAP GUI        | yes                         | no, runs in the cloud   |
+| Unattended, at night           | limited                     | yes                     |
+| SAP number and errors          | read from the screen        | returned as data        |
+| Ready                          | now (C48 test next)         | needs IT (below)        |
 
 **Status (2026-12-07):** the connector is available in our environment, but it shows **"No gateways found"**.
 
 **What IT has to provide:**
+
 - An **on-premises data gateway** that can reach SAP, with **SAP NCo 3.1 (64-bit)** installed. It must be shared
   with the people who build the flow.
 - An **SAP user** for the connector that may call these functions:
@@ -168,6 +182,7 @@ The SAP team should also confirm that AT&S's own checks (e.g. ZMDMVAL2CLASS) run
 > Productivity (Default)", but it shows "No gateways found".
 >
 > Could you tell us:
+>
 > 1. Do we have an on-premises data gateway that can reach SAP (with SAP NCo 3.1)? If yes, can it be shared
 >    with me?
 > 2. Can we get an SAP user for C48 that may call BAPI_MATERIAL_SAVEDATA, BAPI_OBJCL_CREATE,

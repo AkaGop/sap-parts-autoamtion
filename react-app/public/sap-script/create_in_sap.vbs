@@ -59,6 +59,8 @@ Dim p50Confirmed            ' True with /confirm-p50 (needed for P50 in quiet mo
 Dim oldHistory, oldSysMsg, locked   ' SAP GUI settings to restore at the end
 Dim stepStart, stepTimes    ' timing per step (log)
 Dim runStart, statSum, statCnt, statMax, partTimes   ' speed summary at the end of the log
+Dim summaryDone
+Dim finishParts             ' Dictionary app id -> SAP number: created in an earlier run, NEW/UNV still to do
 Dim exitCode
 
 Main
@@ -75,7 +77,7 @@ Sub Main()
     Set colCache = CreateObject("Scripting.Dictionary")
     Set treeIds = CreateObject("Scripting.Dictionary")
     treeMode = "": locked = False
-    runStart = Timer
+    runStart = Timer: summaryDone = False
     Set statSum = CreateObject("Scripting.Dictionary")
     Set statCnt = CreateObject("Scripting.Dictionary")
     Set statMax = CreateObject("Scripting.Dictionary")
@@ -89,7 +91,7 @@ Sub Main()
         Say fatal & vbCrLf & vbCrLf & "The results file has the parts finished so far.", vbCritical
         exitCode = 1
     End If
-    If logFile <> "" Then LogSpeedSummary   ' also after a stop: the parts done so far
+    If logFile <> "" And Not summaryDone Then LogSpeedSummary   ' after a stop: the parts done so far
     Err.Clear
     RestoreSapGui
     On Error GoTo 0
@@ -105,10 +107,12 @@ Sub RunAll()
     resultsFile = fso.BuildPath(fso.GetParentFolderName(reqPath), ResultsNameFor(fso.GetFileName(reqPath)))
     logFile = fso.BuildPath(fso.GetParentFolderName(reqPath), "SAP_log_" & TimeStamp() & "_" & reqSystem & ".txt")
     Set resultLines = CreateObject("Scripting.Dictionary")
+    Set finishParts = CreateObject("Scripting.Dictionary")
     Set done = ReadDoneParts(resultsFile)
     LogLine "Request file: " & reqPath
     LogLine parts.Count & " part(s) for " & reqSystem & " (" & reqLogon & ")"
     If done.Count > 0 Then LogLine done.Count & " part(s) already done in an earlier run - skipped"
+    If finishParts.Count > 0 Then LogLine finishParts.Count & " part(s) created earlier without NEW/UNV - only NEW, UNV and the PO text check"
 
     If reqSystem = "P50" Then
         If quiet Then
@@ -133,33 +137,67 @@ Sub RunAll()
     TuneSapGui
 
     nOk = 0: nDup = 0: nErr = 0: nSkip = 0
-    For i = 0 To parts.Count - 1
+    Dim lostAt, retried, known
+    lostAt = 0: retried = False
+    i = 0
+    Do While i < parts.Count
         Set p = parts(i)
         If done.Exists(p("id")) Then
             resultLines.Add resultLines.Count, done(p("id"))
             nSkip = nSkip + 1
         Else
-            outcome = ProcessPart(p)
-            If outcome = "OK" Or outcome = "PARTIAL" Then nOk = nOk + 1
-            If outcome = "DUPLICATE" Then nDup = nDup + 1
-            If outcome = "ERROR" Or outcome = "PARTIAL" Then nErr = nErr + 1
+            ' SAP gone (closed, logged off, crashed)? Connect once more, else stop: the rest stays in To export.
+            If Not SessionAlive() Then
+                If Not Reconnect() Then lostAt = i + 1: Exit Do
+            End If
+            known = ""
+            If finishParts.Exists(p("id")) Then known = finishParts(p("id"))
+            outcome = ProcessPart(p, known)
+            If outcome = "ERROR" And Not SessionAlive() Then
+                ' not the part's fault: no result line, so it stays in To export; try it once more after connecting
+                resultLines.Remove resultLines.Count - 1
+                LogLine "  SAP connection lost during this part - it is not counted"
+                If retried Then lostAt = i + 1: Exit Do
+                If Not Reconnect() Then lostAt = i + 1: Exit Do
+                retried = True
+                i = i - 1
+            Else
+                retried = False
+                If outcome = "OK" Or outcome = "PARTIAL" Then nOk = nOk + 1
+                If outcome = "DUPLICATE" Then nDup = nDup + 1
+                If outcome = "ERROR" Or outcome = "PARTIAL" Then nErr = nErr + 1
+            End If
         End If
         WriteResults
-    Next
+        i = i + 1
+    Loop
+    If lostAt > 0 Then
+        ' keep the lines of later parts that were finished in an earlier run
+        For i = lostAt To parts.Count - 1
+            If done.Exists(parts(i)("id")) Then resultLines.Add resultLines.Count, done(parts(i)("id")): nSkip = nSkip + 1
+        Next
+        WriteResults
+        LogLine "STOP: connection to SAP lost at part " & lostAt & " of " & parts.Count & _
+                ". The parts not done stay in 'To export'. Start the script again with the same request file to go on."
+    End If
     LogLine "Done: " & nOk & " created, " & nDup & " already in SAP, " & nErr & " with errors" & _
             ", " & nSkip & " done earlier (screen reading: " & treeMode & ")"
-    If nErr = 0 Then exitCode = 0
+    LogSpeedSummary          ' before the message box, so the time the box stays open is not counted
+    If nErr = 0 And lostAt = 0 Then exitCode = 0
     If IsCscript() Then WScript.StdOut.WriteLine resultsFile
     Say "Done in " & reqSystem & ":" & vbCrLf & vbCrLf & _
         "  created: " & nOk & vbCrLf & _
         "  already in SAP: " & nDup & vbCrLf & _
         "  errors: " & nErr & vbCrLf & _
-        IIf(nSkip > 0, "  done in an earlier run: " & nSkip & vbCrLf, "") & vbCrLf & _
+        IIf(nSkip > 0, "  done in an earlier run: " & nSkip & vbCrLf, "") & _
+        IIf(lostAt > 0, vbCrLf & "STOPPED at part " & lostAt & " of " & parts.Count & ": the connection to SAP was lost." & _
+            vbCrLf & "Start the script again with the same request file to go on." & vbCrLf, "") & vbCrLf & _
         "Drop this file in the app on 'Waiting for SAP number':" & vbCrLf & resultsFile, vbInformation
 End Sub
 
 ' One part: duplicate check, MM01, NEW, UNV, PO text check. Returns OK / PARTIAL / DUPLICATE / ERROR.
-Function ProcessPart(p)
+' known: the SAP number when the main record was made in an earlier run (then only NEW, UNV, PO text check).
+Function ProcessPart(p, known)
     Dim matnr, stepMain, stepNew, stepUnv, status, message, errText, stops, dupOn, started
     Set warnings = CreateObject("Scripting.Dictionary")
     Set stepTimes = CreateObject("Scripting.Dictionary")
@@ -167,10 +205,14 @@ Function ProcessPart(p)
     started = Timer
     LogLine ""
     LogLine "Part: " & p("name") & "  (" & Info(p, "mfr_part_no") & ")"
+    If known <> "" Then
+        LogLine "  created earlier as " & known & " - now NEW, UNV and the PO text check"
+        matnr = known: stepMain = "OK"
+    End If
 
     On Error Resume Next
     ' 1) duplicate check
-    dupOn = IsYes(Setting("duplicate_check", "Y"))
+    dupOn = IsYes(Setting("duplicate_check", "Y")) And known = ""
     If dupOn Then
         currentStep = "duplicate check in SAP"
         StepBegin
@@ -186,7 +228,7 @@ Function ProcessPart(p)
         StepEnd "duplicate check"
     End If
     ' 2) main record
-    If errText = "" And status = "" Then
+    If errText = "" And status = "" And known = "" Then
         StepBegin
         Err.Clear
         matnr = CreateMain(p)
@@ -307,6 +349,7 @@ End Sub
 ' slowest parts. This is what to send when the run is too slow.
 Sub LogSpeedSummary()
     Dim total, k, n, avg, partSum, i, j, a, b, top, share
+    summaryDone = True
     total = SecsSince(runStart)
     LogLine ""
     LogLine "==== Speed summary ===="
@@ -495,8 +538,15 @@ Function ReadDoneParts(path)
         f = Split(lines(i), vbTab)
         If UBound(f) >= 7 Then
             Select Case f(7)
-                Case "OK", "PARTIAL", "DUPLICATE"
+                Case "OK", "DUPLICATE"
                     d(Unesc(f(0))) = lines(i)
+                Case "PARTIAL"
+                    ' main record made, but NEW or UNV missing: finish them (no second material)
+                    If Trim(Unesc(f(3))) <> "" And (f(5) <> "OK" Or f(6) <> "OK") Then
+                        finishParts(Unesc(f(0))) = Trim(Unesc(f(3)))
+                    Else
+                        d(Unesc(f(0))) = lines(i)
+                    End If
             End Select
         End If
     Next
@@ -1495,22 +1545,30 @@ Sub SelectRow(tbl, visRow, absRow, want)
 End Sub
 
 ' Save the ids, names and texts of the open windows into the log (for troubleshooting).
+' Writes the open windows to the log (what the script saw). Menus are left out (about 150 lines that never
+' help) and the lines go to the log in one write: a dump took 30+ s in C48 before (2026-12-07).
 Sub DumpScreen(what)
-    Dim idx, w, all, i, el
+    Dim idx, w, all, i, el, t, id, out
     On Error Resume Next
-    LogLine "  ---- screen (" & what & ") ----"
+    out = "  ---- screen (" & what & ") ----"
     For idx = 0 To 3
+        Set w = Nothing
         Set w = Find("wnd[" & idx & "]")
         If Not w Is Nothing Then
-            LogLine "  wnd[" & idx & "] " & ElText(w)
+            out = out & vbCrLf & "  wnd[" & idx & "] " & ElText(w)
             Set all = Tree(idx, "")
             For i = 0 To all.Count - 1
                 Set el = all(i)
-                LogLine "    " & RecType(el) & "  " & RecGet(el, "name") & "  label=" & RecLabel(el) & "  text=" & _
-                        RecGet(el, "text") & "  id=" & RecGet(el, "id")
+                t = RecType(el)
+                id = RecGet(el, "id")
+                If t <> "GuiMenu" And t <> "GuiMenubar" And InStr(id, "/mbar") = 0 Then
+                    out = out & vbCrLf & "    " & t & "  " & RecGet(el, "name") & "  label=" & RecLabel(el) & _
+                          "  text=" & RecGet(el, "text") & "  id=" & id
+                End If
             Next
         End If
     Next
+    LogLine out
     Err.Clear
 End Sub
 
@@ -1589,6 +1647,46 @@ Function ConnectSap()
     End If
 End Function
 
+' True while the SAP session answers and is still the system of the request file.
+' (C48, 2026-12-07: SAP went away at part 21 and the script failed the other 80 parts with "Object required".)
+Function SessionAlive()
+    Dim s
+    SessionAlive = False
+    On Error Resume Next
+    If Not IsObject(session) Then Exit Function
+    If session Is Nothing Then Exit Function
+    s = ""
+    s = session.Info.SystemName
+    If Err.Number <> 0 Then Err.Clear: Exit Function
+    SessionAlive = (UCase(s) = reqSystem)
+End Function
+
+' Connect again after the session was lost. True when it worked.
+Function Reconnect()
+    Dim e
+    LogLine "SAP connection lost - connecting again"
+    e = ""
+    On Error Resume Next
+    e = ConnectSap()
+    If Err.Number <> 0 Then e = Err.Description: Err.Clear
+    On Error GoTo 0
+    Reconnect = False
+    If e = "" And SessionAlive() Then
+        treeCache.RemoveAll: treeIds.RemoveAll: colCache.RemoveAll
+        If quiet Then
+            On Error Resume Next
+            session.LockSessionUI
+            If Err.Number = 0 Then locked = True
+            Err.Clear
+            On Error GoTo 0
+        End If
+        LogLine "  reconnected"
+        Reconnect = True
+    Else
+        LogLine "  could not connect again: " & e
+    End If
+End Function
+
 ' Faster and undisturbed while the script runs (SAP GUI Scripting API):
 '   HistoryEnabled = False  "Disabling it will significantly improve the performance of SAP GUI"
 '   AllowSystemMessages = False  system messages of the SAP administrators do not interrupt the script
@@ -1657,33 +1755,51 @@ Function SplitViews(text)
 End Function
 
 ' orgValues: Dictionary SAP field name -> value (RMMG1-WERKS ...)
+' SAP shows either the view list or - when default views are saved - the Org. Levels popup first
+' (C48, 2026-12-07, valuation type NEW). Both orders are handled; the view list is opened from the
+' Org. Levels popup (Select View(s)) so only the wanted views are used.
 Sub OpenViews(views, orgValues)
-    Dim btn, idx, n, k, el, txt
+    Dim btn, idx, n, k, viewsDone, askedViews, orgFilled, note
     currentStep = "view selection / org. levels"
     If Not HasPopup(1) Then PressEnter 0
+    WaitWhileLocked
     If Not HasPopup(1) Then
         CheckStatus "initial screen", False
         Set btn = FindButton(0, Array("Select View", "Sichtenauswahl"), Array("tbar[1]"))
         If Not btn Is Nothing Then PressEl btn
     End If
-    If (Not Find("wnd[1]/usr/tblSAPLMGMMTC_VIEW") Is Nothing) Or HasPopup(1) Then
-        SetViews views
-        If Not PressId("wnd[1]/tbar[0]/btn[0]") Then PressEnter 1
-    End If
-    For n = 1 To 5
+    viewsDone = False: askedViews = False: orgFilled = False
+    For n = 1 To 8
         If HasPopup(2) Then
-            LogLine "  SAP note (closed): " & PopupText(2)
-            Find("wnd[2]").Close
+            note = PopupText(2)
+            LogLine "  SAP note (closed): " & note
+            Find("wnd[2]").sendVKey 0
             Settle
+            If HasPopup(2) Then Find("wnd[2]").Close: Settle
+            If orgFilled And orgValues.Exists("RMMG1-BWTAR") And IsAlreadyMaintained(note) Then
+                RowError "already maintained: " & note
+            End If
+        ElseIf ViewTableShown() Then
+            If viewsDone Then RowError "View list shown again: " & StatusText()
+            SetViews views
+            viewsDone = True
+            If Not PressId("wnd[1]/tbar[0]/btn[0]") Then PressEnter 1
         ElseIf HasPopup(1) Then
             Set idx = ScreenIndex(1)
             If idx.Exists("RMMG1-WERKS") Or idx.Exists("RMMG1-BWTAR") Then
                 For Each k In orgValues.Keys
                     If idx.Exists(k) And orgValues(k) <> "" Then SetValue IdxEl(idx, k), orgValues(k), "text"
                 Next
-                PressEnter 1
-                If HasPopup(1) And Not HasPopup(2) Then
-                    If ScreenIndex(1).Exists("RMMG1-WERKS") Then RowError "Org. levels not accepted: " & StatusText()
+                orgFilled = True
+                If Not viewsDone And Not askedViews And Not Find("wnd[1]/tbar[0]/btn[5]") Is Nothing Then
+                    LogLine "  SAP showed the org. levels before the view list - opening the view list"
+                    askedViews = True
+                    PressId "wnd[1]/tbar[0]/btn[5]"
+                Else
+                    PressEnter 1
+                    If HasPopup(1) And Not HasPopup(2) And Not ViewTableShown() Then
+                        If ScreenIndex(1).Exists("RMMG1-WERKS") Then RowError "Org. levels not accepted: " & StatusText()
+                    End If
                 End If
             Else
                 Exit For
@@ -1694,6 +1810,39 @@ Sub OpenViews(views, orgValues)
     Next
     CheckStatus "org levels", False
 End Sub
+
+Function ViewTableShown()
+    ViewTableShown = False
+    If Not HasPopup(1) Then Exit Function
+    ViewTableShown = Not (FindTable("wnd[1]/usr/tblSAPLMGMMTC_VIEW", 1, Array("MSICHTAUSW-DYTXT")) Is Nothing)
+End Function
+
+Function IsAlreadyMaintained(text)
+    Dim t: t = Norm(text)
+    IsAlreadyMaintained = (InStr(t, "already") > 0 And InStr(t, "maintained") > 0) Or _
+                          (InStr(t, "bereits") > 0 And InStr(t, "gepflegt") > 0)
+End Function
+
+' Right after saving, SAP still holds the lock of the new material for a moment ("The group data for the
+' material ... is locked by <user>", C48 2026-12-07). Wait 2 s and press Enter again, up to 5 times.
+Sub WaitWhileLocked()
+    Dim n, mt, tx, waited
+    waited = 0
+    For n = 1 To 5
+        If HasPopup(1) Then Exit For
+        GetStatus mt, tx
+        If Not IsLockMessage(tx) Then Exit For
+        WScript.Sleep 2000
+        waited = waited + 2
+        PressEnter 0
+    Next
+    If waited > 0 Then LogLine "  waited " & waited & " s: the material was still locked from saving"
+End Sub
+
+Function IsLockMessage(text)
+    Dim t: t = Norm(text)
+    IsLockMessage = (InStr(t, "locked by") > 0) Or (InStr(t, "gesperrt") > 0)
+End Function
 
 Sub SetViews(views)
     Dim tbl, k, missing
@@ -2263,7 +2412,10 @@ Sub PoTexts(p)
         If textDe = textEn Then Exit Sub
     End If
     If ed Is Nothing Then AddWarning "German PO text editor not found - add it in MM02": Exit Sub
-    If Not WriteEditor(ed, textDe, "DE") Then AddWarning "German PO text stayed empty - add it in MM02"
+    If Not WriteEditor(ed, textDe, "DE") Then AddWarning "German PO text stayed empty - add it in MM02": Exit Sub
+    ' Same round trip as for EN, so SAP takes the German text. Without it SAP said "Blank texts exist: German"
+    ' and deleted it (C48, 2026-12-07).
+    ConfirmPoScreen
 End Sub
 
 ' ---------------------------------------------------------------- main record
@@ -2379,8 +2531,7 @@ Sub CreateValuationType(p, matnr, which)
     OpenViews views, org
     If Err.Number <> 0 Then
         msg = Norm(Err.Description)
-        If Err.Number = vbObjectError + ERR_ROW And ((InStr(msg, "already") > 0 And InStr(msg, "maintained") > 0) Or _
-           (InStr(msg, "bereits") > 0 And InStr(msg, "gepflegt") > 0)) Then
+        If Err.Number = vbObjectError + ERR_ROW And IsAlreadyMaintained(msg) Then
             Err.Clear
             On Error GoTo 0
             LogLine "  " & which & " already exists in SAP - nothing to do"
@@ -2429,25 +2580,41 @@ Sub VerifyPoText(p, matnr)
     If m Is Nothing Then AddWarning "PO text check: MM03 not reachable": Exit Sub
     m.text = matnr
     PressEnter 0
-    If HasPopup(1) And Not Find("wnd[1]/usr/tblSAPLMGMMTC_VIEW") Is Nothing Then
-        Set views = CreateObject("Scripting.Dictionary")
-        views(Norm("Purchase Order Text")) = "Purchase Order Text"
-        SetViews views
-        If Not PressId("wnd[1]/tbar[0]/btn[0]") Then PressEnter 1
-    End If
-    For n = 1 To 3
+    ' As in MM01, SAP may show the org. levels before the view list (C48, 2026-12-07): open the list from there.
+    Set views = CreateObject("Scripting.Dictionary")
+    views(Norm("Purchase Order Text")) = "Purchase Order Text"
+    Dim viewsDone, askedViews
+    viewsDone = False: askedViews = False
+    For n = 1 To 6
         If HasPopup(2) Then
-            Find("wnd[2]").Close: Settle
+            Find("wnd[2]").sendVKey 0: Settle
+            If HasPopup(2) Then Find("wnd[2]").Close: Settle
+        ElseIf ViewTableShown() Then
+            If viewsDone Then Exit For
+            SetViews views
+            viewsDone = True
+            If Not PressId("wnd[1]/tbar[0]/btn[0]") Then PressEnter 1
         ElseIf HasPopup(1) Then
             Set pidx = ScreenIndex(1)
             If pidx.Exists("RMMG1-WERKS") Then SetValue IdxEl(pidx, "RMMG1-WERKS"), FieldValue(p, "org", "RMMG1-WERKS"), "text"
-            PressEnter 1
+            If Not viewsDone And Not askedViews And Not Find("wnd[1]/tbar[0]/btn[5]") Is Nothing Then
+                askedViews = True
+                PressId "wnd[1]/tbar[0]/btn[5]"
+            Else
+                PressEnter 1
+            End If
         Else
             Exit For
         End If
     Next
     Set ed = Editor()
     If ed Is Nothing Then
+        ' SAP opened other views: go to the Purchase Order Text tab if it is there
+        Dim poTab: Set poTab = Find("wnd[0]/usr/tabsTABSPR1/tabpSP11")
+        If Not poTab Is Nothing Then poTab.Select: Settle: Set ed = Editor()
+    End If
+    If ed Is Nothing Then
+        DumpScreen "PO text check"
         AddWarning "PO text check: PO text view not found in MM03"
         OkCode "/nMM01"
         Exit Sub

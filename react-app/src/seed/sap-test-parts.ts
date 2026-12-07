@@ -2,6 +2,8 @@
  * Test data for the SAP script speed test (M8.2d, decision 80): copies of the parts that are Ready for SAP,
  * as many as asked for, Ready for SAP in C48. Every batch gets its own run code, so description and Mfr part
  * number are new in SAP and the duplicate check does not stop them. Local mode only (test data).
+ * M8.2e (decision 81): 3 parts per batch (the user: more takes too long), and a new batch first removes the test parts of earlier batches that
+ * are still Ready for SAP, so a request file never holds two batches (C48 run of 2026-12-07 had 100 parts).
  */
 import { SYSTEM_FIELDS } from "../domain/schema";
 import type { NewRecord, Part } from "../domain/types";
@@ -9,6 +11,12 @@ import type { DataService } from "../services/data-service";
 
 /** SAP short text (MAKTX) is 40 characters. */
 const DESC_MAX = 40;
+
+/** Parts per batch: enough to see the times per step, short enough for a test run. */
+export const SAP_TEST_COUNT = 3;
+
+/** "... T1A2B03": the end of the description of a test part. */
+export const TEST_TAG = / T[0-9A-Z]{4}\d{2}$/;
 
 /** Four letters/digits that change every second: "T" + run code + number marks a test part. */
 export function runCode(now = Date.now()): string {
@@ -45,13 +53,18 @@ export function makeSapTestParts(
   });
 }
 
-/** Adds the copies to the local test data. Returns how many and the run code. */
-export async function addSapTestParts(ds: DataService, count = 50, system = "C48") {
+/**
+ * Removes the earlier test parts that are still Ready for SAP (not sent yet), then adds the new copies.
+ * Test parts SAP already answered for stay (their SAP number is kept). Returns counts and the run code.
+ */
+export async function addSapTestParts(ds: DataService, count = SAP_TEST_COUNT, system = "C48") {
   if (!ds.wipe) throw new Error("Test parts can only be added to the test data (local mode)");
-  const templates = (await ds.repo("parts").all({ status: "ready_for_sap" })).filter(
-    (p) => !/ T[0-9A-Z]{4}\d{2}$/.test(String(p.desc_en ?? "")), // never copy a copy
-  );
+  const ready = await ds.repo("parts").all({ status: "ready_for_sap" });
+  const isTest = (p: Part) => TEST_TAG.test(String(p.desc_en ?? ""));
+  const old = ready.filter(isTest);
+  for (const p of old) await ds.repo("parts").remove(p.id, p.version);
+  const templates = ready.filter((p) => !isTest(p)); // never copy a copy
   const run = runCode();
   const n = await ds.repo("parts").bulkCreate(makeSapTestParts(templates, count, system, run));
-  return { count: n, run };
+  return { count: n, run, removed: old.length };
 }
