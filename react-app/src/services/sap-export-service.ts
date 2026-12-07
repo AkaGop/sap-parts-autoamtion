@@ -7,7 +7,9 @@
  */
 import ExcelJS from "exceljs";
 import type { Permission } from "../domain/permissions";
+import { buildRequestFile, type RequestPart } from "../domain/sap-request";
 import {
+  defaultsOf,
   defaultsRows,
   exportFileName,
   exportProblem,
@@ -19,6 +21,8 @@ import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import { fromBase64 } from "./attachment-service";
 import type { DataService } from "./data-service";
+import { nameOf } from "./part-name";
+import { loadSapContext, partScreens } from "./sap-service";
 import { loadSettings } from "./settings-service";
 
 type Part = RecordOf<"parts">;
@@ -240,6 +244,12 @@ export async function exportCandidates(ds: DataService, system: string) {
   };
 }
 
+/**
+ * "excel": the SP_input file (fallback, Python tool or by hand). "script": Create in SAP (M8.2) - the request file
+ * for create_in_sap.vbs with the MM01 values already worked out. Same checks, same record, same status for both.
+ */
+export type SendFormat = "excel" | "script";
+
 export async function exportForSap(
   ds: DataService,
   input: {
@@ -249,10 +259,15 @@ export async function exportForSap(
     can: (p: Permission) => boolean;
     now: Date;
     template: () => Promise<Uint8Array>;
+    format?: SendFormat;
   },
 ): Promise<ExportResult> {
+  const format = input.format ?? "excel";
   const issues: { field: string; message: string }[] = [];
-  if (!input.can("sap.export")) issues.push({ field: "parts", message: "You cannot export parts for SAP" });
+  if (format === "excel" && !input.can("sap.export"))
+    issues.push({ field: "parts", message: "You cannot export parts for SAP" });
+  if (format === "script" && !input.can("sap.create"))
+    issues.push({ field: "parts", message: "You cannot create parts in SAP" });
   if (!input.partIds.length) issues.push({ field: "parts", message: "Choose at least one part" });
   if (issues.length) throw new ValidationError("handovers", issues);
 
@@ -283,7 +298,14 @@ export async function exportForSap(
 
   const groupMeaning = new Map(refs.materialGroups);
   const pattern = String(snap.values["export.fileName"]?.value ?? "");
-  const fileName = exportFileName(pattern, { date: input.now, system: input.system });
+  const fileName =
+    format === "script"
+      ? requestFileName(input.now, input.system)
+      : exportFileName(pattern, { date: input.now, system: input.system });
+  const defaults = defaultsRows(
+    (profile!.values ?? {}) as Record<string, { value?: unknown; note?: string | null }>,
+    input.system,
+  );
   const handover = await ds.repo("handovers").create({
     sap_system: input.system,
     part_ids: parts.map((p) => p.id),
@@ -292,23 +314,35 @@ export async function exportForSap(
     exported_at: input.now.toISOString(),
   } as never);
   try {
-    const bytes = await buildSapWorkbook(await input.template(), {
-      system: input.system,
-      when: input.now.toISOString().slice(0, 16).replace("T", " "),
-      parts: parts.map((p) => exportRow(p as never, (c) => groupMeaning.get(c) ?? "")),
-      defaults: defaultsRows(
-        (profile!.values ?? {}) as Record<string, { value?: unknown; note?: string | null }>,
-        input.system,
-      ),
-      ...refs,
-    });
-    await ds
-      .repo("handovers")
-      .update(
-        handover.id,
-        { mime: XLSX_MIME, size: bytes.length, content: toBase64(bytes) } as never,
-        handover.version,
-      );
+    const when = input.now.toISOString().slice(0, 16).replace("T", " ");
+    const bytes =
+      format === "script"
+        ? new TextEncoder().encode(
+            buildRequestFile({
+              system: input.system,
+              logon: logonEntry(defaultsOf(defaults), input.system),
+              created: when,
+              by: input.user,
+              settings: defaultsOf(defaults),
+              parts: await requestParts(ds, parts, input.now),
+            }),
+          )
+        : await buildSapWorkbook(await input.template(), {
+            system: input.system,
+            when,
+            parts: parts.map((p) => exportRow(p as never, (c) => groupMeaning.get(c) ?? "")),
+            defaults,
+            ...refs,
+          });
+    await ds.repo("handovers").update(
+      handover.id,
+      {
+        mime: format === "script" ? REQUEST_MIME : XLSX_MIME,
+        size: bytes.length,
+        content: toBase64(bytes),
+      } as never,
+      handover.version,
+    );
     const done: Part[] = [];
     try {
       for (const p of parts) {
@@ -321,7 +355,7 @@ export async function exportForSap(
           entity: "parts",
           record_id: p.id,
           action: "transition",
-          summary: `Ready for SAP -> Sent to SAP (${fileName})`,
+          summary: `Ready for SAP -> Sent to SAP (${format === "script" ? "Create in SAP, " : ""}${fileName})`,
         });
       }
     } catch (e) {
@@ -337,6 +371,41 @@ export async function exportForSap(
     if (cur) await ds.repo("handovers").remove(cur.id, cur.version);
     throw e;
   }
+}
+
+export const REQUEST_MIME = "text/plain";
+
+/** SAP_request_2026-12-07_0930_C48.txt (local time, as the export file name). */
+export function requestFileName(now: Date, system: string): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  const d = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+  return `SAP_request_${d}_${p(now.getHours())}${p(now.getMinutes())}_${system}.txt`;
+}
+
+/** The SAP Logon entry of the system (SAP profile sap_logon_c48 / sap_logon_p50, else the AT&S SSO names). */
+export function logonEntry(d: Record<string, string | undefined>, system: string): string {
+  const fallback: Record<string, string> = {
+    C48: "ERP_CONSOLIDATION_C48_SSO",
+    P50: "ERP_PRODUCTION_P50_SSO",
+  };
+  return (d[`sap_logon_${system.toLowerCase()}`] ?? "").trim() || fallback[system] || system;
+}
+
+/** Each part with the values MM01 needs - the same values the copy view shows. */
+async function requestParts(ds: DataService, parts: readonly Part[], now: Date): Promise<RequestPart[]> {
+  const ctx = await loadSapContext(ds);
+  return parts.map((p) => ({
+    id: p.id,
+    name: nameOf(p),
+    info: {
+      desc_en: p.desc_en ?? "",
+      desc_de: p.desc_de ?? "",
+      mfr_part_no: p.mfr_part_no ?? "",
+      manufacturer_no: p.manufacturer_no ?? "",
+      class_name: p.class_name ?? "",
+    },
+    screens: partScreens(ctx, p, now),
+  }));
 }
 
 /** When, by whom and in which file a part was sent to SAP (the export record itself is never shown). */

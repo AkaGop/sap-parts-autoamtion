@@ -1,0 +1,2 @@
+# Windows scripts keep CRLF line endings (Windows Script Host)
+*.vbs text eol=crlf

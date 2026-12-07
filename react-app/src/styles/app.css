@@ -281,6 +281,14 @@
 }
 
 /* Roles, users, dialogs (M1.3) */
+.form-warn {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--warning);
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+}
 .form-error {
   margin-top: 12px;
   padding: 8px 10px;

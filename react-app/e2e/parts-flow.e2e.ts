@@ -70,6 +70,6 @@ test("Hirata parts: next step, Save and next, Submit selected", async ({ page })
   await page.getByRole("tab", { name: "With SAP (5)" }).click();
   await expect(page.locator("table.parts-grid")).toContainText("M12 Inductive Sensor");
   await expect(rows(page).filter({ hasText: "M12 Inductive Sensor" }).getByTestId("next-step")).toHaveText(
-    "Export for SAP",
+    "Create in SAP",
   );
 });

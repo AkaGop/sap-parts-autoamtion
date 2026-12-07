@@ -1,11 +1,13 @@
 /**
- * SAP results back (M5.3, decisions 65 and 76): drop the file the Python tool filled, or type the SAP number by
+ * SAP results back (M5.3, decisions 65, 76 and 77): drop the file the Python tool filled or the results file of
+ * create_in_sap.vbs, or type the SAP number by
  * hand. Created: the part gets its number, the step results and the message, status Created (locked), the EN/DE
  * pair goes into the glossary (as Python does) and the master list gets its row. Failed / already in SAP: back
  * to To export (Ready for SAP) with the message. Not processed: stays waiting. Only parts still waiting change.
  */
 import type { Permission } from "../domain/permissions";
 import { checkMatnr, processedAt, readResults, type ResultPart, type ResultRow } from "../domain/sap-results";
+import { isResultsText, resultsTextToWorkbook } from "../domain/sap-request";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
@@ -37,10 +39,21 @@ async function resultParts(ds: DataService): Promise<Part[]> {
 export async function previewResults(ds: DataService, bytes: Uint8Array): Promise<ResultPreview> {
   if (bytes.length > MAX_RESULT_BYTES) return { problem: "The file is larger than 15 MB", rows: [] };
   let wb;
-  try {
-    wb = await readWorkbook(bytes);
-  } catch {
-    return { problem: "This file cannot be read as an Excel file (.xlsx)", rows: [] };
+  const head = new TextDecoder().decode(bytes.slice(0, 64));
+  if (isResultsText(head)) {
+    const r = resultsTextToWorkbook(new TextDecoder().decode(bytes));
+    if (r.problem) return { problem: r.problem, rows: [] };
+    wb = r.workbook;
+  } else {
+    try {
+      wb = await readWorkbook(bytes);
+    } catch {
+      return {
+        problem:
+          "This file cannot be read - drop the Excel file (.xlsx) or the results file of the SAP script (.txt)",
+        rows: [],
+      };
+    }
   }
   const parts = await resultParts(ds);
   const res = readResults(wb, parts as ResultPart[]);

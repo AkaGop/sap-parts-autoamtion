@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { resolve } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { exportP50, fillResults, openSapTab } from "./sap-results";
 
 test("To export per system; a row opens the MM01 copy view, values and screens are copied", async ({
@@ -111,4 +113,84 @@ test("SAP results: a wrong file is refused, the number can be typed on the row",
   await enter.getByRole("button", { name: "Save - part is created" }).click();
   await expect(page.getByText(/created in SAP as 6023201/)).toBeVisible();
   await expect(waiting).toHaveCount(before - 1);
+});
+
+test("Create in SAP: request file for the SAP script, its results file back (created / already in SAP)", async ({
+  page,
+}) => {
+  await openSapTab(page, "To export");
+  await expect(page.getByTestId("sap-export").locator("tbody tr")).toHaveCount(3, { timeout: 30_000 });
+  await expect(page.getByTestId("get-script")).toHaveAttribute("href", "sap-script/create_in_sap.vbs");
+  const vbs = await page.request.get("/sap-script/create_in_sap.vbs");
+  expect(vbs.ok()).toBe(true);
+  expect(await vbs.text()).toContain("Option Explicit");
+  await page.getByRole("button", { name: "Create in SAP" }).click();
+  const dlg = page.getByRole("dialog", { name: "Create in SAP" });
+  await dlg.locator("#ex-system").selectOption("P50");
+  await expect(dlg.getByTestId("create-system-note")).toContainText("P50 is the real SAP system");
+  await expect(dlg.getByTestId("export-file-name")).toContainText(
+    /SAP_request_\d{4}-\d{2}-\d{2}_\d{4}_P50\.txt/,
+  );
+  const download = page.waitForEvent("download");
+  await dlg.getByRole("button", { name: "Create 2 part(s) in SAP" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^SAP_request_.*_P50\.txt$/);
+  const path = join(tmpdir(), `sap-request-${Date.now()}.txt`);
+  await file.saveAs(path);
+  await expect(page.getByText(/run create_in_sap\.vbs with SAP_request_/)).toBeVisible();
+  const waiting = page.getByTestId("sap-waiting");
+  await expect(waiting.locator("tbody tr")).toHaveCount(3); // the test data already has one part waiting
+  await expect(waiting.locator("tbody tr", { hasText: /SAP_request_.*_P50\.txt/ })).toHaveCount(2);
+
+  // the script answers: first part created, second already in SAP (matched by the part's app id)
+  const req = readFileSync(path, "utf8").split("\r\n");
+  const ids = req.filter((l) => l.startsWith("part\t")).map((l) => l.split("\t")[1]!);
+  expect(ids).toHaveLength(2);
+  const head = [
+    "App ID",
+    "Description EN (max 40)",
+    "Mfr Part Number",
+    "SAP Material No",
+    "Main record",
+    "Val. type NEW",
+    "Val. type UNV",
+    "Status",
+    "Message",
+    "Processed at",
+  ].join("\t");
+  const results = [
+    "SAP-PARTS-RESULTS\t1",
+    head,
+    [ids[0], "", "", "6023401", "OK", "OK", "OK", "OK", "", "2026-12-07 10:00"].join("\t"),
+    [ids[1], "", "", "", "", "", "", "DUPLICATE", "Already in SAP: 6012345 (same Mfr Part Number)", ""].join(
+      "\t",
+    ),
+  ].join("\r\n");
+  const resultsPath = join(tmpdir(), `SAP_results_${Date.now()}_P50.txt`);
+  writeFileSync(resultsPath, "﻿" + results + "\r\n", "utf8");
+  await page.locator("#result-file").setInputFiles(resultsPath);
+  const imp = page.getByRole("dialog", { name: /SAP results from/ });
+  const rows = imp.getByTestId("import-preview").locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toHaveAttribute("data-outcome", "created");
+  await expect(rows.nth(1)).toHaveAttribute("data-outcome", "duplicate");
+  await imp.getByRole("button", { name: "Take 2 result(s)" }).click();
+  await expect(page.getByText("1 part(s) created, 1 not created")).toBeVisible();
+  await page.getByRole("tab", { name: /^Done/ }).click();
+  await expect(page.getByTestId("sap-done")).toContainText("6023401");
+  await page.getByRole("tab", { name: /^To export/ }).click();
+  await expect(page.getByTestId("sap-export")).toContainText("Last SAP try: Already in SAP: 6012345");
+});
+
+test("Create in SAP needs its own right: a Requester sees neither the button nor the script", async ({
+  page,
+}) => {
+  await page.goto("/#/sap");
+  await page.getByTestId("sap-export").waitFor({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Create in SAP" })).toBeVisible();
+  await page.evaluate(() => sessionStorage.setItem("sap.actAs", "requester@example.invalid"));
+  await page.reload();
+  await expect(page.locator("main h1")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Create in SAP" })).toHaveCount(0);
+  await expect(page.getByTestId("get-script")).toHaveCount(0);
 });

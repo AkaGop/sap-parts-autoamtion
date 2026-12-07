@@ -1,5 +1,16 @@
 # Progress
 
+## M8.2 Create in SAP with the SAP script - done (2026-12-07)
+
+**What changed** (decision 77, approved by the user)
+- **Create in SAP** on SAP hand-over (own right *Create in SAP*): pick C48 (test) or P50 (real, with a warning) and the parts. The app downloads `SAP_request_<date>_<time>_<system>.txt` with every MM01 value already worked out (the same code as the copy view) and the parts move to *Waiting for SAP number*.
+- **`create_in_sap.vbs`** (button *SAP script*): drag the request file onto it. It opens the SAP system with single sign-on, checks in MM03 that the part is not in SAP yet (part number, then description), creates it in MM01 (views, org. levels, all screens, descriptions, class and characteristics, PO texts), adds valuation types NEW and UNV, checks the PO text in MM03 and writes `SAP_results_....txt` and a log. It follows the Python Spare_Part_Creator step by step. Guide: [SAP_SCRIPT.md](SAP_SCRIPT.md).
+- The results file is dropped on *Waiting for SAP number* like the Excel file. It is matched by the part itself, not by description. Created parts get their number and go to the master list. *Already in SAP* and SAP errors go back to *To export* with the message and can be sent again.
+- Next step on To export and in the Parts list says *Create in SAP*.
+
+**Tests:** request and results format, script constants checked against the app, the round trip (created, already in SAP, SAP error, sent again, partly created), the right, e2e Create in SAP with the script's results file, screens [docs/screenshots/M8.2](screenshots/M8.2).
+**Not testable here:** the script itself needs Windows and SAP. Checked for VBScript mistakes (blocks, undeclared variables, argument counts, ASCII only). First real run: one part in C48 (checklist in SAP_SCRIPT.md).
+
 ## M8.1 SAP hand-over without hand-over numbers - done (2026-12-04)
 
 **What changed** (decision 76, approved by the user one point at a time)

@@ -2,9 +2,11 @@
  * SAP results back (M5.3, decisions 65 and 76): what the Python Spare_Part_Creator wrote into the exported file
  * (SAP Material No, Main record, Val. type NEW / UNV, Status, Message, Processed at), row by row. A row belongs
  * to the part sent to SAP with the same Description EN and Mfr Part Number - the tool needs both to create the
- * material, so they always come back. No hand-over number: any results file can be dropped.
+ * material, so they always come back. No hand-over number: any results file can be dropped. The results file of
+ * create_in_sap.vbs (M8.2) has the same columns plus "App ID" and is matched by that id.
  */
 import type { Cell, Workbook } from "./reference-parsers";
+import { APP_ID_HEADER } from "./sap-request";
 
 export type ResultOutcome = "created" | "failed" | "duplicate" | "open" | "changed" | "extra";
 
@@ -95,6 +97,9 @@ export function readResults(wb: Workbook, parts: readonly ResultPart[]): ReadRes
     byKey.set(k, [...(byKey.get(k) ?? []), p]);
   }
   const at = (k: keyof typeof H) => header.indexOf(H[k]);
+  // results of create_in_sap.vbs carry the part's app id: exact match, no guessing
+  const idCol = header.indexOf(APP_ID_HEADER);
+  const byId = new Map(parts.map((p) => [p.id, p]));
   const rows: ResultRow[] = [];
   for (let i = 1; i < sheet.length; i++) {
     const r = sheet[i] ?? [];
@@ -104,7 +109,9 @@ export function readResults(wb: Workbook, parts: readonly ResultPart[]): ReadRes
     const status = v("status").toUpperCase();
     const matnr = v("matnr").replace(/\.0$/, "");
     if (!desc && !mfr && !status && !matnr) continue;
-    const found = byKey.get(`${norm(desc)}|${norm(mfr)}`) ?? [];
+    const id = idCol >= 0 ? text(r[idCol]) : "";
+    const exact = id ? byId.get(id) : undefined;
+    const found = id ? (exact ? [exact] : []) : (byKey.get(`${norm(desc)}|${norm(mfr)}`) ?? []);
     const waiting = found.filter((p) => p.status === "in_handover");
     const part = waiting.length === 1 ? waiting[0] : waiting.length ? undefined : found[0];
     const base = {
@@ -130,7 +137,9 @@ export function readResults(wb: Workbook, parts: readonly ResultPart[]): ReadRes
       rows.push({
         ...base,
         outcome: "extra",
-        note: "No part sent to SAP has this description and part number",
+        note: id
+          ? "This part is not waiting for SAP any more (or was not found)"
+          : "No part sent to SAP has this description and part number",
       });
       continue;
     }

@@ -3,13 +3,22 @@
  * To export (Ready for SAP), Waiting for SAP number (sent in an export file) and Done (created in the last
  * 30 days). No hand-over numbers: the results file the SAP tool filled is dropped on the Waiting tab and each
  * row is matched to its part by Description EN + Mfr part number. Every row opens the part's MM01 copy view.
+ * Create in SAP (M8.2, decision 77): the same send step, but the file is the request for create_in_sap.vbs, whose
+ * results file is dropped on the Waiting tab like the Excel file.
  */
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { useApp } from "../../app/AppContext";
 import { SAP_SYSTEMS } from "../../domain/schema";
 import type { RecordOf } from "../../domain/types";
 import { t } from "../../i18n/t";
-import { sentFile, sentInfo, XLSX_MIME, type SentInfo } from "../../services/sap-export-service";
+import {
+  REQUEST_MIME,
+  sentFile,
+  sentInfo,
+  XLSX_MIME,
+  type SendFormat,
+  type SentInfo,
+} from "../../services/sap-export-service";
 import { previewResults, type ResultPreview } from "../../services/sap-results-service";
 import { loadSapContext, systemProblem, type SapContext } from "../../services/sap-service";
 import { hrefFor } from "../../shell/routes";
@@ -59,6 +68,8 @@ async function loadLists(ds: ReturnType<typeof useApp>["ds"], now: Date): Promis
 }
 
 const day = (iso: unknown) => String(iso ?? "").slice(0, 10);
+/** The SAP script shipped with the app (public/sap-script). */
+const SCRIPT_URL = "sap-script/create_in_sap.vbs";
 
 export function SapQueue() {
   const { ds, can } = useApp();
@@ -71,7 +82,7 @@ export function SapQueue() {
     return s && TAB_KEYS.includes(s) ? s : "export";
   });
   const [system, setSystem] = useState<string>("all");
-  const [exporting, setExporting] = useState(false);
+  const [sending, setSending] = useState<SendFormat | null>(null);
   const [entering, setEntering] = useState<Part | null>(null);
   const [failing, setFailing] = useState<Part | null>(null);
   const [importing, setImporting] = useState<{
@@ -152,15 +163,38 @@ export function SapQueue() {
 
   const head = (
     <PageHead title={t("nav.sap")} sub={t("page.sap.sub")}>
+      {can("sap.create") ? (
+        <a
+          className="btn"
+          href={SCRIPT_URL}
+          download="create_in_sap.vbs"
+          title={t("sap.getScriptTitle")}
+          data-testid="get-script"
+        >
+          <Icon name="download" size={14} />
+          {t("sap.getScript")}
+        </a>
+      ) : null}
       {can("sap.export") ? (
+        <button
+          type="button"
+          className={can("sap.create") ? "btn" : "btn btn-primary"}
+          disabled={!lists?.export.length}
+          onClick={() => setSending("excel")}
+        >
+          <Icon name="download" size={14} />
+          {t("sap.export")}
+        </button>
+      ) : null}
+      {can("sap.create") ? (
         <button
           type="button"
           className="btn btn-primary"
           disabled={!lists?.export.length}
-          onClick={() => setExporting(true)}
+          onClick={() => setSending("script")}
         >
-          <Icon name="download" size={14} />
-          {t("sap.export")}
+          <Icon name="move" size={14} />
+          {t("sap.create")}
         </button>
       ) : null}
     </PageHead>
@@ -311,13 +345,21 @@ export function SapQueue() {
   return (
     <>
       {head}
-      {exporting ? (
+      {sending ? (
         <ExportDialog
           initialSystem={system === "all" ? (lists?.export[0]?.sap_system ?? "P50") : system}
-          onClose={() => setExporting(false)}
+          format={sending}
+          onClose={() => setSending(null)}
           onDone={(r) => {
-            downloadBlob(new Blob([r.bytes as BlobPart], { type: XLSX_MIME }), r.fileName);
-            toast("success", t("sap.exported", { count: r.parts.length, file: r.fileName }));
+            const script = sending === "script";
+            downloadBlob(
+              new Blob([r.bytes as BlobPart], { type: script ? REQUEST_MIME : XLSX_MIME }),
+              r.fileName,
+            );
+            toast(
+              "success",
+              t(script ? "sap.createdToast" : "sap.exported", { count: r.parts.length, file: r.fileName }),
+            );
             setTab("waiting");
             refresh();
           }}
@@ -386,7 +428,7 @@ export function SapQueue() {
                 title={reading ? t("sap.reading") : t("sap.dropTitle")}
                 hint={t("sap.dropHint")}
                 chooseLabel={t("sap.chooseResults")}
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                accept=".xlsx,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain"
                 busy={reading}
                 onFiles={readResults}
               />

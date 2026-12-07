@@ -1,4 +1,7 @@
-/** Export for SAP (M5.2, decision 76): pick the SAP system and the parts, then one file (SP_input_template). */
+/**
+ * Export for SAP (M5.2, decision 76) and Create in SAP (M8.2, decision 77): pick the SAP system and the parts,
+ * then one file - the SP_input_template (export) or the request file for create_in_sap.vbs (create).
+ */
 import { useEffect, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { exportFileName } from "../../domain/sap-export";
@@ -10,7 +13,9 @@ import {
   exportCandidates,
   exportForSap,
   fetchTemplate,
+  requestFileName,
   type ExportResult,
+  type SendFormat,
 } from "../../services/sap-export-service";
 import { Dialog, Field } from "../../ui/Dialog";
 import { partLabel } from "../parts/part-format";
@@ -19,13 +24,16 @@ type Part = RecordOf<"parts">;
 
 export function ExportDialog({
   initialSystem,
+  format = "excel",
   onClose,
   onDone,
 }: {
   initialSystem: string;
+  format?: SendFormat;
   onClose: () => void;
   onDone: (r: ExportResult) => void;
 }) {
+  const create = format === "script";
   const { ds, can, access } = useApp();
   const [system, setSystem] = useState(initialSystem);
   const [parts, setParts] = useState<Part[] | null>(null);
@@ -56,8 +64,12 @@ export function ExportDialog({
   const chosen = (parts ?? []).filter((p) => picked.has(p.id));
   return (
     <Dialog
-      title={t("sap.exportTitle")}
-      submitLabel={t("sap.exportSubmit", { count: chosen.length })}
+      title={create ? t("sap.createTitle") : t("sap.exportTitle")}
+      submitLabel={
+        create
+          ? t("sap.createSubmit", { count: chosen.length })
+          : t("sap.exportSubmit", { count: chosen.length })
+      }
       wide
       onClose={onClose}
       onSubmit={async () => {
@@ -72,6 +84,7 @@ export function ExportDialog({
               can,
               now: new Date(),
               template: fetchTemplate,
+              format,
             }),
           );
         } catch (e) {
@@ -80,7 +93,7 @@ export function ExportDialog({
         }
       }}
     >
-      <p className="hint">{t("sap.exportHint")}</p>
+      <p className="hint">{create ? t("sap.createHint", { system }) : t("sap.exportHint")}</p>
       <Field label={t("parts.system")} htmlFor="ex-system">
         <select id="ex-system" value={system} onChange={(e) => setSystem(e.target.value)}>
           {SAP_SYSTEMS.map((s) => (
@@ -90,6 +103,11 @@ export function ExportDialog({
           ))}
         </select>
       </Field>
+      {create ? (
+        <p className={system === "P50" ? "form-warn" : "hint"} data-testid="create-system-note">
+          {system === "P50" ? t("sap.createP50") : t("sap.createC48")}
+        </p>
+      ) : null}
       {blocked ? (
         <div className="form-error" role="alert">
           {blocked}
@@ -120,7 +138,9 @@ export function ExportDialog({
       )}
       <p className="hint" data-testid="export-file-name">
         {t("sap.exportFile", {
-          name: exportFileName(pattern, { date: new Date(), system }),
+          name: create
+            ? requestFileName(new Date(), system)
+            : exportFileName(pattern, { date: new Date(), system }),
         })}
       </p>
     </Dialog>

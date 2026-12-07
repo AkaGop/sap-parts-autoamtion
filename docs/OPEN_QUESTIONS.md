@@ -1,4 +1,4 @@
-# Open questions and things to check (2026-12-03)
+# Open questions and things to check (2026-12-03, updated 2026-12-07)
 
 Collected during the code review ([CODE_REVIEW.md](CODE_REVIEW.md)). I went with my recommendation where I could;
 these are the points I cannot decide or verify from the code alone. **Critical** = could stop the app from working
@@ -14,7 +14,9 @@ after go-live.
    - How: after the first `pac code push`, try one export, one upload and one attachment download. If downloads
      are blocked, the fallback is saving the file to SharePoint and opening its link.
 
-2. **How many parts per year, and how long are they kept?** (critical for scalability)
+2. **How many parts per year, and how long are they kept?** (critical for scalability) - **answered 2026-12-04:**
+   50-500 parts per month; a part stays until it is taken out of inventory (weekly LS24 stock). The parts list
+   will ask SharePoint per tab (recommendation E), planned with the SharePoint lists.
    The parts list, the duplicate check and the dashboard read all parts and filter in the browser. Tested: 3,000
    parts and 2,000 master list rows are fast. If you expect much more (e.g. 10,000+ parts or many years without
    archiving), the parts list should ask SharePoint only for one tab (status) - recommendation E in the review.
@@ -24,7 +26,8 @@ after go-live.
    kept (e.g. 2 years, or forever for SAP-relevant changes)? Without a rule I keep everything; an archive / clean-up
    step can be added to Settings > Data.
 
-4. **A real results file from the SAP Spare Part Creator.** The repo has only the empty `SP_input_template.xlsx`.
+4. **A real results file from the SAP Spare Part Creator** - **no longer needed:** the test files are written by
+   the tool's own Workbook.write code (tools/python-parity), and the SAP script's results are matched by part (M8.2). The repo has only the empty `SP_input_template.xlsx`.
    For the hand-over change (results matched by Mfr Part Number + Description EN, no hand-over number) I need one
    file the tool has filled, to confirm it keeps these two columns unchanged (e.g. no trimming or upper-casing).
    **Please put one (anonymised is fine) into `samples/reference/`.**
@@ -43,5 +46,12 @@ after go-live.
 
 9. **Quote ids on screen** (Q-2026-118 in the quote head, list and delete question): hide them like the part id?
    The supplier's own quote number ("Stepan GmbH · 16621-1") already names a quote.
-10. **SAP hand-over**: approved - remove hand-overs (no HO number), one parts list with *To export · Waiting for
-    SAP number · Done*, results dropped on the Waiting tab. Next: plan and build in that round.
+10. **SAP hand-over**: done (M8.1, M8.2).
+
+## For the SAP robot (Power Automate)
+
+11. **Power Automate Desktop** is not installed yet (IT). Until then the SAP script is started by hand.
+12. **Environment:** test in *AT&S Personal Productivity (Default)*. Before go-live ask IT for its own environment
+    (Premium connectors, desktop flows, code apps switched on).
+13. **First C48 run of create_in_sap.vbs** - the script could not be run here (needs Windows and SAP). Please send
+    the results and log file of the first run.
