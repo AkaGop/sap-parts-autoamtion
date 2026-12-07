@@ -54,4 +54,11 @@ after go-live.
 12. **Environment:** test in *AT&S Personal Productivity (Default)*. Before go-live ask IT for its own environment
     (Premium connectors, desktop flows, code apps switched on).
 13. **First C48 run of create_in_sap.vbs** - the script could not be run here (needs Windows and SAP). Please send
-    the results and log file of the first run.
+    the results and log file of the first run. Access checked on 2026-12-07, all fine:
+    - SAP GUI scripting allowed on the server and in SAP Logon
+    - `.vbs` files run from Downloads
+    - MM01 / MM02 / MM03 open in C48
+    - screens in English
+14. **SAP GUI version** (SAP Logon > About): 7.70 patch level 3 or newer means the fast screen reading is used.
+15. **Gateway for the SAP ERP connector** (ask IT later): the connector is available, but "No gateways found".
+    What IT needs to provide and a ready email are in [SAP_SCRIPT.md](SAP_SCRIPT.md#later-sap-erp-connector-no-screens).

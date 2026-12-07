@@ -1,5 +1,19 @@
 # Progress
 
+## M8.2b Faster SAP script - done (2026-12-07)
+
+**What changed** (decision 78, plan approved by the user after checking SAP's and Microsoft's documentation)
+- **One call per SAP screen** instead of hundreds: with SAP GUI 7.70 patch level 3 or newer the script asks SAP GUI for the whole screen at once (`GetObjectTree`) and remembers it until SAP answers again. Older SAP GUI: element by element as before. The log says which way was used.
+- **SAP GUI input history and system messages off** while the script runs (SAP: "significantly improve the performance"), always set back at the end, also after an error. Table columns are read once per table instead of three times per row.
+- **Seconds per step** in the log (duplicate check, main record, NEW, UNV, PO text check), plus a *Seconds* column in the results file.
+- **Resume:** the results file now has the request file's name (`SAP_results_<date>_<time>_<system>.txt`). Starting the script again with the same request skips finished parts and retries the failed ones. After an error the script closes popups and goes back to MM01 before the next part.
+- **Ready for Power Automate Desktop:** `cscript //nologo create_in_sap.vbs "<request>" /quiet [/confirm-p50]`. No message boxes, the SAP session is locked while the script works, exit code 0/1, and the results file path is the output.
+- **Kept on purpose:** the 1.5 s PO text pause (SAP GUI gives no "done" signal) and the duplicate / PO text checks (business checks that can be switched off later in the SAP profile).
+- **SAP ERP connector** documented as the later, screen-free route. It is available in the environment, but there is no gateway yet. What IT must provide and a ready email are in [SAP_SCRIPT.md](SAP_SCRIPT.md).
+
+**Tests:** the script reads screens through the cached records only, restores SAP GUI after errors, resumes and runs quietly. Result columns and format are still checked against the app. Script checks: blocks, undeclared variables, argument counts, ASCII / CRLF.
+**Not testable here:** the speed itself. The first C48 run's log shows the seconds per step and which screen reading was used.
+
 ## M8.2 Create in SAP with the SAP script - done (2026-12-07)
 
 **What changed** (decision 77, approved by the user)

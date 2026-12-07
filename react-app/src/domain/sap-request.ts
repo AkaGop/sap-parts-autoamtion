@@ -44,6 +44,7 @@ export const RESULT_HEADERS = [
   "Status",
   "Message",
   "Processed at",
+  "Seconds", // time for the part in SAP (only shown in the log; the app does not read it)
 ] as const;
 
 /** Write a value into one TAB separated field. */

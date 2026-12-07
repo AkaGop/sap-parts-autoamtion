@@ -116,6 +116,35 @@ describe("file format", () => {
     expect(script.split("\r\n").length).toBe(script.split("\n").length);
   });
 
+  it("the script reads each screen in one call when SAP GUI can, and falls back to element by element", () => {
+    expect(script).toContain("session.GetObjectTree(root,");
+    expect(script).toContain("Set recs = TreeByWalk(Find(root))");
+    // the old element-by-element walk is only used through the fallback
+    expect(script).not.toMatch(/\bWalk\(/);
+    // what SAP answered is dropped whenever SAP answers again
+    expect(script).toMatch(/Sub Settle\(\)[\s\S]{0,400}treeCache\.RemoveAll/);
+  });
+
+  it("the script speeds SAP GUI up only while it runs and always sets it back", () => {
+    expect(script).toContain("sapApp.HistoryEnabled = False");
+    expect(script).toContain("sapApp.AllowSystemMessages = False");
+    expect(script).toMatch(
+      /Sub RestoreSapGui\(\)[\s\S]{0,500}UnlockSessionUI[\s\S]{0,300}HistoryEnabled = oldHistory/,
+    );
+    // Main restores after RunAll, even when RunAll stopped with an error
+    expect(script).toMatch(/On Error Resume Next\s+RunAll[\s\S]{0,500}RestoreSapGui/);
+  });
+
+  it("the script resumes with the results file of the same request and runs quietly for the robot", () => {
+    // SAP_request_<stamp>_<system>.txt -> SAP_results_<stamp>_<system>.txt
+    expect(script).toContain(`ResultsNameFor = "SAP_results_" & Mid(requestName, 13)`);
+    expect("SAP_request_".length + 1).toBe(13);
+    expect(script).toMatch(/Case "OK", "PARTIAL", "DUPLICATE"/);
+    expect(script).toContain(`HasSwitch("/quiet")`);
+    expect(script).toContain(`HasSwitch("/confirm-p50")`);
+    expect(script).toContain("WScript.Quit exitCode");
+  });
+
   it("builds one block per part with its fields, descriptions, class, characteristics and PO texts", () => {
     const text = buildRequestFile({
       system: "C48",

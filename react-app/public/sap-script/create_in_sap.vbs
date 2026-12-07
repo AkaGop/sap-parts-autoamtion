@@ -11,8 +11,16 @@
 '        - creates it in MM01 (views, org. levels, all screens, descriptions, classification, PO text),
 '        - creates the valuation types NEW and UNV,
 '        - checks the PO text in MM03.
-'   4. It writes SAP_results_<date>_<time>_<system>.txt next to the request file (and a log file).
-'      Drop the results file in the app on "Waiting for SAP number".
+'   4. It writes SAP_results_<date>_<time>_<system>.txt next to the request file (and a log file with the
+'      seconds per step). Drop the results file in the app on "Waiting for SAP number".
+'      Started again with the same request file, it skips the parts that were finished (resume).
+'
+' For Power Automate Desktop (no message boxes):
+'   cscript //nologo create_in_sap.vbs "<request file>" /quiet [/confirm-p50]
+'   Exit code 0 = all parts OK, 1 = something failed. The output is the path of the results file.
+'
+' Speed: SAP GUI 7.70 patch level 3 or newer reads each screen in one call (GetObjectTree); older SAP GUI
+' reads it element by element (slower, same result). The log says which one was used.
 '
 ' The steps are the ones of the Python Spare_Part_Creator (same SAP field names, same order, same checks).
 ' All values come ready from the app - this script has no business rules of its own.
@@ -39,60 +47,114 @@ Dim warnings                ' Dictionary index -> text (per part)
 Dim currentStep             ' where we are (for error messages)
 Dim resultLines             ' Dictionary index -> results line
 Dim viewCtx, charCtx, clearCtx, dupState   ' state for the table row handlers
+Dim sapApp                  ' the SAP GUI scripting engine (GuiApplication)
+Dim treeCache               ' Dictionary "wnd/area" -> screen elements, emptied whenever SAP answers (Settle)
+Dim treeMode                ' "" not tried yet, "json" (GetObjectTree, SAP GUI 7.70 PL3+), "walk" (element by element)
+Dim treeProps               ' the property list GetObjectTree accepted
+Dim colCache                ' Dictionary table id -> column names
+Dim treeIds                 ' Dictionary "wnd/area" -> (element id -> record), for the field labels
+Dim jsonTok, jsonPos        ' JSON reader state
+Dim quiet                   ' True with /quiet (Power Automate Desktop): no message boxes
+Dim p50Confirmed            ' True with /confirm-p50 (needed for P50 in quiet mode)
+Dim oldHistory, oldSysMsg, locked   ' SAP GUI settings to restore at the end
+Dim stepStart, stepTimes    ' timing per step (log)
+Dim exitCode
 
 Main
+WScript.Quit exitCode
 
 ' ============================================================================================================
 ' Main
 ' ============================================================================================================
 Sub Main()
-    Dim reqPath, i, p, nOk, nDup, nErr, outcome
+    exitCode = 1
+    quiet = HasSwitch("/quiet")
+    p50Confirmed = HasSwitch("/confirm-p50")
+    Set treeCache = CreateObject("Scripting.Dictionary")
+    Set colCache = CreateObject("Scripting.Dictionary")
+    Set treeIds = CreateObject("Scripting.Dictionary")
+    treeMode = "": locked = False
+    On Error Resume Next
+    RunAll
+    If Err.Number <> 0 Then
+        Dim fatal: fatal = "Stopped: " & currentStep & ": " & Err.Description & " (" & Err.Number & ")"
+        Err.Clear
+        LogLine fatal
+        Say fatal & vbCrLf & vbCrLf & "The results file has the parts finished so far.", vbCritical
+        exitCode = 1
+    End If
+    RestoreSapGui
+    On Error GoTo 0
+End Sub
+
+Sub RunAll()
+    Dim reqPath, i, p, nOk, nDup, nErr, nSkip, outcome, done
     reqPath = ChooseRequestFile()
     If reqPath = "" Then Exit Sub
     If Not ReadRequest(reqPath) Then Exit Sub
 
-    Dim stamp: stamp = TimeStamp()
-    resultsFile = fso.BuildPath(fso.GetParentFolderName(reqPath), "SAP_results_" & stamp & "_" & reqSystem & ".txt")
-    logFile = fso.BuildPath(fso.GetParentFolderName(reqPath), "SAP_log_" & stamp & "_" & reqSystem & ".txt")
+    ' The results file belongs to the request file (same name with "results"), so a second run can resume.
+    resultsFile = fso.BuildPath(fso.GetParentFolderName(reqPath), ResultsNameFor(fso.GetFileName(reqPath)))
+    logFile = fso.BuildPath(fso.GetParentFolderName(reqPath), "SAP_log_" & TimeStamp() & "_" & reqSystem & ".txt")
     Set resultLines = CreateObject("Scripting.Dictionary")
+    Set done = ReadDoneParts(resultsFile)
     LogLine "Request file: " & reqPath
     LogLine parts.Count & " part(s) for " & reqSystem & " (" & reqLogon & ")"
+    If done.Count > 0 Then LogLine done.Count & " part(s) already done in an earlier run - skipped"
 
     If reqSystem = "P50" Then
-        If MsgBox(parts.Count & " part(s) will be created in P50 - the REAL SAP system." & vbCrLf & vbCrLf & _
-                  "Continue?", vbOKCancel + vbExclamation, "Create in SAP - P50") <> vbOK Then Exit Sub
+        If quiet Then
+            If Not p50Confirmed Then
+                LogLine "STOP: P50 in quiet mode needs /confirm-p50"
+                Exit Sub
+            End If
+        ElseIf MsgBox(parts.Count - done.Count & " part(s) will be created in P50 - the REAL SAP system." & _
+                      vbCrLf & vbCrLf & "Continue?", vbOKCancel + vbExclamation, "Create in SAP - P50") <> vbOK Then
+            Exit Sub
+        End If
     End If
 
     Dim connectError: connectError = ConnectSap()
     If connectError <> "" Then
         LogLine "STOP: " & connectError
-        MsgBox connectError & vbCrLf & vbCrLf & "Nothing was created.", vbCritical, "Create in SAP"
+        Say connectError & vbCrLf & vbCrLf & "Nothing was created.", vbCritical
         Exit Sub
     End If
+    TuneSapGui
 
-    nOk = 0: nDup = 0: nErr = 0
+    nOk = 0: nDup = 0: nErr = 0: nSkip = 0
     For i = 0 To parts.Count - 1
         Set p = parts(i)
-        outcome = ProcessPart(p)
-        If outcome = "OK" Or outcome = "PARTIAL" Then nOk = nOk + 1
-        If outcome = "DUPLICATE" Then nDup = nDup + 1
-        If outcome = "ERROR" Or outcome = "PARTIAL" Then nErr = nErr + 1
+        If done.Exists(p("id")) Then
+            resultLines.Add resultLines.Count, done(p("id"))
+            nSkip = nSkip + 1
+        Else
+            outcome = ProcessPart(p)
+            If outcome = "OK" Or outcome = "PARTIAL" Then nOk = nOk + 1
+            If outcome = "DUPLICATE" Then nDup = nDup + 1
+            If outcome = "ERROR" Or outcome = "PARTIAL" Then nErr = nErr + 1
+        End If
         WriteResults
     Next
-    LogLine "Done: " & nOk & " created, " & nDup & " already in SAP, " & nErr & " with errors"
-    MsgBox "Done in " & reqSystem & ":" & vbCrLf & vbCrLf & _
-           "  created: " & nOk & vbCrLf & _
-           "  already in SAP: " & nDup & vbCrLf & _
-           "  errors: " & nErr & vbCrLf & vbCrLf & _
-           "Drop this file in the app on 'Waiting for SAP number':" & vbCrLf & resultsFile, _
-           vbInformation, "Create in SAP"
+    LogLine "Done: " & nOk & " created, " & nDup & " already in SAP, " & nErr & " with errors" & _
+            ", " & nSkip & " done earlier (screen reading: " & treeMode & ")"
+    If nErr = 0 Then exitCode = 0
+    If IsCscript() Then WScript.StdOut.WriteLine resultsFile
+    Say "Done in " & reqSystem & ":" & vbCrLf & vbCrLf & _
+        "  created: " & nOk & vbCrLf & _
+        "  already in SAP: " & nDup & vbCrLf & _
+        "  errors: " & nErr & vbCrLf & _
+        IIf(nSkip > 0, "  done in an earlier run: " & nSkip & vbCrLf, "") & vbCrLf & _
+        "Drop this file in the app on 'Waiting for SAP number':" & vbCrLf & resultsFile, vbInformation
 End Sub
 
 ' One part: duplicate check, MM01, NEW, UNV, PO text check. Returns OK / PARTIAL / DUPLICATE / ERROR.
 Function ProcessPart(p)
-    Dim matnr, stepMain, stepNew, stepUnv, status, message, errText, stops, dupOn
+    Dim matnr, stepMain, stepNew, stepUnv, status, message, errText, stops, dupOn, started
     Set warnings = CreateObject("Scripting.Dictionary")
+    Set stepTimes = CreateObject("Scripting.Dictionary")
     matnr = "": stepMain = "": stepNew = "": stepUnv = "": status = "": message = ""
+    started = Timer
     LogLine ""
     LogLine "Part: " & p("name") & "  (" & Info(p, "mfr_part_no") & ")"
 
@@ -101,6 +163,7 @@ Function ProcessPart(p)
     dupOn = IsYes(Setting("duplicate_check", "Y"))
     If dupOn Then
         currentStep = "duplicate check in SAP"
+        StepBegin
         Err.Clear
         stops = DuplicateCheck(p)
         If Err.Number <> 0 Then
@@ -110,9 +173,11 @@ Function ProcessPart(p)
             message = "Already in SAP: " & stops
             LogLine "  already in SAP: " & stops
         End If
+        StepEnd "duplicate check"
     End If
     ' 2) main record
     If errText = "" And status = "" Then
+        StepBegin
         Err.Clear
         matnr = CreateMain(p)
         If Err.Number <> 0 Then
@@ -123,9 +188,11 @@ Function ProcessPart(p)
             stepMain = "OK"
             LogLine "  material " & matnr & " created"
         End If
+        StepEnd "main record"
     End If
     ' 3) valuation types
     If matnr <> "" Then
+        StepBegin
         Err.Clear
         CreateValuationType p, matnr, "NEW"
         If Err.Number <> 0 Then
@@ -133,7 +200,9 @@ Function ProcessPart(p)
         Else
             stepNew = "OK"
         End If
+        StepEnd "NEW"
         If errText = "" Then
+            StepBegin
             Err.Clear
             CreateValuationType p, matnr, "UNV"
             If Err.Number <> 0 Then
@@ -141,13 +210,16 @@ Function ProcessPart(p)
             Else
                 stepUnv = "OK"
             End If
+            StepEnd "UNV"
         End If
     End If
     ' 4) PO text check (MM03, display only)
     If matnr <> "" And errText = "" And IsYes(Setting("verify_po_text", "Y")) Then
+        StepBegin
         Err.Clear
         VerifyPoText p, matnr
         Err.Clear
+        StepEnd "PO text check"
     End If
     On Error GoTo 0
 
@@ -158,16 +230,80 @@ Function ProcessPart(p)
         DumpScreen "error"
         If matnr <> "" Then status = "PARTIAL" Else status = "ERROR"
         message = errText
-        SafeOkCode "/nMM01"
+        BackToStart
     Else
         status = "OK"
         If HasWarning("PO TEXT MISSING") Then status = "PARTIAL"
     End If
     message = JoinWarnings(message)
+    Dim secs: secs = Elapsed(started)
+    LogLine "  time: " & secs & " s (" & StepSummary() & ")"
     resultLines.Add resultLines.Count, Join(Array(Esc(p("id")), Esc(Info(p, "desc_en")), Esc(Info(p, "mfr_part_no")), _
         Esc(matnr), Esc(stepMain), Esc(stepNew), Esc(stepUnv), Esc(status), Esc(Left(message, 900)), _
-        Esc(NowText())), vbTab)
+        Esc(NowText()), Esc(secs)), vbTab)
     ProcessPart = status
+End Function
+
+' After an error: close popups and go back to the MM01 start screen, so the next part starts clean.
+Sub BackToStart()
+    On Error Resume Next
+    ClosePopups
+    SafeOkCode "/nMM01"
+    ClosePopups
+    Err.Clear
+End Sub
+
+' ---- timing (seconds per step in the log; whole seconds with one decimal, whatever the Windows number format)
+Sub StepBegin()
+    stepStart = Timer
+End Sub
+
+Sub StepEnd(name)
+    stepTimes(name) = Elapsed(stepStart)
+End Sub
+
+Function Elapsed(fromTimer)
+    Dim s: s = Timer - fromTimer
+    If s < 0 Then s = s + 86400            ' past midnight
+    Elapsed = Replace(FormatNumber(s, 1, -1, 0, 0), ",", ".")
+End Function
+
+Function StepSummary()
+    Dim k, out
+    out = ""
+    For Each k In stepTimes.Keys
+        If out <> "" Then out = out & ", "
+        out = out & k & " " & stepTimes(k) & " s"
+    Next
+    StepSummary = out
+End Function
+
+' ---- command line and messages
+Function HasSwitch(name)
+    Dim a
+    HasSwitch = False
+    For Each a In WScript.Arguments
+        If LCase(a) = name Then HasSwitch = True
+    Next
+End Function
+
+Function IsCscript()
+    IsCscript = (LCase(fso.GetFileName(WScript.FullName)) = "cscript.exe")
+End Function
+
+' A message box; in quiet mode the log and the error output instead (the normal output has only the
+' path of the results file, for Power Automate Desktop).
+Sub Say(text, flags)
+    If quiet Then
+        LogLine "(message) " & Replace(text, vbCrLf, " ")
+        If IsCscript() Then WScript.StdErr.WriteLine Replace(text, vbCrLf, " ")
+    Else
+        MsgBox text, flags, "Create in SAP"
+    End If
+End Sub
+
+Function IIf(cond, a, b)
+    If cond Then IIf = a Else IIf = b
 End Function
 
 Function TakeError()
@@ -188,12 +324,12 @@ End Sub
 ' Files
 ' ============================================================================================================
 Function ChooseRequestFile()
-    Dim f, newest, folder, file, downloads
+    Dim f, newest, folder, file, downloads, a
     ChooseRequestFile = ""
-    If WScript.Arguments.Count > 0 Then
-        ChooseRequestFile = WScript.Arguments(0)
-        Exit Function
-    End If
+    For Each a In WScript.Arguments
+        If Left(a, 1) <> "/" Then ChooseRequestFile = a: Exit Function
+    Next
+    If quiet Then Exit Function              ' Power Automate Desktop always passes the file
     newest = ""
     downloads = shell.ExpandEnvironmentStrings("%USERPROFILE%") & "\Downloads"
     For Each folder In Array(fso.GetParentFolderName(WScript.ScriptFullName), downloads)
@@ -245,11 +381,46 @@ Sub LogLine(text)
     f.Close
 End Sub
 
+' SAP_request_2026-12-07_1030_C48.txt -> SAP_results_2026-12-07_1030_C48.txt
+Function ResultsNameFor(requestName)
+    If LCase(Left(requestName, 12)) = "sap_request_" Then
+        ResultsNameFor = "SAP_results_" & Mid(requestName, 13)
+    Else
+        ResultsNameFor = "SAP_results_" & fso.GetBaseName(requestName) & ".txt"
+    End If
+End Function
+
+' Parts finished in an earlier run of the same request file: App ID -> results line (OK, PARTIAL, DUPLICATE).
+' Parts with ERROR are tried again.
+Function ReadDoneParts(path)
+    Dim d, text, lines, i, f
+    Set d = CreateObject("Scripting.Dictionary")
+    Set ReadDoneParts = d
+    If Not fso.FileExists(path) Then Exit Function
+    On Error Resume Next
+    text = ReadUtf8(path)
+    If Err.Number <> 0 Then Err.Clear: Exit Function
+    On Error GoTo 0
+    If Left(text, 1) = ChrW(&HFEFF) Then text = Mid(text, 2)
+    lines = Split(Replace(text, vbCrLf, vbLf), vbLf)
+    If UBound(lines) < 2 Then Exit Function
+    If Left(lines(0), Len(RESULTS_MAGIC)) <> RESULTS_MAGIC Then Exit Function
+    For i = 2 To UBound(lines)
+        f = Split(lines(i), vbTab)
+        If UBound(f) >= 7 Then
+            Select Case f(7)
+                Case "OK", "PARTIAL", "DUPLICATE"
+                    d(Unesc(f(0))) = lines(i)
+            End Select
+        End If
+    Next
+End Function
+
 Sub WriteResults()
     Dim out, i
     out = RESULTS_MAGIC & vbTab & FORMAT_VERSION & vbCrLf & _
           Join(Array("App ID", "Description EN (max 40)", "Mfr Part Number", "SAP Material No", "Main record", _
-                     "Val. type NEW", "Val. type UNV", "Status", "Message", "Processed at"), vbTab) & vbCrLf
+                     "Val. type NEW", "Val. type UNV", "Status", "Message", "Processed at", "Seconds"), vbTab) & vbCrLf
     For i = 0 To resultLines.Count - 1
         out = out & resultLines(i) & vbCrLf
     Next
@@ -298,16 +469,16 @@ Function ReadRequest(path)
     lines = Split(Replace(text, vbCrLf, vbLf), vbLf)
     head = Split(lines(0), vbTab)
     If UBound(head) < 1 Then
-        MsgBox "This is not a request file of the SAP Parts app:" & vbCrLf & path, vbCritical, "Create in SAP"
+        Say "This is not a request file of the SAP Parts app:" & vbCrLf & path, vbCritical
         Exit Function
     End If
     If head(0) <> REQUEST_MAGIC Then
-        MsgBox "This is not a request file of the SAP Parts app:" & vbCrLf & path, vbCritical, "Create in SAP"
+        Say "This is not a request file of the SAP Parts app:" & vbCrLf & path, vbCritical
         Exit Function
     End If
     If head(1) <> FORMAT_VERSION Then
-        MsgBox "This request file has format " & head(1) & ", this script reads format " & FORMAT_VERSION & _
-               ". Download the script again from the app.", vbCritical, "Create in SAP"
+        Say "This request file has format " & head(1) & ", this script reads format " & FORMAT_VERSION & _
+               ". Download the script again from the app.", vbCritical
         Exit Function
     End If
     Set settings = CreateObject("Scripting.Dictionary")
@@ -337,7 +508,7 @@ Function ReadRequest(path)
         End If
     Next
     If reqSystem = "" Or parts.Count = 0 Then
-        MsgBox "The request file has no parts.", vbCritical, "Create in SAP"
+        Say "The request file has no parts.", vbCritical
         Exit Function
     End If
     ReadRequest = True
@@ -482,8 +653,12 @@ Function HasPopup(idx)
     HasPopup = Not (Find("wnd[" & idx & "]") Is Nothing)
 End Function
 
+' Wait until SAP has answered. The screen may have changed, so the remembered screen elements are dropped.
+' (SAP: while SAP GUI waits for the server, scripting calls do not return - this loop is only a safety net.)
 Sub Settle()
     Dim n
+    treeCache.RemoveAll
+    treeIds.RemoveAll
     On Error Resume Next
     For n = 1 To 400
         If Not session.Busy Then Exit Sub
@@ -562,11 +737,122 @@ Function CheckStatus(context, allowWarning)
     Next
 End Function
 
-' All elements below root (tables are not opened).
-Function Walk(root)
-    Dim out, stack, node, kids, n, i, k, t, isCont
+' ------------------------------------------------------------------------------------------------------------
+' Screen elements. Reading every element one by one costs one call into SAP GUI per property ("very time
+' consuming due to a large overhead in COM", SAP GUI Scripting API). SAP GUI 7.70 PL3+ returns the whole
+' screen in ONE call (GetObjectTree, JSON). Older SAP GUI: element by element as before.
+' Each element is a "record" (Dictionary): id, type, name, text, leftlabel, changeable, tooltip, subtype;
+' missing values are read from the element when first asked (RecGet). Records are kept until SAP answers.
+' Tables are not opened (their cells are read with GetCell), as in the Python tool.
+' ------------------------------------------------------------------------------------------------------------
+Function Tree(wnd, area)
+    Dim key, root, recs
+    key = wnd & "/" & area
+    If treeCache.Exists(key) Then Set Tree = treeCache(key): Exit Function
+    root = "wnd[" & wnd & "]"
+    If area <> "" Then root = root & "/" & area
+    Set recs = Nothing
+    If Find(root) Is Nothing Then
+        Set recs = CreateObject("Scripting.Dictionary")
+    Else
+        If treeMode <> "walk" Then Set recs = TreeByJson(root, key)
+        If recs Is Nothing Then Set recs = TreeByWalk(Find(root))
+    End If
+    treeCache.Add key, recs
+    Set Tree = recs
+End Function
+
+Function TreeByJson(root, key)
+    Dim json, sets, s, data, recs, byId
+    Set TreeByJson = Nothing
+    sets = Array(Array("Id", "Type", "Name", "Text", "LeftLabel", "Changeable", "Tooltip", "SubType"), _
+                 Array("Id", "Type", "Name", "Text", "LeftLabel", "Changeable"), _
+                 Array("Id", "Type", "Name"))
+    On Error Resume Next
+    json = ""
+    If IsArray(treeProps) Then
+        json = session.GetObjectTree(root, treeProps)
+    Else
+        For Each s In sets
+            Err.Clear
+            json = ""
+            json = session.GetObjectTree(root, s)
+            If Err.Number = 0 And json <> "" Then treeProps = s: Exit For
+        Next
+    End If
+    If Err.Number <> 0 Or json = "" Then
+        Err.Clear
+        If treeMode = "" Then
+            treeMode = "walk"
+            LogLine "Screen reading: element by element (GetObjectTree needs SAP GUI 7.70 patch level 3 or newer)"
+        End If
+        Exit Function
+    End If
+    Err.Clear
+    Set data = JsonParse(json)
+    If Err.Number <> 0 Then
+        LogLine "  GetObjectTree answer not readable (" & Err.Description & ") - element by element"
+        Err.Clear
+        treeMode = "walk"
+        Exit Function
+    End If
+    On Error GoTo 0
+    Set recs = CreateObject("Scripting.Dictionary")
+    Set byId = CreateObject("Scripting.Dictionary")
+    byId.CompareMode = 1
+    TreeCollect data, recs, byId, NormId(root), key
+    If recs.Count = 0 Then Exit Function      ' unexpected answer: use the old way for this screen
+    Set treeIds(key) = byId
+    If treeMode = "" Then
+        treeMode = "json"
+        LogLine "Screen reading: one call per screen (GetObjectTree: " & Join(treeProps, ", ") & ")"
+    End If
+    Set TreeByJson = recs
+End Function
+
+' Every JSON object with an "Id" (directly or in "properties") becomes a record; table contents are skipped.
+Sub TreeCollect(v, recs, byId, rootId, key)
+    Dim props, k, rec, t, id
+    If Not IsObject(v) Then Exit Sub
+    Set props = Nothing
+    If v.Exists("Id") Then
+        Set props = v
+    ElseIf v.Exists("properties") Then
+        If IsObject(v("properties")) Then
+            If v("properties").Exists("Id") Then Set props = v("properties")
+        End If
+    End If
+    If Not props Is Nothing Then
+        id = NormId(DGet(props, "Id"))
+        t = DGet(props, "Type")
+        If id <> "" And LCase(id) <> LCase(rootId) Then
+            Set rec = CreateObject("Scripting.Dictionary")
+            rec.CompareMode = 1
+            rec("id") = id
+            rec("type") = t
+            For Each k In Array("Name", "Text", "LeftLabel", "Changeable", "Tooltip", "SubType")
+                If props.Exists(k) Then
+                    If Not IsObject(props(k)) Then rec(LCase(k)) = props(k)
+                End If
+            Next
+            rec("tree") = key
+            recs.Add recs.Count, rec
+            If Not byId.Exists(id) Then byId.Add id, rec
+        End If
+        If t = "GuiTableControl" Then Exit Sub
+    End If
+    For Each k In v.Keys
+        If IsObject(v(k)) Then
+            If Not v(k) Is props Then TreeCollect v(k), recs, byId, rootId, key
+        End If
+    Next
+End Sub
+
+' The old way: walk the children, one call per element and property.
+Function TreeByWalk(root)
+    Dim out, stack, node, kids, n, i, k, t, isCont, rec
     Set out = CreateObject("Scripting.Dictionary")
-    Set Walk = out
+    Set TreeByWalk = out
     If root Is Nothing Then Exit Function
     Set stack = CreateObject("Scripting.Dictionary")
     stack.Add 0, root
@@ -584,7 +870,11 @@ Function Walk(root)
             Set k = kids.ElementAt(i)
             t = k.Type
             If Err.Number = 0 Then
-                out.Add out.Count, k
+                Set rec = CreateObject("Scripting.Dictionary")
+                rec.CompareMode = 1
+                rec("type") = t
+                Set rec("el") = k
+                out.Add out.Count, rec
                 If t <> "GuiTableControl" Then
                     isCont = False
                     isCont = CBool(k.ContainerType)
@@ -599,6 +889,192 @@ Function Walk(root)
             End If
         Next
     Loop
+End Function
+
+' "/app/con[0]/ses[0]/wnd[0]/usr/..." -> "wnd[0]/usr/..."
+Function NormId(id)
+    Dim s: s = CStr(id & "")
+    If InStr(s, "wnd[") > 0 Then s = Mid(s, InStr(s, "wnd["))
+    NormId = s
+End Function
+
+Function DGet(d, k)
+    If d.Exists(k) Then DGet = d(k) Else DGet = ""
+End Function
+
+' The SAP GUI element of a record (found on first use).
+Function RecEl(rec)
+    If Not rec.Exists("el") Then Set rec("el") = Find(rec("id"))
+    Set RecEl = rec("el")
+End Function
+
+Function RecType(rec)
+    RecType = rec("type")
+End Function
+
+' A property of a record; read from the element when the screen answer did not have it.
+Function RecGet(rec, key)
+    Dim el, v
+    If rec.Exists(key) Then RecGet = rec(key): Exit Function
+    v = ""
+    Set el = RecEl(rec)
+    If Not el Is Nothing Then
+        On Error Resume Next
+        Select Case key
+            Case "id": v = el.Id
+            Case "name": v = el.Name
+            Case "text": v = el.Text & ""
+            Case "changeable": v = CBool(el.Changeable)
+            Case "tooltip": v = el.Tooltip & ""
+            Case "subtype": v = el.SubType & ""
+        End Select
+        Err.Clear
+        On Error GoTo 0
+    End If
+    If key = "id" Then v = NormId(v)
+    rec(key) = v
+    RecGet = v
+End Function
+
+' The label shown left of a field (or the text of a check box / radio button).
+Function RecLabel(rec)
+    Dim lid, byId
+    If RecType(rec) = "GuiCheckBox" Or RecType(rec) = "GuiRadioButton" Then RecLabel = RecGet(rec, "text"): Exit Function
+    If rec.Exists("leftlabel") Then
+        lid = NormId(rec("leftlabel"))
+        RecLabel = ""
+        If lid = "" Then Exit Function
+        Set byId = Nothing
+        If treeIds.Exists(rec("tree")) Then Set byId = treeIds(rec("tree"))
+        If Not byId Is Nothing Then
+            If byId.Exists(lid) Then RecLabel = RecGet(byId(lid), "text"): Exit Function
+        End If
+        If InStr(lid, "wnd[") = 0 Then
+            RecLabel = lid                       ' the answer had the label text itself
+        Else
+            RecLabel = ElText(Find(lid))
+        End If
+        Exit Function
+    End If
+    RecLabel = LabelOf(RecEl(rec))
+End Function
+
+Function RecIsInput(rec)
+    RecIsInput = InStr("|GuiTextField|GuiCTextField|GuiCheckBox|GuiComboBox|GuiRadioButton|", "|" & RecType(rec) & "|") > 0
+End Function
+
+Function IsTrue(v)
+    If VarType(v) = vbBoolean Then IsTrue = v Else IsTrue = IsYes(v)
+End Function
+
+' ------------------------------------------------------------------------------------------------------------
+' A small JSON reader (objects -> Dictionary, arrays -> Dictionary 0..n-1, true/false -> Boolean,
+' numbers stay text, null -> Empty). Raises an error on text that is not JSON.
+' ------------------------------------------------------------------------------------------------------------
+Function JsonParse(text)
+    Dim re
+    Set re = New RegExp
+    re.Global = True
+    re.Pattern = """(?:[^""\\]|\\.)*""|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[{}\[\]:,]"
+    Set jsonTok = re.Execute(text)
+    jsonPos = 0
+    If JsonPeek() <> "{" And JsonPeek() <> "[" Then Err.Raise vbObjectError + 514, "json", "no JSON object"
+    Set JsonParse = JsonValue(0)
+End Function
+
+Function JsonNext()
+    If jsonPos >= jsonTok.Count Then Err.Raise vbObjectError + 514, "json", "unexpected end"
+    JsonNext = jsonTok(jsonPos).Value
+    jsonPos = jsonPos + 1
+End Function
+
+Function JsonPeek()
+    If jsonPos >= jsonTok.Count Then JsonPeek = "" Else JsonPeek = jsonTok(jsonPos).Value
+End Function
+
+Function JsonIsObj()
+    JsonIsObj = (JsonPeek() = "{" Or JsonPeek() = "[")
+End Function
+
+' One value: objects and arrays are returned with Set (check JsonIsObj first), all others as plain values.
+Function JsonValue(depth)
+    Dim t, d, k, obj, sc
+    t = JsonNext()
+    Select Case t
+        Case "{"
+            Set d = CreateObject("Scripting.Dictionary")
+            d.CompareMode = 1
+            If JsonPeek() = "}" Then
+                JsonNext
+            Else
+                Do
+                    k = JsonString(JsonNext())
+                    If JsonNext() <> ":" Then Err.Raise vbObjectError + 514, "json", "':' expected"
+                    If JsonIsObj() Then
+                        Set obj = JsonValue(depth + 1)
+                        If d.Exists(k) Then d.Remove k
+                        d.Add k, obj
+                    Else
+                        sc = JsonValue(depth + 1)
+                        d(k) = sc
+                    End If
+                    t = JsonNext()
+                    If t = "}" Then Exit Do
+                    If t <> "," Then Err.Raise vbObjectError + 514, "json", "',' expected"
+                Loop
+            End If
+            Set JsonValue = d
+        Case "["
+            Set d = CreateObject("Scripting.Dictionary")
+            If JsonPeek() = "]" Then
+                JsonNext
+            Else
+                Do
+                    If JsonIsObj() Then
+                        Set obj = JsonValue(depth + 1)
+                        d.Add d.Count, obj
+                    Else
+                        sc = JsonValue(depth + 1)
+                        d.Add d.Count, sc
+                    End If
+                    t = JsonNext()
+                    If t = "]" Then Exit Do
+                    If t <> "," Then Err.Raise vbObjectError + 514, "json", "',' expected"
+                Loop
+            End If
+            Set JsonValue = d
+        Case "true": JsonValue = True
+        Case "false": JsonValue = False
+        Case "null": JsonValue = Empty
+        Case Else
+            If Left(t, 1) = """" Then JsonValue = JsonString(t) Else JsonValue = t
+    End Select
+End Function
+
+Function JsonString(t)
+    Dim s, out, i, c, n
+    If Left(t, 1) <> """" Then Err.Raise vbObjectError + 514, "json", "text expected"
+    s = Mid(t, 2, Len(t) - 2)
+    If InStr(s, "\") = 0 Then JsonString = s: Exit Function
+    out = "": i = 1
+    Do While i <= Len(s)
+        c = Mid(s, i, 1)
+        If c = "\" Then
+            n = Mid(s, i + 1, 1)
+            Select Case n
+                Case "n": out = out & vbLf: i = i + 2
+                Case "r": out = out & vbCr: i = i + 2
+                Case "t": out = out & vbTab: i = i + 2
+                Case "b": out = out & Chr(8): i = i + 2
+                Case "f": out = out & Chr(12): i = i + 2
+                Case "u": out = out & ChrW(CLng("&H" & Mid(s, i + 2, 4))): i = i + 6
+                Case Else: out = out & n: i = i + 2
+            End Select
+        Else
+            out = out & c: i = i + 1
+        End If
+    Loop
+    JsonString = out
 End Function
 
 Function ElType(el)
@@ -640,40 +1116,42 @@ Function LabelOf(el)
     Err.Clear
 End Function
 
-Function IsInput(el)
-    IsInput = InStr("|GuiTextField|GuiCTextField|GuiCheckBox|GuiComboBox|GuiRadioButton|", "|" & ElType(el) & "|") > 0
-End Function
-
-' Name -> element for the input fields of one window (Python ScreenIndex).
+' SAP field name -> record for the input fields of one window (Python ScreenIndex). IdxEl gives the element.
 Function ScreenIndex(wnd)
-    Dim all, d, i, el, nm
+    Dim all, d, i, rec, nm
     Set d = CreateObject("Scripting.Dictionary")
-    Set all = Walk(Find("wnd[" & wnd & "]/usr"))
+    Set all = Tree(wnd, "usr")
     For i = 0 To all.Count - 1
-        Set el = all(i)
-        If IsInput(el) Then
-            nm = ElName(el)
-            If nm <> "" And Not d.Exists(nm) Then Set d(nm) = el
+        Set rec = all(i)
+        If RecIsInput(rec) Then
+            nm = RecGet(rec, "name")
+            If nm <> "" And Not d.Exists(nm) Then d.Add nm, rec
         End If
     Next
     Set ScreenIndex = d
 End Function
 
+' The element of a field of ScreenIndex (Nothing when it is not on the screen).
+Function IdxEl(idx, name)
+    Set IdxEl = Nothing
+    If idx.Exists(name) Then Set IdxEl = RecEl(idx(name))
+End Function
+
 ' An input field by its label (Python label_match), e.g. "Military goods".
 Function FindByLabel(wnd, label, wantCheck)
-    Dim all, i, el, nl, nt
+    Dim all, i, rec, nl, nt
     Set FindByLabel = Nothing
     nt = Norm(label)
     If nt = "" Then Exit Function
-    Set all = Walk(Find("wnd[" & wnd & "]/usr"))
+    Set all = Tree(wnd, "usr")
     For i = 0 To all.Count - 1
-        Set el = all(i)
-        If IsInput(el) Then
-            If (ElType(el) = "GuiCheckBox") = wantCheck Then
-                nl = Norm(LabelOf(el))
+        Set rec = all(i)
+        If RecIsInput(rec) Then
+            If (RecType(rec) = "GuiCheckBox") = wantCheck Then
+                nl = Norm(RecLabel(rec))
                 If nl <> "" Then
                     If nl = nt Or (Len(nl) >= 6 And Left(nt, Len(Replace(nl, ".", ""))) = Replace(nl, ".", "")) Then
-                        Set FindByLabel = el: Exit Function
+                        Set FindByLabel = RecEl(rec): Exit Function
                     End If
                 End If
             End If
@@ -711,27 +1189,20 @@ Function SetValue(el, value, kind)
 End Function
 
 Function FindButton(wnd, texts, areas)
-    Dim area, all, i, el, blob, w
+    Dim area, all, i, rec, blob, w
     Set FindButton = Nothing
     For Each area In areas
-        Set all = Walk(Find("wnd[" & wnd & "]/" & area))
+        Set all = Tree(wnd, area)
         For i = 0 To all.Count - 1
-            Set el = all(i)
-            If ElType(el) = "GuiButton" Then
-                blob = Norm(ElText(el) & " | " & Tooltip(el))
+            Set rec = all(i)
+            If RecType(rec) = "GuiButton" Then
+                blob = Norm(RecGet(rec, "text") & " | " & RecGet(rec, "tooltip"))
                 For Each w In texts
-                    If InStr(blob, Norm(w)) > 0 Then Set FindButton = el: Exit Function
+                    If InStr(blob, Norm(w)) > 0 Then Set FindButton = RecEl(rec): Exit Function
                 Next
             End If
         Next
     Next
-End Function
-
-Function Tooltip(el)
-    On Error Resume Next
-    Tooltip = ""
-    Tooltip = el.Tooltip & ""
-    Err.Clear
 End Function
 
 Function PopupText(idx)
@@ -740,11 +1211,11 @@ Function PopupText(idx)
     Set w = Find("wnd[" & idx & "]")
     If w Is Nothing Then PopupText = "": Exit Function
     out = ElText(w)
-    Set all = Walk(Find("wnd[" & idx & "]/usr"))
+    Set all = Tree(idx, "usr")
     For i = 0 To all.Count - 1
         Set el = all(i)
-        If ElType(el) = "GuiLabel" Or ElType(el) = "GuiTextField" Then
-            tx = Trim(ElText(el))
+        If RecType(el) = "GuiLabel" Or RecType(el) = "GuiTextField" Then
+            tx = Trim(RecGet(el, "text"))
             If tx <> "" Then out = out & " | " & tx
         End If
     Next
@@ -774,17 +1245,25 @@ Function TabId()
     Err.Clear
 End Function
 
+' Column names of a table control (remembered per table: the same table always has the same columns).
 Function TableColumns(tbl)
-    Dim cols, c, n
-    Set cols = CreateObject("Scripting.Dictionary")
+    Dim cols, c, n, id, any
     On Error Resume Next
+    id = ""
+    id = tbl.Id
+    If id <> "" And colCache.Exists(id) Then Set TableColumns = colCache(id): Exit Function
+    Set cols = CreateObject("Scripting.Dictionary")
     n = 0
     n = tbl.Columns.Count
+    any = False
     For c = 0 To n - 1
         cols.Add c, ""
         cols(c) = tbl.GetCell(0, c).Name
+        If cols(c) <> "" Then any = True
         Err.Clear
     Next
+    Err.Clear
+    If any And id <> "" Then Set colCache(id) = cols
     Set TableColumns = cols
 End Function
 
@@ -805,10 +1284,10 @@ Function FindTable(recordedId, wnd, endings)
         Set el = Find(recordedId)
         If Not el Is Nothing Then Set FindTable = el: Exit Function
     End If
-    Set all = Walk(Find("wnd[" & wnd & "]/usr"))
+    Set all = Tree(wnd, "usr")
     For i = 0 To all.Count - 1
-        Set el = all(i)
-        If ElType(el) = "GuiTableControl" Then
+        If RecType(all(i)) = "GuiTableControl" Then
+            Set el = RecEl(all(i))
             Set cols = TableColumns(el)
             ok = True
             For Each e In endings
@@ -914,11 +1393,11 @@ Sub DumpScreen(what)
         Set w = Find("wnd[" & idx & "]")
         If Not w Is Nothing Then
             LogLine "  wnd[" & idx & "] " & ElText(w)
-            Set all = Walk(w)
+            Set all = Tree(idx, "")
             For i = 0 To all.Count - 1
                 Set el = all(i)
-                LogLine "    " & ElType(el) & "  " & ElName(el) & "  label=" & LabelOf(el) & "  text=" & ElText(el) & _
-                        "  id=" & Mid(ElId(el), InStr(ElId(el), "wnd["))
+                LogLine "    " & RecType(el) & "  " & RecGet(el, "name") & "  label=" & RecLabel(el) & "  text=" & _
+                        RecGet(el, "text") & "  id=" & RecGet(el, "id")
             Next
         End If
     Next
@@ -977,6 +1456,7 @@ Function ConnectSap()
         Set found = conn.Children(0)
     End If
     Set session = found
+    Set sapApp = app
     On Error GoTo 0
     If Not Find("wnd[0]/usr/pwdRSYST-BCODE") Is Nothing Then
         ConnectSap = "SAP asks for a password (single sign-on did not work). Log on to " & reqSystem & _
@@ -998,6 +1478,37 @@ Function ConnectSap()
         ConnectSap = "This file may only be used with " & allowed & " - stopped, nothing was done."
     End If
 End Function
+
+' Faster and undisturbed while the script runs (SAP GUI Scripting API):
+'   HistoryEnabled = False  "Disabling it will significantly improve the performance of SAP GUI"
+'   AllowSystemMessages = False  system messages of the SAP administrators do not interrupt the script
+'   LockSessionUI  only with /quiet (robot): nobody can click into the session while it works
+' Everything is set back at the end, also after an error (RestoreSapGui).
+Sub TuneSapGui()
+    On Error Resume Next
+    oldHistory = Empty: oldSysMsg = Empty
+    oldHistory = sapApp.HistoryEnabled
+    If Err.Number = 0 Then sapApp.HistoryEnabled = False
+    Err.Clear
+    oldSysMsg = sapApp.AllowSystemMessages
+    If Err.Number = 0 Then sapApp.AllowSystemMessages = False
+    Err.Clear
+    If quiet Then
+        session.LockSessionUI
+        If Err.Number = 0 Then locked = True
+    End If
+    Err.Clear
+End Sub
+
+Sub RestoreSapGui()
+    On Error Resume Next
+    If locked Then session.UnlockSessionUI: locked = False
+    Err.Clear
+    If Not IsEmpty(oldHistory) Then sapApp.HistoryEnabled = oldHistory
+    Err.Clear
+    If Not IsEmpty(oldSysMsg) Then sapApp.AllowSystemMessages = oldSysMsg
+    Err.Clear
+End Sub
 
 Function GetSapGui()
     On Error Resume Next
@@ -1058,7 +1569,7 @@ Sub OpenViews(views, orgValues)
             Set idx = ScreenIndex(1)
             If idx.Exists("RMMG1-WERKS") Or idx.Exists("RMMG1-BWTAR") Then
                 For Each k In orgValues.Keys
-                    If idx.Exists(k) And orgValues(k) <> "" Then SetValue idx(k), orgValues(k), "text"
+                    If idx.Exists(k) And orgValues(k) <> "" Then SetValue IdxEl(idx, k), orgValues(k), "text"
                 Next
                 PressEnter 1
                 If HasPopup(1) And Not HasPopup(2) Then
@@ -1108,7 +1619,7 @@ Sub VerifyOrgHeader(p, idx)
     For Each nm In Array("RMMG1-WERKS", "RMMG1-LGNUM")
         If idx.Exists(nm) Then
             want = FieldValue(p, "org", nm)
-            shown = Trim(ElText(idx(nm)))
+            shown = Trim(ElText(IdxEl(idx, nm)))
             If shown <> "" And want <> "" And StripZeros(shown) <> StripZeros(want) Then
                 RowError "SAP uses " & nm & "=" & shown & ", expected " & want & _
                          ". Fix the default org. levels in MM01 (or untick 'only on request')."
@@ -1131,7 +1642,7 @@ Sub FillMainFields(p, idx)
         If it(0) <> "initial" And it(0) <> "org" And it(0) <> "valNew" And it(0) <> "valUnv" Then
             Set el = Nothing
             If it(1) <> "" Then
-                If idx.Exists(it(1)) Then Set el = idx(it(1))
+                If idx.Exists(it(1)) Then Set el = IdxEl(idx, it(1))
             Else
                 Set el = FindByLabel(0, it(3), it(2) = "check")
             End If
@@ -1213,12 +1724,12 @@ End Function
 Function HandleClassTypePopup()
     Dim all, i, el
     HandleClassTypePopup = False
-    Set all = Walk(Find("wnd[1]/usr"))
+    Set all = Tree(1, "usr")
     For i = 0 To all.Count - 1
         Set el = all(i)
-        If ElType(el) = "GuiLabel" Or ElType(el) = "GuiTextField" Then
-            If Norm(ElText(el)) = "material class" Or Norm(ElText(el)) = "materialklasse" Then
-                el.SetFocus
+        If RecType(el) = "GuiLabel" Or RecType(el) = "GuiTextField" Then
+            If Norm(RecGet(el, "text")) = "material class" Or Norm(RecGet(el, "text")) = "materialklasse" Then
+                RecEl(el).SetFocus
                 If Not PressId("wnd[1]/tbar[0]/btn[0]") Then Find("wnd[1]").sendVKey 2: Settle
                 HandleClassTypePopup = True
                 Exit Function
@@ -1519,32 +2030,24 @@ Function Editor()
     Set ed = Find(TABS & "SP11/ssubTABFRA1:SAPLMGMM:2010/subSUB2:SAPLMGD1:2321/cntlLONGTEXT_BESTELL/shellcont/shell")
     Set Editor = ed
     If Not ed Is Nothing Then Exit Function
-    Set all = Walk(Find("wnd[0]/usr"))
+    Set all = Tree(0, "usr")
     For i = 0 To all.Count - 1
         Set el = all(i)
-        If ElType(el) = "GuiShell" Then
-            If SubType(el) = "TextEdit" Then Set Editor = el: Exit Function
+        If RecType(el) = "GuiShell" Then
+            If RecGet(el, "subtype") = "TextEdit" Then Set Editor = RecEl(el): Exit Function
         End If
     Next
-End Function
-
-Function SubType(el)
-    On Error Resume Next
-    SubType = ""
-    SubType = el.SubType
-    Err.Clear
 End Function
 
 Function LeaveEditor()
     Dim idx, target, k
     LeaveEditor = False
     Set idx = ScreenIndex(0)
-    Set target = Nothing
-    If idx.Exists("MAKT-MAKTX") Then Set target = idx("MAKT-MAKTX")
+    Set target = IdxEl(idx, "MAKT-MAKTX")
     On Error Resume Next
     If target Is Nothing Then
         For Each k In idx.Keys
-            If idx(k).Changeable Then Set target = idx(k): Exit For
+            If IsTrue(RecGet(idx(k), "changeable")) Then Set target = IdxEl(idx, k): Exit For
         Next
     End If
     If target Is Nothing Then Exit Function
@@ -1570,6 +2073,8 @@ Function WriteEditor(ed, text, what)
     Err.Clear
     On Error GoTo 0
     LeaveEditor
+    ' SAP GUI hands the text over to SAP in the background; there is no signal for "done", so the pause
+    ' stays (po_text_wait, 1.5 s as in the Python tool). The log shows its share of the time per part.
     WScript.Sleep CLng(Seconds(Setting("po_text_wait", "1.5")) * 1000)
     shown = Trim(Replace(Replace(ed.Text & "", vbCr, ""), vbLf, ""))
     LogLine "  PO text " & what & " written: " & Replace(Trim(body), vbCr, " / ")
@@ -1610,11 +2115,11 @@ Sub PoTexts(p)
     ConfirmPoScreen
     Set btn = Find(TABS & "SP11/ssubTABFRA1:SAPLMGMM:2010/subSUB2:SAPLMGD1:2321/btnTEAN")
     If btn Is Nothing Then
-        Set all = Walk(Find("wnd[0]/usr"))
+        Set all = Tree(0, "usr")
         For i = 0 To all.Count - 1
             Set el = all(i)
-            If ElType(el) = "GuiButton" Then
-                If ElName(el) = "TEAN" Or InStr(Norm(Tooltip(el)), "create") > 0 Then Set btn = el: Exit For
+            If RecType(el) = "GuiButton" Then
+                If RecGet(el, "name") = "TEAN" Or InStr(Norm(RecGet(el, "tooltip")), "create") > 0 Then Set btn = RecEl(el): Exit For
             End If
         Next
     End If
@@ -1782,7 +2287,7 @@ Sub CreateValuationType(p, matnr, which)
     For i = 0 To p("fields").Count - 1
         it = p("fields")(i)
         If it(0) = screen And it(1) <> "RMMG1-BWTAR" Then
-            If idx.Exists(it(1)) Then SetValue idx(it(1)), it(4), it(2)
+            If idx.Exists(it(1)) Then SetValue IdxEl(idx, it(1)), it(4), it(2)
         End If
     Next
     PressEnter 0
@@ -1818,7 +2323,7 @@ Sub VerifyPoText(p, matnr)
             Find("wnd[2]").Close: Settle
         ElseIf HasPopup(1) Then
             Set pidx = ScreenIndex(1)
-            If pidx.Exists("RMMG1-WERKS") Then SetValue pidx("RMMG1-WERKS"), FieldValue(p, "org", "RMMG1-WERKS"), "text"
+            If pidx.Exists("RMMG1-WERKS") Then SetValue IdxEl(pidx, "RMMG1-WERKS"), FieldValue(p, "org", "RMMG1-WERKS"), "text"
             PressEnter 1
         Else
             Exit For
@@ -1831,10 +2336,10 @@ Sub VerifyPoText(p, matnr)
         Exit Sub
     End If
     Set combo = Nothing
-    Set all = Walk(Find("wnd[0]/usr"))
+    Set all = Tree(0, "usr")
     For i = 0 To all.Count - 1
         Set el = all(i)
-        If ElType(el) = "GuiComboBox" And InStr(UCase(ElName(el)), "LANGU") > 0 Then Set combo = el: Exit For
+        If RecType(el) = "GuiComboBox" And InStr(UCase(RecGet(el, "name")), "LANGU") > 0 Then Set combo = RecEl(el): Exit For
     Next
     mfr = Norm(Info(p, "mfr_part_no"))
     For Each key In Array("E", "D")
@@ -1923,19 +2428,22 @@ Sub ClosePopups()
     Next
 End Sub
 
+' The label of a search help field: its own label, else a text in the same row (records of Tree).
 Function LabelFor(fld, all)
-    Dim lbl, row, i, s
-    lbl = LabelOf(fld)
+    Dim lbl, row, i, s, sid, fid
+    lbl = RecLabel(fld)
     If lbl <> "" Then LabelFor = lbl: Exit Function
-    row = RegexFind(ElId(fld), "\[(\d+),\d+\]$")
+    fid = RecGet(fld, "id")
+    row = RegexFind(fid, "\[(\d+),\d+\]$")
     LabelFor = ""
     If row = "" Then Exit Function
     For i = 0 To all.Count - 1
         Set s = all(i)
-        If ElId(s) <> ElId(fld) And RegexTest(ElId(s), "\[" & row & ",\d+\]$") Then
-            If (ElType(s) = "GuiLabel" Or ElType(s) = "GuiTextField") And InStr(ElId(s), "SELFLD_TAB-LOW") = 0 And _
-               InStr(ElId(s), "SELFLD_TAB-HIGH") = 0 And Trim(ElText(s)) <> "" Then
-                LabelFor = ElText(s): Exit Function
+        sid = RecGet(s, "id")
+        If sid <> fid And RegexTest(sid, "\[" & row & ",\d+\]$") Then
+            If (RecType(s) = "GuiLabel" Or RecType(s) = "GuiTextField") And InStr(sid, "SELFLD_TAB-LOW") = 0 And _
+               InStr(sid, "SELFLD_TAB-HIGH") = 0 And Trim(RecGet(s, "text")) <> "" Then
+                LabelFor = RecGet(s, "text"): Exit Function
             End If
         End If
     Next
@@ -1970,10 +2478,10 @@ Function DupSearch(tabWords, fieldWords, value)
     Find("wnd[0]").sendVKey 4
     Settle
     If Not HasPopup(1) Then RowError "duplicate check: F4 search help did not open in MM03"
-    Set all = Walk(Find("wnd[1]/usr"))
+    Set all = Tree(1, "usr")
     Set tabstrip = Nothing
     For i = 0 To all.Count - 1
-        If ElType(all(i)) = "GuiTabStrip" Then Set tabstrip = all(i): Exit For
+        If RecType(all(i)) = "GuiTabStrip" Then Set tabstrip = RecEl(all(i)): Exit For
     Next
     If Not tabstrip Is Nothing Then
         Set target = Nothing
@@ -1991,11 +2499,11 @@ Function DupSearch(tabWords, fieldWords, value)
         target.Select
         Settle
     End If
-    Set all = Walk(Find("wnd[1]/usr"))
+    Set all = Tree(1, "usr")
     Set fld = Nothing
     For i = 0 To all.Count - 1
         Set e = all(i)
-        If ElType(e) = "GuiTextField" Or ElType(e) = "GuiCTextField" Then
+        If RecType(e) = "GuiTextField" Or RecType(e) = "GuiCTextField" Then
             If StartsWithAny(Norm(LabelFor(e, all)), fieldWords) Then Set fld = e: Exit For
         End If
     Next
@@ -2003,16 +2511,16 @@ Function DupSearch(tabWords, fieldWords, value)
         ClosePopups
         RowError "duplicate check: field '" & fieldWords(0) & "' not found in the search help"
     End If
-    fld.text = value
+    RecEl(fld).text = value
     maxHits = Setting("duplicate_max_hits", "500")
     On Error Resume Next
     For i = 0 To all.Count - 1
         Set e = all(i)
-        If (ElType(e) = "GuiTextField" Or ElType(e) = "GuiCTextField") And ElId(e) <> ElId(fld) Then
+        If (RecType(e) = "GuiTextField" Or RecType(e) = "GuiCTextField") And RecGet(e, "id") <> RecGet(fld, "id") Then
             lbl = Norm(LabelFor(e, all))
-            If StartsWithAny(lbl, Array("language", "language key", "sprache", "sprachenschl" & ChrW(252) & "ssel")) Then e.text = ""
-            If InStr(UCase(ElId(e)), "MAXRECORDS") > 0 Or InStr(lbl, "maximum") > 0 Or InStr(lbl, "trefferzahl") > 0 Then
-                e.text = maxHits
+            If StartsWithAny(lbl, Array("language", "language key", "sprache", "sprachenschl" & ChrW(252) & "ssel")) Then RecEl(e).text = ""
+            If InStr(UCase(RecGet(e, "id")), "MAXRECORDS") > 0 Or InStr(lbl, "maximum") > 0 Or InStr(lbl, "trefferzahl") > 0 Then
+                RecEl(e).text = maxHits
             End If
             Err.Clear
         End If
@@ -2042,14 +2550,16 @@ Function ReadHits()
     Set hits = CreateObject("Scripting.Dictionary")
     Set ReadHits = hits
     If Not HasPopup(1) Then Exit Function
-    Set all = Walk(Find("wnd[1]/usr"))
+    Set all = Tree(1, "usr")
     For i = 0 To all.Count - 1
-        If InStr(ElId(all(i)), "SELFLD_TAB-LOW") > 0 Then Exit Function   ' still the selection screen (no hit)
+        If InStr(RecGet(all(i), "id"), "SELFLD_TAB-LOW") > 0 Then Exit Function   ' still the selection screen (no hit)
     Next
     Set rows = CreateObject("Scripting.Dictionary")
     Set grid = Nothing
     For i = 0 To all.Count - 1
-        If ElType(all(i)) = "GuiShell" And SubType(all(i)) = "GridView" Then Set grid = all(i): Exit For
+        If RecType(all(i)) = "GuiShell" Then
+            If RecGet(all(i), "subtype") = "GridView" Then Set grid = RecEl(all(i)): Exit For
+        End If
     Next
     On Error Resume Next
     If Not grid Is Nothing Then
@@ -2065,12 +2575,12 @@ Function ReadHits()
         Set byY = CreateObject("Scripting.Dictionary")
         For i = 0 To all.Count - 1
             Set e = all(i)
-            If ElType(e) = "GuiLabel" Then
-                m = RegexFind(ElId(e), "lbl\[(\d+,\d+)\]$")
+            If RecType(e) = "GuiLabel" Then
+                m = RegexFind(RecGet(e, "id"), "lbl\[(\d+,\d+)\]$")
                 If m <> "" Then
                     x = CLng(Split(m, ",")(0)): y = CLng(Split(m, ",")(1))
                     If Not byY.Exists(y) Then Set byY(y) = CreateObject("Scripting.Dictionary")
-                    SetIn byY(y), x, Trim(ElText(e))
+                    SetIn byY(y), x, Trim(RecGet(e, "text"))
                 End If
             End If
         Next

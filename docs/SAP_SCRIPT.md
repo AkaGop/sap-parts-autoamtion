@@ -7,6 +7,8 @@ the same script, so nothing tested now is lost.
 ## What you need
 
 - SAP GUI installed. SAP does not need to be open; the script opens it with single sign-on.
+  - Check the version: **SAP Logon > top-left menu > About SAP Logon**. With **7.70 patch level 3 or newer** the
+    script reads each SAP screen in one step (fast). Older versions work too, only slower.
 - The right **Create in SAP** in the app (Settings > Roles).
 - The script: in the app, **SAP hand-over > SAP script**. Save `create_in_sap.vbs` once, for
   example on your desktop.
@@ -31,8 +33,11 @@ the same script, so nothing tested now is lost.
       - save; the SAP number is read from the status bar
    3. **Valuation types NEW and UNV** (Accounting 1).
    4. **PO text check in MM03** (display only).
-5. At the end a message shows how many parts were created. The script writes `SAP_results_<date>_<time>_<system>.txt`
-   and `SAP_log_....txt` next to the request file.
+5. At the end a message shows how many parts were created. The script writes the results file next to the request
+   file: `SAP_results_<date>_<time>_<system>.txt` (the same date, time and system as the request file). It also
+   writes `SAP_log_....txt` with the seconds per step.
+   - **If the script stops halfway** (PC locked, SAP closed): start it again with the same request file. Parts
+     already finished are skipped. Parts with an error are tried again.
 6. In the app, open **Waiting for SAP number** and drop the results file on the box. Check the preview and click
    **Take n result(s)**.
    - **Created:** the part gets its SAP number and goes to the master list.
@@ -70,8 +75,101 @@ unlocked.
 **What to send me when a part fails:** the results file and the log file (`SAP_log_....txt`). They contain the
 part's description and SAP messages, but no passwords.
 
+## Speed
+
+What makes the script faster than the Python tool (checked against SAP's *SAP GUI Scripting API* and
+Microsoft's *RPA SAP playbook*):
+
+- **One call per screen.** Reading a screen element by element costs one call into SAP GUI for every property,
+  and SAP calls that "very time consuming". With SAP GUI 7.70 PL3+ the script asks for the whole screen at once
+  (`GetObjectTree`) and remembers it until SAP answers again. The log shows which way was used
+  ("Screen reading: one call per screen" or "element by element").
+- **SAP GUI input history off** while the script runs. SAP: this "will significantly improve the performance".
+  It is set back at the end, also after an error. System messages of the SAP administrators are held back the
+  same way.
+- **Table columns** are read once per table, not again for every row.
+- **Seconds per step** are in the log (duplicate check, main record, NEW, UNV, PO text check). The results file
+  has a "Seconds" column too.
+
+Kept on purpose:
+- The **1.5 s pause after each PO text**. SAP GUI hands the text over in the background, and there is no signal
+  for "done". Lowering it can lose the PO text, so it stays until the C48 runs show it is safe.
+- The **duplicate check searches** (part number, then description) and the **PO text check in MM03**. These
+  are business checks. They can be switched off later in the SAP profile (`duplicate_check_description`,
+  `duplicate_check_similar_description`, `verify_po_text`). Each saves one SAP search or one MM03 per part.
+
+## For Power Automate Desktop (later)
+
+Microsoft's guidance: VBScript is faster to run and easier to maintain than single PAD SAP actions; combine both.
+So PAD opens SAP and starts the script; the script fills MM01.
+
+1. **Launch SAP** (single sign-on, C48 or P50 from the app).
+2. **Run application:** `cscript //nologo "<folder>\create_in_sap.vbs" "<request file>" /quiet`
+   - add `/confirm-p50` for P50 (without it, the script stops for P50 in quiet mode)
+   - `/quiet` = no message boxes; nobody can click into the SAP session while it works
+   - exit code **0** = all parts OK, **1** = something failed
+   - the output is the path of the results file. PAD gives it back to the cloud flow, and the flow gives the
+     SAP numbers to the app.
+
+## Later: SAP ERP connector (no screens)
+
+Power Automate also has a **SAP ERP** connector (Premium). It calls SAP's own functions directly, so there
+are no screens at all.
+
+| | SAP script / PAD (screens) | SAP ERP connector |
+|---|---|---|
+| Speed | seconds to minutes per part | about a second per part |
+| Breaks when SAP screens change | yes | no |
+| Needs a PC with SAP GUI | yes | no, runs in the cloud |
+| Unattended, at night | limited | yes |
+| SAP number and errors | read from the screen | returned as data |
+| Ready | now (C48 test next) | needs IT (below) |
+
+**Status (2026-12-07):** the connector is available in our environment, but it shows **"No gateways found"**.
+
+**What IT has to provide:**
+- An **on-premises data gateway** that can reach SAP, with **SAP NCo 3.1 (64-bit)** installed. It must be shared
+  with the people who build the flow.
+- An **SAP user** for the connector that may call these functions:
+  - `BAPI_MATERIAL_SAVEDATA`: creates the material, descriptions, PO texts, valuation types NEW / UNV
+  - `BAPI_OBJCL_CREATE`: class and characteristics
+  - `BAPI_MATERIAL_GETLIST`: duplicate check
+  - `BAPI_TRANSACTION_COMMIT`: save
+- **Power Automate Premium** licences.
+
+The SAP team should also confirm that AT&S's own checks (e.g. ZMDMVAL2CLASS) run for these functions too.
+
+**When it is ready:** only the flow behind **Create in SAP** changes. The app stays the same.
+
+**Email to IT (ready to send):**
+
+> Subject: SAP ERP connector in Power Automate - gateway needed
+>
+> Hello,
+>
+> We would like to create spare parts in SAP (C48 for testing, P50 later) from a Power Automate flow with
+> the Microsoft "SAP ERP" connector. The connector is available in our environment "AT&S Personal
+> Productivity (Default)", but it shows "No gateways found".
+>
+> Could you tell us:
+> 1. Do we have an on-premises data gateway that can reach SAP (with SAP NCo 3.1)? If yes, can it be shared
+>    with me?
+> 2. Can we get an SAP user for C48 that may call BAPI_MATERIAL_SAVEDATA, BAPI_OBJCL_CREATE,
+>    BAPI_MATERIAL_GETLIST and BAPI_TRANSACTION_COMMIT?
+> 3. Which licence do we need (Power Automate Premium)?
+>
+> Until then we use SAP GUI scripting in C48 with my own user.
+>
+> Thank you
+
+Sources: [SAP GUI Scripting API](https://help.sap.com/doc/9215986e54174174854b0af6bb14305a/800.07/en-US/sap_gui_scripting_api.pdf) ·
+[VBScript vs. PAD actions](https://learn.microsoft.com/en-us/power-automate/guidance/rpa-sap-playbook/feature-highlights-per-approach) ·
+[PAD SAP actions](https://learn.microsoft.com/en-us/power-automate/desktop-flows/actions-reference/sap) ·
+[SAP ERP connector](https://learn.microsoft.com/connectors/saperp/) ·
+[Requirements](https://learn.microsoft.com/en-us/power-platform/sap/templates/sap-procurement/administer/requirements)
+
 ## Safety
 
 - No password is asked for or stored. The script only uses an SAP session opened with single sign-on.
-- A P50 file asks "Continue?" before anything is created.
+- A P50 file asks "Continue?" before anything is created. In quiet mode (robot) P50 needs `/confirm-p50`.
 - The script works only in the system named in the file, and only if the SAP profile allows it.
