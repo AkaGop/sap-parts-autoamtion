@@ -59,6 +59,6 @@ after go-live.
     - `.vbs` files run from Downloads
     - MM01 / MM02 / MM03 open in C48
     - screens in English
-14. **SAP GUI version** (SAP Logon > About): 7.70 patch level 3 or newer means the fast screen reading is used.
+14. ~~SAP GUI version~~ **Answered 2026-12-07:** SAP GUI 8.00 patch level 16 (32-bit), so the fast screen reading (GetObjectTree, from 7.70 PL3) is available.
 15. **Gateway for the SAP ERP connector** (ask IT later): the connector is available, but "No gateways found".
     What IT needs to provide and a ready email are in [SAP_SCRIPT.md](SAP_SCRIPT.md#later-sap-erp-connector-no-screens).
