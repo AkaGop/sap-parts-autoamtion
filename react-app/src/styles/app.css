@@ -146,6 +146,12 @@
   color: var(--ok-fg);
   font-size: 12px;
 }
+/* Excel workflow (M9.2): Create in SAP + results file on Parts > With SAP */
+.parts-sap-bar {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
 /* To-fill Excel preview (M9.1): one conflict per line, ticked = use the Excel value */
 .check-line {
   display: block;

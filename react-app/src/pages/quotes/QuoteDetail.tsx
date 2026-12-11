@@ -27,8 +27,7 @@ import { SegFilter } from "../../ui/SegFilter";
 import { useToast } from "../../ui/Toasts";
 import { partLabel } from "../parts/part-format";
 import { CreatePartsDialog } from "./CreatePartsDialog";
-import { buildToFillWorkbook, toFillEnabled } from "../../services/to-fill-service";
-import { toFillFileName } from "../../domain/to-fill";
+import { downloadToFill, toFillEnabled } from "../../services/to-fill-service";
 import type { RecordOf } from "../../domain/types";
 import { PdfView } from "./PdfView";
 import { CHECK_CHIP, LEVEL_CHIP, money, qtyText } from "./quote-format";
@@ -135,16 +134,9 @@ export function QuoteDetail({ id }: { id: string }) {
   useEffect(() => {
     void toFillEnabled(ds).then(setToFillOn, () => setToFillOn(false));
   }, [ds]);
-  const downloadToFill = async (parts: RecordOf<"parts">[]) => {
+  const downloadCreated = async (parts: RecordOf<"parts">[]) => {
     try {
-      const bytes = await buildToFillWorkbook(ds, parts);
-      const file = toFillFileName(new Date());
-      downloadBlob(
-        new Blob([bytes as BlobPart], {
-          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        }),
-        file,
-      );
+      const file = await downloadToFill(ds, parts);
       toast("success", t("toFill.downloaded", { file, count: parts.length }));
     } catch (e) {
       toast("error", errorText(e));
@@ -318,7 +310,7 @@ export function QuoteDetail({ id }: { id: string }) {
                     type="button"
                     className="btn btn-sm"
                     data-testid="to-fill-created"
-                    onClick={() => void downloadToFill(result.created.map((c) => c.part))}
+                    onClick={() => void downloadCreated(result.created.map((c) => c.part))}
                   >
                     <Icon name="download" size={14} />
                     {t("toFill.createdOffer", { count: result.created.length })}

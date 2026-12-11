@@ -8,6 +8,8 @@ export interface View {
   icon: string;
   milestone: string;
   inMenu: boolean;
+  /** not in the menu while the Excel workflow is on (decision 85); the page still opens by its link */
+  hideInExcel?: boolean;
 }
 
 export const VIEWS: View[] = [
@@ -28,7 +30,15 @@ export const VIEWS: View[] = [
     inMenu: true,
   },
   { key: "parts", label: "nav.parts", sub: "page.parts.sub", icon: "grid", milestone: "M3.1", inMenu: true },
-  { key: "sap", label: "nav.sap", sub: "page.sap.sub", icon: "move", milestone: "M5.1", inMenu: true },
+  {
+    key: "sap",
+    label: "nav.sap",
+    sub: "page.sap.sub",
+    icon: "move",
+    milestone: "M5.1",
+    inMenu: true,
+    hideInExcel: true,
+  },
   {
     key: "master-list",
     label: "nav.masterList",
@@ -36,6 +46,7 @@ export const VIEWS: View[] = [
     icon: "archive",
     milestone: "M5.4",
     inMenu: true,
+    hideInExcel: true,
   },
   {
     key: "reference",
@@ -43,7 +54,8 @@ export const VIEWS: View[] = [
     sub: "page.reference.sub",
     icon: "folder",
     milestone: "M2.1",
-    inMenu: true,
+    // a tab of Settings since M9.2 (decision 85); #/reference/<tab> goes to #/settings/reference/<tab>
+    inMenu: false,
   },
   {
     key: "settings",
@@ -64,17 +76,29 @@ export interface Route {
   unknown?: string;
   /** Second part of the hash, e.g. the Settings tab in #/settings/checks. */
   sub?: string;
+  /** Third part, e.g. the reference list in #/settings/reference/classes. */
+  sub2?: string;
 }
 
 /** "#/parts" -> parts. Empty hash -> dashboard. Unknown -> dashboard + `unknown`. */
 export function parseHash(hash: string): Route {
-  const [key = "", sub] = hash.replace(/^#\/?/, "").split("?")[0]!.split("/");
+  const [key = "", sub, sub2] = hash.replace(/^#\/?/, "").split("?")[0]!.split("/");
   const fallback = VIEWS.find((v) => v.key === DEFAULT_VIEW)!;
   if (!key) return { view: fallback };
   const view = VIEWS.find((v) => v.key === key);
   if (!view) return { view: fallback, unknown: key };
-  return sub ? { view, sub: decodeURIComponent(sub) } : { view };
+  if (!sub) return { view };
+  return sub2
+    ? { view, sub: decodeURIComponent(sub), sub2: decodeURIComponent(sub2) }
+    : { view, sub: decodeURIComponent(sub) };
 }
+
+/** Old links to Reference data open its tab in Settings. */
+export const referenceHref = (list?: string) =>
+  list ? `#/settings/reference/${encodeURIComponent(list)}` : "#/settings/reference";
+
+/** The pages of the menu: the Excel workflow leaves out SAP hand-over and Master list. */
+export const menuViews = (excel: boolean) => VIEWS.filter((v) => v.inMenu && !(excel && v.hideInExcel));
 
 export const hrefFor = (key: string, sub?: string) =>
   sub ? `#/${key}/${encodeURIComponent(sub)}` : `#/${key}`;

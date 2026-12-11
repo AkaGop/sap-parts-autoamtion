@@ -104,9 +104,23 @@ export function ToFillPreviewDialog({
   );
 }
 
-export function ToFillResultDialog({ result, onClose }: { result: ToFillApplied; onClose: () => void }) {
+export function ToFillResultDialog({
+  result,
+  onClose,
+  onCreateSap,
+}: {
+  result: ToFillApplied;
+  onClose: () => void;
+  /** Excel workflow: go on with Create in SAP for the submitted parts */
+  onCreateSap?: () => void;
+}) {
   return (
-    <Dialog title={t("toFill.resultTitle")} onClose={onClose}>
+    <Dialog
+      title={t("toFill.resultTitle")}
+      onClose={onClose}
+      submitLabel={onCreateSap ? t("toFill.createSap") : undefined}
+      onSubmit={onCreateSap ? () => onCreateSap() : undefined}
+    >
       <div data-testid="to-fill-result">
         <p>
           {t("toFill.done", {

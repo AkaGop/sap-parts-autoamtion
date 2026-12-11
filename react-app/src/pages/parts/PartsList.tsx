@@ -28,15 +28,25 @@ import { getSetting } from "../../services/settings-service";
 import { submitMany, type SubmitManyResult } from "../../services/workflow-service";
 import {
   applyToFill,
-  buildToFillWorkbook,
+  downloadToFill,
   previewToFill,
   type ToFillApplied,
   type ToFillPreview,
 } from "../../services/to-fill-service";
-import { toFillFileName } from "../../domain/to-fill";
-import { downloadBlob } from "../../ui/download";
 import { DropZone } from "../../ui/DropZone";
 import { ToFillPreviewDialog, ToFillResultDialog } from "./ToFillDialogs";
+import { QuoteLinesDialog } from "./QuoteLinesDialog";
+import { CreateInSapDialog, PartsSapBar } from "./PartsSapBar";
+import { TO_FILL_SHEET } from "../../domain/to-fill";
+import { readWorkbook } from "../../services/excel-read";
+import {
+  quoteLines,
+  readQuoteFile,
+  saveQuotes,
+  type Quote,
+  type QuoteLineRec,
+} from "../../services/quote-service";
+import { ValidationError } from "../../repositories/errors";
 import { hrefFor } from "../../shell/routes";
 import { Dialog, Field } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
@@ -86,6 +96,9 @@ export function PartsList() {
   const [fillPreview, setFillPreview] = useState<ToFillPreview | null>(null);
   const [fillResult, setFillResult] = useState<ToFillApplied | null>(null);
   const [reading, setReading] = useState(false);
+  /** quotes read from dropped files, waiting for their lines to be picked (one dialog after the other) */
+  const [picking, setPicking] = useState<{ quote: Quote; lines: QuoteLineRec[] }[]>([]);
+  const [sapCreate, setSapCreate] = useState(false);
   const [busy, setBusy] = useState(false);
   const canBulk = can("parts.bulk_edit") || can("parts.submit");
   const [error, setError] = useState<string | null>(null);
@@ -203,22 +216,11 @@ export function PartsList() {
     }
   }
 
-  async function downloadToFill() {
+  async function downloadSelected() {
     if (!lists) return;
     setBusy(true);
     try {
-      const bytes = await buildToFillWorkbook(
-        ds,
-        selectedToFill as unknown as Part[],
-        lists.rules.useForRequired,
-      );
-      const file = toFillFileName(new Date());
-      downloadBlob(
-        new Blob([bytes as BlobPart], {
-          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        }),
-        file,
-      );
+      const file = await downloadToFill(ds, selectedToFill as unknown as Part[]);
       toast("success", t("toFill.downloaded", { file, count: selectedToFill.length }));
     } catch (e) {
       toast("error", errorText(e));
@@ -227,14 +229,38 @@ export function PartsList() {
     }
   }
 
-  async function readToFill(files: File[]) {
-    const f = files[0];
-    if (!f || !lists) return;
+  /**
+   * The drop box of the Excel workflow: a filled To-fill Excel goes to its preview; a supplier PDF or an AT&S spare
+   * part list is read like on the Quotes page and its lines are offered for picking (M9.2).
+   */
+  async function readDropped(files: File[]) {
+    if (!lists) return;
     setReading(true);
     try {
-      setFillPreview(await previewToFill(ds, await f.arrayBuffer(), f.name, lists, access.email));
-    } catch (e) {
-      toast("error", errorText(e));
+      for (const f of files) {
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        try {
+          if (/\.xlsx$/i.test(f.name) && TO_FILL_SHEET in (await readWorkbook(bytes))) {
+            setFillPreview(await previewToFill(ds, bytes, f.name, lists, access.email));
+            continue;
+          }
+          const today = new Date();
+          const { pdfjs } = await import("../../services/pdfjs-browser");
+          const read = await readQuoteFile({ name: f.name, bytes }, { pdfjs, today });
+          const qs = await saveQuotes(ds, read, can, today);
+          const found = await Promise.all(
+            qs.map(async (q) => ({ quote: q, lines: await quoteLines(ds, q.id) })),
+          );
+          setPicking((x) => [...x, ...found]);
+        } catch (e) {
+          toast(
+            "error",
+            e instanceof ValidationError
+              ? `${f.name}: ${e.issues.map((i) => i.message).join(" ")}`
+              : errorText(e),
+          );
+        }
+      }
     } finally {
       setReading(false);
     }
@@ -290,16 +316,22 @@ export function PartsList() {
               onDeleteView={(name) => saveViews(views.filter((x) => x.name !== name))}
               onSaveView={() => setNaming(true)}
             />
-            {toFillOn && tab === "to_fill" && can("parts.edit") ? (
+            {toFillOn && tab === "to_fill" && (can("parts.edit") || can("quotes.upload")) ? (
               <DropZone
                 id="to-fill-file"
                 testId="to-fill-drop"
                 title={reading ? t("common.loading") : t("toFill.drop")}
                 hint={t("toFill.dropHint")}
                 chooseLabel={t("toFill.choose")}
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                accept=".pdf,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                multiple
                 busy={reading}
-                onFiles={readToFill}
+                onFiles={readDropped}
+              />
+            ) : null}
+            {toFillOn && tab === "with_sap" ? (
+              <PartsSapBar
+                onChanged={() => void reload().catch((e: unknown) => toast("error", errorText(e)))}
               />
             ) : null}
             <div className="parts-count-row">
@@ -326,7 +358,7 @@ export function PartsList() {
                       disabled={busy || !lists}
                       title={t("toFill.downloadTitle")}
                       data-testid="to-fill-download"
-                      onClick={() => void downloadToFill()}
+                      onClick={() => void downloadSelected()}
                     >
                       <Icon name="download" size={14} />
                       {t("toFill.download", { count: selectedToFill.length })}
@@ -575,7 +607,43 @@ export function PartsList() {
           }}
         />
       ) : null}
-      {fillResult ? <ToFillResultDialog result={fillResult} onClose={() => setFillResult(null)} /> : null}
+      {fillResult ? (
+        <ToFillResultDialog
+          result={fillResult}
+          onClose={() => setFillResult(null)}
+          onCreateSap={
+            toFillOn && can("sap.create") && fillResult.submitted.length
+              ? () => {
+                  setFillResult(null);
+                  setSapCreate(true);
+                }
+              : undefined
+          }
+        />
+      ) : null}
+      {sapCreate ? (
+        <CreateInSapDialog
+          onClose={() => setSapCreate(false)}
+          onDone={() => {
+            set({ status: "with_sap" });
+            void reload();
+          }}
+        />
+      ) : null}
+      {picking[0] ? (
+        <QuoteLinesDialog
+          key={picking[0].quote.id}
+          quote={picking[0].quote}
+          lines={picking[0].lines}
+          onClose={() => setPicking((x) => x.slice(1))}
+          onDone={(r) => {
+            const skipped = r.created.skipped.map((k) => `${k.pos}: ${k.reason}`).join("; ");
+            toast("success", t("toFill.linesDone", { count: r.created.created.length, file: r.file || "-" }));
+            if (skipped) toast("warning", t("toFill.linesSkipped", { list: skipped }));
+            void reload();
+          }}
+        />
+      ) : null}
       {submitResult ? (
         <Dialog title={t("bulk.submitTitle")} onClose={() => setSubmitResult(null)}>
           <div data-testid="submit-result">

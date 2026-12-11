@@ -10,8 +10,9 @@ import { RolesTab } from "./RolesTab";
 import { SapProfileEditor } from "./SapProfileEditor";
 import { SettingsGroup } from "./SettingsGroup";
 import { UsersTab } from "./UsersTab";
+import { ReferencePage } from "../reference/ReferencePage";
 
-type Tab = "sapProfile" | SettingGroup | "roles" | "users" | "audit" | "data";
+type Tab = "sapProfile" | SettingGroup | "reference" | "roles" | "users" | "audit" | "data";
 
 const GROUP_ICON: Record<SettingGroup, string> = {
   workflow: "move",
@@ -24,13 +25,14 @@ const GROUP_ICON: Record<SettingGroup, string> = {
 const TABS: TabItem<Tab>[] = [
   { key: "sapProfile", label: t("profile.tab"), icon: "sliders" },
   ...SETTING_GROUPS.map((g) => ({ key: g, label: t(`settings.group.${g}` as TextKey), icon: GROUP_ICON[g] })),
+  { key: "reference", label: t("nav.reference"), icon: "folder" },
   { key: "roles", label: t("roles.tab"), icon: "lock" },
   { key: "users", label: t("users.tab"), icon: "user" },
   { key: "audit", label: t("audit.tab"), icon: "activity" },
   { key: "data", label: t("data.tab"), icon: "archive" },
 ];
 
-export function SettingsPage({ sub }: { sub?: string }) {
+export function SettingsPage({ sub, sub2 }: { sub?: string; sub2?: string }) {
   const tab = TABS.find((x) => x.key === sub)?.key ?? "sapProfile";
   return (
     <>
@@ -44,6 +46,8 @@ export function SettingsPage({ sub }: { sub?: string }) {
       <div className="tab-body fade-in" key={tab} role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === "sapProfile" ? (
           <SapProfileEditor />
+        ) : tab === "reference" ? (
+          <ReferencePage sub={sub2} embedded />
         ) : tab === "roles" ? (
           <RolesTab />
         ) : tab === "users" ? (

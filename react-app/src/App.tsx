@@ -13,9 +13,9 @@ import { SapPage } from "./pages/sap/SapPage";
 import { ConfirmProvider } from "./ui/Confirm";
 import { ToastProvider } from "./ui/Toasts";
 import { PartsPage } from "./pages/parts/PartsPage";
-import { ReferencePage } from "./pages/reference/ReferencePage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
-import { hrefFor, VIEWS, type Route } from "./shell/routes";
+import { getSetting } from "./services/settings-service";
+import { hrefFor, menuViews, referenceHref, type Route } from "./shell/routes";
 import { useHashRoute } from "./shell/useHashRoute";
 import { UserMenu } from "./shell/UserMenu";
 import { Icon } from "./ui/Icon";
@@ -26,14 +26,15 @@ const NAV_KEY = "sap.nav.collapsed";
 
 const readFlag = (key: string) => readStored(key) === "1";
 
-function pageFor({ view, sub }: Route): ReactNode {
+function pageFor({ view, sub, sub2 }: Route): ReactNode {
   if (view.key === "dashboard") return <DashboardPage />;
   if (view.key === "parts") return <PartsPage sub={sub} />;
   if (view.key === "quotes") return <QuotesPage sub={sub} />;
   if (view.key === "sap") return <SapPage sub={sub} />;
   if (view.key === "master-list") return <MasterListPage />;
-  if (view.key === "reference") return <ReferencePage sub={sub} />;
-  if (view.key === "settings") return <SettingsPage sub={sub} />;
+  // Reference data is a tab of Settings since M9.2; the old link is replaced in Shell
+  if (view.key === "reference") return <SettingsPage sub="reference" sub2={sub} />;
+  if (view.key === "settings") return <SettingsPage sub={sub} sub2={sub2} />;
   if (view.key === "help") return <HelpPage sub={sub} />;
   return <Placeholder view={view} />;
 }
@@ -81,6 +82,21 @@ function Shell() {
   useEffect(() => {
     document.title = `${t(route.view.label)} - ${t("app.name")}`;
   }, [route.view]);
+  useEffect(() => {
+    if (route.view.key === "reference") window.location.replace(referenceHref(route.sub));
+  }, [route.view.key, route.sub]);
+  // Excel workflow (decision 85): a smaller menu; read again on every page change, so a saved setting shows at once
+  const [excel, setExcel] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getSetting<boolean>(ds, "workflow.toFillExcel").then(
+      (v) => live && setExcel(v === true),
+      () => live && setExcel(false),
+    );
+    return () => {
+      live = false;
+    };
+  }, [ds, route.view.key, route.sub]);
 
   function pickTheme(key: Theme["key"]) {
     setTheme(key);
@@ -131,7 +147,7 @@ function Shell() {
       </header>
       <div className="body">
         <nav className="nav" aria-label={t("nav.main")}>
-          {VIEWS.filter((v) => v.inMenu).map((v) => (
+          {menuViews(excel).map((v) => (
             <a
               key={v.key}
               className={`nav-item${route.view.key === v.key ? " active" : ""}`}

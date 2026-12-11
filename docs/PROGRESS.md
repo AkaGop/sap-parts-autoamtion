@@ -1,5 +1,20 @@
 # Progress
 
+## M9.2 Excel workflow: PDF on Parts, file names, smaller menu, Reference data in Settings - done (2026-12-11)
+
+- **Two ways of working:** the switch is now called **Excel workflow (To-fill Excel)** (Settings > Workflow).
+  Off = app form as before.
+- **PDF on Parts:** in the Excel workflow the To fill tab has one drop box for a supplier PDF, an AT&S spare part
+  list or a filled To-fill Excel. A PDF or list opens **Lines of <supplier>**: all lines are ticked, untick or
+  Select all, choose C48/P50, then **Create n part(s) and download To-fill Excel**. Lines already in SAP or already
+  made into a part cannot be ticked. The quote is also on the Quotes page.
+- **File names:** `To_fill_<Supplier>_<Quote no>_<date>.xlsx` (one quote), `To_fill_<Supplier>_<n>_quotes_<date>.xlsx`,
+  else `To_fill_<n>_parts_<date>.xlsx`.
+- **Create in SAP on Parts:** after the filled Excel, the result offers **Create in SAP** (request .txt for the script);
+  Parts > With SAP has Create in SAP, the SAP script and the results file drop.
+- **Menu in the Excel workflow:** Dashboard, Quotes, Parts, Settings (SAP hand-over and Master list still open by link).
+- **Reference data is a tab of Settings** (`#/settings/reference/<list>`); old links go there.
+
 ## M9.1 To-fill Excel - done (2026-12-11)
 
 Like the Python "To fill" file: the missing fields of many parts are filled in Excel and dropped back.

@@ -186,10 +186,55 @@ export function fillRow(part: Record<string, unknown>, source = ""): Record<stri
   return row;
 }
 
-export const toFillFileName = (now: Date) => {
+/** Part of a file name: no characters Windows refuses, spaces to "_", at most `max` characters. */
+export function fileSafe(text: string, max = 30): string {
+  return text
+    .replace(/[\\/:*?"<>|]+/g, " ")
+    .replace(/[^\p{L}\p{N}._ -]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, "_")
+    .slice(0, max)
+    .replace(/[._-]+$/, "");
+}
+
+/** "Stepan GmbH" -> "Stepan", "RS components" -> "RS_components": the name without the legal form. */
+export function supplierShort(name: string): string {
+  const words = name
+    .replace(/[.,]/g, " ")
+    .split(/\s+/)
+    .filter(
+      (w) =>
+        w &&
+        !/^(gmbh|ag|kg|co|ltd|inc|llc|sa|srl|spa|bv|nv|se|ges|mbh|corp|corporation|limited|und|&)$/i.test(w),
+    );
+  return fileSafe(words.slice(0, 2).join(" "), 30);
+}
+
+/**
+ * File name of a To-fill Excel (decision 85): one quote -> To_fill_<Supplier>_<Quote no>_<date>.xlsx; several quotes
+ * of one supplier -> To_fill_<Supplier>_<n>_quotes_<date>.xlsx; mixed or parts typed by hand -> To_fill_<n>_parts_<date>.xlsx.
+ */
+export function toFillFileName(
+  now: Date,
+  parts: readonly { quote_id?: string | null }[] = [],
+  quotes: readonly { id: string; supplier_name?: string | null; quote_no?: string | null }[] = [],
+): string {
   const p = (n: number) => String(n).padStart(2, "0");
-  return `To_fill_${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}.xlsx`;
-};
+  const day = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+  const byId = new Map(quotes.map((q) => [q.id, q]));
+  const ids = new Set(parts.map((x) => x.quote_id ?? ""));
+  const qs = [...ids].map((id) => byId.get(id));
+  const fallback = `To_fill_${parts.length}_parts_${day}.xlsx`;
+  if (!parts.length || qs.some((q) => !q)) return fallback;
+  const sup = new Set(qs.map((q) => supplierShort(q!.supplier_name ?? "")));
+  if (sup.size !== 1 || ![...sup][0]) return fallback;
+  const name = [...sup][0]!;
+  if (qs.length === 1) {
+    const no = fileSafe(qs[0]!.quote_no ?? "", 25);
+    return no ? `To_fill_${name}_${no}_${day}.xlsx` : `To_fill_${name}_${day}.xlsx`;
+  }
+  return `To_fill_${name}_${qs.length}_quotes_${day}.xlsx`;
+}
 
 // ------------------------------------------------------------------------------------------------ read back
 

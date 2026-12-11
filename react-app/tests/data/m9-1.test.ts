@@ -45,7 +45,7 @@ async function roundTrip(
   parts: Part[],
   edit: (ws: ExcelJS.Worksheet, rowOf: (id: string) => number) => void,
 ) {
-  const bytes = await buildToFillWorkbook(ds, parts, true);
+  const { bytes } = await buildToFillWorkbook(ds, parts, true);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(bytes as unknown as ArrayBuffer);
   const ws = wb.getWorksheet(TO_FILL_SHEET)!;
@@ -69,13 +69,15 @@ describe("M9.1 To-fill Excel", () => {
     expect(s).toMatchObject({ group: "workflow", kind: "bool", default: false });
   });
 
-  it("file name like Python: To_fill_<date>_<time>.xlsx", () => {
-    expect(toFillFileName(today)).toBe("To_fill_2026-12-11_1005.xlsx");
+  it("file name without a quote: To_fill_<n>_parts_<date>.xlsx", () => {
+    expect(toFillFileName(today, [{ quote_id: null }, { quote_id: null }])).toBe(
+      "To_fill_2_parts_2026-12-11.xlsx",
+    );
   });
 
   it("writes one row per To fill part with the Python columns, dropdowns, hidden App ID and 'Still missing'", async () => {
     const parts = await toFill();
-    const bytes = await buildToFillWorkbook(ds, parts, true);
+    const { bytes } = await buildToFillWorkbook(ds, parts, true);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(bytes as unknown as ArrayBuffer);
     const ws = wb.getWorksheet(TO_FILL_SHEET)!;

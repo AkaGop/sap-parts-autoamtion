@@ -16,6 +16,7 @@ import {
   remarkLine,
   requiredKeys,
   TO_FILL_SHEET,
+  toFillFileName,
   type Conflict,
   type FilledRow,
 } from "../domain/to-fill";
@@ -59,7 +60,8 @@ export async function buildToFillWorkbook(
   ds: DataService,
   parts: readonly Part[],
   useForRequired?: boolean,
-): Promise<Uint8Array> {
+  now = new Date(),
+): Promise<{ bytes: Uint8Array; file: string }> {
   useForRequired ??= (await getSetting<boolean>(ds, "checks.useForRequired")) !== false;
   const todo = parts.filter((p) => p.status === "to_fill");
   if (!todo.length)
@@ -208,7 +210,23 @@ export async function buildToFillWorkbook(
     ws as unknown as { dataValidations: { model: Record<string, ExcelJS.DataValidation> } }
   ).dataValidations.model = Object.fromEntries(rules);
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: FILL_COLUMNS.length } };
-  return new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+  return {
+    bytes: new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer),
+    file: toFillFileName(now, todo, quotes),
+  };
+}
+
+/** Download the To-fill Excel of these parts in the browser; returns the file name. */
+export async function downloadToFill(ds: DataService, parts: readonly Part[]): Promise<string> {
+  const { bytes, file } = await buildToFillWorkbook(ds, parts);
+  const { downloadBlob } = await import("../ui/download");
+  downloadBlob(
+    new Blob([bytes as BlobPart], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }),
+    file,
+  );
+  return file;
 }
 
 /** Short column name for "Still missing" and the preview. */

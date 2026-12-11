@@ -116,9 +116,9 @@ export const en = {
   "setting.workflow.approval.label": "Approval step",
   "setting.workflow.approval.help":
     "On: complete parts go to Ready for check and need an approval before Ready for SAP. Off: complete parts go straight to Ready for SAP.",
-  "setting.workflow.toFillExcel.label": "To-fill Excel",
+  "setting.workflow.toFillExcel.label": "Excel workflow (To-fill Excel)",
   "setting.workflow.toFillExcel.help":
-    "On: in Parts > To fill, tick parts and download an Excel file with their missing fields; drop the filled file back to save them (complete parts are submitted). Off: fill the parts in the app only. Filling in the app works either way.",
+    "Two ways of working. Off (app form): parts are filled in the app. On (Excel): drop a supplier PDF on Parts > To fill, pick its lines, fill the downloaded To-fill Excel and drop it back; complete parts are submitted, and Create in SAP and the results file are on Parts > With SAP. The menu then shows Dashboard, Quotes, Parts and Settings only. The part form still works in both.",
   "setting.workflow.cancelReasonMin.label": "Cancel reason - minimum length",
   "setting.workflow.cancelReasonMin.help":
     "How long the reason must be when a part is cancelled. 0 = a reason is optional.",
@@ -711,8 +711,8 @@ export const en = {
     "Download the ticked To fill parts as one Excel file: fill the yellow cells, then drop it back here",
   "toFill.downloaded":
     "{file} downloaded: {count} part(s). Fill the yellow cells, then drop the file on 'Drop filled To-fill Excel'",
-  "toFill.drop": "Drop filled To-fill Excel",
-  "toFill.choose": "Choose the filled file",
+  "toFill.drop": "Drop supplier PDF, spare part list or filled To-fill Excel",
+  "toFill.choose": "Choose file",
   "toFill.dropHint":
     "The To_fill_....xlsx after filling. Empty fields get the Excel values; you choose where the app already has another value.",
   "toFill.previewTitle": "Filled To-fill Excel: {file}",
@@ -734,6 +734,22 @@ export const en = {
   "toFill.useExcel": "(tick = use the Excel value)",
   "toFill.done": "{submitted} submitted, {saved} saved in To fill, {skipped} skipped",
   "toFill.resultTitle": "To-fill Excel saved",
+  "toFill.createSap": "Create in SAP",
+  "toFill.linesTitle": "Lines of {name}",
+  "toFill.linesHint":
+    "Tick the lines you need (all are ticked). They become parts in To fill and their To-fill Excel is downloaded. Lines already in SAP or already made into a part cannot be ticked.",
+  "toFill.linesSubmit": "Create {count} part(s) and download To-fill Excel",
+  "toFill.linesNone": "Tick at least one line",
+  "toFill.linesAll": "Select all lines",
+  "toFill.linesTick": "Tick line {pos}",
+  "toFill.linesPos": "Pos.",
+  "toFill.linesPartNo": "Part no.",
+  "toFill.linesDesc": "Description",
+  "toFill.linesPrice": "Unit price",
+  "toFill.linesCheck": "Check",
+  "toFill.linesHasPart": "Part exists",
+  "toFill.linesDone": "{count} part(s) created in To fill - {file} downloaded",
+  "toFill.linesSkipped": "Not created: {list}",
   "toFill.createdOffer": "Download To-fill Excel for these {count} part(s)",
   "bulk.submitTitle": "Submit selected parts",
   "bulk.submitted": "{count} part(s) submitted",

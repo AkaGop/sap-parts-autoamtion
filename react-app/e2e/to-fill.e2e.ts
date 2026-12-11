@@ -2,8 +2,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import ExcelJS from "exceljs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { FILL_COLUMNS, TO_FILL_SHEET } from "../src/domain/to-fill";
+import { SAMPLES } from "./quote-drop";
 
 const colOf = (key: string) => FILL_COLUMNS.findIndex((c) => c.key === key) + 1;
 
@@ -38,7 +39,7 @@ test("To-fill Excel on: download 2 parts, fill one field and change one, drop ba
   const download = page.waitForEvent("download");
   await page.getByTestId("to-fill-download").click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(/^To_fill_\d{4}-\d{2}-\d{2}_\d{4}\.xlsx$/);
+  expect(file.suggestedFilename()).toMatch(/^To_fill_2_parts_\d{4}-\d{2}-\d{2}\.xlsx$/);
   const path = join(tmpdir(), `e2e-${Date.now()}-${file.suggestedFilename()}`);
   await file.saveAs(path);
 
@@ -80,4 +81,48 @@ test("To-fill Excel on: download 2 parts, fill one field and change one, drop ba
   await expect(
     page.getByRole("checkbox", { name: "Select Pneumatic cylinder 32x100", exact: true }),
   ).toBeVisible();
+});
+
+test("Excel workflow: drop a supplier PDF on Parts, pick lines, the To-fill Excel is named after supplier and quote", async ({
+  page,
+}) => {
+  await switchOn(page);
+  await openToFill(page);
+  await page.locator("#to-fill-file").setInputFiles(resolve(SAMPLES, "Stepan offer 16621-1.pdf"));
+  const pick = page.getByTestId("quote-lines-pick");
+  await expect(pick).toBeVisible({ timeout: 60_000 });
+  const boxes = pick.locator("tbody input[type=checkbox]:not([disabled])");
+  const n = await boxes.count();
+  expect(n).toBeGreaterThan(0);
+  // all lines are ticked; untick all, then tick the first only
+  await page.getByRole("checkbox", { name: "Select all lines" }).uncheck();
+  await boxes.first().check();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Create 1 part(s) and download To-fill Excel" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^To_fill_Stepan_16621-1_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  await expect(page.getByText(/1 part\(s\) created in To fill/)).toBeVisible();
+});
+
+test("Excel workflow: the menu shows Dashboard, Quotes, Parts and Settings; With SAP has Create in SAP", async ({
+  page,
+}) => {
+  await switchOn(page);
+  await openToFill(page);
+  const nav = page.getByRole("navigation", { name: /main/i });
+  await expect(nav.locator(".nav-item")).toHaveText(["Dashboard", "Quotes", "Parts", "Settings"]);
+  await page.getByRole("tab", { name: /With SAP/ }).click();
+  const bar = page.getByTestId("parts-sap-bar");
+  await expect(bar.getByRole("button", { name: "Create in SAP" })).toBeVisible();
+  await expect(bar.getByRole("link", { name: /SAP script/ })).toBeVisible();
+  await expect(page.getByTestId("parts-result-drop")).toBeVisible();
+});
+
+test("Reference data is a tab of Settings; the old link opens it", async ({ page }) => {
+  await page.goto("/#/reference/toolLines");
+  await expect(page).toHaveURL(/#\/settings\/reference\/toolLines$/);
+  await expect(page.getByRole("tab", { name: "Reference data" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("navigation", { name: /main/i }).locator(".nav-item")).not.toContainText([
+    "Reference data",
+  ]);
 });

@@ -53,7 +53,7 @@ _Read supplier quotes and turn their parts into app parts._
 **Good to know**
 
 - Known layouts: SCHMID, Stepan, Hirata and the AT&S spare part list. Other suppliers come in as UNKNOWN - check them by hand.
-- Exchange rates (e.g. JPY) are in Reference data -> Exchange rates.
+- Exchange rates (e.g. JPY) are in Settings -> Reference data -> Exchange rates.
 
 <a id="parts"></a>
 
@@ -88,10 +88,11 @@ _The status of a part and who can change it._
 1. To fill -> Submit -> Ready for check (approval step on) or With SAP (approval step off). Submit sits in the bar at the bottom of the form; if fields are missing, the bar says how many - click it to go to the first.
 2. Submit selected: tick parts in To fill and submit them together. Complete parts go on; the others stay with the reason.
 3. To-fill Excel (Settings > Workflow, off at first): tick parts in To fill and click To-fill Excel to download them as one Excel file. Fill the yellow cells (dropdowns for class, material group, Use for, supplier), put Y in German OK? when the German text is right, then drop the file on Drop filled To-fill Excel. Empty fields take the Excel values; where the app already has another value you choose. Complete parts are submitted, the others are saved and stay in To fill - finish them in the app or in the file again.
-4. Ready for check -> Approve -> Ready for SAP. The checks run again.
-5. Send back returns a part to To fill with a reason; the requester sees the reason on the part.
-6. Cancel part is in the More menu and needs a reason. A cancelled part can be reopened (All tab, Show cancelled).
-7. Sent to SAP and Created are set by the SAP hand-over, not by hand.
+4. Excel workflow: drop a supplier PDF or spare part list on Parts > To fill, tick the lines (all are ticked) and click Create ... and download To-fill Excel - the parts are made and the file To_fill_<Supplier>_<Quote no>_<date>.xlsx is downloaded. Drop the filled file on the same box. Create in SAP, the SAP script and the results file are on Parts > With SAP. The menu then shows Dashboard, Quotes, Parts and Settings.
+5. Ready for check -> Approve -> Ready for SAP. The checks run again.
+6. Send back returns a part to To fill with a reason; the requester sees the reason on the part.
+7. Cancel part is in the More menu and needs a reason. A cancelled part can be reopened (All tab, Show cancelled).
+8. Sent to SAP and Created are set by the SAP hand-over, not by hand.
 
 **Good to know**
 
@@ -149,7 +150,7 @@ _What is open, what waits and how long it takes._
 
 _Classes, material groups, suppliers, glossary, lines, exchange rates._
 
-1. Open Reference data and pick a tab. Search, add, edit or deactivate rows (Key user / Admin).
+1. Open Settings -> Reference data and pick a list. Search, add, edit or deactivate rows (Key user / Admin). Old links to the Reference data page open this tab.
 2. Import: choose the Excel file the Python tool uses (e.g. Material_Code.xlsx, Supplier_Master_List.xlsx). The preview shows new, changed and unchanged rows before anything is saved.
 3. Export writes the table back to Excel in the same layout.
 
