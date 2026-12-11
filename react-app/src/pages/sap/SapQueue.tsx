@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { useApp } from "../../app/AppContext";
 import { SAP_SYSTEMS } from "../../domain/schema";
+import { SCRIPT_VERSION } from "../../domain/sap-request";
 import type { RecordOf } from "../../domain/types";
 import { t } from "../../i18n/t";
 import {
@@ -168,11 +169,11 @@ export function SapQueue() {
           className="btn"
           href={SCRIPT_URL}
           download="create_in_sap.vbs"
-          title={t("sap.getScriptTitle")}
+          title={t("sap.getScriptTitle", { version: SCRIPT_VERSION })}
           data-testid="get-script"
         >
           <Icon name="download" size={14} />
-          {t("sap.getScript")}
+          {t("sap.getScript", { version: SCRIPT_VERSION })}
         </a>
       ) : null}
       {/* Export for SAP (Excel for the old Python tool) is hidden since M8.2c (decision 79): Create in SAP

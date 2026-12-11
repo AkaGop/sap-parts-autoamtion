@@ -725,8 +725,9 @@ export const en = {
   "sap.createC48": "C48 is the test system.",
   "sap.createdToast":
     "{count} part(s) ready: run create_in_sap.vbs with {file}, then drop the results file on Waiting for SAP number",
-  "sap.getScript": "SAP script",
-  "sap.getScriptTitle": "Download create_in_sap.vbs - drag a request file onto it to create the parts in SAP",
+  "sap.getScript": "SAP script ({version})",
+  "sap.getScriptTitle":
+    "Download create_in_sap.vbs (version {version}). Keep one copy: double-click it or drag a request file onto it. Download it again only when it asks you to.",
   "att.title": "Attachments ({count})",
   "att.none": "No files yet.",
   "att.add": "Add files",

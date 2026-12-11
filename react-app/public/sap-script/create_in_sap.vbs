@@ -25,10 +25,17 @@
 ' The steps are the ones of the Python Spare_Part_Creator (same SAP field names, same order, same checks).
 ' All values come ready from the app - this script has no business rules of its own.
 ' Nothing is stored: no password, no data outside the results and log file.
+'
+' One copy is enough: the parts are in the request file, not in the script. Each request file names the script
+' version it needs (line "script"); an older copy stops before SAP is touched and asks to download it again.
+' Only one copy runs at a time on a PC (file create_in_sap.running in %TEMP%): a second start - a double click,
+' a second request file - says "already running" and ends. A copy that crashed frees the block after 15 minutes.
 ' ============================================================================================================
 Option Explicit
 
 Const FORMAT_VERSION = "1"
+Const SCRIPT_VERSION = "2026-12-11"   ' the app writes the version it needs into each request file (line "script")
+Const RUN_LOCK_MINUTES = 15          ' a run lock older than this (no sign of life) belongs to a crashed copy
 Const REQUEST_MAGIC = "SAP-PARTS-REQUEST"
 Const RESULTS_MAGIC = "SAP-PARTS-RESULTS"
 Const ERR_ROW = 513   ' vbObjectError + ERR_ROW: "this part failed, go on with the next one"
@@ -62,6 +69,8 @@ Dim runStart, statSum, statCnt, statMax, partTimes   ' speed summary at the end 
 Dim summaryDone
 Dim finishParts             ' Dictionary app id -> SAP number: created in an earlier run, NEW/UNV still to do
 Dim exitCode
+Dim needVersion             ' script version the request file asks for
+Dim runLock, haveLock       ' one run at a time on this PC: path of the lock file, True when this copy holds it
 
 Main
 WScript.Quit exitCode
@@ -76,7 +85,7 @@ Sub Main()
     Set treeCache = CreateObject("Scripting.Dictionary")
     Set colCache = CreateObject("Scripting.Dictionary")
     Set treeIds = CreateObject("Scripting.Dictionary")
-    treeMode = "": locked = False
+    treeMode = "": locked = False: haveLock = False
     runStart = Timer: summaryDone = False
     Set statSum = CreateObject("Scripting.Dictionary")
     Set statCnt = CreateObject("Scripting.Dictionary")
@@ -94,14 +103,17 @@ Sub Main()
     If logFile <> "" And Not summaryDone Then LogSpeedSummary   ' after a stop: the parts done so far
     Err.Clear
     RestoreSapGui
+    FreeRunLock
     On Error GoTo 0
 End Sub
 
 Sub RunAll()
     Dim reqPath, i, p, nOk, nDup, nErr, nSkip, outcome, done
+    If Not TakeRunLock() Then Exit Sub
     reqPath = ChooseRequestFile()
     If reqPath = "" Then Exit Sub
     If Not ReadRequest(reqPath) Then Exit Sub
+    TouchRunLock reqPath, "starting"
 
     ' The results file belongs to the request file (same name with "results"), so a second run can resume.
     resultsFile = fso.BuildPath(fso.GetParentFolderName(reqPath), ResultsNameFor(fso.GetFileName(reqPath)))
@@ -109,7 +121,7 @@ Sub RunAll()
     Set resultLines = CreateObject("Scripting.Dictionary")
     Set finishParts = CreateObject("Scripting.Dictionary")
     Set done = ReadDoneParts(resultsFile)
-    LogLine "Request file: " & reqPath
+    LogLine "Request file: " & reqPath & "  (script version " & SCRIPT_VERSION & ")"
     LogLine parts.Count & " part(s) for " & reqSystem & " (" & reqLogon & ")"
     If done.Count > 0 Then LogLine done.Count & " part(s) already done in an earlier run - skipped"
     If finishParts.Count > 0 Then LogLine finishParts.Count & " part(s) created earlier without NEW/UNV - only NEW, UNV and the PO text check"
@@ -150,6 +162,7 @@ Sub RunAll()
             If Not SessionAlive() Then
                 If Not Reconnect() Then lostAt = i + 1: Exit Do
             End If
+            TouchRunLock reqPath, "part " & (i + 1) & " of " & parts.Count
             known = ""
             If finishParts.Exists(p("id")) Then known = finishParts(p("id"))
             outcome = ProcessPart(p, known)
@@ -184,6 +197,7 @@ Sub RunAll()
             ", " & nSkip & " done earlier (screen reading: " & treeMode & ")"
     LogSpeedSummary          ' before the message box, so the time the box stays open is not counted
     If nErr = 0 And lostAt = 0 Then exitCode = 0
+    FreeRunLock              ' a new run may start while the message box is still open
     If IsCscript() Then WScript.StdOut.WriteLine resultsFile
     Say "Done in " & reqSystem & ":" & vbCrLf & vbCrLf & _
         "  created: " & nOk & vbCrLf & _
@@ -452,6 +466,69 @@ End Sub
 ' ============================================================================================================
 ' Files
 ' ============================================================================================================
+' ---------------------------------------------------------------- one run at a time on this PC
+' Two copies on the same SAP window type into each other's screens (C48 2026-12-07 17:52: started twice,
+' every part failed). The first copy creates %TEMP%\create_in_sap.running and writes into it before each part;
+' a second copy finds it and ends. If the file has not changed for RUN_LOCK_MINUTES, its copy crashed: take over.
+Function TakeRunLock()
+    Dim f, age, who, ts
+    TakeRunLock = False
+    runLock = fso.BuildPath(shell.ExpandEnvironmentStrings("%TEMP%"), "create_in_sap.running")
+    On Error Resume Next
+    If fso.FileExists(runLock) Then
+        Set f = fso.GetFile(runLock)
+        age = DateDiff("n", f.DateLastModified, Now)
+        who = ""
+        Set ts = fso.OpenTextFile(runLock, 1)
+        who = ts.ReadAll: ts.Close
+        Err.Clear
+        If age < RUN_LOCK_MINUTES Then
+            On Error GoTo 0
+            Say "The SAP script is already running on this PC:" & vbCrLf & Trim(who) & vbCrLf & vbCrLf & _
+                "Wait until it has finished (its message box says Done), then start it again." & vbCrLf & _
+                "Two copies at the same time would type into each other's SAP screens. Nothing was done." & _
+                vbCrLf & vbCrLf & "If it is really not running any more, this block ends by itself " & _
+                RUN_LOCK_MINUTES & " minutes after its last part (" & RUN_LOCK_MINUTES - age & " min left).", vbExclamation
+            Exit Function
+        End If
+        fso.DeleteFile runLock, True
+        Err.Clear
+    End If
+    Set ts = fso.CreateTextFile(runLock, False)   ' fails if another copy made it in the same moment
+    If Err.Number <> 0 Then
+        Err.Clear
+        On Error GoTo 0
+        Say "The SAP script is already running on this PC. Wait until it has finished. Nothing was done.", vbExclamation
+        Exit Function
+    End If
+    ts.WriteLine "started " & NowText()
+    ts.Close
+    On Error GoTo 0
+    haveLock = True
+    TakeRunLock = True
+End Function
+
+' Sign of life before each part (the file's time) and what this copy is doing, for a second copy's message.
+Sub TouchRunLock(reqPath, doing)
+    Dim ts
+    If Not haveLock Then Exit Sub
+    On Error Resume Next
+    Set ts = fso.OpenTextFile(runLock, 2, True)
+    ts.WriteLine "request file: " & fso.GetFileName(reqPath) & vbCrLf & "now: " & doing & " (" & NowText() & ")"
+    ts.Close
+    Err.Clear
+    On Error GoTo 0
+End Sub
+
+Sub FreeRunLock()
+    If Not haveLock Then Exit Sub
+    On Error Resume Next
+    fso.DeleteFile runLock, True
+    Err.Clear
+    On Error GoTo 0
+    haveLock = False
+End Sub
+
 Function ChooseRequestFile()
     Dim f, newest, folder, file, downloads, a
     ChooseRequestFile = ""
@@ -621,6 +698,7 @@ Function ReadRequest(path)
     settings.CompareMode = 1
     Set parts = CreateObject("Scripting.Dictionary")
     Set p = Nothing
+    needVersion = ""
     For i = 1 To UBound(lines)
         If Trim(lines(i)) <> "" Then
             f = Split(lines(i), vbTab)
@@ -628,6 +706,7 @@ Function ReadRequest(path)
             Select Case f(0)
                 Case "system": reqSystem = UCase(Trim(f(1)))
                 Case "logon": reqLogon = Trim(f(1))
+                Case "script": needVersion = Trim(f(1))
                 Case "setting": settings(f(1)) = Field(f, 2)
                 Case "part"
                     Set p = NewPart(f(1), Field(f, 2))
@@ -643,6 +722,14 @@ Function ReadRequest(path)
             End Select
         End If
     Next
+    ' versions are dates (yyyy-mm-dd), so text order = time order
+    If needVersion <> "" And needVersion > SCRIPT_VERSION Then
+        Say "This request file needs the SAP script of " & needVersion & " or newer." & vbCrLf & _
+            "Your copy of create_in_sap.vbs is from " & SCRIPT_VERSION & "." & vbCrLf & vbCrLf & _
+            "Download it once again: in the app, SAP hand-over > button 'SAP script', and replace your copy." & _
+            vbCrLf & "Nothing was done in SAP.", vbCritical
+        Exit Function
+    End If
     If reqSystem = "" Or parts.Count = 0 Then
         Say "The request file has no parts.", vbCritical
         Exit Function

@@ -1,5 +1,17 @@
 # Progress
 
+## M8.2f One copy of the SAP script, one run at a time - done (2026-12-11)
+
+The C48 run of 2026-12-07 17:52 was started twice: two copies typed into the same SAP window and all 4 parts
+failed ("Object required", "field not found in the search help").
+
+- **One run at a time:** the script holds `%TEMP%\create_in_sap.running` while it works and writes into it before each
+  part. A second copy says "already running" (with the request file and part) and ends. After a crash the block
+  ends 15 minutes after the last part.
+- **One copy of the script:** each request file names the script version it needs (line `script`, a date). An older
+  copy stops before SAP is touched and asks to download the script again. The button shows **SAP script (2026-12-11)**.
+- "Material already maintained" for NEW/UNV after the org. levels are filled already counts as done (M8.2e).
+
 ## M8.2e NEW/UNV fixed, lost SAP connection, 3 test parts - done (2026-12-07)
 
 From the C48 run of 2026-12-07 16:42: 100 parts in the request ("Add 50" pressed twice), 20 materials created

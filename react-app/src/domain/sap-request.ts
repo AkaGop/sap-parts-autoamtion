@@ -8,6 +8,8 @@
  *
  * Request file:
  *   SAP-PARTS-REQUEST <TAB> 1
+ *   script <TAB> yyyy-mm-dd                the oldest create_in_sap.vbs that can run this file (SCRIPT_VERSION):
+ *                                            an older copy stops and asks to download the script again
  *   system / logon / created / by          one line each
  *   setting <TAB> key <TAB> value          every value of the SAP profile (views, org levels, duplicate rules ...)
  *   part <TAB> app id <TAB> name           then the lines of that part:
@@ -32,6 +34,11 @@ import type { Cell, Workbook } from "./reference-parsers";
 export const REQUEST_MAGIC = "SAP-PARTS-REQUEST";
 export const RESULTS_MAGIC = "SAP-PARTS-RESULTS";
 export const FORMAT_VERSION = "1";
+/**
+ * Version of public/sap-script/create_in_sap.vbs (its Const SCRIPT_VERSION, a date). Raise both together when the
+ * script changes in a way older copies must not run; the test m8-2 checks they are the same.
+ */
+export const SCRIPT_VERSION = "2026-12-11";
 export const APP_ID_HEADER = "App ID";
 export const RESULT_HEADERS = [
   APP_ID_HEADER,
@@ -103,6 +110,7 @@ export interface RequestInput {
 export function buildRequestFile(r: RequestInput): string {
   const out = [
     line(REQUEST_MAGIC, FORMAT_VERSION),
+    line("script", SCRIPT_VERSION),
     line("system", r.system),
     line("logon", r.logon),
     line("created", r.created),

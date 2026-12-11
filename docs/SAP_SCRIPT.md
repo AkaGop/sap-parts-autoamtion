@@ -24,6 +24,11 @@ Python tool) is hidden since M8.2c; the app still reads old Python results files
    - The parts move to **Waiting for SAP number**.
 3. Drag the request file onto `create_in_sap.vbs`. You can also double-click the script: it offers the newest
    request file in your Downloads folder.
+   - **Keep one copy** of the script, e.g. on your desktop. The parts are in the request file, not in the script.
+     The button **SAP script (version)** shows the current version. If your copy is too old for a request file,
+     it stops before SAP is touched and asks you to download it once again.
+   - **Start it once.** Only one copy runs at a time on a PC. A second start (a double click, another request
+     file) says "already running" and ends. If a copy crashed, the block ends by itself 15 minutes later.
 4. The script opens the SAP system of the file and, for every part:
    1. **Duplicate check in MM03.** It searches by manufacturer part number, then by description. If the same
       part is already in SAP, nothing is created and the result is "Already in SAP: <number>".
@@ -74,6 +79,8 @@ unlocked.
 | "Connected to X, but the file is for Y"                | Another system was open. Nothing was done. Close it or open the right one.                                                                                       |
 | A part shows ERROR                                     | The message says where (e.g. `[SP09] ...` = Purchasing screen) and SAP's own text. The log file lists every screen element at that moment.                       |
 | PARTIAL                                                | The material was created (it has an SAP number), but a later step failed, e.g. valuation type UNV or the PO text. Finish that step in MM01 / MM02 by hand.       |
+| "already running on this PC"                           | Another copy of the script is still working. Wait for its Done box. After a crash the block ends 15 minutes after its last part.                                 |
+| "needs the SAP script of ... or newer"                 | Your copy is too old. Download it again (button SAP script), replace your copy, start again. Nothing was done in SAP.                                            |
 
 **What to send me when a part fails:** the results file and the log file (`SAP_log_....txt`). They contain the
 part's description and SAP messages, but no passwords.

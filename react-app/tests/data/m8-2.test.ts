@@ -12,6 +12,7 @@ import {
   FORMAT_VERSION,
   REQUEST_MAGIC,
   RESULT_HEADERS,
+  SCRIPT_VERSION,
   RESULTS_MAGIC,
   resultsTextToWorkbook,
   unesc,
@@ -203,6 +204,24 @@ describe("file format", () => {
     expect(script).toContain(`If errText = "" And status = "" And known = "" Then`);
   });
 
+  it("one copy of the script: the request names the script version it needs, an older copy stops (M8.2f)", () => {
+    expect(SCRIPT_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(script).toContain(`Const SCRIPT_VERSION = "${SCRIPT_VERSION}"`);
+    expect(script).toContain(`Case "script": needVersion = Trim(f(1))`);
+    expect(script).toMatch(
+      /If needVersion <> "" And needVersion > SCRIPT_VERSION Then[\s\S]{0,400}Exit Function/,
+    );
+  });
+
+  it("only one copy runs at a time on a PC; a crashed copy frees the block after 15 minutes (M8.2f)", () => {
+    expect(script).toContain('"create_in_sap.running"');
+    expect(script).toContain("Const RUN_LOCK_MINUTES = 15");
+    expect(script).toMatch(/Sub RunAll\(\)[\s\S]{0,200}If Not TakeRunLock\(\) Then Exit Sub/);
+    expect(script).toContain("fso.CreateTextFile(runLock, False)");
+    expect(script).toMatch(/RestoreSapGui\r\n\s+FreeRunLock/);
+    expect(script).toMatch(/TouchRunLock reqPath, "part " & \(i \+ 1\)/);
+  });
+
   it("builds one block per part with its fields, descriptions, class, characteristics and PO texts", () => {
     const text = buildRequestFile({
       system: "C48",
@@ -270,6 +289,7 @@ describe("file format", () => {
     });
     const lines = text.split("\r\n");
     expect(lines[0]).toBe("SAP-PARTS-REQUEST\t1");
+    expect(lines[1]).toBe(`script\t${SCRIPT_VERSION}`);
     expect(lines).toContain("setting\tplant\t0230");
     expect(lines).toContain("part\tSP-1\tBottom frame");
     expect(lines).toContain("field\tinitial\tRMMG1-MBRSH\tcombo\tIndustry\tE");
