@@ -26,6 +26,17 @@ import { listDuplicateFlags } from "../../services/duplicate-service";
 import { loadPartRules, type PartLists } from "../../services/part-rules";
 import { getSetting } from "../../services/settings-service";
 import { submitMany, type SubmitManyResult } from "../../services/workflow-service";
+import {
+  applyToFill,
+  buildToFillWorkbook,
+  previewToFill,
+  type ToFillApplied,
+  type ToFillPreview,
+} from "../../services/to-fill-service";
+import { toFillFileName } from "../../domain/to-fill";
+import { downloadBlob } from "../../ui/download";
+import { DropZone } from "../../ui/DropZone";
+import { ToFillPreviewDialog, ToFillResultDialog } from "./ToFillDialogs";
 import { hrefFor } from "../../shell/routes";
 import { Dialog, Field } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
@@ -71,6 +82,10 @@ export function PartsList() {
   const [bulk, setBulk] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [submitResult, setSubmitResult] = useState<SubmitManyResult | null>(null);
+  const [toFillOn, setToFillOn] = useState(false);
+  const [fillPreview, setFillPreview] = useState<ToFillPreview | null>(null);
+  const [fillResult, setFillResult] = useState<ToFillApplied | null>(null);
+  const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const canBulk = can("parts.bulk_edit") || can("parts.submit");
   const [error, setError] = useState<string | null>(null);
@@ -79,11 +94,13 @@ export function PartsList() {
     setError(null);
     // parts are read once: the rules (duplicate check) reuse them
     const p = await ds.repo("parts").all();
-    const [mg, l, a] = await Promise.all([
+    const [mg, l, a, tf] = await Promise.all([
       ds.repo("materialGroups").all(),
       loadPartRules(ds, p),
       getSetting<boolean>(ds, "workflow.approval"),
+      getSetting<boolean>(ds, "workflow.toFillExcel"),
     ]);
+    setToFillOn(tf === true);
     setParts(p as unknown as Row[]);
     setLists(l);
     setApproval(a === true);
@@ -186,6 +203,43 @@ export function PartsList() {
     }
   }
 
+  async function downloadToFill() {
+    if (!lists) return;
+    setBusy(true);
+    try {
+      const bytes = await buildToFillWorkbook(
+        ds,
+        selectedToFill as unknown as Part[],
+        lists.rules.useForRequired,
+      );
+      const file = toFillFileName(new Date());
+      downloadBlob(
+        new Blob([bytes as BlobPart], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+        file,
+      );
+      toast("success", t("toFill.downloaded", { file, count: selectedToFill.length }));
+    } catch (e) {
+      toast("error", errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function readToFill(files: File[]) {
+    const f = files[0];
+    if (!f || !lists) return;
+    setReading(true);
+    try {
+      setFillPreview(await previewToFill(ds, await f.arrayBuffer(), f.name, lists, access.email));
+    } catch (e) {
+      toast("error", errorText(e));
+    } finally {
+      setReading(false);
+    }
+  }
+
   const stepCell = (p: Row) => {
     const s = step(p);
     const text = nextStepText(s);
@@ -236,6 +290,18 @@ export function PartsList() {
               onDeleteView={(name) => saveViews(views.filter((x) => x.name !== name))}
               onSaveView={() => setNaming(true)}
             />
+            {toFillOn && tab === "to_fill" && can("parts.edit") ? (
+              <DropZone
+                id="to-fill-file"
+                testId="to-fill-drop"
+                title={reading ? t("common.loading") : t("toFill.drop")}
+                hint={t("toFill.dropHint")}
+                chooseLabel={t("toFill.choose")}
+                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                busy={reading}
+                onFiles={readToFill}
+              />
+            ) : null}
             <div className="parts-count-row">
               <p className="hint" data-testid="parts-count">
                 {t("parts.count", { count: shown.length, total: parts.length })}
@@ -251,6 +317,19 @@ export function PartsList() {
                     >
                       <Icon name="check" size={14} />
                       {t("bulk.submit", { count: selectedToFill.length })}
+                    </button>
+                  ) : null}
+                  {toFillOn && can("parts.edit") && selectedToFill.length ? (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={busy || !lists}
+                      title={t("toFill.downloadTitle")}
+                      data-testid="to-fill-download"
+                      onClick={() => void downloadToFill()}
+                    >
+                      <Icon name="download" size={14} />
+                      {t("toFill.download", { count: selectedToFill.length })}
                     </button>
                   ) : null}
                   {can("parts.bulk_edit") ? (
@@ -475,6 +554,28 @@ export function PartsList() {
           }}
         />
       ) : null}
+      {fillPreview && lists ? (
+        <ToFillPreviewDialog
+          preview={fillPreview}
+          onClose={() => setFillPreview(null)}
+          onApply={async (useExcel) => {
+            try {
+              const r = await applyToFill(ds, fillPreview, useExcel, {
+                can,
+                user: access.email,
+                lists,
+              });
+              setFillPreview(null);
+              setFillResult(r);
+              setSelected(new Set());
+              await reload();
+            } catch (e) {
+              return errorText(e);
+            }
+          }}
+        />
+      ) : null}
+      {fillResult ? <ToFillResultDialog result={fillResult} onClose={() => setFillResult(null)} /> : null}
       {submitResult ? (
         <Dialog title={t("bulk.submitTitle")} onClose={() => setSubmitResult(null)}>
           <div data-testid="submit-result">

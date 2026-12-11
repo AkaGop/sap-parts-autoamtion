@@ -142,6 +142,16 @@
   color: var(--warning-fg);
   font-size: 12px;
 }
+.ok-text {
+  color: var(--ok-fg);
+  font-size: 12px;
+}
+/* To-fill Excel preview (M9.1): one conflict per line, ticked = use the Excel value */
+.check-line {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
 .template-edit {
   display: grid;
   gap: 8px;

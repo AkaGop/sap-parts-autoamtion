@@ -95,6 +95,8 @@ export function checkNameMap(v: string): string | null {
 export const SETTINGS: readonly SettingDef[] = [
   // Workflow
   { key: "workflow.approval", group: "workflow", store: "app", kind: "bool", default: false },
+  // To-fill Excel (M9.1, decision 84): download / upload of the missing fields as Excel; off = form only
+  { key: "workflow.toFillExcel", group: "workflow", store: "app", kind: "bool", default: false },
   {
     key: "workflow.cancelReasonMin",
     group: "workflow",

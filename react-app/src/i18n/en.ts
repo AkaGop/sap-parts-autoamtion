@@ -116,6 +116,9 @@ export const en = {
   "setting.workflow.approval.label": "Approval step",
   "setting.workflow.approval.help":
     "On: complete parts go to Ready for check and need an approval before Ready for SAP. Off: complete parts go straight to Ready for SAP.",
+  "setting.workflow.toFillExcel.label": "To-fill Excel",
+  "setting.workflow.toFillExcel.help":
+    "On: in Parts > To fill, tick parts and download an Excel file with their missing fields; drop the filled file back to save them (complete parts are submitted). Off: fill the parts in the app only. Filling in the app works either way.",
   "setting.workflow.cancelReasonMin.label": "Cancel reason - minimum length",
   "setting.workflow.cancelReasonMin.help":
     "How long the reason must be when a part is cancelled. 0 = a reason is optional.",
@@ -703,6 +706,35 @@ export const en = {
   "wf.missingGo": "{count} field(s) missing - show the first",
   "wf.fixGo": "{count} mistake(s) - show the first",
   "bulk.submit": "Submit selected ({count})",
+  "toFill.download": "To-fill Excel ({count})",
+  "toFill.downloadTitle":
+    "Download the ticked To fill parts as one Excel file: fill the yellow cells, then drop it back here",
+  "toFill.downloaded":
+    "{file} downloaded: {count} part(s). Fill the yellow cells, then drop the file on 'Drop filled To-fill Excel'",
+  "toFill.drop": "Drop filled To-fill Excel",
+  "toFill.choose": "Choose the filled file",
+  "toFill.dropHint":
+    "The To_fill_....xlsx after filling. Empty fields get the Excel values; you choose where the app already has another value.",
+  "toFill.previewTitle": "Filled To-fill Excel: {file}",
+  "toFill.previewHint":
+    "Nothing is saved yet. Complete parts are submitted; the others are saved and stay in To fill - fill the rest in the app or in the Excel file again.",
+  "toFill.apply": "Save {count} part(s)",
+  "toFill.colPart": "Part",
+  "toFill.colResult": "Result",
+  "toFill.colChanges": "From the Excel file",
+  "toFill.outcome.submit": "Complete - will be submitted",
+  "toFill.outcome.missing": "Saved, still missing: {list}",
+  "toFill.outcome.check": "Saved, to correct: {list}",
+  "toFill.outcome.skipped": "Skipped: {list}",
+  "toFill.noChange": "no new values",
+  "toFill.filled": "{list}",
+  "toFill.germanOk": "German text confirmed",
+  "toFill.remark": "remark added",
+  "toFill.conflict": "{field}: app has “{app}”, Excel has “{excel}”",
+  "toFill.useExcel": "(tick = use the Excel value)",
+  "toFill.done": "{submitted} submitted, {saved} saved in To fill, {skipped} skipped",
+  "toFill.resultTitle": "To-fill Excel saved",
+  "toFill.createdOffer": "Download To-fill Excel for these {count} part(s)",
   "bulk.submitTitle": "Submit selected parts",
   "bulk.submitted": "{count} part(s) submitted",
   "bulk.kept": "Not submitted ({count}) - still in To fill:",

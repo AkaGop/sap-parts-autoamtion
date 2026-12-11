@@ -1,5 +1,25 @@
 # Progress
 
+## M9.1 To-fill Excel - done (2026-12-11)
+
+Like the Python "To fill" file: the missing fields of many parts are filled in Excel and dropped back.
+Switch: **Settings > Workflow > To-fill Excel**, off at first. Filling in the app form works as before.
+
+- **Download:** in Parts > To fill, tick parts and click **To-fill Excel (n)**. After creating parts from a quote,
+  the result offers **Download To-fill Excel for these n part(s)**. `To_fill_<date>_<time>.xlsx` has one row per part
+  with the Python columns: known values grey, required cells yellow while empty, a **Still missing** column that
+  updates while typing, and dropdowns for class, material group, Use for, part category and SAP supplier. The App
+  ID column is hidden.
+- **Upload:** drop the filled file on **Drop filled To-fill Excel**. The preview shows per part what changes:
+  - empty app fields take the Excel value;
+  - where the app already has another value, both are shown and the app value stays unless ticked;
+  - "German OK? = Y" or a typed German text confirms the German description;
+  - the optional Filled by / Remarks go into the part's remarks.
+- **Save:** complete parts are **submitted**; partly filled parts are saved and stay in To fill (finish them in the
+  app or in the file again). Parts no longer in To fill, unknown or repeated App IDs are skipped.
+
+Screenshots: `docs/screenshots/M9.1/` (setting, To fill tab, preview, result).
+
 ## M8.2f One copy of the SAP script, one run at a time - done (2026-12-11)
 
 The C48 run of 2026-12-07 17:52 was started twice: two copies typed into the same SAP window and all 4 parts

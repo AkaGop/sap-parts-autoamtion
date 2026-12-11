@@ -27,6 +27,9 @@ import { SegFilter } from "../../ui/SegFilter";
 import { useToast } from "../../ui/Toasts";
 import { partLabel } from "../parts/part-format";
 import { CreatePartsDialog } from "./CreatePartsDialog";
+import { buildToFillWorkbook, toFillEnabled } from "../../services/to-fill-service";
+import { toFillFileName } from "../../domain/to-fill";
+import type { RecordOf } from "../../domain/types";
 import { PdfView } from "./PdfView";
 import { CHECK_CHIP, LEVEL_CHIP, money, qtyText } from "./quote-format";
 
@@ -128,6 +131,25 @@ export function QuoteDetail({ id }: { id: string }) {
       else next.delete(id);
       return next;
     });
+  const [toFillOn, setToFillOn] = useState(false);
+  useEffect(() => {
+    void toFillEnabled(ds).then(setToFillOn, () => setToFillOn(false));
+  }, [ds]);
+  const downloadToFill = async (parts: RecordOf<"parts">[]) => {
+    try {
+      const bytes = await buildToFillWorkbook(ds, parts);
+      const file = toFillFileName(new Date());
+      downloadBlob(
+        new Blob([bytes as BlobPart], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+        file,
+      );
+      toast("success", t("toFill.downloaded", { file, count: parts.length }));
+    } catch (e) {
+      toast("error", errorText(e));
+    }
+  };
   const done = async (r: CreatedFromQuote) => {
     setResult(r);
     setTicked(new Set());
@@ -288,6 +310,19 @@ export function QuoteDetail({ id }: { id: string }) {
                       <a href={hrefFor("parts", c.part.id)}>{partLabel(c.part)}</a>
                     </span>
                   ))}
+                </p>
+              ) : null}
+              {result.created.length && toFillOn && can("parts.edit") ? (
+                <p>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    data-testid="to-fill-created"
+                    onClick={() => void downloadToFill(result.created.map((c) => c.part))}
+                  >
+                    <Icon name="download" size={14} />
+                    {t("toFill.createdOffer", { count: result.created.length })}
+                  </button>
                 </p>
               ) : null}
               {result.skipped.length ? (

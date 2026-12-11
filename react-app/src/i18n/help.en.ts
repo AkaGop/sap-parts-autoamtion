@@ -85,6 +85,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     steps: [
       "To fill -> Submit -> Ready for check (approval step on) or With SAP (approval step off). Submit sits in the bar at the bottom of the form; if fields are missing, the bar says how many - click it to go to the first.",
       "Submit selected: tick parts in To fill and submit them together. Complete parts go on; the others stay with the reason.",
+      "To-fill Excel (Settings > Workflow, off at first): tick parts in To fill and click To-fill Excel to download them as one Excel file. Fill the yellow cells (dropdowns for class, material group, Use for, supplier), put Y in German OK? when the German text is right, then drop the file on Drop filled To-fill Excel. Empty fields take the Excel values; where the app already has another value you choose. Complete parts are submitted, the others are saved and stay in To fill - finish them in the app or in the file again.",
       "Ready for check -> Approve -> Ready for SAP. The checks run again.",
       "Send back returns a part to To fill with a reason; the requester sees the reason on the part.",
       "Cancel part is in the More menu and needs a reason. A cancelled part can be reopened (All tab, Show cancelled).",
