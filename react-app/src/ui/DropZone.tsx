@@ -17,7 +17,7 @@ export function DropZone({
   id: string;
   testId: string;
   title: ReactNode;
-  hint: ReactNode;
+  hint?: ReactNode;
   chooseLabel: string;
   accept: string;
   multiple?: boolean;
@@ -59,7 +59,7 @@ export function DropZone({
       <Icon name="download" size={28} />
       <div>
         <strong>{title}</strong>
-        <p className="hint">{hint}</p>
+        {hint ? <p className="hint">{hint}</p> : null}
       </div>
       <label className="btn btn-primary" htmlFor={id} aria-disabled={busy ? true : undefined}>
         <Icon name="plus" size={14} />

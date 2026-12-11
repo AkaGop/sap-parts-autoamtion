@@ -33,10 +33,10 @@ import {
   type ToFillApplied,
   type ToFillPreview,
 } from "../../services/to-fill-service";
-import { DropZone } from "../../ui/DropZone";
 import { ToFillPreviewDialog, ToFillResultDialog } from "./ToFillDialogs";
 import { QuoteLinesDialog } from "./QuoteLinesDialog";
-import { CreateInSapDialog, PartsSapBar } from "./PartsSapBar";
+import { CreateInSapDialog } from "./PartsSapBar";
+import { ExcelSteps } from "./ExcelSteps";
 import { TO_FILL_SHEET } from "../../domain/to-fill";
 import { readWorkbook } from "../../services/excel-read";
 import {
@@ -100,7 +100,8 @@ export function PartsList() {
   const [picking, setPicking] = useState<{ quote: Quote; lines: QuoteLineRec[] }[]>([]);
   const [sapCreate, setSapCreate] = useState(false);
   const [busy, setBusy] = useState(false);
-  const canBulk = can("parts.bulk_edit") || can("parts.submit");
+  // Excel workflow: the list is for reading, filling goes through the Excel file (or opening a part, decision 86)
+  const canBulk = !toFillOn && (can("parts.bulk_edit") || can("parts.submit"));
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -191,6 +192,8 @@ export function PartsList() {
     ? (shown.find((p) => p.id === preview) as unknown as Part | undefined)
     : undefined;
   const selectedToFill = shown.filter((p) => selected.has(p.id) && p.status === "to_fill");
+  // step 2 of the Excel workflow: every To fill part that matches the search and filters (any tab)
+  const allToFill = toFillOn ? applyPartQuery(parts, { ...q, status: "to_fill" }, me) : [];
 
   function saveViews(next: SavedView[]) {
     setViews(next);
@@ -216,12 +219,12 @@ export function PartsList() {
     }
   }
 
-  async function downloadSelected() {
+  async function downloadToFillParts(list: Row[]) {
     if (!lists) return;
     setBusy(true);
     try {
-      const file = await downloadToFill(ds, selectedToFill as unknown as Part[]);
-      toast("success", t("toFill.downloaded", { file, count: selectedToFill.length }));
+      const file = await downloadToFill(ds, list as unknown as Part[]);
+      toast("success", t("toFill.downloaded", { file, count: list.length }));
     } catch (e) {
       toast("error", errorText(e));
     } finally {
@@ -296,13 +299,25 @@ export function PartsList() {
   return (
     <>
       <PageHead title={t("nav.parts")} sub={t("page.parts.sub")}>
-        {can("parts.create") ? (
+        {can("parts.create") && !toFillOn ? (
           <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
             <Icon name="plus" size={15} />
             {t("parts.new")}
           </button>
         ) : null}
       </PageHead>
+      {toFillOn ? (
+        <ExcelSteps
+          canRead={can("quotes.upload") && can("parts.create")}
+          canFill={can("parts.edit")}
+          toFillCount={allToFill.length}
+          reading={reading}
+          busy={busy || !lists}
+          onFiles={readDropped}
+          onDownload={() => void downloadToFillParts(allToFill)}
+          onChanged={() => void reload().catch((e: unknown) => toast("error", errorText(e)))}
+        />
+      ) : null}
       <Tabs label={t("parts.tabs")} active={tab} onChange={(s) => set({ status: s })} items={tabs} />
       <div className="tab-body" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         <div className={previewPart ? "parts-split" : undefined}>
@@ -316,24 +331,6 @@ export function PartsList() {
               onDeleteView={(name) => saveViews(views.filter((x) => x.name !== name))}
               onSaveView={() => setNaming(true)}
             />
-            {toFillOn && tab === "to_fill" && (can("parts.edit") || can("quotes.upload")) ? (
-              <DropZone
-                id="to-fill-file"
-                testId="to-fill-drop"
-                title={reading ? t("common.loading") : t("toFill.drop")}
-                hint={t("toFill.dropHint")}
-                chooseLabel={t("toFill.choose")}
-                accept=".pdf,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                multiple
-                busy={reading}
-                onFiles={readDropped}
-              />
-            ) : null}
-            {toFillOn && tab === "with_sap" ? (
-              <PartsSapBar
-                onChanged={() => void reload().catch((e: unknown) => toast("error", errorText(e)))}
-              />
-            ) : null}
             <div className="parts-count-row">
               <p className="hint" data-testid="parts-count">
                 {t("parts.count", { count: shown.length, total: parts.length })}
@@ -349,19 +346,6 @@ export function PartsList() {
                     >
                       <Icon name="check" size={14} />
                       {t("bulk.submit", { count: selectedToFill.length })}
-                    </button>
-                  ) : null}
-                  {toFillOn && can("parts.edit") && selectedToFill.length ? (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={busy || !lists}
-                      title={t("toFill.downloadTitle")}
-                      data-testid="to-fill-download"
-                      onClick={() => void downloadSelected()}
-                    >
-                      <Icon name="download" size={14} />
-                      {t("toFill.download", { count: selectedToFill.length })}
                     </button>
                   ) : null}
                   {can("parts.bulk_edit") ? (

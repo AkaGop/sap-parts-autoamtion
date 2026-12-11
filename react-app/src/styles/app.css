@@ -146,11 +146,47 @@
   color: var(--ok-fg);
   font-size: 12px;
 }
-/* Excel workflow (M9.2): Create in SAP + results file on Parts > With SAP */
+/* Excel workflow (M9.2/M9.3): the four steps on the Parts page */
 .parts-sap-bar {
   display: grid;
   gap: 8px;
-  margin-bottom: 12px;
+}
+.parts-sap-bar .parts-count-row {
+  flex-wrap: wrap;
+}
+.excel-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.excel-step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border, #888);
+  border-radius: 10px;
+  background: var(--surface, transparent);
+}
+.excel-step h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.excel-step > .hint {
+  margin: 0;
+}
+.excel-step .drop-zone {
+  margin-bottom: 0;
+  padding: 12px;
+}
+.excel-step .btn {
+  align-self: flex-start;
+}
+@media (max-width: 1100px) {
+  .excel-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 /* To-fill Excel preview (M9.1): one conflict per line, ticked = use the Excel value */
 .check-line {

@@ -9,8 +9,10 @@ import { toForm } from "../domain/part-form";
 import type { Permission } from "../domain/permissions";
 import { PART_CATEGORIES, SCHEMA, type FieldDef } from "../domain/schema";
 import {
+  columnsFor,
   FILL_COLUMNS,
   fillRow,
+  openFor,
   mergeRow,
   readFillFile,
   remarkLine,
@@ -71,21 +73,22 @@ export async function buildToFillWorkbook(
     ds.repo("suppliers").all(),
     ds.repo("quotes").all(),
   ]);
-  const quoteName = new Map(quotes.map((q) => [q.id, q.file_name]));
   const wb = new ExcelJS.Workbook();
   wb.creator = "SAP Parts Automation";
   wb.title = "To fill";
   wb.calcProperties.fullCalcOnLoad = true;
   const ws = wb.addWorksheet(TO_FILL_SHEET, { views: [{ state: "frozen", ySplit: 1, xSplit: 0 }] });
-  const at = new Map(FILL_COLUMNS.map((c, i) => [c.key, i + 1]));
+  // only the columns with something to fill (decision 86)
+  const cols = columnsFor(todo as never);
+  const at = new Map(cols.map((c, i) => [c.key, i + 1]));
   const L = (k: string) => colName(at.get(k)!);
-  const required = new Set(requiredKeys(useForRequired));
+  const required = new Set(requiredKeys(useForRequired).filter((k) => at.has(k)));
   const last = todo.length + 1;
 
   // header
   const head = ws.getRow(1);
   head.height = 48;
-  FILL_COLUMNS.forEach((c, i) => {
+  cols.forEach((c, i) => {
     const cell = head.getCell(i + 1);
     cell.value = c.head + (required.has(c.key) ? " *" : "");
     cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -100,8 +103,8 @@ export async function buildToFillWorkbook(
   // rows
   todo.forEach((p, n) => {
     const r = n + 2;
-    const values = fillRow(p as never, p.quote_id ? (quoteName.get(p.quote_id) ?? "") : "");
-    FILL_COLUMNS.forEach((c, i) => {
+    const values = fillRow(p as never);
+    cols.forEach((c, i) => {
       const cell = ws.getCell(r, i + 1);
       cell.value = values[c.key] ?? null;
       cell.border = {
@@ -110,8 +113,12 @@ export async function buildToFillWorkbook(
         left: { style: "thin" },
         right: { style: "thin" },
       };
-      cell.alignment = { vertical: "top", wrapText: ["src_desc", "remarks", "missing"].includes(c.key) };
-      if (c.kind === "known") cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GREY } };
+      cell.alignment = { vertical: "top", wrapText: ["remarks", "missing"].includes(c.key) };
+      // only what is still to fill can be typed; filled cells are grey and locked (sheet protection, no password)
+      const open = openFor(p as never, c);
+      cell.protection = { locked: !open };
+      if (!open && c.kind !== "tool" && c.kind !== "hidden")
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GREY } };
       if (["manufacturer_no", "material_group", "mfr_part_no"].includes(c.key)) cell.numFmt = "@";
     });
     // "Still missing": the names of the required cells that are empty, updated by Excel while typing
@@ -168,32 +175,33 @@ export async function buildToFillWorkbook(
     active.map((s) => [`${s.supplier_no} - ${s.name}`, s.supplier_no, s.name, s.country ?? "", s.city ?? ""]),
   );
 
-  const list = (key: string, formula: string, prompt?: string): [string, ExcelJS.DataValidation] => [
-    `${L(key)}2:${L(key)}${last}`,
-    {
-      type: "list",
-      allowBlank: true,
-      formulae: [formula],
-      showErrorMessage: false,
-      ...(prompt ? { showInputMessage: true, promptTitle: fieldShort(key), prompt } : {}),
-    },
-  ];
-  const rules: [string, ExcelJS.DataValidation][] = [
-    list("part_category", `"${PART_CATEGORIES.join(",")}"`),
-    list("de_ok", '"Y"'),
-  ];
-  if (nClasses) rules.push(list("class_name", `Classes!$A$2:$A$${nClasses + 1}`));
-  if (nGroups) rules.push(list("material_group", `'Material groups'!$A$2:$A$${nGroups + 1}`));
+  type Rule = [string, ExcelJS.DataValidation];
+  const rules: Rule[] = [];
+  const list = (key: string, formula: string, prompt?: string) => {
+    if (!at.has(key)) return;
+    rules.push([
+      `${L(key)}2:${L(key)}${last}`,
+      {
+        type: "list",
+        allowBlank: true,
+        formulae: [formula],
+        showErrorMessage: false,
+        ...(prompt ? { showInputMessage: true, promptTitle: fieldShort(key), prompt } : {}),
+      },
+    ]);
+  };
+  list("part_category", `"${PART_CATEGORIES.join(",")}"`);
+  list("de_ok", '"Y"');
+  if (nClasses) list("class_name", `Classes!$A$2:$A$${nClasses + 1}`);
+  if (nGroups) list("material_group", `'Material groups'!$A$2:$A$${nGroups + 1}`);
   if (nLines)
-    rules.push(
-      list(
-        "use_for",
-        `'Use for list'!$A$2:$A$${nLines + 1}`,
-        "Pick a line or type several: DSM; ECP; FET - or one name - or N/A if nothing fits.",
-      ),
+    list(
+      "use_for",
+      `'Use for list'!$A$2:$A$${nLines + 1}`,
+      "Pick a line or type several: DSM; ECP; FET - or one name - or N/A if nothing fits.",
     );
-  if (nSup) rules.push(list("manufacturer_no", `Suppliers!$A$2:$A$${nSup + 1}`));
-  for (const k of ["desc_en", "desc_de"])
+  if (nSup) list("manufacturer_no", `Suppliers!$A$2:$A$${nSup + 1}`);
+  for (const k of ["desc_en", "desc_de"].filter((x) => at.has(x)))
     rules.push([
       `${L(k)}2:${L(k)}${last}`,
       {
@@ -209,7 +217,16 @@ export async function buildToFillWorkbook(
   (
     ws as unknown as { dataValidations: { model: Record<string, ExcelJS.DataValidation> } }
   ).dataValidations.model = Object.fromEntries(rules);
-  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: FILL_COLUMNS.length } };
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
+  // filled cells cannot be changed by mistake; no password, so Review > Unprotect Sheet opens it if needed
+  await ws.protect("", {
+    selectLockedCells: true,
+    selectUnlockedCells: true,
+    formatColumns: true,
+    formatRows: true,
+    autoFilter: true,
+    sort: true,
+  });
   return {
     bytes: new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer),
     file: toFillFileName(now, todo, quotes),

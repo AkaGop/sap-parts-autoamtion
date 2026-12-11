@@ -44,8 +44,6 @@ export const FILL_COLUMNS: readonly FillColumn[] = [
     kind: "tool",
     tip: "Updates while you type: the required cells of this row that are still empty.",
   },
-  { key: "source", head: "Source (quote / list)", width: 24, kind: "known" },
-  { key: "src_desc", head: "Description as quoted", width: 30, kind: "known" },
   {
     key: "desc_en",
     field: "desc_en",
@@ -71,7 +69,6 @@ export const FILL_COLUMNS: readonly FillColumn[] = [
   },
   { key: "base_uom", field: "base_uom", head: "Unit", width: 7, kind: "fill", tip: "e.g. PCS, SET, M" },
   { key: "mfr_part_no", field: "mfr_part_no", head: "Supplier part no.", width: 20, kind: "fill" },
-  { key: "manufacturer_name", field: "manufacturer_name", head: "Manufacturer name", width: 18, kind: "opt" },
   {
     key: "manufacturer_no",
     field: "manufacturer_no",
@@ -150,6 +147,35 @@ export const FILL_COLUMNS: readonly FillColumn[] = [
 const FIELDS = SCHEMA.parts.fields as Record<string, FieldDef>;
 export const FIELD_COLUMNS = FILL_COLUMNS.filter((c) => c.field);
 
+/** Always in the file: Still missing, the two columns to know the part (grey when filled), the optional ones, App ID. */
+const ALWAYS = new Set(["missing", "desc_en", "mfr_part_no", "filled_by", "remarks", "id"]);
+
+/** Is this field still to be filled for the part (German: also while it is not confirmed)? */
+export function needsFill(part: Record<string, unknown>, field: string): boolean {
+  if (field === "desc_de") return normValue(field, part.desc_de) === "" || part.de_state !== "confirmed";
+  return normValue(field, part[field]) === "";
+}
+
+/**
+ * The columns of one To-fill file (M9.3, decision 86): only the fields that are missing for at least one of the
+ * parts, plus the ones in ALWAYS. "German OK?" only while a German text is not confirmed.
+ */
+export function columnsFor(parts: readonly Record<string, unknown>[]): FillColumn[] {
+  const need = (f: string) => parts.some((p) => needsFill(p, f));
+  return FILL_COLUMNS.filter((c) => {
+    if (ALWAYS.has(c.key)) return true;
+    if (c.key === "de_ok") return need("desc_de");
+    return !!c.field && need(c.field);
+  });
+}
+
+/** Can the cell of this column be typed in for the part (the rest is locked)? */
+export function openFor(part: Record<string, unknown>, c: FillColumn): boolean {
+  if (c.key === "de_ok") return needsFill(part, "desc_de");
+  if (c.kind === "opt") return true;
+  return !!c.field && needsFill(part, c.field);
+}
+
 /** The required part fields that have a column (use_for only while the setting makes it required). */
 export function requiredKeys(useForRequired: boolean): string[] {
   const req = new Set<string>([...PART_REQUIRED, ...(useForRequired ? ["use_for"] : [])]);
@@ -172,15 +198,13 @@ export function cellOf(part: Record<string, unknown>, field: string): Cell {
   return String(v);
 }
 
-/** One row of the file for a part. `source`: where it came from (quote file / spare part list). */
-export function fillRow(part: Record<string, unknown>, source = ""): Record<string, Cell> {
+/** One row of the file for a part. */
+export function fillRow(part: Record<string, unknown>): Record<string, Cell> {
   const row: Record<string, Cell> = {};
   for (const c of FILL_COLUMNS) {
     if (c.field) row[c.key] = cellOf(part, c.field);
     else row[c.key] = null;
   }
-  row.source = source || text(part.src_ref) || null;
-  row.src_desc = text(part.src_desc) || null;
   row.de_ok = part.de_state === "confirmed" ? "Y" : null;
   row.id = String(part.id);
   return row;

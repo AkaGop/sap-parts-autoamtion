@@ -142,12 +142,13 @@ export function QuoteDetail({ id }: { id: string }) {
       toast("error", errorText(e));
     }
   };
-  const done = async (r: CreatedFromQuote) => {
+  const done = async (r: CreatedFromQuote, file?: string) => {
     setResult(r);
     setTicked(new Set());
     setLines(await quoteLines(ds, id));
     setPartNames((m) => new Map([...m, ...r.created.map((c) => [c.part.id, partLabel(c.part)] as const)]));
-    toast("success", t("quotes.created", { created: r.created.length, skipped: r.skipped.length }));
+    if (file) toast("success", t("toFill.linesDone", { count: r.created.length, file }));
+    else toast("success", t("quotes.created", { created: r.created.length, skipped: r.skipped.length }));
   };
   const selected = useMemo(() => lines.find((l) => l.id === sel) ?? null, [lines, sel]);
 
@@ -283,10 +284,12 @@ export function QuoteDetail({ id }: { id: string }) {
                 type="button"
                 className="btn btn-primary btn-sm"
                 disabled={!ticked.size}
+                data-testid="quote-create"
                 onClick={() => setCreating(true)}
               >
-                <Icon name="plus" size={14} />
-                {t("quotes.createParts", { count: ticked.size })}
+                {/* Excel workflow: the Excel is the way to fill, the parts are made for it (decision 86) */}
+                <Icon name={toFillOn ? "download" : "plus"} size={14} />
+                {t(toFillOn ? "quotes.excelParts" : "quotes.createParts", { count: ticked.size })}
               </button>
             ) : null
           }
@@ -490,8 +493,9 @@ export function QuoteDetail({ id }: { id: string }) {
         <CreatePartsDialog
           quoteId={quote.id}
           lines={lines.filter((l) => ticked.has(l.id))}
+          excel={toFillOn && can("parts.edit")}
           onClose={() => setCreating(false)}
-          onDone={(r) => void done(r)}
+          onDone={(r, f) => void done(r, f)}
         />
       ) : null}
     </>

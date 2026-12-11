@@ -1,5 +1,13 @@
 # Progress
 
+## M9.3 Excel workflow: only the missing columns, four steps on Parts, Download To-fill Excel on quotes - done (2026-12-11)
+
+- To-fill Excel has only the columns still missing for its parts (plus Still missing, Description EN, Supplier part no., Filled by, Remarks, hidden App ID). Source, Description as quoted and Manufacturer name are gone. German OK? only while a German text is not confirmed.
+- Filled cells are grey and locked (sheet protection without password), empty ones yellow and open; dropdowns and Still missing stay. The file is read back by its headers, so any column set works.
+- Parts page (Excel workflow on): four step cards above the list - 1. drop supplier PDF / spare part list, 2. download the To-fill Excel (all To fill parts matching the search), 3. drop the filled Excel, 4. Create in SAP, SAP script, results file. The list is read-only there (no New part, no ticking); a part can still be opened and filled in the app.
+- Quote page (Excel workflow on): "Download To-fill Excel (n)" instead of "Create parts (n)" - the ticked lines are kept as parts in To fill and their Excel downloads.
+- Tests: m9-1 unit (columns, locks, protection), e2e to-fill (6), screenshots `docs/screenshots/M9.3/` (replace the M9.1 shots).
+
 ## M9.2 Excel workflow: PDF on Parts, file names, smaller menu, Reference data in Settings - done (2026-12-11)
 
 - **Two ways of working:** the switch is now called **Excel workflow (To-fill Excel)** (Settings > Workflow).

@@ -1,6 +1,6 @@
 /**
  * Excel workflow (M9.2, decision 85): Create in SAP and the results file on the Parts page, because the SAP hand-over
- * page is not in the menu then. The same dialogs and services as SAP hand-over (M8.2).
+ * page is not in the menu then. Since M9.3 it is step 4 of the Excel steps (compact: no long drop hint). The same dialogs and services as SAP hand-over (M8.2).
  */
 import { useState } from "react";
 import { useApp } from "../../app/AppContext";
@@ -36,7 +36,7 @@ export function CreateInSapDialog({ onClose, onDone }: { onClose: () => void; on
 }
 
 /** Tab "With SAP": Create in SAP, the SAP script, and the drop box for the results file. */
-export function PartsSapBar({ onChanged }: { onChanged: () => void }) {
+export function PartsSapBar({ onChanged, compact = false }: { onChanged: () => void; compact?: boolean }) {
   const { ds, can } = useApp();
   const toast = useToast();
   const [creating, setCreating] = useState(false);
@@ -83,7 +83,7 @@ export function PartsSapBar({ onChanged }: { onChanged: () => void }) {
         id="parts-result-file"
         testId="parts-result-drop"
         title={reading ? t("sap.reading") : t("sap.dropTitle")}
-        hint={t("sap.dropHint")}
+        hint={compact ? undefined : t("sap.dropHint")}
         chooseLabel={t("sap.chooseResults")}
         accept=".xlsx,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain"
         busy={reading}

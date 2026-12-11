@@ -38,7 +38,14 @@ beforeEach(async () => {
 });
 
 const toFill = async () => (await ds.repo("parts").all()).filter((p) => p.status === "to_fill");
-const colOf = (key: string) => FILL_COLUMNS.findIndex((c) => c.key === key) + 1;
+/** The sheet the test works on: the columns differ per file (only what is missing), so find them by header. */
+let sheet: ExcelJS.Worksheet;
+const colOf = (key: string) => {
+  const head = FILL_COLUMNS.find((c) => c.key === key)!.head;
+  for (let c = 1; c <= sheet.columnCount; c++)
+    if (String(sheet.getCell(1, c).value).replace(/ \*$/, "") === head) return c;
+  return 0;
+};
 
 /** Download, change cells like a person in Excel, give the file back. */
 async function roundTrip(
@@ -49,6 +56,7 @@ async function roundTrip(
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(bytes as unknown as ArrayBuffer);
   const ws = wb.getWorksheet(TO_FILL_SHEET)!;
+  sheet = ws;
   const rowOf = (id: string) => {
     for (let r = 2; r <= ws.rowCount; r++) if (ws.getCell(r, colOf("id")).value === id) return r;
     throw new Error(`no row for ${id}`);
@@ -81,6 +89,7 @@ describe("M9.1 To-fill Excel", () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(bytes as unknown as ArrayBuffer);
     const ws = wb.getWorksheet(TO_FILL_SHEET)!;
+    sheet = ws;
     expect(ws.rowCount).toBe(parts.length + 1);
     expect(String(ws.getCell(1, colOf("class_name")).value)).toBe("Class (pick from list) *");
     expect(String(ws.getCell(1, colOf("filled_by")).value)).toBe("Filled by (name, optional)");
@@ -103,8 +112,40 @@ describe("M9.1 To-fill Excel", () => {
       type: "list",
       formulae: [expect.stringMatching(/^Classes!/)],
     });
-    expect(dv[`${L("part_category")}2`]).toMatchObject({ type: "list", formulae: ['"New part,Consumable"'] });
+    expect(dv[`${L("use_for")}2`]).toMatchObject({
+      type: "list",
+      formulae: [expect.stringMatching(/^'Use for list'!/)],
+    });
     expect(dv[`${L("desc_en")}2`]).toMatchObject({ type: "textLength", formulae: [40] });
+  });
+
+  it("M9.3: only the missing columns; filled cells grey and locked, empty ones open; sheet protected", async () => {
+    const parts = await toFill();
+    const { bytes } = await buildToFillWorkbook(ds, parts, true);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(bytes as unknown as ArrayBuffer);
+    sheet = wb.getWorksheet(TO_FILL_SHEET)!;
+    const heads = Array.from({ length: sheet.columnCount }, (_, i) => String(sheet.getCell(1, i + 1).value));
+    // gone for good: Source, Description as quoted, Manufacturer name
+    for (const h of ["Source (quote / list)", "Description as quoted", "Manufacturer name"])
+      expect(heads).not.toContain(h);
+    // all 5 test parts have MOQ and part category -> no column; reorder point is missing for 4 -> column
+    expect(colOf("moq")).toBe(0);
+    expect(colOf("part_category")).toBe(0);
+    expect(colOf("reorder_point")).toBeGreaterThan(0);
+    expect(heads.slice(0, 1)).toEqual(["Still missing"]);
+    expect(colOf("desc_en")).toBeGreaterThan(0);
+    expect(colOf("mfr_part_no")).toBeGreaterThan(0);
+    const sensor = parts.find((p) => p.reorder_point === 5)!;
+    const other = parts.find((p) => p.reorder_point == null)!;
+    const rowOf = (id: string) => {
+      for (let r = 2; r <= sheet.rowCount; r++) if (sheet.getCell(r, colOf("id")).value === id) return r;
+      return 0;
+    };
+    expect(sheet.getCell(rowOf(sensor.id), colOf("reorder_point")).protection?.locked).not.toBe(false); // locked = Excel default
+    expect(sheet.getCell(rowOf(other.id), colOf("reorder_point")).protection?.locked).toBe(false);
+    expect(sheet.getCell(rowOf(sensor.id), colOf("filled_by")).protection?.locked).toBe(false);
+    expect((sheet as unknown as { sheetProtection?: { sheet?: boolean } }).sheetProtection?.sheet).toBe(true);
   });
 
   it("only parts in To fill go into the file", async () => {
@@ -155,6 +196,7 @@ describe("M9.1 To-fill Excel", () => {
     const bytes = await roundTrip([a, b], (ws, rowOf) => {
       const ra = rowOf(a.id);
       const set = (r: number, k: string, v: ExcelJS.CellValue) => (ws.getCell(r, colOf(k)).value = v);
+      // only the columns with something missing are in the file
       for (const k of [
         "base_uom",
         "material_group",
@@ -168,6 +210,7 @@ describe("M9.1 To-fill Excel", () => {
         "price",
         "mfr_part_no",
       ]) {
+        if (!colOf(k)) continue;
         const cur = ws.getCell(ra, colOf(k)).value;
         if (cur === null || cur === "") set(ra, k, (full as unknown as Record<string, ExcelJS.CellValue>)[k]);
       }
@@ -239,12 +282,12 @@ describe("M9.1 To-fill Excel", () => {
   });
 
   it("reads the file back through the app's Excel reader (numbers as typed)", async () => {
-    const [a] = await toFill();
+    const a = (await toFill()).find((p) => p.reorder_point == null);
     const bytes = await roundTrip([a!], (ws, rowOf) => {
-      ws.getCell(rowOf(a!.id), colOf("moq")).value = 12.5;
+      ws.getCell(rowOf(a!.id), colOf("reorder_point")).value = 12.5;
     });
     const read = readFillFile(await readWorkbook(bytes));
-    expect(read.rows[0]!.values.moq).toBe("12.5");
+    expect(read.rows[0]!.values.reorder_point).toBe("12.5");
     expect(read.rows[0]!.id).toBe(a!.id);
   });
 });
