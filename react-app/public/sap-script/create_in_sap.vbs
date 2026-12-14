@@ -34,11 +34,12 @@
 Option Explicit
 
 Const FORMAT_VERSION = "1"
-Const SCRIPT_VERSION = "2026-12-11"   ' the app writes the version it needs into each request file (line "script")
+Const SCRIPT_VERSION = "2026-12-14"   ' the app writes the version it needs into each request file (line "script")
 Const RUN_LOCK_MINUTES = 15          ' a run lock older than this (no sign of life) belongs to a crashed copy
 Const REQUEST_MAGIC = "SAP-PARTS-REQUEST"
 Const RESULTS_MAGIC = "SAP-PARTS-RESULTS"
 Const ERR_ROW = 513   ' vbObjectError + ERR_ROW: "this part failed, go on with the next one"
+Const ALREADY_THERE = "already maintained: "   ' start of the error OpenViews raises for an existing valuation type
 Const TABS = "wnd[0]/usr/tabsTABSPR1/tabp"
 
 Dim fso, shell
@@ -69,6 +70,7 @@ Dim runStart, statSum, statCnt, statMax, partTimes   ' speed summary at the end 
 Dim summaryDone
 Dim finishParts             ' Dictionary app id -> SAP number: created in an earlier run, NEW/UNV still to do
 Dim exitCode
+Dim valTypeTyped            ' True once the valuation type is typed on the Org. Levels box of this step
 Dim needVersion             ' script version the request file asks for
 Dim runLock, haveLock       ' one run at a time on this PC: path of the lock file, True when this copy holds it
 
@@ -1846,8 +1848,9 @@ End Function
 ' (C48, 2026-12-07, valuation type NEW). Both orders are handled; the view list is opened from the
 ' Org. Levels popup (Select View(s)) so only the wanted views are used.
 Sub OpenViews(views, orgValues)
-    Dim btn, idx, n, k, viewsDone, askedViews, orgFilled, note
+    Dim btn, idx, n, k, viewsDone, askedViews, note
     currentStep = "view selection / org. levels"
+    valTypeTyped = False
     If Not HasPopup(1) Then PressEnter 0
     WaitWhileLocked
     If Not HasPopup(1) Then
@@ -1855,7 +1858,7 @@ Sub OpenViews(views, orgValues)
         Set btn = FindButton(0, Array("Select View", "Sichtenauswahl"), Array("tbar[1]"))
         If Not btn Is Nothing Then PressEl btn
     End If
-    viewsDone = False: askedViews = False: orgFilled = False
+    viewsDone = False: askedViews = False
     For n = 1 To 8
         If HasPopup(2) Then
             note = PopupText(2)
@@ -1863,9 +1866,7 @@ Sub OpenViews(views, orgValues)
             Find("wnd[2]").sendVKey 0
             Settle
             If HasPopup(2) Then Find("wnd[2]").Close: Settle
-            If orgFilled And orgValues.Exists("RMMG1-BWTAR") And IsAlreadyMaintained(note) Then
-                RowError "already maintained: " & note
-            End If
+            StopIfAlreadyThere note
         ElseIf ViewTableShown() Then
             If viewsDone Then RowError "View list shown again: " & StatusText()
             SetViews views
@@ -1877,25 +1878,39 @@ Sub OpenViews(views, orgValues)
                 For Each k In orgValues.Keys
                     If idx.Exists(k) And orgValues(k) <> "" Then SetValue IdxEl(idx, k), orgValues(k), "text"
                 Next
-                orgFilled = True
+                If idx.Exists("RMMG1-BWTAR") And orgValues.Exists("RMMG1-BWTAR") Then valTypeTyped = True
                 If Not viewsDone And Not askedViews And Not Find("wnd[1]/tbar[0]/btn[5]") Is Nothing Then
                     LogLine "  SAP showed the org. levels before the view list - opening the view list"
                     askedViews = True
                     PressId "wnd[1]/tbar[0]/btn[5]"
                 Else
                     PressEnter 1
+                    If Not HasPopup(2) Then StopIfAlreadyThere StatusText()
                     If HasPopup(1) And Not HasPopup(2) And Not ViewTableShown() Then
                         If ScreenIndex(1).Exists("RMMG1-WERKS") Then RowError "Org. levels not accepted: " & StatusText()
                     End If
                 End If
             Else
+                StopIfAlreadyThere PopupText(1)
                 Exit For
             End If
         Else
             Exit For
         End If
     Next
+    StopIfAlreadyThere StatusText()
     CheckStatus "org levels", False
+End Sub
+
+' SAP says "Material already maintained ..." in a popup or in the status bar. It means the valuation type exists, but
+' only after the valuation type was typed on the Org. Levels box (before that it says nothing about NEW / UNV).
+Function SaysAlreadyThere(text)
+    SaysAlreadyThere = False
+    If valTypeTyped Then SaysAlreadyThere = IsAlreadyMaintained(text)
+End Function
+
+Sub StopIfAlreadyThere(text)
+    If SaysAlreadyThere(text) Then RowError ALREADY_THERE & text
 End Sub
 
 Function ViewTableShown()
@@ -2604,6 +2619,14 @@ Sub ConfirmSavePopups()
 End Sub
 
 ' ---------------------------------------------------------------- valuation types NEW / UNV
+' NEW / UNV is in SAP already (e.g. from a run that stopped halfway): not an error. The step is done, the note goes to
+' the log and with the results file to the app.
+Sub NoteAlreadyThere(which, text)
+    LogLine "  " & which & " was already in SAP - not changed (SAP: " & text & ")"
+    AddWarning which & " was already in SAP, not changed"
+    BackToStart
+End Sub
+
 Sub CreateValuationType(p, matnr, which)
     Dim screen, org, views, n, idx, i, it, el, mt, tx, msg, valType, found
     currentStep = "valuation type " & which
@@ -2617,15 +2640,13 @@ Sub CreateValuationType(p, matnr, which)
     On Error Resume Next
     OpenViews views, org
     If Err.Number <> 0 Then
-        msg = Norm(Err.Description)
-        If Err.Number = vbObjectError + ERR_ROW And IsAlreadyMaintained(msg) Then
+        msg = Err.Description
+        If Err.Number = vbObjectError + ERR_ROW And Left(msg, Len(ALREADY_THERE)) = ALREADY_THERE Then
             Err.Clear
             On Error GoTo 0
-            LogLine "  " & which & " already exists in SAP - nothing to do"
-            OkCode "/nMM01"
+            NoteAlreadyThere which, Mid(msg, Len(ALREADY_THERE) + 1)
             Exit Sub
         End If
-        msg = Err.Description
         Err.Clear
         On Error GoTo 0
         RowError which & ": " & msg
@@ -2633,11 +2654,17 @@ Sub CreateValuationType(p, matnr, which)
     On Error GoTo 0
     For n = 1 To 3
         If HasPopup(1) And Find("wnd[1]/usr/btnSPOP-OPTION1") Is Nothing Then
-            LogLine "  popup: " & PopupText(1)
+            msg = PopupText(1)
+            If SaysAlreadyThere(msg) Then NoteAlreadyThere which, msg: Exit Sub
+            LogLine "  popup: " & msg
             PressEnter 1
         End If
     Next
     Set idx = ScreenIndex(0)
+    If Not idx.Exists("MBEW-BKLAS") Then
+        msg = StatusText()
+        If SaysAlreadyThere(msg) Then NoteAlreadyThere which, msg: Exit Sub
+    End If
     If Not idx.Exists("MBEW-BKLAS") Then RowError which & ": Accounting 1 not reached (" & StatusText() & ")"
     For i = 0 To p("fields").Count - 1
         it = p("fields")(i)

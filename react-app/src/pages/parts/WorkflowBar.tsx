@@ -41,6 +41,8 @@ export function WorkflowInfo({ part }: { part: RecordOf<"parts"> }) {
         reason: part.cancel_reason,
       }),
     );
+  // e.g. "NEW was already in SAP, not changed" from the results file of the SAP script (decision 87)
+  if (part.status === "created" && part.sap_message) info.push(t("sap.note", { message: part.sap_message }));
   if (!info.length) return null;
   return (
     <section className="wf-bar" aria-label={t("wf.title")} data-testid="workflow">

@@ -318,7 +318,12 @@ export function SapQueue() {
                     </>
                   ) : (
                     <>
-                      <td className="nowrap mono">{p.sap_matnr}</td>
+                      <td>
+                        <span className="nowrap mono">{p.sap_matnr}</span>
+                        {p.sap_message ? (
+                          <div className="hint">{t("sap.note", { message: p.sap_message })}</div>
+                        ) : null}
+                      </td>
                       <td className="nowrap">
                         {day(p.sap_created_at)}
                         <div className="hint">{p.sap_created_by ?? ""}</div>

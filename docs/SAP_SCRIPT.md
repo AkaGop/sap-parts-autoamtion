@@ -71,16 +71,17 @@ unlocked.
 
 ## If something goes wrong
 
-| What you see                                           | What it means / what to do                                                                                                                                       |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows does not run the script, or says it is blocked | Running `.vbs` files may be blocked by AT&S policy. **Stop here.** Do not work around it. Tell me, and create the parts with the copy view in the meantime.      |
-| "SAP GUI scripting is not available"                   | Scripting must be allowed for your SAP user and in SAP GUI options (Accessibility & Scripting). It worked for the Python tool, so ask IT if it was switched off. |
-| "SAP asks for a password"                              | Single sign-on did not work. Log on to the system by hand, then start the script again. It uses the open session.                                                |
-| "Connected to X, but the file is for Y"                | Another system was open. Nothing was done. Close it or open the right one.                                                                                       |
-| A part shows ERROR                                     | The message says where (e.g. `[SP09] ...` = Purchasing screen) and SAP's own text. The log file lists every screen element at that moment.                       |
-| PARTIAL                                                | The material was created (it has an SAP number), but a later step failed, e.g. valuation type UNV or the PO text. Finish that step in MM01 / MM02 by hand.       |
-| "already running on this PC"                           | Another copy of the script is still working. Wait for its Done box. After a crash the block ends 15 minutes after its last part.                                 |
-| "needs the SAP script of ... or newer"                 | Your copy is too old. Download it again (button SAP script), replace your copy, start again. Nothing was done in SAP.                                            |
+| What you see                                           | What it means / what to do                                                                                                                                          |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows does not run the script, or says it is blocked | Running `.vbs` files may be blocked by AT&S policy. **Stop here.** Do not work around it. Tell me, and create the parts with the copy view in the meantime.         |
+| "SAP GUI scripting is not available"                   | Scripting must be allowed for your SAP user and in SAP GUI options (Accessibility & Scripting). It worked for the Python tool, so ask IT if it was switched off.    |
+| "SAP asks for a password"                              | Single sign-on did not work. Log on to the system by hand, then start the script again. It uses the open session.                                                   |
+| "Connected to X, but the file is for Y"                | Another system was open. Nothing was done. Close it or open the right one.                                                                                          |
+| A part shows ERROR                                     | The message says where (e.g. `[SP09] ...` = Purchasing screen) and SAP's own text. The log file lists every screen element at that moment.                          |
+| PARTIAL                                                | The material was created (it has an SAP number), but a later step failed, e.g. valuation type UNV or the PO text. Finish that step in MM01 / MM02 by hand.          |
+| SAP note "NEW was already in SAP, not changed"         | The valuation type was saved before, e.g. in a run that stopped halfway. The script went on. It did not compare the values: check the price in MM03 (Accounting 1). |
+| "already running on this PC"                           | Another copy of the script is still working. Wait for its Done box. After a crash the block ends 15 minutes after its last part.                                    |
+| "needs the SAP script of ... or newer"                 | Your copy is too old. Download it again (button SAP script), replace your copy, start again. Nothing was done in SAP.                                               |
 
 **What to send me when a part fails:** the results file and the log file (`SAP_log_....txt`). They contain the
 part's description and SAP messages, but no passwords.

@@ -83,7 +83,7 @@ test("Create in SAP: one file per system, the parts wait for their SAP number; n
 
 test("SAP results: drop the filled file, one created and one back to To export", async ({ page }) => {
   const file = await fillResults(await exportP50(page), {
-    2: { matnr: "6023101", status: "OK" },
+    2: { matnr: "6023101", status: "OK", message: "NEW was already in SAP, not changed" },
     3: { status: "ERROR", message: "Material group not allowed" },
   });
   await page.locator("#result-file").setInputFiles(file);
@@ -96,6 +96,7 @@ test("SAP results: drop the filled file, one created and one back to To export",
   await expect(page.getByText("1 part(s) created, 1 not created")).toBeVisible();
   await page.getByRole("tab", { name: /^Done/ }).click();
   await expect(page.getByTestId("sap-done")).toContainText("6023101");
+  await expect(page.getByTestId("sap-done")).toContainText("SAP note: NEW was already in SAP, not changed");
   await page.getByRole("tab", { name: /^To export/ }).click();
   await expect(page.getByTestId("sap-export")).toContainText("Last SAP try: Material group not allowed");
 });

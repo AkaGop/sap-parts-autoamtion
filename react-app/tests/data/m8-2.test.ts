@@ -178,8 +178,21 @@ describe("file format", () => {
     expect(script).toMatch(/Sub WaitWhileLocked\(\)[\s\S]{0,400}WScript\.Sleep 2000/);
     expect(script).toMatch(/InStr\(t, "locked by"\) > 0/);
     // an existing valuation type is still recognised
-    expect(script).toMatch(/IsAlreadyMaintained\(note\)/);
-    expect(script).toMatch(/ERR_ROW And IsAlreadyMaintained\(msg\)/);
+    expect(open).toMatch(/note = PopupText\(2\)[\s\S]{0,300}StopIfAlreadyThere note/);
+  });
+
+  it("NEW/UNV already in SAP: popup or status bar, the step is done and the app gets a note (M9.4)", () => {
+    const open = script.slice(script.indexOf("Sub OpenViews("), script.indexOf("Function SaysAlreadyThere("));
+    // status bar: while the Org. Levels box is still open (before "not accepted") and after it closed
+    expect(open).toMatch(/StopIfAlreadyThere StatusText\(\)[\s\S]{0,250}Org\. levels not accepted/);
+    expect(open).toMatch(/StopIfAlreadyThere StatusText\(\)\s+CheckStatus "org levels"/);
+    // only once the valuation type was typed: before that the message says nothing about NEW / UNV
+    expect(open).toMatch(/currentStep = [^\n]+\s+valTypeTyped = False/);
+    expect(script).toContain("If valTypeTyped Then SaysAlreadyThere = IsAlreadyMaintained(text)");
+    const val = script.slice(script.indexOf("Sub CreateValuationType("), script.indexOf("Sub VerifyPoText("));
+    expect(val.indexOf("If SaysAlreadyThere(msg)")).toBeLessThan(val.indexOf("Accounting 1 not reached"));
+    expect(val.match(/NoteAlreadyThere which, /g)).toHaveLength(3);
+    expect(script).toContain('AddWarning which & " was already in SAP, not changed"');
   });
 
   it("stops when the SAP connection is lost instead of failing every later part (M8.2e)", () => {
@@ -377,7 +390,15 @@ describe("Create in SAP", () => {
     const res = await sendP50();
     const [a, b] = res.parts;
     const file = resultsFile(
-      resultLine({ id: a!.id, matnr: "6021767", main: "OK", nw: "OK", unv: "OK", status: "OK" }),
+      resultLine({
+        id: a!.id,
+        matnr: "6021767",
+        main: "OK",
+        nw: "OK",
+        unv: "OK",
+        status: "OK",
+        message: "NEW was already in SAP, not changed",
+      }),
       resultLine({
         id: b!.id,
         status: "DUPLICATE",
@@ -394,6 +415,7 @@ describe("Create in SAP", () => {
     expect(pa.status).toBe("created");
     expect(pa.sap_matnr).toBe("6021767");
     expect(pa.sap_new).toBe("ok");
+    expect(pa.sap_message).toBe("NEW was already in SAP, not changed");
     expect((await ds.repo("masterList").all({ sap_matnr: "6021767" } as never)).length).toBe(1);
     const pb = (await ds.repo("parts").get(b!.id))!;
     expect(pb.status).toBe("ready_for_sap");

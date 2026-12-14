@@ -1,5 +1,14 @@
 # Progress
 
+## M9.4 "Already maintained" for NEW / UNV: no stop, a note in the app - done (2026-12-14)
+
+- SAP script (version 2026-12-14): when NEW or UNV is in SAP already, the step counts as done and the script goes on, whether SAP says it in a popup or in the status bar. Before, a status bar message after the Org. Levels box had closed gave the error "Accounting 1 not reached".
+- It counts only after the script typed the valuation type on the Org. Levels box. The same message earlier is still an error, because it says nothing about NEW / UNV.
+- The results file carries the note "NEW was already in SAP, not changed". The app shows it as **SAP note** in the results preview, on SAP hand-over > Done and on the created part.
+- Not checked yet: whether the price and valuation class of the existing NEW / UNV are the same as in the part (needs the MM03 Accounting 1 screen from the user).
+- Tests read the script text and the app side; the script itself still has to be tried in C48.
+- Screenshots: `docs/screenshots/M9.4/` (results preview, Done tab, part page).
+
 ## M9.3 Excel workflow: only the missing columns, four steps on Parts, Download To-fill Excel on quotes - done (2026-12-11)
 
 - To-fill Excel has only the columns still missing for its parts (plus Still missing, Description EN, Supplier part no., Filled by, Remarks, hidden App ID). Source, Description as quoted and Manufacturer name are gone. German OK? only while a German text is not confirmed.

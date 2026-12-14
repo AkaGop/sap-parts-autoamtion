@@ -497,6 +497,7 @@ export const en = {
   "sap.col.createdAt": "Created in SAP",
   "sap.nextExport": "Create in SAP",
   "sap.lastMessage": "Last SAP try: {message}",
+  "sap.note": "SAP note: {message}",
   "sap.dropTitle": "Drop the results file here",
   "sap.dropHint":
     "SAP_results_....txt from the SAP script, or the Excel file the SAP tool filled (matched by Description EN and Mfr part number).",
