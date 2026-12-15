@@ -29,9 +29,9 @@ A test fails when this file is out of date.
 | # | List | What | Columns |
 |---|---|---|---|
 | 1 | [SAP_Parts](#sap_parts) | One spare part from first idea (or quote line) to SAP number. | 53 |
-| 2 | [SAP_Quotes](#sap_quotes) | One uploaded supplier quote (PDF) or AT&S spare part list (Excel). | 27 |
+| 2 | [SAP_Quotes](#sap_quotes) | One uploaded supplier quote (PDF) or AT&S spare part list (Excel). | 29 |
 | 3 | [SAP_QuoteLines](#sap_quotelines) | One line read from a quote, with its check result. | 25 |
-| 4 | [SAP_Handovers](#sap_handovers) | One Export for SAP (SP_input_template file) and the results read back. | 13 |
+| 4 | [SAP_Handovers](#sap_handovers) | One text file for the SAP script and the results read back (SAP Monitor). | 16 |
 | 5 | [SAP_MasterList](#sap_masterlist) | The master spare part list (replaces Spare_Part_Master_List_HTB3.xlsx). | 26 |
 | 6 | [SAP_Classes](#sap_classes) | Allowed classification classes (Material_Code.xlsx). | 5 |
 | 7 | [SAP_ToolLines](#sap_toollines) | Allowed 'Use for' entries: lines, names for several lines, groups, N/A (Tool_lines.xlsx). | 5 |
@@ -54,7 +54,7 @@ One spare part from first idea (or quote line) to SAP number. App entity `parts`
 
 | Column | Label | SharePoint type | Required | Indexed | Notes |
 |---|---|---|---|---|---|
-| `status` | Status | Choice | yes | yes | choices: to_fill, ready_for_check, ready_for_sap, in_handover, created, cancelled |
+| `status` | Status | Choice | yes | yes | choices: to_fill, ready_for_sap, in_handover, created, cancelled |
 | `plant` | Plant | Single line of text | yes |  | Hidden for now; HTB3 / 0230 only (decision 33) |
 | `sap_system` | SAP system | Choice | yes | yes | choices: C48, P50 |
 | `sap_profile_id` | SAP profile | Single line of text |  |  |  |
@@ -138,6 +138,8 @@ One uploaded supplier quote (PDF) or AT&S spare part list (Excel). App entity `q
 | `vat_amount` | VAT amount | Number |  |  |  |
 | `inquiry_ref` | Your inquiry / reference | Single line of text |  |  |  |
 | `issues` | Document checks | Multiple lines of text (JSON) |  |  |  |
+| `archived_at` | Archived at | Date and time |  |  | Empty = in work (M9.8) |
+| `archived_by` | Archived by | Single line of text |  |  |  |
 | `mime` | File type | Single line of text |  |  |  |
 | `size` | Size (bytes) | Number |  |  |  |
 | `content` | File content (base64) | Multiple lines of text (plain) |  |  | file: kept in SAP_Files; SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened |
@@ -176,7 +178,7 @@ One line read from a quote, with its check result. App entity `quoteLines`; reco
 
 ## SAP_Handovers
 
-One Export for SAP (SP_input_template file) and the results read back. App entity `handovers`; record name: `file_name`; ids like `HO-2026-00001`.
+One text file for the SAP script and the results read back (SAP Monitor). App entity `handovers`; record name: `file_name`; ids like `HO-2026-00001`.
 
 | Column | Label | SharePoint type | Required | Indexed | Notes |
 |---|---|---|---|---|---|
@@ -189,7 +191,10 @@ One Export for SAP (SP_input_template file) and the results read back. App entit
 | `result_file_ref` | Returned file | Single line of text |  |  |  |
 | `imported_at` | Results imported at | Date and time |  |  |  |
 | `result_summary` | Result summary | Single line of text |  |  |  |
-| `result_rows` | Results per part | Multiple lines of text (JSON) |  |  | What SAP said per part: result, SAP number, steps, message, time, seconds (SAP Monitor) |
+| `result_rows` | Results per part | Multiple lines of text (JSON) |  |  | What SAP said per part: result, SAP number, steps, message, findings, time, seconds (SAP Monitor) |
+| `log_info` | From the log of the script | Multiple lines of text (JSON) |  |  | Seconds of the run, where it stopped, per part the duplicate search and the seconds per step |
+| `archived_at` | Archived at | Date and time |  |  | Empty = in work (M9.9) |
+| `archived_by` | Archived by | Single line of text |  |  |  |
 | `mime` | File type | Single line of text |  |  |  |
 | `size` | Size (bytes) | Number |  |  |  |
 | `content` | File content (base64) | Multiple lines of text (plain) |  |  | file: kept in SAP_Files; SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened |

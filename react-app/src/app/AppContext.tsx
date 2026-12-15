@@ -14,9 +14,8 @@ export interface AppState {
   actAs(email: string | null): void;
   /** Re-read users and roles (after they were edited). */
   refreshAccess(): Promise<void>;
-  resetTestData?: () => Promise<void>;
-  /** Local mode: add copies of the Ready for SAP parts for the SAP script speed test. */
-  addSapTestParts?: () => Promise<{ count: number; run: string }>;
+  /** Local mode: delete all parts and quotes; reference data, users and settings stay. */
+  deleteWorkData?: () => Promise<{ parts: number; quotes: number }>;
 }
 
 export const AppContext = createContext<AppState | null>(null);

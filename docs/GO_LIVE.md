@@ -21,7 +21,7 @@ What to send IT: [IT_REQUIREMENTS.md](IT_REQUIREMENTS.md).
 
 ## 1. Try it first in local mode (optional, ~10 min)
 
-Without a `.env` file the app keeps test data in the browser (menu: "Test data (this browser)").
+Without a `.env` file the app keeps its data in the browser.
 Use it to show the app to the users and to check the reference data. Nothing of it goes to SharePoint.
 
 ---
@@ -98,7 +98,7 @@ the named lists, then step 4.
    - Newer Excel files than the ones in the start data: import them afterwards in Reference data
      (each import shows a preview first, see [ADMIN_GUIDE.md](ADMIN_GUIDE.md) section 4).
 3. Settings > **Users**: add the other people with their Microsoft e-mail address and their roles.
-4. Settings > **SAP profile** and **Workflow**: check the values (approval step on or off).
+4. Settings > **SAP profile** and **Workflow**: check the values.
 5. Test with a colleague: one part from a real quote through every role (open question 16), and two people
    editing the same part (the second is told "Someone else saved in the meantime" and sees the newest values).
 
@@ -111,7 +111,7 @@ the named lists, then step 4.
    - SharePoint: add them to the site's **Members** group (Edit rights, not Owner).
    - Power Apps: Apps > SAP Parts Automation > Share > add them (or a group).
 3. Send them the app link. Help is in the app (? button); the same text is [HOW_TO_USE.md](HOW_TO_USE.md).
-4. The Python tool stays for the SAP GUI step: Export for SAP in the app -> tool -> Import SAP results.
+4. The Python tool is no longer needed for SAP: the app gives a text file, `create_in_sap.vbs` creates the parts, the results file goes to SAP Monitor (docs/SAP_SCRIPT.md).
 
 ---
 

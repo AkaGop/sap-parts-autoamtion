@@ -1,7 +1,6 @@
-/** SAP hand-over: the list (#/sap) or one part's MM01 copy view (#/sap/<part>). */
+/** One part's MM01 copy view (#/sap/<part>); the old list (#/sap) is SAP Monitor now (decision 92). */
 import { SapCopyView } from "./SapCopyView";
-import { SapQueue } from "./SapQueue";
 
-export function SapPage({ sub }: { sub?: string }) {
-  return sub ? <SapCopyView id={sub} /> : <SapQueue />;
+export function SapPage({ sub }: { sub: string }) {
+  return <SapCopyView id={sub} />;
 }

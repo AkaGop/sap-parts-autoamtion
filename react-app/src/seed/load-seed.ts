@@ -5,7 +5,7 @@ import type { SeedFile } from "./seed-format";
 
 export const SEEDED_KEY = "_seeded";
 
-/** Loads the test data into an empty local database once. Returns what happened. */
+/** Loads the start data (reference data, roles, users) into an empty local database once. Returns what happened. */
 export async function ensureSeeded(
   ds: DataService,
   loadSeed: () => Promise<SeedFile>,
@@ -22,15 +22,8 @@ export async function ensureSeeded(
   return "seeded";
 }
 
-/** Local mode: delete everything and load the test data again. */
-export async function resetTestData(ds: DataService, loadSeed: () => Promise<SeedFile>) {
-  if (!ds.wipe) throw new Error("Reset is only possible in local mode");
-  await ds.wipe();
-  await ensureSeeded(ds, loadSeed);
-}
-
 export async function fetchSeed(): Promise<SeedFile> {
   const res = await fetch(new URL("seed/seed.json", document.baseURI));
-  if (!res.ok) throw new Error(`Test data not found (${res.status})`);
+  if (!res.ok) throw new Error(`Start data not found (${res.status})`);
   return (await res.json()) as SeedFile;
 }

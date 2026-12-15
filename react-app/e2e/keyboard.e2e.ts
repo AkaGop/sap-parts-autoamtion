@@ -1,5 +1,5 @@
 /** M6.2 keyboard use: skip link, menu, focus ring, dialogs (focus in, Escape, focus back), chart switch. */
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./sample-data";
 
 test("skip link, menu and focus ring work with the keyboard only", async ({ page }) => {
   await page.goto("/#/dashboard");
@@ -25,7 +25,7 @@ test("skip link, menu and focus ring work with the keyboard only", async ({ page
   await expect(page.locator("main h1")).toHaveText("Parts");
 
   // a link inside the old page that goes away with it: the new page starts at its content
-  await page.locator("main a[href^='#/parts/']").first().press("Enter");
+  await page.locator("main a[href^='#/quotes/']").first().press("Enter");
   await expect(page.locator("main h1")).not.toHaveText("Parts");
   await expect(page.locator("#main")).toBeFocused();
 });

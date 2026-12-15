@@ -53,6 +53,13 @@ export const FILL_COLUMNS: readonly FillColumn[] = [
     tip: "Max. 40 characters - it cannot be changed after saving in SAP.",
   },
   {
+    key: "en_ok",
+    head: "English OK? (Y)",
+    width: 9,
+    kind: "opt",
+    tip: "The English text was translated by the app. Y = it is right. Editing the English text also counts as checked.",
+  },
+  {
     key: "desc_de",
     field: "desc_de",
     head: "Description DE (max 40)",
@@ -150,21 +157,33 @@ export const FIELD_COLUMNS = FILL_COLUMNS.filter((c) => c.field);
 /** Always in the file: Still missing, the two columns to know the part (grey when filled), the optional ones, App ID. */
 const ALWAYS = new Set(["missing", "desc_en", "mfr_part_no", "filled_by", "remarks", "id"]);
 
-/** Is this field still to be filled for the part (German: also while it is not confirmed)? */
+/** The column that confirms a suggested text. */
+export const OK_COLUMNS = { desc_en: "en_ok", desc_de: "de_ok" } as const;
+
+/** Is the text in the app only a suggestion, not checked by a person yet? */
+export const isSuggestion = (part: Record<string, unknown>, field: string): boolean =>
+  normValue(field, part[field]) !== "" &&
+  (field === "desc_de"
+    ? part.de_state !== "confirmed"
+    : field === "desc_en" && part.desc_en_suggested === true);
+
+/** Is this field still to be filled for the part (a text: also while it is only a suggestion)? */
 export function needsFill(part: Record<string, unknown>, field: string): boolean {
+  if (isSuggestion(part, field)) return true;
   if (field === "desc_de") return normValue(field, part.desc_de) === "" || part.de_state !== "confirmed";
   return normValue(field, part[field]) === "";
 }
 
 /**
  * The columns of one To-fill file (M9.3, decision 86): only the fields that are missing for at least one of the
- * parts, plus the ones in ALWAYS. "German OK?" only while a German text is not confirmed.
+ * parts, plus the ones in ALWAYS. "German OK?" and "English OK?" only while such a text is not confirmed.
  */
 export function columnsFor(parts: readonly Record<string, unknown>[]): FillColumn[] {
   const need = (f: string) => parts.some((p) => needsFill(p, f));
   return FILL_COLUMNS.filter((c) => {
     if (ALWAYS.has(c.key)) return true;
     if (c.key === "de_ok") return need("desc_de");
+    if (c.key === "en_ok") return parts.some((p) => isSuggestion(p, "desc_en"));
     return !!c.field && need(c.field);
   });
 }
@@ -172,6 +191,7 @@ export function columnsFor(parts: readonly Record<string, unknown>[]): FillColum
 /** Can the cell of this column be typed in for the part (the rest is locked)? */
 export function openFor(part: Record<string, unknown>, c: FillColumn): boolean {
   if (c.key === "de_ok") return needsFill(part, "desc_de");
+  if (c.key === "en_ok") return isSuggestion(part, "desc_en");
   if (c.kind === "opt") return true;
   return !!c.field && needsFill(part, c.field);
 }
@@ -206,6 +226,7 @@ export function fillRow(part: Record<string, unknown>): Record<string, Cell> {
     else row[c.key] = null;
   }
   row.de_ok = part.de_state === "confirmed" ? "Y" : null;
+  row.en_ok = null;
   row.id = String(part.id);
   return row;
 }
@@ -269,6 +290,7 @@ export interface FilledRow {
   /** part field -> typed value (only non-empty cells) */
   values: Record<string, string>;
   deOk: boolean;
+  enOk: boolean;
   filledBy: string;
   remarks: string;
 }
@@ -279,6 +301,7 @@ export interface FillFileRead {
   problem?: string;
 }
 
+const YES = /^(y|yes|j|ja|x|ok)$/i;
 const headNorm = (s: string) =>
   s
     .toLowerCase()
@@ -320,7 +343,8 @@ export function readFillFile(wb: Workbook): FillFileRead {
       row: r + 1,
       id,
       values,
-      deOk: /^(y|yes|j|ja|x|ok)$/i.test(get("de_ok")),
+      deOk: YES.test(get("de_ok")),
+      enOk: YES.test(get("en_ok")),
       filledBy: get("filled_by"),
       remarks: get("remarks"),
     });
@@ -369,24 +393,28 @@ export interface RowMerge {
   fill: Record<string, string>;
   /** different values: the app value stays unless the user picks the Excel value */
   conflicts: Conflict[];
-  /** the German text is confirmed by this row */
+  /** the German / English text is confirmed by this row */
   confirmDe: boolean;
+  confirmEn: boolean;
 }
 
-/** Excel row + saved part -> what changes (Excel numbers come as "12.5", which the number reader takes). */
+/**
+ * Excel row + saved part -> what changes (Excel numbers come as "12.5", which the number reader takes).
+ * A text the app only suggested is replaced by the one typed in the Excel, and typing it counts as checked.
+ */
 export function mergeRow(part: Record<string, unknown>, r: FilledRow): RowMerge {
   const fill: Record<string, string> = {};
   const conflicts: Conflict[] = [];
-  for (const [field, raw] of Object.entries(r.values)) {
-    const v = raw;
+  for (const [field, v] of Object.entries(r.values)) {
     const app = part[field];
     if (normValue(field, app) === "") fill[field] = v;
-    else if (!sameValue(field, app, v)) conflicts.push({ field, app: text(app), excel: v });
+    else if (sameValue(field, app, v)) continue;
+    else if (isSuggestion(part, field)) fill[field] = v;
+    else conflicts.push({ field, app: text(app), excel: v });
   }
-  const deTyped =
-    "desc_de" in r.values && !sameValue("desc_de", part.desc_de, r.values.desc_de) && !!r.values.desc_de;
-  const deText = text(fill.desc_de ?? part.desc_de);
-  return { fill, conflicts, confirmDe: !!deText && (r.deOk || deTyped) && part.de_state !== "confirmed" };
+  const checked = (field: "desc_de" | "desc_en", ok: boolean) =>
+    field in fill || (ok && isSuggestion(part, field));
+  return { fill, conflicts, confirmDe: checked("desc_de", r.deOk), confirmEn: checked("desc_en", r.enOk) };
 }
 
 /** The remark line of a row: "2026-12-11 user: To-fill Excel, filled by Anna - <remarks>" (empty = none). */

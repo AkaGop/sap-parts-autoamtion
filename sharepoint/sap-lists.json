@@ -9,7 +9,7 @@
    "<Field Name='modified_at' StaticName='modified_at' DisplayName='modified_at' Type='DateTime' Format='DateTime' Indexed='TRUE' />",
    "<Field Name='modified_by' StaticName='modified_by' DisplayName='modified_by' Type='Text' MaxLength='255' />",
    "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' />",
-   "<Field Name='status' StaticName='status' DisplayName='status' Type='Choice' FillInChoice='TRUE' Indexed='TRUE'><CHOICES><CHOICE>to_fill</CHOICE><CHOICE>ready_for_check</CHOICE><CHOICE>ready_for_sap</CHOICE><CHOICE>in_handover</CHOICE><CHOICE>created</CHOICE><CHOICE>cancelled</CHOICE></CHOICES></Field>",
+   "<Field Name='status' StaticName='status' DisplayName='status' Type='Choice' FillInChoice='TRUE' Indexed='TRUE'><CHOICES><CHOICE>to_fill</CHOICE><CHOICE>ready_for_sap</CHOICE><CHOICE>in_handover</CHOICE><CHOICE>created</CHOICE><CHOICE>cancelled</CHOICE></CHOICES></Field>",
    "<Field Name='plant' StaticName='plant' DisplayName='plant' Type='Text' MaxLength='255' />",
    "<Field Name='sap_system' StaticName='sap_system' DisplayName='sap_system' Type='Choice' FillInChoice='TRUE' Indexed='TRUE'><CHOICES><CHOICE>C48</CHOICE><CHOICE>P50</CHOICE></CHOICES></Field>",
    "<Field Name='sap_profile_id' StaticName='sap_profile_id' DisplayName='sap_profile_id' Type='Text' MaxLength='255' />",
@@ -99,6 +99,8 @@
    "<Field Name='vat_amount' StaticName='vat_amount' DisplayName='vat_amount' Type='Number' />",
    "<Field Name='inquiry_ref' StaticName='inquiry_ref' DisplayName='inquiry_ref' Type='Text' MaxLength='255' />",
    "<Field Name='issues' StaticName='issues' DisplayName='issues' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='archived_at' StaticName='archived_at' DisplayName='archived_at' Type='DateTime' Format='DateTime' />",
+   "<Field Name='archived_by' StaticName='archived_by' DisplayName='archived_by' Type='Text' MaxLength='255' />",
    "<Field Name='mime' StaticName='mime' DisplayName='mime' Type='Text' MaxLength='255' />",
    "<Field Name='size' StaticName='size' DisplayName='size' Type='Number' />",
    "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
@@ -144,7 +146,7 @@
  },
  {
   "title": "SAP_Handovers",
-  "description": "One Export for SAP (SP_input_template file) and the results read back.",
+  "description": "One text file for the SAP script and the results read back (SAP Monitor).",
   "fields": [
    "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Type='Text' MaxLength='255' Indexed='TRUE' />",
    "<Field Name='created_at' StaticName='created_at' DisplayName='created_at' Type='DateTime' Format='DateTime' />",
@@ -162,6 +164,9 @@
    "<Field Name='imported_at' StaticName='imported_at' DisplayName='imported_at' Type='DateTime' Format='DateTime' />",
    "<Field Name='result_summary' StaticName='result_summary' DisplayName='result_summary' Type='Text' MaxLength='255' />",
    "<Field Name='result_rows' StaticName='result_rows' DisplayName='result_rows' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='log_info' StaticName='log_info' DisplayName='log_info' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='archived_at' StaticName='archived_at' DisplayName='archived_at' Type='DateTime' Format='DateTime' />",
+   "<Field Name='archived_by' StaticName='archived_by' DisplayName='archived_by' Type='Text' MaxLength='255' />",
    "<Field Name='mime' StaticName='mime' DisplayName='mime' Type='Text' MaxLength='255' />",
    "<Field Name='size' StaticName='size' DisplayName='size' Type='Number' />",
    "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"

@@ -1,4 +1,4 @@
-/** SAP hand-over (M5.1): the Ready-for-SAP queue and the MM01 copy view of a part (decision 63). */
+/** The MM01 copy view of a part (decision 63). */
 import { charmapPairs, mm01Screens, partToRow, type CopyScreen, type Defaults } from "../domain/sap-values";
 import { TEMPLATE_COLUMNS } from "../domain/sap-template";
 import type { RecordOf } from "../domain/types";
@@ -38,23 +38,12 @@ export function profileDefaults(p: RecordOf<"sapProfiles"> | null): Defaults {
   return out;
 }
 
-/** "" = the part may go to its SAP system; otherwise why not (setting "SAP systems allowed for export"). */
+/** "" = the part may go to its SAP system; otherwise why not (setting "Allowed SAP systems"). */
 export function systemProblem(part: Pick<Part, "sap_system">, allowed: readonly string[]): string {
   if (!part.sap_system) return "No SAP system set";
   if (allowed.length && !allowed.includes(part.sap_system))
-    return `SAP system ${part.sap_system} is not allowed for export (Settings > Export for SAP: ${allowed.join(", ")})`;
+    return `SAP system ${part.sap_system} is not allowed (Settings > Text file for SAP: ${allowed.join(", ")})`;
   return "";
-}
-
-/** Parts waiting for SAP, oldest approval first. */
-export async function sapQueue(ds: DataService): Promise<Part[]> {
-  const parts = await ds.repo("parts").all({ status: "ready_for_sap" } as never);
-  return parts.sort(
-    (a, b) =>
-      String(a.approved_at ?? a.submitted_at ?? a.modified_at).localeCompare(
-        String(b.approved_at ?? b.submitted_at ?? b.modified_at),
-      ) || a.id.localeCompare(b.id),
-  );
 }
 
 /** The part screen by screen for MM01, with the defaults of its SAP profile. */

@@ -38,7 +38,7 @@ export const FORMAT_VERSION = "1";
  * Version of public/sap-script/create_in_sap.vbs (its Const SCRIPT_VERSION, a date). Raise both together when the
  * script changes in a way older copies must not run; the test m8-2 checks they are the same.
  */
-export const SCRIPT_VERSION = "2026-12-14";
+export const SCRIPT_VERSION = "2026-12-15";
 export const APP_ID_HEADER = "App ID";
 export const RESULT_HEADERS = [
   APP_ID_HEADER,
@@ -143,6 +143,17 @@ export function buildRequestFile(r: RequestInput): string {
   return out.join("\r\n") + "\r\n";
 }
 
+/** This line in the results file: the log of the script starts here (script 2026-12-15 and newer). */
+export const LOG_MAGIC = "SAP-PARTS-LOG";
+
+/** The results and the log of one results file; log "" = written by an older script. */
+export function splitResults(text: string): { results: string; log: string } {
+  const m = /^SAP-PARTS-LOG\r?$/m.exec(text);
+  return m
+    ? { results: text.slice(0, m.index), log: text.slice(m.index + m[0].length).trim() }
+    : { results: text, log: "" };
+}
+
 /** A results file written by create_in_sap.vbs? */
 export function isResultsText(text: string): boolean {
   return text.replace(/^\uFEFF/, "").startsWith(RESULTS_MAGIC);
@@ -153,8 +164,8 @@ export function isResultsText(text: string): boolean {
  * results are read by the same code as the Excel file from the Python tool.
  */
 export function resultsTextToWorkbook(text: string): { problem: string; workbook: Workbook } {
-  const lines = text
-    .replace(/^\uFEFF/, "")
+  const lines = splitResults(text)
+    .results.replace(/^\uFEFF/, "")
     .split(/\r?\n/)
     .filter((l) => l.trim());
   const [magic, version] = (lines[0] ?? "").split("\t");

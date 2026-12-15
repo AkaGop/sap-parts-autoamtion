@@ -9,10 +9,10 @@ const setup = async (page: Page, theme: string, width: number, height: number) =
 
 test("M6.3 help, topic of the SAP page (light)", async ({ page }) => {
   await setup(page, "light", 1440, 1000);
-  await page.goto("/#/sap");
-  await expect(page.locator("main h1")).toHaveText("SAP hand-over", { timeout: 30_000 });
+  await page.goto("/#/sap-monitor");
+  await expect(page.locator("main h1")).toHaveText("SAP Monitor", { timeout: 30_000 });
   await page.getByRole("link", { name: "Help" }).click();
-  await expect(page.locator("#help-sap")).toBeFocused();
+  await expect(page.locator("#help-sap-monitor")).toBeFocused();
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/01-help-sap-light.png` });
 });

@@ -1,5 +1,35 @@
 # Progress
 
+## M9.9 SAP Monitor: two tiles, one file with results and log, one list per run - done (2026-12-15)
+
+- **Two tiles:** Drop the SAP results file, and SAP script. The four number tiles, the filters, the table of reasons, the table of files and the preview window are gone (user).
+- **One file:** the script (version **2026-12-15**) writes its log into the results file, line `SAP-PARTS-LOG` (`domain/sap-log.ts` reads it). Files of an older script: drop the results file and `SAP_log_....txt` together, or the log later.
+- **Saved at once.** Rows that cannot be taken, and wrong files, are named in a box on the page. The same file again changes nothing.
+- **One panel per run** (= per text file): parts, created, to check, failed, waiting, minutes. One line per part: description, part number, SAP number, NEW, UNV, time, status. NEW / UNV: Created, Already there, Failed, Not done.
+- **Click a part:** what to check in SAP in simple words, what SAP said, the duplicate search with its hits, the seconds per step. A waiting part has Values for SAP, Enter SAP number and Not created there.
+- **Created, please check:** class values missing, or the PO text check shows another text than the English one. SAP's standard messages (moving average price, purchasing value key) are only notes.
+- A run that stopped says at which part and why.
+- **Archive** per run, and Bring back. With waiting parts it asks first. New results bring an archived run back by themselves.
+- Found in the user's C48 run of 2026-12-15 (5 parts, all "OK"): 4 have missing class values, and for 3 the check of the English PO text shows the German text. **The script itself is not corrected for this yet**; it needs a look in MM03 first.
+- Quotes and the quote page fit at 1195 px: check chip under the quote name, EUR price under the price, Delete on the line of the other buttons; dates and part numbers do not break.
+- Dashboard: "Waiting for SAP" counts only parts sent to SAP; before, failed parts counted too.
+- New test: every icon name used in the app exists.
+- SharePoint list of the runs: new columns `log_info`, `archived_at`, `archived_by`.
+- Not tested here: the new script in real SAP.
+- A quote whose file is missing says so; before, it showed "Loading" for ever.
+- Check: lint and build clean, unit 1576, smoke 7, screenshots 54 passed. Browser tests: 102 of 109 passed in the full run; the other 7 (6 outdated tests, 1 the "Loading" fault) passed after the correction.
+- Tests: `tests/data/m9-9.test.ts` (12, with the user's run as fixture, names changed), `e2e/sap-monitor.e2e.ts`. Screenshots in `docs/screenshots/M9.8/` (07 to 09b).
+
+## M9.8 One way of working, archive, no test data - done (2026-12-15)
+
+- **PDF, Excel to fill, filled Excel, text file, SAP Monitor.** The old workflow (form list, approval, SAP hand-over, Export for SAP, New part, the switch) is removed from the code.
+- **Parts** has the three steps, then the preview of the filled Excel on the page (no window), then one line per quote: where it stands, Excel again or Text file again, Archive. Tabs, big table, search, filters and columns are gone.
+- **English OK? (Y):** a suggested English text is confirmed in the Excel with a Y, or replaced there. Before, such a part could not become complete through the Excel.
+- **Archive a quote** on Parts, Quotes, the quote page, and on SAP Monitor when its last part is in SAP. The same PDF dropped again offers to bring it back.
+- **No test data:** the app starts empty. User menu: **Delete all parts and quotes** (no backup; classes, suppliers, glossary, users and settings stay). It has to be clicked once in a browser that still holds old data.
+- Limit: a wrong value typed in the Excel is saved and its cell is locked in the next Excel; correct it on the part page.
+- Tests use sample parts of their own (`tests/sample/`); screenshots `docs/screenshots/M9.8/`.
+
 ## M9.7 Files save by themselves, and the new page SAP Monitor - done (2026-12-15)
 
 - **Parts has three steps** (Excel workflow): **1 Add supplier quote** (the Excel to fill is saved after the lines are picked), **2 Return filled Excel** (the SAP file .txt is saved after the preview), **3 Run in SAP**. The download tile is gone; **Download Excel again** is a small button above the To fill list.

@@ -6,19 +6,19 @@ import { SETTING_GROUPS } from "../src/domain/settings-registry";
 const ready = (page: Page) => page.locator(".setting-row").first().waitFor({ timeout: 30_000 });
 
 test("change settings, save, and they survive a reload", async ({ page }) => {
-  await page.goto("/#/settings/workflow");
+  await page.goto("/#/settings/checks");
   await ready(page);
-  const approval = page.getByRole("switch", { name: en["setting.workflow.approval.label"] });
-  await expect(approval).not.toBeChecked();
-  await approval.click();
-  await page.getByLabel(en["setting.workflow.cancelReasonMin.label"]).fill("12");
+  const strict = page.getByRole("switch", { name: en["setting.checks.supplierStrict.label"] });
+  const before = await strict.isChecked();
+  await strict.click();
+  await page.getByLabel(en["setting.checks.allowedMaterialGroups.label"]).fill("3601-3607");
   await expect(page.getByText("2 unsaved change(s)").first()).toBeVisible();
   await page.getByRole("button", { name: en["common.save"] }).click();
   await expect(page.getByText("Settings saved (2)")).toBeVisible();
   await page.reload();
   await ready(page);
-  await expect(page.getByRole("switch", { name: en["setting.workflow.approval.label"] })).toBeChecked();
-  await expect(page.getByLabel(en["setting.workflow.cancelReasonMin.label"])).toHaveValue("12");
+  await expect(strict).toBeChecked({ checked: !before });
+  await expect(page.getByLabel(en["setting.checks.allowedMaterialGroups.label"])).toHaveValue("3601-3607");
 });
 
 test("a profile setting is saved into the SAP profile", async ({ page }) => {
@@ -69,7 +69,7 @@ test("without the settings right the page is read-only", async ({ page }) => {
   await page.getByRole("menuitemradio", { name: /Test Requester/ }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByText(en["common.readOnly"])).toBeVisible();
-  await expect(page.getByRole("switch", { name: en["setting.workflow.approval.label"] })).toBeDisabled();
+  await expect(page.getByLabel(en["setting.workflow.cancelReasonMin.label"])).toBeDisabled();
 });
 
 for (const theme of ["dark", "light"]) {

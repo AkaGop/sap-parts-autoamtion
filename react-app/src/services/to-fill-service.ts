@@ -13,7 +13,9 @@ import {
   FILL_COLUMNS,
   fillRow,
   openFor,
+  isSuggestion,
   mergeRow,
+  OK_COLUMNS,
   readFillFile,
   remarkLine,
   requiredKeys,
@@ -52,11 +54,6 @@ function colName(n: number): string {
   return s;
 }
 
-/** Is the To-fill Excel switched on (Settings > Workflow)? */
-export async function toFillEnabled(ds: DataService): Promise<boolean> {
-  return (await getSetting<boolean>(ds, "workflow.toFillExcel")) === true;
-}
-
 /** The workbook for the given To fill parts: sheet "To fill" plus the dropdown lists. */
 export async function buildToFillWorkbook(
   ds: DataService,
@@ -67,7 +64,7 @@ export async function buildToFillWorkbook(
   useForRequired ??= (await getSetting<boolean>(ds, "checks.useForRequired")) !== false;
   const todo = parts.filter((p) => p.status === "to_fill");
   if (!todo.length)
-    throw new ValidationError("parts", [{ field: "status", message: "Tick parts in To fill first" }]);
+    throw new ValidationError("parts", [{ field: "status", message: "No part is waiting to be filled" }]);
   const [refs, suppliers, quotes] = await Promise.all([
     sheetReferences(ds),
     ds.repo("suppliers").all(),
@@ -123,7 +120,25 @@ export async function buildToFillWorkbook(
     });
     // "Still missing": the names of the required cells that are empty, updated by Excel while typing
     const parts = [...required].map((k) => `IF(${L(k)}${r}="","${fieldShort(k)}; ","")`);
-    const count = [...required].map((k) => `(${L(k)}${r}="")`).join("+");
+    let count = [...required].map((k) => `(${L(k)}${r}="")`).join("+");
+    // a suggested text also needs its Y, or a change of the text
+    for (const [field, ok] of Object.entries(OK_COLUMNS)) {
+      if (!at.has(ok) || !isSuggestion(p as never, field)) continue;
+      const open = `AND(TRIM(${L(ok)}${r})="",${L(field)}${r}="${String((p as never)[field]).replace(/"/g, '""')}")`;
+      parts.push(`IF(${open},"${fieldShort(ok)}; ","")`);
+      count += `+IF(${open},1,0)`;
+      ws.addConditionalFormatting({
+        ref: `${L(ok)}${r}`,
+        rules: [
+          {
+            type: "expression",
+            priority: 1,
+            formulae: [open],
+            style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb: YELLOW } } },
+          },
+        ],
+      });
+    }
     ws.getCell(`${L("missing")}${r}`).value = {
       formula: `IF(${count}=0,"complete",${parts.join("&")})`,
     } as ExcelJS.CellFormulaValue;
@@ -192,6 +207,7 @@ export async function buildToFillWorkbook(
   };
   list("part_category", `"${PART_CATEGORIES.join(",")}"`);
   list("de_ok", '"Y"');
+  list("en_ok", '"Y"');
   if (nClasses) list("class_name", `Classes!$A$2:$A$${nClasses + 1}`);
   if (nGroups) list("material_group", `'Material groups'!$A$2:$A$${nGroups + 1}`);
   if (nLines)
@@ -264,9 +280,12 @@ export interface PreviewRow {
   fill: Record<string, string>;
   conflicts: Conflict[];
   confirmDe: boolean;
+  confirmEn: boolean;
   remark: string;
   /** with the app values kept on every conflict */
   outcome: RowOutcome;
+  /** required fields still empty after taking the Excel values */
+  missing: string[];
   /** missing fields (labels) or the check messages, or why the row is skipped */
   detail: string[];
 }
@@ -306,7 +325,9 @@ export async function previewToFill(
       fill: {},
       conflicts: [],
       confirmDe: false,
+      confirmEn: false,
       remark: "",
+      missing: [],
     };
     if (seen.has(r.id))
       return { ...base, outcome: "skipped", detail: ["The same App ID is in an earlier row of the file"] };
@@ -314,30 +335,30 @@ export async function previewToFill(
     if (!part)
       return { ...base, outcome: "skipped", detail: ["Part not found (deleted, or the App ID was changed)"] };
     if (part.status !== "to_fill")
-      return { ...base, outcome: "skipped", detail: [`Not in To fill any more (now: ${part.status})`] };
+      return { ...base, outcome: "skipped", detail: ["Already filled before - nothing is changed"] };
     const m = mergeRow(part as never, r);
     const remark = remarkLine(r, user, day, file);
-    return { ...base, ...m, remark, ...judge(part, m.fill, m.confirmDe, lists) };
+    return { ...base, ...m, remark, ...judge(part, m, lists) };
   });
   return { file, rows };
 }
 
-/** What the part would look like with `fill` (and the German text confirmed) - submit, missing or check. */
+/** What the part would look like with `fill` and the confirmed texts - submit, missing or check. */
 function judge(
   part: Part,
-  fill: Record<string, string>,
-  confirmDe: boolean,
+  { fill, confirmDe, confirmEn }: Pick<PreviewRow, "fill" | "confirmDe" | "confirmEn">,
   lists: PartLists,
-): { outcome: RowOutcome; detail: string[] } {
+): { outcome: RowOutcome; missing: string[]; detail: string[] } {
   const merged = { ...(part as unknown as Record<string, unknown>), ...fill };
   if (confirmDe) merged.de_state = "confirmed";
-  else if ("desc_de" in fill && part.de_state !== "confirmed") merged.de_state = "suggested";
+  if (confirmEn) merged.desc_en_suggested = false;
   const check = checkPart(merged, lists.rules);
   const after = { ...merged, ...check.clean };
   const pr = partProgress(after, lists.rules);
-  if (pr.missing.length) return { outcome: "missing", detail: pr.missing.map(fieldLabel) };
-  if (pr.errors.length) return { outcome: "check", detail: pr.errors.map((e) => e.message) };
-  return { outcome: "submit", detail: [] };
+  if (pr.missing.length)
+    return { outcome: "missing", missing: pr.missing, detail: pr.missing.map(fieldLabel) };
+  if (pr.errors.length) return { outcome: "check", missing: [], detail: pr.errors.map((e) => e.message) };
+  return { outcome: "submit", missing: [], detail: [] };
 }
 
 export interface ApplyInput {
@@ -383,9 +404,9 @@ export async function applyToFill(
       const fill: Record<string, string> = { ...r.fill };
       for (const c of r.conflicts) if (useExcel.has(`${r.row}:${c.field}`)) fill[c.field] = c.excel;
       const form = { ...toForm(part as never), ...fill };
-      // the German text typed in the file (or the Excel value picked) counts as checked, like Python
+      // a text typed in the file (or the Excel value picked) counts as checked, like Python
       if (r.confirmDe || useExcel.has(`${r.row}:desc_de`)) form.de_state = "confirmed";
-      else if ("desc_de" in fill && part.de_state !== "confirmed") form.de_state = "suggested";
+      if (r.confirmEn || useExcel.has(`${r.row}:desc_en`)) form.desc_en_suggested = false;
       const check = checkPart(form, input.lists.rules);
       let saved = await savePartForm(ds, part, form, check.clean);
       if (r.remark)

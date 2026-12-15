@@ -1,31 +1,6 @@
-/**
- * Helpers for the SAP results e2e tests: Create in SAP for the two P50 parts (request file for create_in_sap.vbs)
- * and write the results file as the script does. Export for SAP (Excel) is hidden since M8.2c (decision 79).
- */
-import { expect, type Page } from "@playwright/test";
+/** Helper for the SAP results tests: writes the results file as create_in_sap.vbs does. */
 import { readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
-export async function exportP50(page: Page): Promise<string> {
-  await openSapTab(page, "To export");
-  await page.getByRole("button", { name: "Create in SAP" }).click();
-  const dlg = page.getByRole("dialog", { name: "Create in SAP" });
-  await dlg.locator("#ex-system").selectOption("P50");
-  await expect(dlg.getByTestId("export-parts").locator("li")).toHaveCount(2);
-  const download = page.waitForEvent("download");
-  await dlg.getByRole("button", { name: "Create 2 part(s) in SAP" }).click();
-  const path = join(tmpdir(), `SAP_request_${Date.now()}_${Math.random().toString(36).slice(2)}_P50.txt`);
-  await (await download).saveAs(path);
-  await page.getByTestId("sap-waiting").waitFor();
-  return path;
-}
-
-/** Open the SAP hand-over page on a tab ("To export", "Waiting for SAP number", "Done"). */
-export async function openSapTab(page: Page, tab: string) {
-  await page.goto("/#/sap");
-  await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click({ timeout: 30_000 });
-}
+import { basename } from "node:path";
 
 /** "YYYY-MM-DD HH:mm" (local time, as the script writes it) one minute from now - always after the upload. */
 function processedNow(): string {
@@ -48,18 +23,51 @@ const HEAD = [
   "Seconds",
 ];
 
+/** The log the script writes into the results file (script 2026-12-15 and newer). */
+function logOf(
+  path: string,
+  parts: { name: string; no: string; matnr: string; german: boolean }[],
+): string[] {
+  const at = "15.12.2026 11:48:15  ";
+  return [
+    `${at}Request file: C:\\Users\\kelly\\Downloads\\${basename(path)}  (script version 2026-12-15)`,
+    ...parts.flatMap((p) => [
+      `${at}Part: ${p.name}  (${p.no})`,
+      `${at}  searched '${p.no}': 0 hit(s)`,
+      `${at}  searched '*${p.name.split(" ").join("*")}*': 0 hit(s)`,
+      `${at}  PO text EN written: ${p.no} / ${p.name} / `,
+      `${at}  PO text DE written: ${p.no} / Deutscher Name / `,
+      ...(p.matnr
+        ? [
+            `${at}  material ${p.matnr} created`,
+            `${at}  PO text EN in SAP: OK (${p.no} ${p.german ? "Deutscher Name" : p.name})`,
+          ]
+        : []),
+      `${at}  time: 41.5 s (duplicate check 12.5 s, main record 20.0 s, NEW 4.0 s, UNV 5.0 s)`,
+    ]),
+    `${at}Whole run: 90.0 s (1.5 min), screen reading: json`,
+  ];
+}
+
 /**
  * Write SAP_results_....txt for a request file like create_in_sap.vbs does. Rows are numbered as in the old
- * Excel file: 2 = first part of the request, 3 = second part.
+ * Excel file: 2 = first part of the request, 3 = second part. `log`: with the log in the same file; `german`: SAP
+ * shows the German PO text where the English one should be.
  */
 export async function fillResults(
   path: string,
-  rows: Record<number, { matnr?: string; status: string; message?: string; seconds?: string }>,
+  rows: Record<
+    number,
+    { matnr?: string; status: string; message?: string; seconds?: string; german?: boolean }
+  >,
+  log = false,
 ): Promise<string> {
-  const ids = readFileSync(path, "utf8")
+  const request = readFileSync(path, "utf8")
     .split("\r\n")
-    .filter((l) => l.startsWith("part\t"))
-    .map((l) => l.split("\t")[1]!);
+    .map((l) => l.split("\t"));
+  const ids = request.filter((f) => f[0] === "part").map((f) => f[1]!);
+  const names = request.filter((f) => f[0] === "part").map((f) => f[2]!);
+  const numbers = request.filter((f) => f[0] === "info" && f[1] === "mfr_part_no").map((f) => f[2] ?? "");
   const lines = ["SAP-PARTS-RESULTS\t1", HEAD.join("\t")];
   for (const [r, v] of Object.entries(rows)) {
     const ok = v.matnr ? "OK" : "";
@@ -79,6 +87,19 @@ export async function fillResults(
       ].join("\t"),
     );
   }
+  if (log)
+    lines.push(
+      "SAP-PARTS-LOG",
+      ...logOf(
+        path,
+        Object.entries(rows).map(([r, v]) => ({
+          name: names[Number(r) - 2]!,
+          no: numbers[Number(r) - 2] ?? "",
+          matnr: v.matnr ?? "",
+          german: !!v.german,
+        })),
+      ),
+    );
   const out = path.replace(/SAP_request_/, "SAP_results_");
   writeFileSync(out, "\uFEFF" + lines.join("\r\n") + "\r\n", "utf8");
   return out;

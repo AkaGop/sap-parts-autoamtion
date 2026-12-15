@@ -1,18 +1,14 @@
-/** M5.1: Ready-for-SAP queue, SAP system rules, MM01 copy view (decision 63). */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+/** M5.1: SAP system rules, MM01 copy view (decision 63). */
 import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
-import type { SeedFile } from "../../src/seed/seed-format";
 import type { DataService } from "../../src/services/data-service";
-import { loadSapContext, partScreens, sapQueue, systemProblem } from "../../src/services/sap-service";
+import { loadSapContext, partScreens, systemProblem } from "../../src/services/sap-service";
 import { createLocalDataService } from "../../src/services/service-factory";
 import { loadSettings, saveSetting } from "../../src/services/settings-service";
+import { readyParts, sampleSeed } from "../sample/sample-db";
 
-const seed = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, "../../public/seed/seed.json"), "utf8"),
-) as SeedFile;
+const seed = sampleSeed();
 const today = new Date(2026, 11, 2, 12);
 let ds: DataService;
 beforeEach(async () => {
@@ -20,13 +16,7 @@ beforeEach(async () => {
   await ensureSeeded(ds, async () => structuredClone(seed));
 });
 
-describe("SAP hand-over", () => {
-  it("lists the Ready-for-SAP parts", async () => {
-    const q = await sapQueue(ds);
-    expect(q.map((p) => p.status)).toEqual(["ready_for_sap", "ready_for_sap", "ready_for_sap"]);
-    expect(q.map((p) => p.sap_system).sort()).toEqual(["C48", "P50", "P50"]);
-  });
-
+describe("SAP values of a part", () => {
   it("checks the SAP system against the allowed systems", async () => {
     expect(systemProblem({ sap_system: "C48" }, [])).toBe("");
     expect(systemProblem({ sap_system: "C48" }, ["P50"])).toMatch(/C48 is not allowed/);
@@ -39,7 +29,7 @@ describe("SAP hand-over", () => {
   it("shows the part screen by screen in MM01 order with the profile defaults", async () => {
     const ctx = await loadSapContext(ds);
     expect(ctx.charmap.find(([c]) => c === "Use for (en)")).toEqual(["Use for (en)", "lines"]);
-    const part = (await sapQueue(ds)).find((p) => p.sap_system === "P50")!;
+    const part = (await readyParts(ds, "P50"))[0]!;
     const screens = partScreens(ctx, part, today);
     expect(screens.map((s) => s.id)).toEqual([
       "initial",

@@ -1,52 +1,41 @@
 /**
- * SAP Monitor (M9.7, decision 90): the results of the SAP script. Drop the results file, then see per tile what is
- * waiting, created, already in SAP or failed, why parts failed, and every SAP file with its figures.
- * `sub` = the chosen tile (#/sap-monitor/failed). Figures: domain/sap-monitor.ts.
+ * SAP Monitor (decisions 90 and 95): two tiles (drop the results file, get the SAP script), then one panel per
+ * run = per text file, with its parts. The results are saved as soon as the file is dropped. `sub` = open the runs
+ * that have such parts (#/sap-monitor/failed). The figures are in domain/sap-monitor.ts, the rows in RunTable.tsx.
  */
 import { useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { permissionLabel } from "../../domain/access-rules";
-import {
-  countOutcomes,
-  failReasons,
-  MONITOR_OUTCOMES,
-  reasonOf,
-  rowsFor,
-  type MonitorOutcome,
-  type MonitorRow,
-} from "../../domain/sap-monitor";
+import { MONITOR_OUTCOMES, type MonitorOutcome, type RunSummary } from "../../domain/sap-monitor";
+import { quoteStages } from "../../domain/quote-stage";
 import { SCRIPT_VERSION } from "../../domain/sap-request";
-import { SAP_SYSTEMS } from "../../domain/schema";
 import type { RecordOf } from "../../domain/types";
 import { t } from "../../i18n/t";
-import { sentFile } from "../../services/sap-export-service";
-import { loadMonitor } from "../../services/sap-monitor-service";
-import { previewResults, type ResultPreview } from "../../services/sap-results-service";
-import { hrefFor } from "../../shell/routes";
+import { archiveQuote, isArchived, type Quote } from "../../services/quote-service";
+import { requestFilesFor, sentFile } from "../../services/sap-export-service";
+import { loadMonitor, setRunArchived } from "../../services/sap-monitor-service";
+import { takeSapFiles, type TakenFiles } from "../../services/sap-results-service";
+import { useConfirm } from "../../ui/Confirm";
 import { downloadBlob } from "../../ui/download";
 import { DropZone } from "../../ui/DropZone";
 import { Icon } from "../../ui/Icon";
-import { Empty, PageHead, Panel } from "../../ui/kit";
+import { Empty, PageHead } from "../../ui/kit";
 import { SegFilter } from "../../ui/SegFilter";
 import { useToast } from "../../ui/Toasts";
 import { errorText, LoadFailed, useLoad } from "../../ui/useLoad";
 import { partLabel } from "../parts/part-format";
-import { EnterNumberDialog, ImportResultsDialog, NotCreatedDialog } from "../sap/ResultDialogs";
+import { saveSapFile } from "../parts/sap-file";
+import { quoteTitle } from "../quotes/quote-format";
+import { EnterNumberDialog, NotCreatedDialog } from "../sap/ResultDialogs";
+import { RunTable } from "./RunTable";
 
 type Part = RecordOf<"parts">;
 
 const SCRIPT_URL = "sap-script/create_in_sap.vbs";
 const RESULT_TYPES =
   ".xlsx,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain";
-/** Rows shown at first; "Show more" adds as many again. */
-const PAGE = 100;
-
-const TILE: Record<MonitorOutcome, { icon: string; tone: string; chip: string }> = {
-  waiting: { icon: "hourglass", tone: "", chip: "neutral" },
-  created: { icon: "check", tone: "ok", chip: "ok" },
-  duplicate: { icon: "copy", tone: "warning", chip: "warning" },
-  failed: { icon: "alert", tone: "critical", chip: "critical" },
-};
+/** Runs shown at first; "Show more" adds as many again. */
+const PAGE = 20;
 
 /** ISO -> "2026-12-15 09:30" in local time */
 function when(iso: string): string {
@@ -55,24 +44,30 @@ function when(iso: string): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
-const secs = (n: number | null) => (n === null ? t("common.dash") : n.toFixed(1));
+
+const CHIP: Record<MonitorOutcome, string> = {
+  created: "ok",
+  duplicate: "warning",
+  failed: "critical",
+  waiting: "neutral",
+};
 
 export function SapMonitorPage({ sub }: { sub?: string }) {
-  const { ds, can } = useApp();
+  const { ds, can, access } = useApp();
   const toast = useToast();
+  const confirm = useConfirm();
   const load = useLoad(() => loadMonitor(ds), [ds]);
-  const [system, setSystem] = useState("");
-  const [run, setRun] = useState("");
-  const [reason, setReason] = useState<string | null>(null);
+  const [view, setView] = useState<"active" | "archived">("active");
   const [limit, setLimit] = useState(PAGE);
-  const [reading, setReading] = useState(false);
-  const [importing, setImporting] = useState<{
-    name: string;
-    bytes: Uint8Array;
-    preview: ResultPreview;
-  } | null>(null);
+  /** runs opened or closed by the user; the others: see isOpen */
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState(false);
+  const [notSaved, setNotSaved] = useState<string[]>([]);
   const [entering, setEntering] = useState<Part | null>(null);
   const [failing, setFailing] = useState<Part | null>(null);
+  /** quotes the last results finished: the app offers to archive them */
+  const [finished, setFinished] = useState<Quote[]>([]);
+  const user = access.email || "local";
 
   const head = <PageHead title={t("nav.sapMonitor")} sub={t("page.sapMonitor.sub")} />;
   const data = load.data;
@@ -88,122 +83,193 @@ export function SapMonitorPage({ sub }: { sub?: string }) {
       </>
     );
 
-  const rows = rowsFor(data.rows, { run, system });
-  const counts = countOutcomes(rows);
-  const toCheck = rows.filter((r) => r.outcome === "created" && r.partial).length;
-  const tab: MonitorOutcome = MONITOR_OUTCOMES.includes(sub as MonitorOutcome)
-    ? (sub as MonitorOutcome)
-    : (MONITOR_OUTCOMES.find((o) => (o === "waiting" || o === "failed") && counts[o]) ?? "created");
-  const reasons = failReasons(rows);
-  const inTab = rows.filter((r) => r.outcome === tab);
-  // a reason that is gone after new results or another filter does not hide the list
-  const only = tab === "failed" && reasons.some((r) => r.reason === reason) ? reason : null;
-  const shown = only === null ? inTab : inTab.filter((r) => reasonOf(r.message) === only);
-  const runs = data.runs.filter((r) => !system || r.system === system);
-  const runById = new Map(data.runs.map((r) => [r.id, r]));
-  const go = (o: MonitorOutcome) => (window.location.hash = hrefFor("sap-monitor", o));
-  const reset = () => {
-    setReason(null);
-    setLimit(PAGE);
-  };
+  const active = data.runs.filter((r) => !r.archived);
+  const archivedRuns = data.runs.filter((r) => r.archived);
+  const runs = view === "active" ? active : archivedRuns;
+  const wanted = MONITOR_OUTCOMES.includes(sub as MonitorOutcome) ? (sub as MonitorOutcome) : null;
+  // the newest run is open; a link like #/sap-monitor/failed opens the runs with failed parts
+  const isOpen = (r: RunSummary) =>
+    toggled[r.id] ??
+    (r.id === runs[0]?.id || !!(wanted && r.rows.some((x) => x.last && x.outcome === wanted)));
 
-  async function readResults(files: File[]) {
-    const f = files[0];
-    if (!f) return;
-    setReading(true);
+  async function guarded(work: () => Promise<void>) {
+    setBusy(true);
     try {
-      const bytes = new Uint8Array(await f.arrayBuffer());
-      setImporting({ name: f.name, bytes, preview: await previewResults(ds, bytes) });
+      await work();
     } catch (e) {
       toast("error", errorText(e));
     } finally {
-      setReading(false);
+      setBusy(false);
     }
   }
-  async function download(runId: string) {
-    try {
+  const takeFiles = (files: File[]) =>
+    guarded(async () => {
+      const dropped = await Promise.all(
+        files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
+      );
+      const r: TakenFiles = await takeSapFiles(ds, dropped, { user, can, now: new Date() });
+      setNotSaved([
+        ...r.problems.map((p) => t("monitor.fileProblem", p)),
+        ...r.notTaken.map((p) => t("monitor.fileProblem", { name: p.name, problem: p.note })),
+      ]);
+      if (r.created.length || r.failed.length)
+        toast("success", t("monitor.saved", { created: r.created.length, failed: r.failed.length }));
+      else if (r.logs.length) toast("success", t("monitor.logSaved"));
+      else if (!r.problems.length && !r.notTaken.length) toast("info", t("monitor.nothingNew"));
+      setView("active");
+      setToggled((x) => ({ ...x, ...Object.fromEntries(r.runs.map((id) => [id, true])) }));
+      load.retry();
+      await findFinished([...r.created, ...r.failed]);
+    });
+  /** Not created last time: a new text file, when the reason is out of the way. */
+  const newFile = (ids: string[]) =>
+    guarded(async () => {
+      const p50 = ids.some((id) => data.parts.get(id)?.sap_system === "P50");
+      if (p50 && !(await confirm({ message: t("toFill.sapP50"), action: t("monitor.newFileAction") })))
+        return;
+      const r = await requestFilesFor(ds, ids, { user, can, now: new Date() });
+      r.files.forEach(saveSapFile);
+      if (r.files.length)
+        toast("success", t("board.textSaved", { file: r.files.map((f) => f.fileName).join(", ") }));
+      for (const f of r.failed) toast("error", t("toFill.sapFailed", f));
+      load.retry();
+    });
+  /** Which quotes of these parts are done now? */
+  async function findFinished(partIds: string[]) {
+    const all = await ds.repo("parts").all();
+    const stages = quoteStages(all);
+    const ids = new Set(all.filter((p) => p.quote_id && partIds.includes(p.id)).map((p) => p.quote_id!));
+    const found = await Promise.all(
+      [...ids].filter((id) => stages.get(id)?.done).map((id) => ds.repo("quotes").get(id)),
+    );
+    setFinished(found.filter((q): q is Quote => !!q && !isArchived(q)));
+  }
+  const archiveDone = (q: Quote) =>
+    guarded(async () => {
+      await archiveQuote(ds, q, { can, user });
+      setFinished((x) => x.filter((y) => y.id !== q.id));
+      toast("success", t("quotes.archived", { name: quoteTitle(q) }));
+    });
+  const archiveRun = (r: RunSummary) =>
+    guarded(async () => {
+      if (
+        !r.archived &&
+        r.waiting &&
+        !(await confirm({
+          message: t("monitor.archiveOpen", { count: r.waiting }),
+          action: t("monitor.archive"),
+        }))
+      )
+        return;
+      await setRunArchived(ds, r.id, !r.archived, { user, can, now: new Date() });
+      toast("success", t(r.archived ? "monitor.restoredToast" : "monitor.archivedToast", { at: when(r.at) }));
+      // the last archived run is back: nothing left to show there
+      if (r.archived && archivedRuns.length === 1) setView("active");
+      load.retry();
+    });
+  const download = (runId: string) =>
+    guarded(async () => {
       const f = await sentFile(ds, { handover_batch_id: runId });
       downloadBlob(new Blob([f.bytes as BlobPart], { type: f.mime }), f.name);
-    } catch (e) {
-      toast("error", errorText(e));
-    }
-  }
-  const fileButton = (id: string, file: string, label = file) => (
-    <button
-      type="button"
-      className="link-btn"
-      title={label === file ? t("monitor.fileAgain") : `${t("monitor.fileAgain")}: ${file}`}
-      onClick={() => void download(id)}
-    >
-      {label}
-    </button>
-  );
+    });
   const noRight = (right: "sap.import_results" | "sap.create") => (
     <p className="step-box no-right">{t("excel.noRight", { right: permissionLabel(right) })}</p>
   );
+  const byHand = { parts: data.parts, onEnter: setEntering, onNotCreated: setFailing };
 
-  const partCell = (r: MonitorRow) => (
-    <td className="monitor-part">
-      {data.parts.has(r.part_id) ? (
-        <a className="row-title" href={hrefFor("parts", r.part_id)}>
-          {r.name}
-        </a>
-      ) : (
-        <span className="row-title">{r.name}</span>
-      )}
-      <div className="hint">
-        {[r.part_no !== r.name ? r.part_no : "", r.system].filter(Boolean).join(" · ")}
-      </div>
-    </td>
-  );
-  const waitingRow = (r: MonitorRow) => {
-    const h = runById.get(r.run);
-    const part = data.parts.get(r.part_id);
+  const runPanel = (r: RunSummary) => {
+    const open = isOpen(r);
+    const title = t("monitor.run", { at: when(r.at), system: r.system, parts: r.parts });
+    // not changed since: a part opened for changes gets its file from its own page
+    const again = r.rows
+      .filter(
+        (x) => x.last && x.outcome === "failed" && data.parts.get(x.part_id)?.status === "ready_for_sap",
+      )
+      .map((x) => x.part_id);
+    const reason = r.info?.stopped === "?" ? t("monitor.stoppedUnknown") : (r.info?.stopped ?? "");
     return (
-      <tr key={`${r.run}/${r.part_id}`}>
-        {partCell(r)}
-        <td className="monitor-by">
-          {h ? when(h.at) : t("common.dash")}
-          {h ? <div className="hint">{h.by}</div> : null}
-        </td>
-        <td>{h ? fileButton(h.id, h.file, t("monitor.fileGet")) : t("common.dash")}</td>
-        <td className="row-actions nowrap">
-          {part && can("sap.enter_number") ? (
-            <>
-              <button type="button" className="btn btn-sm" onClick={() => setEntering(part)}>
-                {t("sap.enterNumber")}
-              </button>{" "}
-              <button type="button" className="btn btn-sm" onClick={() => setFailing(part)}>
-                {t("sap.notCreated")}
-              </button>
-            </>
+      <section
+        key={r.id}
+        className={`panel monitor-run${open ? "" : " closed"}`}
+        aria-label={title}
+        data-testid="monitor-run"
+      >
+        <div className="monitor-run-head">
+          <h2>
+            <button
+              type="button"
+              className="monitor-run-toggle"
+              aria-expanded={open}
+              title={t("monitor.toggle")}
+              onClick={() => setToggled((x) => ({ ...x, [r.id]: !open }))}
+            >
+              <span className="monitor-turn">
+                <Icon name="chevron_right" size={14} />
+              </span>
+              {title}
+            </button>
+          </h2>
+          {MONITOR_OUTCOMES.filter((o) => r[o]).map((o) => (
+            <span key={o} className={`chip ${CHIP[o]}`} data-testid={`run-${o}`}>
+              {t(`monitor.n.${o}`, { count: r[o] })}
+            </span>
+          ))}
+          {r.toCheck ? (
+            <span className="chip warning" data-testid="run-toCheck">
+              {t("monitor.n.toCheck", { count: r.toCheck })}
+            </span>
           ) : null}
-        </td>
-      </tr>
+          {r.seconds ? (
+            <span className="hint">
+              {t("monitor.minutes", { minutes: Math.max(0.1, r.seconds / 60).toFixed(1) })}
+            </span>
+          ) : null}
+          <div className="btn-row">
+            {again.length && can("sap.create") ? (
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={busy}
+                data-testid="new-text-file"
+                onClick={() => void newFile(again)}
+              >
+                <Icon name="download" size={14} />
+                {t("monitor.newFile", { count: again.length })}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={busy}
+              title={`${t("monitor.fileAgain")}: ${r.file}`}
+              onClick={() => void download(r.id)}
+            >
+              <Icon name="download" size={14} />
+              {t("monitor.file")}
+            </button>
+            {can("sap.import_results") ? (
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void archiveRun(r)}>
+                <Icon name="archive" size={14} />
+                {t(r.archived ? "monitor.restore" : "monitor.archive")}
+              </button>
+            ) : null}
+          </div>
+        </div>
+        {open ? (
+          <div className="panel-body">
+            {reason ? (
+              <p className="monitor-stopped" role="note">
+                {r.info?.stoppedAt
+                  ? t("monitor.stoppedAt", { part: r.info.stoppedAt, reason })
+                  : t("monitor.stopped", { reason })}
+              </p>
+            ) : null}
+            <RunTable rows={r.rows} info={r.info} {...byHand} />
+          </div>
+        ) : null}
+      </section>
     );
   };
-  const doneRow = (r: MonitorRow) => (
-    <tr key={`${r.run}/${r.part_id}`}>
-      {partCell(r)}
-      {tab === "created" ? (
-        <td>
-          <span className="mono nowrap">{r.matnr}</span>
-          {r.partial ? <div className="chip warning">{t("monitor.check")}</div> : null}
-        </td>
-      ) : null}
-      <td className="nowrap">
-        {[r.main, r.new, r.unv].some(Boolean)
-          ? [r.main, r.new, r.unv].map((s) => s || t("common.dash")).join(" / ")
-          : t("common.dash")}
-      </td>
-      <td className="monitor-msg">
-        {r.message || (r.by_hand ? null : t("common.dash"))}
-        {r.by_hand ? <div className="hint">{t("monitor.byHand")}</div> : null}
-      </td>
-      <td className="nowrap">{when(r.time)}</td>
-      <td className="num">{secs(r.seconds)}</td>
-    </tr>
-  );
 
   return (
     <>
@@ -214,12 +280,13 @@ export function SapMonitorPage({ sub }: { sub?: string }) {
             id="monitor-result-file"
             testId="monitor-result-drop"
             variant="tile"
-            title={reading ? t("sap.reading") : t("monitor.drop")}
+            title={busy ? t("sap.reading") : t("monitor.drop")}
             hint={t("monitor.dropHint")}
             chooseLabel={t("excel.choose")}
             accept={RESULT_TYPES}
-            busy={reading}
-            onFiles={readResults}
+            multiple
+            busy={busy}
+            onFiles={takeFiles}
           />
         ) : (
           noRight("sap.import_results")
@@ -242,232 +309,75 @@ export function SapMonitorPage({ sub }: { sub?: string }) {
         )}
       </div>
 
-      <div className="monitor-filters">
-        <SegFilter
-          name="monitor-system"
-          label={t("monitor.system")}
-          value={system}
-          options={[
-            { value: "", label: t("monitor.allSystems") },
-            ...SAP_SYSTEMS.map((s) => ({ value: s as string, label: s as string })),
-          ]}
-          onChange={(v) => {
-            setSystem(v);
-            if (run && v && runById.get(run)?.system !== v) setRun("");
-            reset();
-          }}
-        />
-        <select
-          className="input"
-          aria-label={t("monitor.run")}
-          value={run}
-          onChange={(e) => {
-            setRun(e.target.value);
-            reset();
-          }}
-        >
-          <option value="">{t("monitor.allRuns")}</option>
-          {runs.map((r) => (
-            <option key={r.id} value={r.id}>
-              {t("monitor.runOption", { at: when(r.at), system: r.system, parts: r.parts })}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <nav className="kpi-row" aria-label={t("monitor.tiles")} data-testid="monitor-tiles">
-        {MONITOR_OUTCOMES.map((o) => (
-          <a
-            key={o}
-            href={hrefFor("sap-monitor", o)}
-            className={`kpi-tile ${counts[o] ? TILE[o].tone : ""}${o === tab ? " chosen" : ""}`}
-            aria-current={o === tab ? "true" : undefined}
-            data-testid={`monitor-${o}`}
-            onClick={reset}
-          >
-            <span className="kpi-tile-head">
-              <span className="kpi-tile-label">{t(`monitor.out.${o}`)}</span>
-              <span className="kpi-tile-icon">
-                <Icon name={TILE[o].icon} size={16} />
-              </span>
-            </span>
-            <span className="kpi-tile-value">{counts[o]}</span>
-            <span className="kpi-tile-sub">
-              {o === "created" && toCheck
-                ? t("monitor.sub.createdCheck", { count: toCheck })
-                : t(`monitor.sub.${o}`)}
-            </span>
-          </a>
-        ))}
-      </nav>
-
-      {reasons.length ? (
-        <Panel title={t("monitor.reasons")} icon="alert" className="monitor-panel">
-          <p className="hint">{t("monitor.reasonsHint")}</p>
-          <div className="table-wrap">
-            <table className="grid ref-grid" data-testid="monitor-reasons">
-              <thead>
-                <tr>
-                  <th scope="col">{t("monitor.reason")}</th>
-                  <th scope="col" className="num">
-                    {t("monitor.count")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {reasons.map((r) => (
-                  <tr key={r.reason}>
-                    <td>
-                      <button
-                        type="button"
-                        className="link-btn reason"
-                        aria-pressed={only === r.reason}
-                        onClick={() => {
-                          setReason(r.reason);
-                          setLimit(PAGE);
-                          go("failed");
-                        }}
-                      >
-                        {r.reason || t("monitor.noReason")}
-                      </button>
-                    </td>
-                    <td className="num">{r.count}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
-      ) : null}
-
-      <Panel
-        title={t("sap.tabCount", { label: t(`monitor.out.${tab}`), count: shown.length })}
-        icon={TILE[tab].icon}
-        className="monitor-panel"
-      >
-        {only !== null ? (
-          <p className="hint">
-            {t("monitor.onlyReason", { reason: only || t("monitor.noReason") })}{" "}
-            <button type="button" className="link-btn" onClick={() => setReason(null)}>
-              {t("monitor.clearReason")}
-            </button>
-          </p>
-        ) : null}
-        {(tab === "failed" || tab === "duplicate") && shown.length ? (
-          <p className="hint">{t("monitor.retry")}</p>
-        ) : null}
-        {!shown.length ? (
-          <Empty icon={TILE[tab].icon} title={t("monitor.empty")} text={t("monitor.emptyText")} />
-        ) : (
-          <div className="table-wrap">
-            <table className="grid ref-grid" data-testid="monitor-list">
-              <thead>
-                <tr>
-                  <th scope="col">{t("dash.col.part")}</th>
-                  {tab === "waiting" ? (
-                    <>
-                      <th scope="col">{t("sap.col.sent")}</th>
-                      <th scope="col">{t("monitor.run")}</th>
-                      <th scope="col">{t("sap.col.actions")}</th>
-                    </>
-                  ) : (
-                    <>
-                      {tab === "created" ? <th scope="col">{t("sap.matnr")}</th> : null}
-                      <th scope="col">{t("monitor.steps")}</th>
-                      <th scope="col">{t("monitor.reason")}</th>
-                      <th scope="col">{t("monitor.date")}</th>
-                      <th scope="col" className="num">
-                        {t("monitor.seconds")}
-                      </th>
-                    </>
-                  )}
-                </tr>
-              </thead>
-              <tbody>{shown.slice(0, limit).map(tab === "waiting" ? waitingRow : doneRow)}</tbody>
-            </table>
-          </div>
-        )}
-        {shown.length > limit ? (
-          <button type="button" className="btn btn-sm" onClick={() => setLimit(limit + PAGE)}>
-            {t("monitor.more", { count: Math.min(PAGE, shown.length - limit) })}
+      {notSaved.length ? (
+        <div className="form-error monitor-run monitor-not-saved" role="alert" data-testid="import-problem">
+          <strong>{t("monitor.notSaved")}</strong>
+          <ul>
+            {notSaved.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+          <button type="button" className="btn btn-sm" onClick={() => setNotSaved([])}>
+            {t("monitor.close")}
           </button>
-        ) : null}
-      </Panel>
-
-      {runs.length ? (
-        <Panel title={t("monitor.runs")} icon="archive" className="monitor-panel">
-          <div className="table-wrap">
-            <table className="grid ref-grid" data-testid="monitor-runs">
-              <thead>
-                <tr>
-                  <th scope="col">{t("monitor.runFile")}</th>
-                  <th scope="col" className="num">
-                    {t("monitor.count")}
-                  </th>
-                  {MONITOR_OUTCOMES.map((o) => (
-                    <th key={o} scope="col" className="num">
-                      {t(`monitor.out.${o}`)}
-                    </th>
-                  ))}
-                  <th scope="col" className="num">
-                    {t("monitor.avg")}
-                  </th>
-                  <th scope="col">{t("sap.col.actions")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((r) => (
-                  <tr key={r.id}>
-                    <td className="monitor-file">
-                      {fileButton(r.id, r.file)}
-                      <div className="hint">{[when(r.at), r.by].filter(Boolean).join(" · ")}</div>
-                    </td>
-                    <td className="num">{r.parts}</td>
-                    {MONITOR_OUTCOMES.map((o) => (
-                      <td key={o} className="num">
-                        {r[o]}
-                      </td>
-                    ))}
-                    <td className="num">{secs(r.seconds)}</td>
-                    <td className="nowrap">
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        title={t("monitor.showRun")}
-                        onClick={() => {
-                          setRun(r.id);
-                          reset();
-                          go(MONITOR_OUTCOMES.find((o) => o !== "created" && r[o]) ?? "created");
-                          document.getElementById("main")?.scrollTo?.({ top: 0 });
-                        }}
-                      >
-                        {t("monitor.show")}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
+        </div>
       ) : null}
 
-      {importing ? (
-        <ImportResultsDialog
-          fileName={importing.name}
-          bytes={importing.bytes}
-          preview={importing.preview}
-          onClose={() => setImporting(null)}
-          onDone={(r) => {
-            toast("success", t("sap.importedToast", { created: r.created.length, failed: r.failed.length }));
-            reset();
-            const back = (o: string) =>
-              importing.preview.rows.some((x) => x.outcome === o && r.failed.includes(x.part_id ?? ""));
-            go(back("failed") ? "failed" : back("duplicate") ? "duplicate" : "created");
-            load.retry();
-          }}
+      {finished.length ? (
+        <div className="notice monitor-finished" role="status" data-testid="quotes-finished">
+          {finished.map((q) => (
+            <p key={q.id}>
+              <Icon name="check" size={14} /> {t("monitor.quoteDone", { name: quoteTitle(q) })}{" "}
+              {can("quotes.upload") ? (
+                <button type="button" className="btn btn-sm" onClick={() => void archiveDone(q)}>
+                  <Icon name="archive" size={14} />
+                  {t("monitor.archiveQuote")}
+                </button>
+              ) : null}
+            </p>
+          ))}
+        </div>
+      ) : null}
+
+      {archivedRuns.length ? (
+        <div className="monitor-view">
+          <SegFilter
+            name="monitor-view"
+            label={t("monitor.view")}
+            value={view}
+            options={[
+              { value: "active", label: t("monitor.active", { count: active.length }) },
+              { value: "archived", label: t("monitor.archived", { count: archivedRuns.length }) },
+            ]}
+            onChange={setView}
+          />
+        </div>
+      ) : null}
+
+      {runs.slice(0, limit).map(runPanel)}
+      {runs.length > limit ? (
+        <button type="button" className="btn btn-sm" onClick={() => setLimit(limit + PAGE)}>
+          {t("monitor.more", { count: Math.min(PAGE, runs.length - limit) })}
+        </button>
+      ) : null}
+      {view === "active" && data.others.length ? (
+        <section className="panel monitor-run" aria-label={t("monitor.others")} data-testid="monitor-others">
+          <div className="monitor-run-head">
+            <h2>{t("monitor.others")}</h2>
+          </div>
+          <div className="panel-body">
+            <RunTable rows={data.others} info={null} {...byHand} />
+          </div>
+        </section>
+      ) : null}
+      {!runs.length && (view === "archived" || !data.others.length) ? (
+        <Empty
+          icon="archive"
+          title={t(view === "active" ? "monitor.empty" : "monitor.emptyArchive")}
+          text={view === "active" ? t("monitor.emptyText") : undefined}
         />
       ) : null}
+
       {entering ? (
         <EnterNumberDialog
           part={entering}
@@ -475,6 +385,7 @@ export function SapMonitorPage({ sub }: { sub?: string }) {
           onDone={(p) => {
             toast("success", t("sap.enteredToast", { name: partLabel(p), matnr: p.sap_matnr ?? "" }));
             load.retry();
+            findFinished([p.id]).catch((e: unknown) => toast("error", errorText(e)));
           }}
         />
       ) : null}

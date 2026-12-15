@@ -3,30 +3,27 @@
  * Rules: empty app fields take the Excel value; different values are conflicts the user picks; partly filled rows
  * are saved; complete rows are submitted; German OK = Y confirms the German text; Filled by / Remarks go to remarks.
  */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import ExcelJS from "exceljs";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  columnsFor,
   FILL_COLUMNS,
   mergeRow,
   readFillFile,
   TO_FILL_SHEET,
   toFillFileName,
 } from "../../src/domain/to-fill";
-import { SETTINGS } from "../../src/domain/settings-registry";
 import type { RecordOf } from "../../src/domain/types";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
-import type { SeedFile } from "../../src/seed/seed-format";
 import type { DataService } from "../../src/services/data-service";
 import { readWorkbook } from "../../src/services/excel-read";
 import { loadPartRules } from "../../src/services/part-rules";
 import { createLocalDataService } from "../../src/services/service-factory";
 import { applyToFill, buildToFillWorkbook, previewToFill } from "../../src/services/to-fill-service";
+import { sampleSeed } from "../sample/sample-db";
 
-const root = resolve(import.meta.dirname, "../..");
-const seed = JSON.parse(readFileSync(resolve(root, "public/seed/seed.json"), "utf8")) as SeedFile;
+const seed = sampleSeed();
 const today = new Date(2026, 11, 11, 10, 5);
 const all = () => true;
 let ds: DataService;
@@ -72,11 +69,6 @@ async function completeValues() {
 }
 
 describe("M9.1 To-fill Excel", () => {
-  it("is a workflow setting, off at first", () => {
-    const s = SETTINGS.find((x) => x.key === "workflow.toFillExcel");
-    expect(s).toMatchObject({ group: "workflow", kind: "bool", default: false });
-  });
-
   it("file name without a quote: To_fill_<n>_parts_<date>.xlsx", () => {
     expect(toFillFileName(today, [{ quote_id: null }, { quote_id: null }])).toBe(
       "To_fill_2_parts_2026-12-11.xlsx",
@@ -150,7 +142,7 @@ describe("M9.1 To-fill Excel", () => {
 
   it("only parts in To fill go into the file", async () => {
     const ready = (await ds.repo("parts").all()).filter((p) => p.status === "ready_for_sap");
-    await expect(buildToFillWorkbook(ds, ready, true)).rejects.toThrow(/To fill/);
+    await expect(buildToFillWorkbook(ds, ready, true)).rejects.toThrow(/No part is waiting to be filled/);
   });
 
   it("refuses a file that is not a To-fill file", async () => {
@@ -181,12 +173,36 @@ describe("M9.1 To-fill Excel", () => {
         manufacturer_no: "360286 - ACME GmbH",
       },
       deOk: true,
+      enOk: false,
       filledBy: "",
       remarks: "",
     });
     expect(m.fill).toEqual({ manufacturer_no: "360286 - ACME GmbH" });
     expect(m.conflicts).toEqual([{ field: "desc_en", app: "Sensor", excel: "Sensor M12" }]);
     expect(m.confirmDe).toBe(true);
+  });
+
+  it("a suggested text is replaced by the one typed in the Excel and counts as checked; Y keeps it", () => {
+    const part = { desc_en: "Elbow", desc_en_suggested: true, desc_de: "Winkel", de_state: "suggested" };
+    const row = { row: 2, id: "x", deOk: false, enOk: false, filledBy: "", remarks: "" };
+    expect(mergeRow(part, { ...row, values: { desc_en: "Male elbow", desc_de: "Winkel" } })).toEqual({
+      fill: { desc_en: "Male elbow" },
+      conflicts: [],
+      confirmDe: false,
+      confirmEn: true,
+    });
+    expect(
+      mergeRow(part, { ...row, deOk: true, enOk: true, values: { desc_en: "Elbow", desc_de: "Winkel" } }),
+    ).toEqual({ fill: {}, conflicts: [], confirmDe: true, confirmEn: true });
+    // checked in the app meanwhile: both texts are shown and the user picks
+    const checked = { ...part, desc_en_suggested: false, de_state: "confirmed" };
+    expect(mergeRow(checked, { ...row, values: { desc_en: "Male elbow" } }).conflicts).toHaveLength(1);
+  });
+
+  it("English OK? is in the file only while an English text is a suggestion", () => {
+    const keys = (p: object) => columnsFor([p as never]).map((c) => c.key);
+    expect(keys({ desc_en: "Elbow", desc_en_suggested: true })).toContain("en_ok");
+    expect(keys({ desc_en: "Elbow", desc_en_suggested: false })).not.toContain("en_ok");
   });
 
   it("round trip: complete row submitted, partly filled row saved in To fill, conflict kept unless picked", async () => {
@@ -275,7 +291,7 @@ describe("M9.1 To-fill Excel", () => {
     const pv = await previewToFill(ds, bytes, "f.xlsx", lists, "kelly", today);
     expect(pv.rows.map((r) => r.outcome)).toEqual(["skipped", "skipped", "skipped"]);
     expect(pv.rows.map((r) => r.detail[0])).toEqual([
-      "Not in To fill any more (now: cancelled)",
+      "Already filled before - nothing is changed",
       "Part not found (deleted, or the App ID was changed)",
       "The same App ID is in an earlier row of the file",
     ]);

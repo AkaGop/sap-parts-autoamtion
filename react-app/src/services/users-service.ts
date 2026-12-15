@@ -3,7 +3,7 @@
  * Every function reads the current lists first, so the lockout guard sees what is really stored.
  */
 import { lockoutProblem, roleNameProblem, userProblems, usersWithRole } from "../domain/access-rules";
-import { isPermission } from "../domain/permissions";
+import { isPermission, RETIRED_PERMISSIONS } from "../domain/permissions";
 import type { Role, User } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
@@ -54,9 +54,11 @@ export async function createRole(ds: DataService, name: string, copyFrom?: strin
   const p = roleNameProblem(name, roles);
   if (p) throw new ValidationError("roles", [{ field: "name", message: p }]);
   const source = roles.find((r) => r.name === copyFrom);
-  return ds
-    .repo("roles")
-    .create({ name: name.trim(), permissions: [...(source?.permissions ?? [])], field_groups: [] });
+  return ds.repo("roles").create({
+    name: name.trim(),
+    permissions: (source?.permissions ?? []).filter((p) => !RETIRED_PERMISSIONS.has(p)),
+    field_groups: [],
+  });
 }
 
 /** Save new permission sets for several roles at once (the rights matrix). */
@@ -64,6 +66,11 @@ export async function saveRolePermissions(
   ds: DataService,
   changes: { role: Role; permissions: string[] }[],
 ): Promise<void> {
+  // rights from before M9.8 that no longer exist are dropped when a role is saved
+  changes = changes.map((c) => ({
+    ...c,
+    permissions: c.permissions.filter((p) => !RETIRED_PERMISSIONS.has(p)),
+  }));
   const before = await lists(ds);
   const bad = changes.flatMap((c) => c.permissions.filter((p) => !isPermission(p)));
   if (bad.length)

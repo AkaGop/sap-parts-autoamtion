@@ -7,11 +7,11 @@ import { MemoryListClient } from "../../src/repositories/sharepoint/list-client"
 import { columnsOf, FILES_LIST, PART_CHARS, SUPPORT_LISTS } from "../../src/repositories/sharepoint/mapping";
 import { SharePointDriver } from "../../src/repositories/sharepoint/sharepoint-driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
-import type { SeedFile } from "../../src/seed/seed-format";
 import { listMaster } from "../../src/services/masterlist-service";
-import { exportCandidates, exportForSap, sentFile } from "../../src/services/sap-export-service";
+import { exportForSap, sentFile } from "../../src/services/sap-export-service";
 import { enterSapNumber } from "../../src/services/sap-results-service";
 import { createSharePointDataService } from "../../src/services/service-factory";
+import { readyParts, sampleSeed } from "../sample/sample-db";
 
 const root = resolve(import.meta.dirname, "../..");
 const ctx = (user = "kelly@x.invalid") => ({ now: () => new Date("2026-12-03T11:00:00Z"), user: () => user });
@@ -155,7 +155,7 @@ describe("several people at the same time", () => {
   it("a list read is reused for a few seconds; another person's new row shows after that", async () => {
     const client = new MemoryListClient();
     let now = 0;
-    const kelly = new SharePointDriver(client, { cacheMs: 10_000, clock: () => now });
+    const kelly = new SharePointDriver(client, { cacheMs: 5_000, clock: () => now });
     const tom = createSharePointDataService(client, ctx("tom@x.invalid"));
     expect(await kelly.getAll("suppliers")).toHaveLength(0);
     await tom.repo("suppliers").create({ supplier_no: "1", name: "One" });
@@ -169,22 +169,20 @@ describe("several people at the same time", () => {
 
 describe("the app on SharePoint lists", () => {
   it("seed data, Export for SAP with the file in SAP_Files, SAP number, master list", async () => {
-    const seed = JSON.parse(readFileSync(resolve(root, "public/seed/seed.json"), "utf8")) as SeedFile;
-    const template = readFileSync(resolve(root, "../samples/reference/SP_input_template.xlsx"));
+    const seed = sampleSeed();
     const client = new MemoryListClient();
     const ds = createSharePointDataService(client, ctx());
     expect(await ensureSeeded(ds, async () => structuredClone(seed))).toBe("seeded");
     expect(await client.read("SAP_Suppliers")).toHaveLength(3552);
-    const [p] = (await exportCandidates(ds, "P50")).parts;
+    const [p] = await readyParts(ds, "P50");
     const r = await exportForSap(ds, {
       system: "P50",
       partIds: [p!.id],
       user: "kelly@x.invalid",
       can: all,
       now: new Date(),
-      template: async () => template,
     });
-    expect((await sentFile(ds, r.parts[0]!)).bytes.length).toBeGreaterThan(10_000);
+    expect((await sentFile(ds, r.parts[0]!)).bytes.length).toBeGreaterThan(5_000);
     expect((await client.read(FILES_LIST)).length).toBeGreaterThan(0);
     await enterSapNumber(ds, p!.id, "6025001", { user: "kelly@x.invalid", can: all, now: new Date() });
     expect((await listMaster(ds)).map((m) => m.sap_matnr)).toEqual(["6025001"]);

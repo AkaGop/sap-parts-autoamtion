@@ -1,4 +1,5 @@
-import { test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test } from "./sample-data";
 import { resolve } from "node:path";
 
 const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M6.1");

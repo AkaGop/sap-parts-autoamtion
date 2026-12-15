@@ -1,9 +1,9 @@
 ' ============================================================================================================
-' create_in_sap.vbs - creates the spare parts of one "Create in SAP" file of the SAP Parts app in SAP (MM01).
+' create_in_sap.vbs - creates the spare parts of one text file of the SAP Parts app in SAP (MM01).
 '
 ' How to use:
-'   1. In the app: SAP hand-over > Create in SAP > choose C48 (test) or P50 (real) and the parts.
-'      The app downloads SAP_request_<date>_<time>_<system>.txt.
+'   1. In the app: Parts > drop the filled Excel > "Save and get text file".
+'      The app downloads SAP_request_<date>_<time>_<system>.txt (C48 = test, P50 = real).
 '   2. Drag that file onto this script (or double-click the script: it offers the newest request file in your
 '      Downloads folder). SAP GUI must be installed; you do not need to open SAP first.
 '   3. The script opens the SAP system of the file (single sign-on), and for every part
@@ -11,8 +11,9 @@
 '        - creates it in MM01 (views, org. levels, all screens, descriptions, classification, PO text),
 '        - creates the valuation types NEW and UNV,
 '        - checks the PO text in MM03.
-'   4. It writes SAP_results_<date>_<time>_<system>.txt next to the request file (and a log file with the
-'      seconds per step). Drop the results file in the app on "Waiting for SAP number".
+'   4. It writes SAP_results_<date>_<time>_<system>.txt next to the request file: the result per part and the
+'      whole log. Drop this one file in the app on SAP Monitor. (SAP_log_....txt is a copy of the log, for
+'      a run that ended before its first part.)
 '      Started again with the same request file, it skips the parts that were finished (resume).
 '
 ' For Power Automate Desktop (no message boxes):
@@ -34,10 +35,11 @@
 Option Explicit
 
 Const FORMAT_VERSION = "1"
-Const SCRIPT_VERSION = "2026-12-14"   ' the app writes the version it needs into each request file (line "script")
+Const SCRIPT_VERSION = "2026-12-15"   ' the app writes the version it needs into each request file (line "script")
 Const RUN_LOCK_MINUTES = 15          ' a run lock older than this (no sign of life) belongs to a crashed copy
 Const REQUEST_MAGIC = "SAP-PARTS-REQUEST"
 Const RESULTS_MAGIC = "SAP-PARTS-RESULTS"
+Const LOG_MAGIC = "SAP-PARTS-LOG"      ' line in the results file: the log starts here
 Const ERR_ROW = 513   ' vbObjectError + ERR_ROW: "this part failed, go on with the next one"
 Const ALREADY_THERE = "already maintained: "   ' start of the error OpenViews raises for an existing valuation type
 Const TABS = "wnd[0]/usr/tabsTABSPR1/tabp"
@@ -54,6 +56,7 @@ Dim logFile, resultsFile    ' paths
 Dim warnings                ' Dictionary index -> text (per part)
 Dim currentStep             ' where we are (for error messages)
 Dim resultLines             ' Dictionary index -> results line
+Dim oldLog                  ' log of an earlier run with the same request file (kept in the results file)
 Dim viewCtx, charCtx, clearCtx, dupState   ' state for the table row handlers
 Dim sapApp                  ' the SAP GUI scripting engine (GuiApplication)
 Dim treeCache               ' Dictionary "wnd/area" -> screen elements, emptied whenever SAP answers (Settle)
@@ -102,7 +105,12 @@ Sub Main()
         Say fatal & vbCrLf & vbCrLf & "The results file has the parts finished so far.", vbCritical
         exitCode = 1
     End If
-    If logFile <> "" And Not summaryDone Then LogSpeedSummary   ' after a stop: the parts done so far
+    If logFile <> "" And Not summaryDone Then
+        LogSpeedSummary                  ' after a stop: the parts done so far
+        If IsObject(resultLines) Then
+            If resultLines.Count > 0 Then WriteResults   ' with the end of the log (why it stopped)
+        End If
+    End If
     Err.Clear
     RestoreSapGui
     FreeRunLock
@@ -160,7 +168,7 @@ Sub RunAll()
             resultLines.Add resultLines.Count, done(p("id"))
             nSkip = nSkip + 1
         Else
-            ' SAP gone (closed, logged off, crashed)? Connect once more, else stop: the rest stays in To export.
+            ' SAP gone (closed, logged off, crashed)? Connect once more, else stop: the rest stays waiting.
             If Not SessionAlive() Then
                 If Not Reconnect() Then lostAt = i + 1: Exit Do
             End If
@@ -169,7 +177,7 @@ Sub RunAll()
             If finishParts.Exists(p("id")) Then known = finishParts(p("id"))
             outcome = ProcessPart(p, known)
             If outcome = "ERROR" And Not SessionAlive() Then
-                ' not the part's fault: no result line, so it stays in To export; try it once more after connecting
+                ' not the part's fault: no result line, so it stays waiting; try it once more after connecting
                 resultLines.Remove resultLines.Count - 1
                 LogLine "  SAP connection lost during this part - it is not counted"
                 If retried Then lostAt = i + 1: Exit Do
@@ -193,11 +201,12 @@ Sub RunAll()
         Next
         WriteResults
         LogLine "STOP: connection to SAP lost at part " & lostAt & " of " & parts.Count & _
-                ". The parts not done stay in 'To export'. Start the script again with the same request file to go on."
+                ". The parts not done stay waiting. Start the script again with the same request file to go on."
     End If
     LogLine "Done: " & nOk & " created, " & nDup & " already in SAP, " & nErr & " with errors" & _
             ", " & nSkip & " done earlier (screen reading: " & treeMode & ")"
     LogSpeedSummary          ' before the message box, so the time the box stays open is not counted
+    WriteResults             ' once more, with the end of the log
     If nErr = 0 And lostAt = 0 Then exitCode = 0
     FreeRunLock              ' a new run may start while the message box is still open
     If IsCscript() Then WScript.StdOut.WriteLine resultsFile
@@ -208,7 +217,7 @@ Sub RunAll()
         IIf(nSkip > 0, "  done in an earlier run: " & nSkip & vbCrLf, "") & _
         IIf(lostAt > 0, vbCrLf & "STOPPED at part " & lostAt & " of " & parts.Count & ": the connection to SAP was lost." & _
             vbCrLf & "Start the script again with the same request file to go on." & vbCrLf, "") & vbCrLf & _
-        "Drop this file in the app on 'Waiting for SAP number':" & vbCrLf & resultsFile, vbInformation
+        "Drop this one file in the app on SAP Monitor:" & vbCrLf & resultsFile, vbInformation
 End Sub
 
 ' One part: duplicate check, MM01, NEW, UNV, PO text check. Returns OK / PARTIAL / DUPLICATE / ERROR.
@@ -555,7 +564,7 @@ Function ChooseRequestFile()
     Next
     If newest = "" Then
         MsgBox "No request file found." & vbCrLf & vbCrLf & _
-               "In the app: SAP hand-over > Create in SAP. Then drag the downloaded SAP_request_....txt onto " & _
+               "In the app: Parts > drop the filled Excel. Then drag the downloaded SAP_request_....txt onto " & _
                "this script.", vbExclamation, "Create in SAP"
         Exit Function
     End If
@@ -613,6 +622,8 @@ Function ReadDoneParts(path)
     lines = Split(Replace(text, vbCrLf, vbLf), vbLf)
     If UBound(lines) < 2 Then Exit Function
     If Left(lines(0), Len(RESULTS_MAGIC)) <> RESULTS_MAGIC Then Exit Function
+    i = InStr(text, vbCrLf & LOG_MAGIC & vbCrLf)
+    If i > 0 Then oldLog = Mid(text, i + Len(LOG_MAGIC) + 4)
     For i = 2 To UBound(lines)
         f = Split(lines(i), vbTab)
         If UBound(f) >= 7 Then
@@ -639,8 +650,19 @@ Sub WriteResults()
     For i = 0 To resultLines.Count - 1
         out = out & resultLines(i) & vbCrLf
     Next
-    WriteUtf8 resultsFile, out
+    WriteUtf8 resultsFile, out & LOG_MAGIC & vbCrLf & oldLog & LogText()
 End Sub
+
+' The log of this run for the results file. No TABs: a line with TABs is the result of a part.
+Function LogText()
+    Dim f
+    LogText = ""
+    On Error Resume Next
+    Set f = fso.OpenTextFile(logFile, 1, False, -1)
+    LogText = Replace(f.ReadAll, vbTab, " ")
+    f.Close
+    Err.Clear
+End Function
 
 Function Esc(v)
     Dim s: s = CStr(v & "")
@@ -728,7 +750,7 @@ Function ReadRequest(path)
     If needVersion <> "" And needVersion > SCRIPT_VERSION Then
         Say "This request file needs the SAP script of " & needVersion & " or newer." & vbCrLf & _
             "Your copy of create_in_sap.vbs is from " & SCRIPT_VERSION & "." & vbCrLf & vbCrLf & _
-            "Download it once again: in the app, SAP hand-over > button 'SAP script', and replace your copy." & _
+            "Download it once again: in the app, SAP Monitor > 'SAP script', and replace your copy." & _
             vbCrLf & "Nothing was done in SAP.", vbCritical
         Exit Function
     End If

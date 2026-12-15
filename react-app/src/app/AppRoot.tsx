@@ -1,14 +1,14 @@
-/** Starts the app: sign-in, test data (local mode), users and roles; then renders the shell. */
+/** Starts the app: sign-in, start data (local mode), users and roles; then renders the shell. */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AppConfig } from "../config/app-config";
 import type { Role, User } from "../domain/types";
 import { t } from "../i18n/t";
 import { resolveAccess } from "../identity/access";
 import { loadSignedInUser, type SignedInUser } from "../identity/current-user";
-import { ensureSeeded, fetchSeed, resetTestData } from "../seed/load-seed";
-import { addSapTestParts } from "../seed/sap-test-parts";
+import { ensureSeeded, fetchSeed } from "../seed/load-seed";
 import type { SeedFile } from "../seed/seed-format";
 import type { DataService } from "../services/data-service";
+import { deleteWorkData } from "../services/work-data-service";
 import { AppContext, type AppState } from "./AppContext";
 import { readStored, writeStored } from "../ui/storage";
 
@@ -95,16 +95,10 @@ export function AppRoot({
         writeStored(ACT_AS_KEY, email || null, "session");
       },
       refreshAccess,
-      resetTestData:
-        config.backend === "local"
-          ? async () => {
-              await resetTestData(ds, loadSeed);
-              await refreshAccess();
-            }
-          : undefined,
-      addSapTestParts: config.backend === "local" ? () => addSapTestParts(ds) : undefined,
+      deleteWorkData:
+        config.backend === "local" ? () => deleteWorkData(ds, (p) => access.permissions.has(p)) : undefined,
     };
-  }, [access, signedIn, ds, users, refreshAccess, config.backend, loadSeed]);
+  }, [access, signedIn, ds, users, refreshAccess, config.backend]);
 
   if (phase.kind === "error")
     return (

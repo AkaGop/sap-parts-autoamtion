@@ -58,14 +58,7 @@ export const SYSTEM_FIELDS = {
   },
 } as const satisfies Record<string, FieldDef>;
 
-export const PART_STATUSES = [
-  "to_fill",
-  "ready_for_check",
-  "ready_for_sap",
-  "in_handover",
-  "created",
-  "cancelled",
-] as const;
+export const PART_STATUSES = ["to_fill", "ready_for_sap", "in_handover", "created", "cancelled"] as const;
 export const SAP_SYSTEMS = ["C48", "P50"] as const;
 export const PART_CATEGORIES = ["New part", "Consumable"] as const;
 export const DE_STATES = ["empty", "suggested", "confirmed"] as const;
@@ -194,6 +187,8 @@ export const SCHEMA = {
       vat_amount: num("VAT amount"),
       inquiry_ref: text("Your inquiry / reference"),
       issues: { type: "json", label: "Document checks" },
+      archived_at: { type: "datetime", label: "Archived at", help: "Empty = in work (M9.8)" },
+      archived_by: text("Archived by"),
       mime: text("File type"),
       size: num("Size (bytes)"),
       content: {
@@ -240,10 +235,10 @@ export const SCHEMA = {
   },
   handovers: {
     list: "SAP_Handovers",
-    label: "SAP hand-overs",
+    label: "SAP runs",
     idPrefix: "HO",
     title: "file_name",
-    description: "One Export for SAP (SP_input_template file) and the results read back.",
+    description: "One text file for the SAP script and the results read back (SAP Monitor).",
     fields: {
       sap_system: choice("SAP system", SAP_SYSTEMS, { required: true }),
       part_ids: { type: "list", label: "Parts", required: true },
@@ -258,8 +253,16 @@ export const SCHEMA = {
         type: "json",
         label: "Results per part",
         noAudit: true,
-        help: "What SAP said per part: result, SAP number, steps, message, time, seconds (SAP Monitor)",
+        help: "What SAP said per part: result, SAP number, steps, message, findings, time, seconds (SAP Monitor)",
       },
+      log_info: {
+        type: "json",
+        label: "From the log of the script",
+        noAudit: true,
+        help: "Seconds of the run, where it stopped, per part the duplicate search and the seconds per step",
+      },
+      archived_at: { type: "datetime", label: "Archived at", help: "Empty = in work (M9.9)" },
+      archived_by: text("Archived by"),
       mime: text("File type"),
       size: num("Size (bytes)"),
       content: {

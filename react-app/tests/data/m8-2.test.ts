@@ -20,34 +20,18 @@ import {
 import { readResults } from "../../src/domain/sap-results";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
-import {
-  SAP_TEST_COUNT,
-  TEST_TAG,
-  addSapTestParts,
-  makeSapTestParts,
-  runCode,
-} from "../../src/seed/sap-test-parts";
-import type { SeedFile } from "../../src/seed/seed-format";
 import type { DataService } from "../../src/services/data-service";
-import {
-  exportCandidates,
-  exportForSap,
-  logonEntry,
-  requestFileName,
-  sentFile,
-} from "../../src/services/sap-export-service";
+import { exportForSap, logonEntry, requestFileName, sentFile } from "../../src/services/sap-export-service";
 import { applyResults, previewResults } from "../../src/services/sap-results-service";
 import { createLocalDataService } from "../../src/services/service-factory";
+import { readyParts, sampleSeed } from "../sample/sample-db";
 
 const root = resolve(import.meta.dirname, "../..");
-const seed = JSON.parse(readFileSync(resolve(root, "public/seed/seed.json"), "utf8")) as SeedFile;
+const seed = sampleSeed();
 const script = readFileSync(resolve(root, "public/sap-script/create_in_sap.vbs"), "ascii");
 const today = new Date(2026, 11, 7, 9, 30);
 const all = () => true;
 const user = { user: "kelly@x.invalid", can: all, now: today };
-const noTemplate = async () => {
-  throw new Error("the request file needs no Excel template");
-};
 let ds: DataService;
 
 beforeEach(async () => {
@@ -91,14 +75,12 @@ const resultsFile = (...rows: string[]) =>
 
 /** The test data has several parts Ready for SAP in P50 (one in C48). */
 async function sendP50() {
-  const { parts } = await exportCandidates(ds, "P50");
+  const parts = await readyParts(ds, "P50");
   expect(parts.length).toBeGreaterThan(1);
   return exportForSap(ds, {
     system: "P50",
     partIds: parts.map((p) => p.id),
     ...user,
-    template: noTemplate,
-    format: "script",
   });
 }
 
@@ -140,7 +122,7 @@ describe("file format", () => {
       /Sub RestoreSapGui\(\)[\s\S]{0,500}UnlockSessionUI[\s\S]{0,300}HistoryEnabled = oldHistory/,
     );
     // Main restores after RunAll, even when RunAll stopped with an error
-    expect(script).toMatch(/On Error Resume Next\s+RunAll[\s\S]{0,500}RestoreSapGui/);
+    expect(script).toMatch(/On Error Resume Next\s+RunAll[\s\S]{0,800}RestoreSapGui/);
   });
 
   it("the script resumes with the results file of the same request and runs quietly for the robot", () => {
@@ -162,7 +144,7 @@ describe("file format", () => {
     expect(script).toMatch(/Sub StepEnd\(name\)[\s\S]{0,120}AddStat name, s/);
     expect(script).toContain(`AddStat "whole part", secsNum`);
     expect(script).toContain(`AddStat "open SAP", SecsSince(stepStart)`);
-    expect(script).toContain(`If logFile <> "" And Not summaryDone Then LogSpeedSummary`);
+    expect(script).toMatch(/If logFile <> "" And Not summaryDone Then\s+LogSpeedSummary/);
     expect(script).toContain(`LogLine "==== Speed summary ===="`);
     expect(script).toMatch(/parts per hour/);
     expect(script).toMatch(/Slowest parts:/);
@@ -351,17 +333,15 @@ describe("file format", () => {
 
 describe("Create in SAP", () => {
   it("needs its own right", async () => {
-    const { parts } = await exportCandidates(ds, "C48");
+    const parts = await readyParts(ds, "C48");
     await expect(
       exportForSap(ds, {
         system: "C48",
         partIds: [parts[0]!.id],
         ...user,
         can: (p) => p !== "sap.create",
-        template: noTemplate,
-        format: "script",
       }),
-    ).rejects.toThrow(/cannot create parts in SAP/);
+    ).rejects.toThrow(/do not have the right/);
   });
 
   it("writes the request file with every chosen part and moves them to Sent to SAP", async () => {
@@ -426,10 +406,8 @@ describe("Create in SAP", () => {
     // SAP error (C48): back to To export with SAP's message
     const c48 = await exportForSap(ds, {
       system: "C48",
-      partIds: (await exportCandidates(ds, "C48")).parts.map((p) => p.id),
+      partIds: (await readyParts(ds, "C48")).map((p) => p.id),
       ...user,
-      template: noTemplate,
-      format: "script",
     });
     const c = c48.parts[0]!;
     await applyResults(
@@ -453,8 +431,6 @@ describe("Create in SAP", () => {
       system: "P50",
       partIds: [b!.id],
       ...user,
-      template: noTemplate,
-      format: "script",
     });
     expect(again.parts[0]!.status).toBe("in_handover");
     await applyResults(
@@ -476,61 +452,5 @@ describe("Create in SAP", () => {
     expect(pb2.sap_matnr).toBe("6021770");
     expect(pb2.sap_new).toBe("failed");
     expect(pb2.sap_message).toMatch(/NEW: save failed/);
-  });
-});
-
-describe("SAP test parts for the speed test (M8.2d, M8.2e)", () => {
-  it("copies the Ready for SAP parts with a new test code, max 40 characters, Ready for SAP in C48", async () => {
-    const before = await ds.repo("parts").count();
-    const r = await addSapTestParts(ds, 50, "C48");
-    expect(r.count).toBe(50);
-    expect(r.removed).toBe(0);
-    expect(r.run).toMatch(/^[0-9A-Z]{4}$/);
-    const copies = (await ds.repo("parts").all()).filter((p) => String(p.desc_en).includes(` T${r.run}`));
-    expect(copies).toHaveLength(50);
-    expect(await ds.repo("parts").count()).toBe(before + 50);
-    expect(new Set(copies.map((p) => p.mfr_part_no)).size).toBe(50);
-    expect(new Set(copies.map((p) => p.desc_en)).size).toBe(50);
-    for (const p of copies) {
-      expect(p.status).toBe("ready_for_sap");
-      expect(p.sap_system).toBe("C48");
-      expect(String(p.desc_en).length).toBeLessThanOrEqual(40);
-      expect(p.sap_matnr ?? "").toBe("");
-      expect(p.class_name).toBeTruthy();
-    }
-    // they go to SAP like any other part: Create in SAP offers all of them for C48
-    const { parts } = await exportCandidates(ds, "C48");
-    expect(parts.filter((p) => String(p.desc_en).includes(` T${r.run}`))).toHaveLength(50);
-  });
-
-  it("a new batch has 3 parts and first removes the earlier test parts not sent yet; real parts stay", async () => {
-    expect(SAP_TEST_COUNT).toBe(3);
-    const real = (await ds.repo("parts").all({ status: "ready_for_sap" })).filter(
-      (p) => !TEST_TAG.test(String(p.desc_en)),
-    );
-    const first = await addSapTestParts(ds);
-    await new Promise((r) => setTimeout(r, 1100)); // new run code
-    const second = await addSapTestParts(ds);
-    expect(second.count).toBe(3);
-    expect(second.removed).toBeGreaterThanOrEqual(first.count);
-    const ready = await ds.repo("parts").all({ status: "ready_for_sap" });
-    const tests = ready.filter((p) => TEST_TAG.test(String(p.desc_en)));
-    expect(tests).toHaveLength(3);
-    expect(tests.every((p) => String(p.desc_en).includes(` T${second.run}`))).toBe(true);
-    expect(
-      ready
-        .filter((p) => !TEST_TAG.test(String(p.desc_en)))
-        .map((p) => p.id)
-        .sort(),
-    ).toEqual(real.map((p) => p.id).sort());
-  });
-
-  it("a second batch gets a new code and never copies a copy", () => {
-    expect(runCode(1_000_000_000)).not.toBe(runCode(1_000_001_000));
-    const t = { id: "x", desc_en: "Ball valve DN15 PVC", mfr_part_no: "ART-546", status: "ready_for_sap" };
-    const [c] = makeSapTestParts([t as never], 1, "C48", "AB12");
-    expect(c).toMatchObject({ desc_en: "Ball valve DN15 PVC TAB1201", mfr_part_no: "ART-546-TAB1201" });
-    expect((c as Record<string, unknown>).id).toBeUndefined();
-    expect(() => makeSapTestParts([], 1, "C48", "AB12")).toThrow(/No part is Ready for SAP/);
   });
 });

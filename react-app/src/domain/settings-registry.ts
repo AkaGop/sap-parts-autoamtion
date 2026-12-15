@@ -75,13 +75,6 @@ export function checkMaterialGroupSpec(v: string): string | null {
   return null;
 }
 
-const FILE_NAME_BAD = /[\\/:*?"<>|]/;
-export function checkExportFileName(v: string): string | null {
-  if (FILE_NAME_BAD.test(v)) return 'A file name cannot contain \\ / : * ? " < > |';
-  if (!/\.xlsx$/i.test(v)) return "The file name must end with .xlsx";
-  return null;
-}
-
 /** "HIRATA MAG=Hirata;TCM=TCM" - every part must be NAME=Value. */
 export function checkNameMap(v: string): string | null {
   const parts = v
@@ -94,9 +87,6 @@ export function checkNameMap(v: string): string | null {
 
 export const SETTINGS: readonly SettingDef[] = [
   // Workflow
-  { key: "workflow.approval", group: "workflow", store: "app", kind: "bool", default: false },
-  // To-fill Excel (M9.1, decision 84): download / upload of the missing fields as Excel; off = form only
-  { key: "workflow.toFillExcel", group: "workflow", store: "app", kind: "bool", default: false },
   {
     key: "workflow.cancelReasonMin",
     group: "workflow",
@@ -251,15 +241,6 @@ export const SETTINGS: readonly SettingDef[] = [
   },
 
   // Export for SAP
-  {
-    key: "export.fileName",
-    group: "export",
-    store: "app",
-    kind: "text",
-    default: "SP_input_{date}_{time}_{system}.xlsx",
-    maxLength: 120,
-    check: checkExportFileName,
-  },
   {
     key: "export.allowedSystems",
     group: "export",

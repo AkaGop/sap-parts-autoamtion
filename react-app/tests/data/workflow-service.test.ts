@@ -2,11 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { NO_RULES } from "../../src/domain/part-checks";
 import { toForm } from "../../src/domain/part-form";
 import type { RecordOf } from "../../src/domain/types";
-import { ValidationError } from "../../src/repositories/errors";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import type { DataService } from "../../src/services/data-service";
-import { createPart, duplicatePart, savePartForm } from "../../src/services/parts-service";
-import { saveSetting, loadSettings } from "../../src/services/settings-service";
+import { createPart, savePartForm } from "../../src/services/parts-service";
 import { createLocalDataService } from "../../src/services/service-factory";
 import { partErrors, runAction, submitMany } from "../../src/services/workflow-service";
 
@@ -35,12 +33,8 @@ async function completePart(): Promise<RecordOf<"parts">> {
   const p = await createPart(ds, { desc_en: "Sensor", sap_system: "P50" });
   return savePartForm(ds, p, { ...toForm(p as never), ...COMPLETE });
 }
-async function setApproval(on: boolean) {
-  await saveSetting(ds, "workflow.approval", on, await loadSettings(ds));
-}
-
 describe("workflow service", () => {
-  it("submit is refused while checks fail, allowed when complete (approval off -> Ready for SAP)", async () => {
+  it("submit is refused while checks fail, a complete part is Ready for SAP at once", async () => {
     const p = await createPart(ds, { desc_en: "Sensor", sap_system: "P50" });
     expect(partErrors(p, NO_RULES)).toBeGreaterThan(0);
     await expect(runAction(ds, p, "submit", base)).rejects.toThrow(/check error/);
@@ -57,23 +51,15 @@ describe("workflow service", () => {
     expect(audit[0]).toMatchObject({ record_id: c.id, summary: "submit: to_fill -> ready_for_sap" });
   });
 
-  it("approval on: submit -> Ready for check -> approve -> Ready for SAP", async () => {
-    await setApproval(true);
+  it("Change this part: goes to To fill without a reason, the old SAP message is gone when saved again", async () => {
     const s = await runAction(ds, await completePart(), "submit", base);
-    expect(s.status).toBe("ready_for_check");
-    await expect(runAction(ds, s, "approve", { ...base, can: (p) => p !== "parts.approve" })).rejects.toThrow(
-      /parts\.approve/,
-    );
-    const a = await runAction(ds, s, "approve", { ...base, user: "manager@x.invalid" });
-    expect(a).toMatchObject({ status: "ready_for_sap", approved_by: "manager@x.invalid" });
-  });
-
-  it("send back needs a reason, goes to To fill and notes it in the remarks", async () => {
-    const s = await runAction(ds, await completePart(), "submit", base);
-    await expect(runAction(ds, s, "send_back", { ...base, reason: "no" })).rejects.toThrow(ValidationError);
-    const b = await runAction(ds, s, "send_back", { ...base, reason: "wrong   class, check again" });
+    const failed = await ds.repo("parts").update(s.id, { sap_message: "No class" } as never, s.version);
+    const b = await runAction(ds, failed, "send_back", base);
     expect(b.status).toBe("to_fill");
-    expect(b.remarks).toBe("2026-12-02 kelly@x.invalid: sent back - wrong class, check again");
+    expect(await runAction(ds, b, "submit", base)).toMatchObject({
+      status: "ready_for_sap",
+      sap_message: null,
+    });
   });
 
   it("cancel with a reason (even with check errors), reopen; Created parts cannot be cancelled", async () => {
@@ -119,7 +105,7 @@ describe("workflow service", () => {
   });
 });
 
-describe("M7.6 submit selected and duplicate part", () => {
+describe("submit several parts", () => {
   it("submits the complete parts; incomplete ones stay in To fill with the reason", async () => {
     const a = await completePart();
     const b = await completePart();
@@ -143,23 +129,5 @@ describe("M7.6 submit selected and duplicate part", () => {
     expect(r.submitted).toEqual([]);
     expect(r.kept.map((k) => k.reason)[0]).toBe("not in To fill");
     expect(r.kept[1]!.part.id).toBe(a.id);
-  });
-
-  it("duplicate part: a new To fill part with the same data, without workflow, SAP and quote fields", async () => {
-    const c = await completePart();
-    const sent = await runAction(ds, c, "submit", base);
-    const d = await duplicatePart(ds, sent, all, "anna@x.invalid", NOW);
-    expect(d.id).not.toBe(c.id);
-    expect(d).toMatchObject({
-      status: "to_fill",
-      desc_en: "Sensor",
-      class_name: "ECL_B_12345678",
-      price: 10,
-      submitted_by: null,
-      sap_matnr: null,
-      quote_id: null,
-    });
-    expect(d.remarks).toBe('2026-12-02 anna@x.invalid: copied from "Sensor"');
-    await expect(duplicatePart(ds, c, () => false, "x", NOW)).rejects.toThrow(/parts.create/);
   });
 });

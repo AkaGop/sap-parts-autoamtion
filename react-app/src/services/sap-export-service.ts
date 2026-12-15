@@ -1,22 +1,10 @@
 /**
- * Export for SAP (M5.2, decisions 64 and 76): one file per SAP system. The parts go into a copy of the real
- * SP_input_template.xlsx (formatting, help sheet, formulas kept), with Defaults from the SAP profile, CharMap,
- * Classes, Material groups and Use for list from the reference data. The parts move to Sent to SAP
- * (status in_handover). The file is kept (an internal record users never see by number) so each part can offer
- * "download the file it was sent in". The Python Spare_Part_Creator opens the file unchanged.
+ * The text file for the SAP script (M8.2, M9.7, decisions 77, 90 and 92): one file per SAP system with the values MM01
+ * needs, already checked. The file is kept, so it can be downloaded again and its results are shown per file.
  */
-import ExcelJS from "exceljs";
 import type { Permission } from "../domain/permissions";
 import { buildRequestFile, type RequestPart } from "../domain/sap-request";
-import {
-  defaultsOf,
-  defaultsRows,
-  exportFileName,
-  exportProblem,
-  exportRow,
-  type DefaultsRow,
-  type ExportCell,
-} from "../domain/sap-export";
+import { defaultsOf, defaultsRows, exportProblem } from "../domain/sap-export";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import { fromBase64 } from "./attachment-service";
@@ -28,171 +16,6 @@ import { loadSettings } from "./settings-service";
 type Part = RecordOf<"parts">;
 
 export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-export const TEMPLATE_URL = "templates/SP_input_template.xlsx";
-/** The Parts sheet keeps at least this many formatted rows (as the template). */
-const TEMPLATE_ROWS = 499;
-
-export interface SheetData {
-  system: string;
-  /** shown as the workbook title, e.g. "2026-12-04 09:30" */
-  when: string;
-  parts: Record<string, ExportCell>[];
-  defaults: DefaultsRow[];
-  charMap: [string, string][];
-  classes: [string, string][];
-  materialGroups: [string, string][];
-  useFor: [string, string][];
-}
-
-/** The browser loads the template shipped with the app. */
-export async function fetchTemplate(): Promise<Uint8Array> {
-  const res = await fetch(TEMPLATE_URL);
-  if (!res.ok) throw new Error(`The SAP template could not be loaded (${res.status})`);
-  return new Uint8Array(await res.arrayBuffer());
-}
-
-const col = (n: number) => {
-  let s = "";
-  for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s;
-  return s;
-};
-
-/** Write header + rows into a sheet; old rows below are emptied (formatting stays). */
-function fillSheet(ws: ExcelJS.Worksheet, header: string[] | null, rows: ExportCell[][], from = 1) {
-  const old = ws.rowCount;
-  let r = from;
-  if (header) ws.getRow(r++).values = header;
-  for (const row of rows) {
-    const xr = ws.getRow(r++);
-    row.forEach((v, i) => (xr.getCell(i + 1).value = v));
-  }
-  const width = Math.max(header?.length ?? 0, ...rows.map((x) => x.length), ws.columnCount);
-  for (; r <= old; r++) {
-    const xr = ws.getRow(r);
-    for (let c = 1; c <= width; c++) xr.getCell(c).value = null;
-  }
-}
-
-/** The filled workbook (bytes). Pure apart from exceljs; used by the export and the compat test. */
-export async function buildSapWorkbook(template: Uint8Array, d: SheetData): Promise<Uint8Array> {
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(template as unknown as ArrayBuffer);
-  const ws = wb.getWorksheet("Parts");
-  if (!ws) throw new Error("The SAP template has no Parts sheet");
-  const header = (ws.getRow(1).values as ExcelJS.CellValue[]).slice(1).map((v) => String(v ?? "").trim());
-  const at = (h: string) => header.indexOf(h) + 1;
-  const classCol = at("Class (ECL_B_..)");
-  const meaningCol = at("Class meaning (auto)");
-  const last = Math.max(TEMPLATE_ROWS, d.parts.length + 1);
-  for (let r = 2; r <= last; r++) {
-    const row = ws.getRow(r);
-    for (let c = 1; c <= header.length; c++) {
-      const h = header[c - 1]!;
-      const v = r - 2 < d.parts.length ? (d.parts[r - 2]![h] ?? null) : null;
-      row.getCell(c).value = v;
-    }
-    if (meaningCol && classCol) {
-      const f = `${col(classCol)}${r}`;
-      row.getCell(meaningCol).value = {
-        formula: `IF(${f}="","",IFERROR(VLOOKUP(MID(UPPER(${f}),SEARCH("ECL_B_",UPPER(${f})),14),Classes!$B:$C,2,FALSE),"!! NOT IN CLASS LIST"))`,
-      } as ExcelJS.CellFormulaValue;
-    }
-  }
-  // Dropdowns: exceljs drops Excel's cross-sheet (x14) lists, so all rules are written again.
-  const rules: [string, ExcelJS.DataValidation][] = [];
-  const yn: ExcelJS.DataValidation = { type: "list", allowBlank: true, formulae: ['"Y,N"'] };
-  for (const h of [
-    "Create (Y/N)",
-    "Military good (Y/N)",
-    "Consignment stock (Y/N)",
-    "Create even if found in SAP (Y)",
-  ])
-    if (at(h)) rules.push([`${col(at(h))}2:${col(at(h))}${last}`, yn]);
-  const cat = at("Part category (New part / Consumable)");
-  if (cat)
-    rules.push([
-      `${col(cat)}2:${col(cat)}${last}`,
-      { type: "list", allowBlank: true, formulae: ['"New part,Consumable"'] },
-    ]);
-  for (const h of ["Description EN (max 40)", "Description DE (max 40)"])
-    if (at(h))
-      rules.push([
-        `${col(at(h))}2:${col(at(h))}${last}`,
-        {
-          type: "textLength",
-          operator: "lessThanOrEqual",
-          allowBlank: true,
-          formulae: [40],
-          showErrorMessage: true,
-          errorTitle: "Too long",
-          error: "SAP allows at most 40 characters",
-        },
-      ]);
-  const mg = at("Material group (36..)");
-  if (mg && d.materialGroups.length)
-    rules.push([
-      `${col(mg)}2:${col(mg)}1000`,
-      {
-        type: "list",
-        allowBlank: true,
-        formulae: [`'Material groups'!$A$2:$A$${d.materialGroups.length + 1}`],
-        showInputMessage: true,
-        promptTitle: "Material group",
-        prompt: d.materialGroups.map(([c, m]) => `${c} ${m}`).join("\n"),
-      },
-    ]);
-  const uf = header.findIndex((h) => h.startsWith("Use for (lines)")) + 1;
-  if (uf && d.useFor.length)
-    rules.push([
-      `${col(uf)}2:${col(uf)}1000`,
-      {
-        type: "list",
-        allowBlank: true,
-        formulae: [`'Use for list'!$A$2:$A$${d.useFor.length + 1}`],
-        showErrorMessage: false,
-        showInputMessage: true,
-        promptTitle: "Use for",
-        prompt: "Pick a line or type several: DSM; ECP; FET  -  or one name  -  or N/A if nothing fits.",
-      },
-    ]);
-  const dv = (ws as unknown as { dataValidations: { model: Record<string, ExcelJS.DataValidation> } })
-    .dataValidations;
-  dv.model = Object.fromEntries(rules);
-
-  const sheet = (name: string) => wb.getWorksheet(name) ?? wb.addWorksheet(name);
-  fillSheet(
-    sheet("Defaults"),
-    ["Setting", "Value", "Where / note (from manual V4)"],
-    d.defaults.map((r) => [r.setting, r.value, r.note || null]),
-  );
-  fillSheet(
-    sheet("CharMap"),
-    ["Characteristic description (as shown in classification)", "Filled from Parts column"],
-    d.charMap,
-  );
-  fillSheet(
-    sheet("Classes"),
-    ["Pick list", "Class", "Keyword"],
-    [...d.classes]
-      .sort((a, b) => a[1].toUpperCase().localeCompare(b[1].toUpperCase()))
-      .map(([code, kw]) => [`${kw}  |  ${code}`, code, kw]),
-  );
-  fillSheet(
-    sheet("Material groups"),
-    ["Pick list", "Material group", "Meaning"],
-    d.materialGroups.map(([c, m]) => [`${c} - ${m}`, c, m]),
-  );
-  fillSheet(
-    sheet("Use for list"),
-    ["Use for (line or name)", "Meaning"],
-    [...d.useFor].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
-  );
-  wb.title = `SAP export ${d.system} ${d.when}`;
-  wb.keywords = `${d.system} ${d.parts.length}`;
-  wb.creator = "SAP Parts Automation";
-  return new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer);
-}
-
 function toBase64(bytes: Uint8Array): string {
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -226,30 +49,10 @@ export interface ExportResult {
   bytes: Uint8Array;
 }
 
-/** Parts that may be exported for this system, and why the others may not. */
-export async function exportCandidates(ds: DataService, system: string) {
-  const [parts, snap] = await Promise.all([
-    ds.repo("parts").all({ status: "ready_for_sap" } as never),
-    loadSettings(ds),
-  ]);
-  const allowedRaw = snap.values["export.allowedSystems"]?.value;
-  const allowed = Array.isArray(allowedRaw) ? allowedRaw.map(String) : [];
-  return {
-    parts: parts.filter((p) => p.sap_system === system),
-    blocked:
-      allowed.length && !allowed.includes(system)
-        ? exportProblem({ id: "", status: "ready_for_sap", sap_system: system }, system, allowed)
-        : "",
-    pattern: String(snap.values["export.fileName"]?.value ?? ""),
-  };
-}
-
 /**
- * "excel": the SP_input file (fallback, Python tool or by hand). "script": Create in SAP (M8.2) - the request file
- * for create_in_sap.vbs with the MM01 values already worked out. Same checks, same record, same status for both.
+ * The text file for create_in_sap.vbs (M8.2) with the MM01 values of these parts, all of one SAP system. The parts
+ * move to Sent to SAP; the file is kept with its results (SAP Monitor).
  */
-export type SendFormat = "excel" | "script";
-
 export async function exportForSap(
   ds: DataService,
   input: {
@@ -258,24 +61,15 @@ export async function exportForSap(
     user: string;
     can: (p: Permission) => boolean;
     now: Date;
-    template: () => Promise<Uint8Array>;
-    format?: SendFormat;
   },
 ): Promise<ExportResult> {
-  const format = input.format ?? "excel";
   const issues: { field: string; message: string }[] = [];
-  if (format === "excel" && !input.can("sap.export"))
-    issues.push({ field: "parts", message: "You cannot export parts for SAP" });
-  if (format === "script" && !input.can("sap.create"))
-    issues.push({ field: "parts", message: "You cannot create parts in SAP" });
+  if (!input.can("sap.create"))
+    issues.push({ field: "parts", message: "You do not have the right to get the text file for SAP" });
   if (!input.partIds.length) issues.push({ field: "parts", message: "Choose at least one part" });
   if (issues.length) throw new ValidationError("handovers", issues);
 
-  const [snap, profiles, refs] = await Promise.all([
-    loadSettings(ds),
-    ds.repo("sapProfiles").all(),
-    sheetReferences(ds),
-  ]);
+  const [snap, profiles] = await Promise.all([loadSettings(ds), ds.repo("sapProfiles").all()]);
   const allowedRaw = snap.values["export.allowedSystems"]?.value;
   const allowed = Array.isArray(allowedRaw) ? allowedRaw.map(String) : [];
   const parts: Part[] = [];
@@ -291,17 +85,15 @@ export async function exportForSap(
   const sorted = [...profiles].sort((a, b) => a.name.localeCompare(b.name));
   const profileIds = new Set(parts.map((p) => p.sap_profile_id ?? sorted[0]?.id ?? ""));
   if (profileIds.size > 1)
-    issues.push({ field: "parts", message: "The parts use different SAP profiles - export them separately" });
+    issues.push({
+      field: "parts",
+      message: "The parts use different SAP profiles - make their text files separately",
+    });
   const profile = sorted.find((p) => p.id === [...profileIds][0]) ?? sorted[0];
   if (!profile) issues.push({ field: "parts", message: "No SAP profile - set one up in Settings first" });
   if (issues.length) throw new ValidationError("handovers", issues);
 
-  const groupMeaning = new Map(refs.materialGroups);
-  const pattern = String(snap.values["export.fileName"]?.value ?? "");
-  const fileName =
-    format === "script"
-      ? await freeRequestName(ds, input.now, input.system)
-      : exportFileName(pattern, { date: input.now, system: input.system });
+  const fileName = await freeRequestName(ds, input.now, input.system);
   const defaults = defaultsRows(
     (profile!.values ?? {}) as Record<string, { value?: unknown; note?: string | null }>,
     input.system,
@@ -315,29 +107,20 @@ export async function exportForSap(
   } as never);
   try {
     const when = input.now.toISOString().slice(0, 16).replace("T", " ");
-    const bytes =
-      format === "script"
-        ? new TextEncoder().encode(
-            buildRequestFile({
-              system: input.system,
-              logon: logonEntry(defaultsOf(defaults), input.system),
-              created: when,
-              by: input.user,
-              settings: defaultsOf(defaults),
-              parts: await requestParts(ds, parts, input.now),
-            }),
-          )
-        : await buildSapWorkbook(await input.template(), {
-            system: input.system,
-            when,
-            parts: parts.map((p) => exportRow(p as never, (c) => groupMeaning.get(c) ?? "")),
-            defaults,
-            ...refs,
-          });
+    const bytes = new TextEncoder().encode(
+      buildRequestFile({
+        system: input.system,
+        logon: logonEntry(defaultsOf(defaults), input.system),
+        created: when,
+        by: input.user,
+        settings: defaultsOf(defaults),
+        parts: await requestParts(ds, parts, input.now),
+      }),
+    );
     await ds.repo("handovers").update(
       handover.id,
       {
-        mime: format === "script" ? REQUEST_MIME : XLSX_MIME,
+        mime: REQUEST_MIME,
         size: bytes.length,
         content: toBase64(bytes),
       } as never,
@@ -355,7 +138,7 @@ export async function exportForSap(
           entity: "parts",
           record_id: p.id,
           action: "transition",
-          summary: `Ready for SAP -> Sent to SAP (${format === "script" ? "Create in SAP, " : ""}${fileName})`,
+          summary: `Ready for SAP -> Sent to SAP (${fileName})`,
         });
       }
     } catch (e) {
@@ -398,7 +181,7 @@ export interface SapFiles {
   files: ExportResult[];
   /** one entry per SAP system whose file could not be made; its parts stay Ready for SAP */
   failed: { system: string; reason: string }[];
-  /** the right Create in SAP is missing: no file at all */
+  /** the right for the text file is missing: no file at all */
   noRight: boolean;
 }
 
@@ -419,9 +202,7 @@ export async function requestFilesFor(
   if (!input.can("sap.create")) return { ...out, noRight: true };
   for (const [system, ids] of [...bySystem].sort(([a], [b]) => a.localeCompare(b)))
     try {
-      out.files.push(
-        await exportForSap(ds, { ...input, system, partIds: ids, template: fetchTemplate, format: "script" }),
-      );
+      out.files.push(await exportForSap(ds, { ...input, system, partIds: ids }));
     } catch (e) {
       const reason =
         e instanceof ValidationError
@@ -458,26 +239,6 @@ async function requestParts(ds: DataService, parts: readonly Part[], now: Date):
     },
     screens: partScreens(ctx, p, now),
   }));
-}
-
-/** When, by whom and in which file a part was sent to SAP (the export record itself is never shown). */
-export interface SentInfo {
-  at: string;
-  by: string;
-  file: string;
-  /** false when the file content is not kept */
-  hasFile: boolean;
-}
-
-/** Sent info per export record id (parts carry it in handover_batch_id). */
-export async function sentInfo(ds: DataService): Promise<Map<string, SentInfo>> {
-  const rows = await ds.repo("handovers").all();
-  return new Map(
-    rows.map((r) => [
-      r.id,
-      { at: r.exported_at ?? "", by: r.exported_by ?? "", file: r.file_name ?? "", hasFile: !!r.content },
-    ]),
-  );
 }
 
 /** The file a part was sent to SAP in. */

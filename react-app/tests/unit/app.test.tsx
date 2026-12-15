@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderApp } from "../helpers/render-app";
 import { t } from "../../src/i18n/t";
-import { menuViews } from "../../src/shell/routes";
+import { MENU } from "../../src/shell/routes";
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -16,7 +16,7 @@ describe("App shell", () => {
     await screen.findByRole("navigation");
     expect(screen.getByText(t("app.name"))).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: t("nav.main") });
-    for (const v of menuViews(false))
+    for (const v of MENU)
       expect(within(nav).getByRole("link", { name: t(v.label) })).toHaveAttribute("href", `#/${v.key}`);
     expect(await screen.findByRole("heading", { level: 1, name: t("nav.dashboard") })).toBeInTheDocument();
   });
@@ -83,16 +83,23 @@ describe("App shell", () => {
     expect(log[0]?.by).toBe("requester@example.invalid");
   });
 
-  it("resets the test data after confirming", async () => {
+  it("deletes all parts and quotes after confirming; the reference data stays", async () => {
     const { ds } = renderApp();
     await screen.findByRole("navigation");
-    await ds.repo("classes").create({ class_name: "ECL_B_2", keyword: "PUMP", active: true });
+    await ds.repo("parts").create({
+      status: "to_fill",
+      desc_en: "Pump",
+      plant: "0230",
+      sap_system: "C48",
+      de_state: "empty",
+    } as never);
     fireEvent.click(screen.getByRole("button", { name: new RegExp(t("topbar.userMenu")) }));
-    fireEvent.click(screen.getByRole("menuitem", { name: t("menu.reset") }));
+    fireEvent.click(screen.getByRole("menuitem", { name: t("menu.deleteAll") }));
     // the app's own confirm dialog (not window.confirm)
     const dlg = await screen.findByRole("dialog", { hidden: true });
-    fireEvent.click(within(dlg).getByRole("button", { name: t("menu.reset"), hidden: true }));
-    expect(await screen.findByText(t("menu.resetDone"))).toBeInTheDocument();
+    expect(await ds.repo("parts").count()).toBe(1);
+    fireEvent.click(within(dlg).getByRole("button", { name: t("menu.deleteAllAction"), hidden: true }));
+    await waitFor(async () => expect(await ds.repo("parts").count()).toBe(0));
     expect(await ds.repo("classes").count()).toBe(1);
   });
 });

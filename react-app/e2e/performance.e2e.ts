@@ -3,7 +3,7 @@
  * open and filter within the budget. Data comes in through the normal backup restore.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./sample-data";
 import { en } from "../src/i18n/en";
 import { confirmWith } from "./confirm";
 
@@ -12,7 +12,7 @@ const MASTER = 2000;
 /** milliseconds, measured in the test browser on the CI machine (generous for slower PCs) */
 const BUDGET = { open: 3000, filter: 1000 };
 
-test("large data: parts, dashboard, master list and SAP queue stay within the budget", async ({
+test("large data: parts, dashboard, master list and SAP Monitor stay within the budget", async ({
   page,
 }, info) => {
   test.setTimeout(240_000);
@@ -25,7 +25,7 @@ test("large data: parts, dashboard, master list and SAP queue stay within the bu
     entities: Record<string, Record<string, unknown>[]>;
   };
   const base = backup.entities.parts!;
-  const statuses = ["to_fill", "ready_for_check", "ready_for_sap", "created", "created", "created"];
+  const statuses = ["to_fill", "in_handover", "ready_for_sap", "created", "created", "created"];
   const day = 86_400_000;
   backup.entities.parts = Array.from({ length: PARTS }, (_, i) => {
     const p = base[i % base.length]!;
@@ -74,13 +74,8 @@ test("large data: parts, dashboard, master list and SAP queue stay within the bu
   await time(
     "parts: open",
     () => page.goto("/#/parts"),
-    () => expect(page.locator("tbody tr").first()).toBeVisible({ timeout: 30_000 }),
-  );
-  await time(
-    "parts: search",
-    // the list opens on To fill: part 2995 is To fill (every 6th part); the search still finds the internal id
-    () => page.getByRole("searchbox").first().fill("SP-2025-02995"),
-    () => expect(page.locator("tbody tr")).toHaveCount(1),
+    () =>
+      expect(page.getByTestId("quote-board").locator("tbody tr").first()).toBeVisible({ timeout: 30_000 }),
   );
   await time(
     "dashboard: open",
@@ -99,9 +94,10 @@ test("large data: parts, dashboard, master list and SAP queue stay within the bu
     () => expect(page.getByTestId("master-list").locator("tbody tr")).toHaveCount(1),
   );
   await time(
-    "SAP queue: open",
-    () => page.goto("/#/sap"),
-    () => expect(page.getByTestId("sap-export").locator("tbody tr").first()).toBeVisible({ timeout: 30_000 }),
+    "SAP Monitor: open",
+    () => page.goto("/#/sap-monitor"),
+    () =>
+      expect(page.getByTestId("monitor-list").locator("tbody tr").first()).toBeVisible({ timeout: 30_000 }),
   );
   console.log(JSON.stringify(times));
   await info.attach("times", { body: JSON.stringify(times, null, 2), contentType: "application/json" });

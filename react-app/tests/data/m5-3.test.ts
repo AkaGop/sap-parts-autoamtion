@@ -10,9 +10,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { checkMatnr, processedAt, readResults } from "../../src/domain/sap-results";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
-import type { SeedFile } from "../../src/seed/seed-format";
 import type { DataService } from "../../src/services/data-service";
-import { exportCandidates, exportForSap } from "../../src/services/sap-export-service";
+import { exportForSap } from "../../src/services/sap-export-service";
 import {
   applyResults,
   enterSapNumber,
@@ -21,9 +20,10 @@ import {
 } from "../../src/services/sap-results-service";
 import { loadExcel } from "../../src/services/excel-read";
 import { createLocalDataService } from "../../src/services/service-factory";
+import { readyParts, sampleSeed } from "../sample/sample-db";
 
 const root = resolve(import.meta.dirname, "../..");
-const seed = JSON.parse(readFileSync(resolve(root, "public/seed/seed.json"), "utf8")) as SeedFile;
+const seed = sampleSeed();
 const templateBytes = readFileSync(resolve(root, "../samples/reference/SP_input_template.xlsx"));
 const fx = (n: string) => new Uint8Array(readFileSync(resolve(root, "tests/fixtures/export", n)));
 const today = new Date(2026, 11, 3, 12);
@@ -35,12 +35,11 @@ let ids: string[];
 beforeEach(async () => {
   ds = createLocalDataService(new MemoryDriver(), { now: () => today, user: () => "kelly@x.invalid" });
   await ensureSeeded(ds, async () => structuredClone(seed));
-  const { parts } = await exportCandidates(ds, "P50");
+  const parts = await readyParts(ds, "P50");
   const res = await exportForSap(ds, {
     system: "P50",
     partIds: parts.map((p) => p.id),
     ...user,
-    template: async () => new Uint8Array(templateBytes),
   });
   ids = res.parts.map((p) => p.id);
 });
@@ -228,7 +227,7 @@ describe("by hand", () => {
     // the message names the part, never its internal id
     await expect(enterSapNumber(ds, ids[1]!, "6023005", user)).rejects.toThrow(/used by "/);
     // also straight from the To export tab (MM01 done by hand from the copy view)
-    const c48 = (await exportCandidates(ds, "C48")).parts[0]!;
+    const c48 = (await readyParts(ds, "C48"))[0]!;
     expect((await enterSapNumber(ds, c48.id, "6023007", user)).status).toBe("created");
   });
 

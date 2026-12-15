@@ -32,7 +32,7 @@ describe.each([
   ["#/dashboard", "parts", "nav.dashboard"],
   ["#/parts", "parts", "nav.parts"],
   ["#/master-list", "masterList", "nav.masterList"],
-  ["#/sap", "parts", "nav.sap"],
+  ["#/sap-monitor", "parts", "nav.sapMonitor"],
   ["#/quotes", "quotes", "nav.quotes"],
 ] as const)("%s", (hash, entity, title) => {
   it("shows the reason and loads again with Try again", async () => {

@@ -1,6 +1,6 @@
 /**
  * One part: head with status, the part form with live checks (M3.2). M7.6: no internal id shown, "Part 3 of 9" with
- * ← / → through the list the user came from, and Save and next in the sticky bar.
+ * ← / → through the parts of the quote, and Save and next in the sticky bar.
  */
 import { useEffect, useState } from "react";
 import { useApp } from "../../app/AppContext";
@@ -49,9 +49,10 @@ export function PartDetail({ id }: { id: string }) {
   }, [ds, id, reload]);
 
   const back = (
-    <a className="btn btn-sm" href={hrefFor("parts")}>
+    // a part belongs to its quote: that is where its other parts are
+    <a className="btn btn-sm" href={part?.quote_id ? hrefFor("quotes", part.quote_id) : hrefFor("parts")}>
       <Icon name="chevron_left" size={14} />
-      {t("parts.back")}
+      {t(part?.quote_id ? "parts.backQuote" : "parts.back")}
     </a>
   );
   if (error)

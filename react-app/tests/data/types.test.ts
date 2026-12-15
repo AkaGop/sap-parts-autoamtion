@@ -5,7 +5,7 @@ import type { NewRecord, Part, Supplier, User } from "../../src/domain/types";
 describe("record types derived from the schema", () => {
   it("required fields are not nullable, optional ones are", () => {
     expectTypeOf<Part["status"]>().toEqualTypeOf<
-      "to_fill" | "ready_for_check" | "ready_for_sap" | "in_handover" | "created" | "cancelled"
+      "to_fill" | "ready_for_sap" | "in_handover" | "created" | "cancelled"
     >();
     expectTypeOf<Part["desc_en"]>().toEqualTypeOf<string | null>();
     expectTypeOf<Part["price"]>().toEqualTypeOf<number | null>();

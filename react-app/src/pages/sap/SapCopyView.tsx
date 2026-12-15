@@ -97,7 +97,7 @@ export function SapCopyView({ id }: { id: string }) {
   }, [ds, id, reload]);
 
   const back = (
-    <a className="btn btn-sm" href={hrefFor("sap")}>
+    <a className="btn btn-sm" href={hrefFor("sap-monitor")}>
       <Icon name="chevron_left" size={14} />
       {t("sap.back")}
     </a>
@@ -119,7 +119,7 @@ export function SapCopyView({ id }: { id: string }) {
   if (part === null)
     return (
       <>
-        <PageHead title={t("nav.sap")}>{back}</PageHead>
+        <PageHead title={t("nav.sapMonitor")}>{back}</PageHead>
         <Empty icon="search" title={t("sap.partMissing")} />
       </>
     );

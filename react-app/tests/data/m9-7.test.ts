@@ -2,32 +2,20 @@
  * M9.7 (decision 90): the SAP file is made right after the filled Excel (one per SAP system), the results are kept
  * per file, and SAP Monitor counts them (last try of each part, reasons, seconds).
  */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  countOutcomes,
-  failReasons,
-  MAX_MESSAGE,
-  monitorRows,
-  rowsFor,
-  type StoredResult,
-} from "../../src/domain/sap-monitor";
+import { countOutcomes, MAX_MESSAGE, monitorRows, rowsOf } from "../../src/domain/sap-monitor";
 import { RESULT_HEADERS } from "../../src/domain/sap-request";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
-import type { SeedFile } from "../../src/seed/seed-format";
 import type { DataService } from "../../src/services/data-service";
 import { requestFilesFor } from "../../src/services/sap-export-service";
 import { loadMonitor } from "../../src/services/sap-monitor-service";
 import { applyResults, enterSapNumber, markNotCreated } from "../../src/services/sap-results-service";
 import { loadSettings, saveSetting } from "../../src/services/settings-service";
-import { loadPartRules } from "../../src/services/part-rules";
-import { partErrors, releaseWaiting, runAction } from "../../src/services/workflow-service";
 import { createLocalDataService } from "../../src/services/service-factory";
+import { sampleSeed } from "../sample/sample-db";
 
-const root = resolve(import.meta.dirname, "../..");
-const seed = JSON.parse(readFileSync(resolve(root, "public/seed/seed.json"), "utf8")) as SeedFile;
+const seed = sampleSeed();
 const today = new Date(2026, 11, 15, 9, 30);
 const all = () => true;
 const user = { user: "kelly@x.invalid", can: all, now: today };
@@ -93,24 +81,6 @@ describe("SAP file right after the filled Excel", () => {
     expect(second.files[0]!.fileName).toBe("SAP_request_2026-12-15_0930-2_P50.txt");
   });
 
-  it("the Excel workflow has no approval, also when the approval step is on", async () => {
-    for (const k of ["workflow.approval", "workflow.toFillExcel"])
-      await saveSetting(ds, k, true, await loadSettings(ds));
-    const rules = (await loadPartRules(ds, await ds.repo("parts").all())).rules;
-    const before = await ds.repo("parts").all({ status: "ready_for_check" } as never);
-    expect(before.length).toBeGreaterThan(0);
-    // old parts in Ready for check go on: complete -> Ready for SAP, else To fill
-    expect(await releaseWaiting(ds, before, { ...user, rules })).toBe(before.length);
-    for (const p of before) {
-      const s = (await ds.repo("parts").get(p.id))!.status;
-      expect(s).toBe(partErrors(p, rules) ? "to_fill" : "ready_for_sap");
-    }
-    const one = (await ready())[0]!;
-    const back = await ds.repo("parts").update(one.id, { status: "to_fill" } as never, one.version);
-    if (!partErrors(back, rules))
-      expect((await runAction(ds, back, "submit", { ...user, rules })).status).toBe("ready_for_sap");
-  });
-
   it("parts that are not Ready for SAP never get into a file", async () => {
     const p = (await ds.repo("parts").all({ status: "to_fill" } as never))[0]!;
     expect(await requestFilesFor(ds, [p.id], user)).toEqual({
@@ -154,7 +124,7 @@ describe("results kept per SAP file", () => {
     await applyResults(ds, file, user);
     await applyResults(ds, file, user).catch(() => undefined);
     const m = await loadMonitor(ds);
-    const mine = rowsFor(m.rows, { run, system: "" });
+    const mine = m.runs.find((r) => r.id === run)!.rows;
     expect(countOutcomes(mine)).toEqual({ waiting: 0, created: 1, duplicate: 0, failed: 1 });
     expect(mine.find((r) => r.part_id === ids[0])).toMatchObject({
       partial: true,
@@ -163,7 +133,8 @@ describe("results kept per SAP file", () => {
       seconds: 40,
     });
     expect(mine.find((r) => r.part_id === ids[1])!.message).toHaveLength(MAX_MESSAGE);
-    expect(m.runs[0]).toMatchObject({ parts: 2, created: 1, failed: 1, seconds: 30.25 });
+    // without the log: the sum of its parts
+    expect(m.runs[0]).toMatchObject({ parts: 2, created: 1, failed: 1, toCheck: 1, seconds: 60.5 });
     const h = (await ds.repo("handovers").get(run))!;
     expect(h.result_summary).toBe("1 created, 1 failed");
     expect(h.imported_at).toBe(today.toISOString());
@@ -173,17 +144,19 @@ describe("results kept per SAP file", () => {
     const { ids, run } = await send();
     await applyResults(ds, results([{ id: ids[0]!, status: "ERROR", message: "No class" }]), user);
     await requestFilesFor(ds, [ids[0]!], user);
-    const { rows } = await loadMonitor(ds);
-    const of = (f: string) => rowsFor(rows, { run: f, system: "" }).filter((r) => r.part_id === ids[0]);
-    expect(of("").map((r) => r.outcome)).toEqual(["waiting"]);
-    expect(of(run).map((r) => r.outcome)).toEqual(["failed"]);
+    const { runs } = await loadMonitor(ds);
+    const rows = runs.flatMap((r) => r.rows).filter((r) => r.part_id === ids[0]);
+    expect(rows.map((r) => [r.run === run, r.outcome, r.last]).sort()).toEqual([
+      [false, "waiting", true],
+      [true, "failed", false],
+    ]);
   });
 
   it("numbers and reasons typed by hand are in the same file's results", async () => {
     const { ids, run } = await send();
     await enterSapNumber(ds, ids[0]!, "2400009", user);
     await markNotCreated(ds, ids[1]!, "Wrong supplier", user);
-    const mine = rowsFor((await loadMonitor(ds)).rows, { run, system: "" });
+    const mine = (await loadMonitor(ds)).runs.find((r) => r.id === run)!.rows;
     expect(mine.map((r) => [r.outcome, r.by_hand]).sort()).toEqual([
       ["created", true],
       ["failed", true],
@@ -210,7 +183,7 @@ describe("SAP Monitor figures", () => {
       ],
       name,
     );
-    expect(rowsFor(rows, { run: "", system: "" }).map((r) => [r.part_id, r.outcome, r.seconds])).toEqual(
+    expect(rowsOf(rows, "r1").map((r) => [r.part_id, r.outcome, r.seconds])).toEqual(
       expect.arrayContaining([
         ["a", "created", null],
         ["b", "failed", null],
@@ -219,45 +192,5 @@ describe("SAP Monitor figures", () => {
     );
     expect(rows).toHaveLength(3);
     expect(rows.find((r) => r.part_id === "a")!.partial).toBe(true);
-  });
-
-  it("the same message with different numbers is one reason, most frequent first", () => {
-    const kept = (id: string, message: string): StoredResult => ({
-      part_id: id,
-      name: id,
-      outcome: "failed",
-      matnr: "",
-      partial: false,
-      main: "ERROR",
-      new: "",
-      unv: "",
-      message,
-      time: "2026-12-15T08:00:00Z",
-      seconds: 1,
-    });
-    const rows = monitorRows(
-      [
-        {
-          id: "r",
-          part_ids: ["a", "b", "c"],
-          result_rows: [
-            kept("a", "No class"),
-            kept("b", "Vendor 1234567 is blocked"),
-            kept("c", "Vendor 7654321 is blocked"),
-          ],
-        },
-      ],
-      ["a", "b", "c"].map((id) => part(id, { status: "ready_for_sap", handover_batch_id: "r" })),
-      name,
-    );
-    expect(failReasons(rows)).toEqual([
-      { reason: "Vendor … is blocked", count: 2 },
-      { reason: "No class", count: 1 },
-    ]);
-  });
-
-  it("filters by SAP system", () => {
-    const rows = monitorRows([], [part("a", {}), part("b", { sap_system: "C48" })], name);
-    expect(rowsFor(rows, { run: "", system: "C48" }).map((r) => r.part_id)).toEqual(["b"]);
   });
 });

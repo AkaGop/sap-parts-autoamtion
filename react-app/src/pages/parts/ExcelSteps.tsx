@@ -1,8 +1,8 @@
 /**
- * Excel workflow on the Parts page (M9.7, decision 90; look M9.5): one panel with three equal steps above the list.
+ * The three steps at the top of Parts (M9.7, decisions 90 and 92):
  *  1. add the supplier quote (PDF or spare part list) - pick the lines, the Excel to fill is saved at once;
- *  2. return the filled Excel - preview, then the parts are saved and the SAP file is saved at once;
- *  3. run the SAP script with that file; the results are on SAP Monitor.
+ *  2. return the filled Excel - preview, then the parts are saved and the text file for SAP is saved at once;
+ *  3. run the SAP script with that file; the results and the script are on SAP Monitor.
  * A step without the right says so instead of staying empty.
  */
 import type { ReactNode } from "react";
@@ -11,7 +11,8 @@ import { permissionLabel } from "../../domain/access-rules";
 import type { Permission } from "../../domain/permissions";
 import { t } from "../../i18n/t";
 import { DropZone } from "../../ui/DropZone";
-import { PartsSapBar } from "./PartsSapBar";
+import { hrefFor } from "../../shell/routes";
+import { Icon } from "../../ui/Icon";
 
 const PDF_OR_LIST =
   ".pdf,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -52,19 +53,15 @@ function Step({
 }
 
 export function ExcelSteps({
-  ready,
   waiting,
   reading,
   onFiles,
-  onChanged,
 }: {
-  /** the SAP systems of the parts that are Ready for SAP (one entry per part) */
-  ready: string[];
+  /** parts in a text file whose result is not back yet */
   waiting: number;
   reading: boolean;
   /** both drop boxes: a filled Excel goes to its preview, a PDF or spare part list to the line picking */
   onFiles: (files: File[]) => void | Promise<void>;
-  onChanged: () => void;
 }) {
   return (
     <section className="panel excel-steps" data-testid="excel-steps" aria-label={t("excel.stepsTitle")}>
@@ -101,7 +98,11 @@ export function ExcelSteps({
           />
         </Step>
         <Step n={3} title={t("excel.step3")} hint={t("excel.step3Hint")} needs={[]}>
-          <PartsSapBar ready={ready} waiting={waiting} onChanged={onChanged} />
+          <a className="step-box tile" href={hrefFor("sap-monitor")} data-testid="open-monitor">
+            <Icon name="activity" size={20} />
+            <strong>{waiting ? t("excel.waiting", { count: waiting }) : t("excel.noneWaiting")}</strong>
+            <span className="step-box-go">{t("excel.openMonitor")}</span>
+          </a>
         </Step>
       </div>
     </section>

@@ -26,7 +26,6 @@ function createDriverDataService(backend: string, driver: StorageDriver, ctx: Se
     backend,
     (entity) => new LocalRepository(entity, driver, { ...ctx, newId }),
     ctx,
-    () => driver.clear(),
     async (tables) => {
       await driver.clear();
       for (const [table, rows] of Object.entries(tables))

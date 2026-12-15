@@ -11,7 +11,6 @@ export interface DashPart {
   created_at?: string | null;
   modified_at?: string | null;
   submitted_at?: string | null;
-  approved_at?: string | null;
   sap_created_at?: string | null;
   sap_system?: string | null;
   manufacturer_name?: string | null;
@@ -22,6 +21,7 @@ export interface DashPart {
 }
 
 export interface DashQuote {
+  archived_at?: string | null;
   id: string;
   file_name?: string | null;
   supplier_name?: string | null;
@@ -46,7 +46,7 @@ const time = (s: string | null | undefined) => {
  * an older tool carry a load time as created_at, later than their workflow dates).
  */
 export function partStart(p: DashPart): string {
-  const ts = [p.created_at, p.submitted_at, p.approved_at, p.sap_created_at].filter(
+  const ts = [p.created_at, p.submitted_at, p.sap_created_at].filter(
     (x): x is string => !!x && !Number.isNaN(time(x)),
   );
   return ts.sort((a, b) => time(a) - time(b))[0] ?? "";
@@ -193,12 +193,10 @@ export interface WaitingRow {
 export function statusSince(p: DashPart): string {
   const pick = (...xs: (string | null | undefined)[]) => xs.find((x) => x && !Number.isNaN(time(x))) ?? "";
   switch (p.status) {
-    case "ready_for_check":
-      return pick(p.submitted_at, p.modified_at, p.created_at);
     case "ready_for_sap":
-      return pick(p.approved_at, p.submitted_at, p.modified_at, p.created_at);
+      return pick(p.submitted_at, p.modified_at, p.created_at);
     case "in_handover":
-      return pick(p.modified_at, p.approved_at, p.created_at);
+      return pick(p.modified_at, p.created_at);
     default:
       return pick(partStart(p), p.modified_at);
   }
@@ -206,7 +204,7 @@ export function statusSince(p: DashPart): string {
 
 /** Open parts, longest waiting first, with the key fields still empty. */
 export function waiting(parts: readonly DashPart[], today: Date, max = 10): WaitingRow[] {
-  const open = new Set(["to_fill", "ready_for_check", "ready_for_sap", "in_handover"]);
+  const open = new Set(["to_fill", "ready_for_sap", "in_handover"]);
   return parts
     .filter((p) => open.has(p.status))
     .map((p) => {
@@ -231,8 +229,7 @@ export function waiting(parts: readonly DashPart[], today: Date, max = 10): Wait
 export function missingCount(parts: readonly DashPart[]): number {
   return parts.filter(
     (p) =>
-      ["to_fill", "ready_for_check"].includes(p.status) &&
-      KEY_FIELDS.some(([k]) => p[k] === null || p[k] === undefined || p[k] === ""),
+      p.status === "to_fill" && KEY_FIELDS.some(([k]) => p[k] === null || p[k] === undefined || p[k] === ""),
   ).length;
 }
 
@@ -302,6 +299,7 @@ export interface QuoteCheckRow {
 export function quotesToCheck(quotes: readonly DashQuote[], lines: readonly DashLine[]): QuoteCheckRow[] {
   const out: QuoteCheckRow[] = [];
   for (const q of quotes) {
+    if (q.archived_at) continue;
     const mine = lines.filter((l) => l.quote_id === q.id && !l.part_id);
     const check = mine.filter((l) => l.check === "CHECK").length;
     const errors = mine.filter((l) => l.check === "ERROR").length;

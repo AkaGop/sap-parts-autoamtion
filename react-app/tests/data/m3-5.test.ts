@@ -1,8 +1,6 @@
-/** M3.5: bulk edit, remarks, attachments (decision 57). */
+/** M3.5: remarks and attachments (decision 57). */
 import { beforeEach, describe, expect, it } from "vitest";
-import { NO_RULES, ClassIndex } from "../../src/domain/part-checks";
 import type { RecordOf } from "../../src/domain/types";
-import { ValidationError } from "../../src/repositories/errors";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import {
   addAttachment,
@@ -12,7 +10,6 @@ import {
   MAX_FILES_PER_PART,
   removeAttachment,
 } from "../../src/services/attachment-service";
-import { bulkEditParts } from "../../src/services/bulk-edit-service";
 import type { DataService } from "../../src/services/data-service";
 import { createPart } from "../../src/services/parts-service";
 import { addRemark, canRemark, parseRemarks } from "../../src/services/remarks-service";
@@ -28,60 +25,6 @@ beforeEach(async () => {
 const newPart = (d = "Sensor") => createPart(ds, { desc_en: d, sap_system: "P50" });
 const setStatus = async (p: RecordOf<"parts">, status: string) =>
   ds.repo("parts").update(p.id, { status } as never, p.version);
-
-describe("bulk edit", () => {
-  it("changes only the selected, editable parts, cleans values, audits each part + one summary", async () => {
-    const a = await newPart("A");
-    const b = await newPart("B");
-    const c = await newPart("C");
-    const d = await setStatus(await newPart("D"), "created");
-    const rules = {
-      ...NO_RULES,
-      classes: new ClassIndex([{ class_name: "ECL_B_12345678", keyword: "SENSOR" }]),
-    };
-    const res = await bulkEditParts(ds, [a.id, b.id, d.id], "class_name", "sensor", { can: all, rules });
-    expect(res).toEqual({
-      changed: [a.id, b.id],
-      unchanged: [],
-      skipped: [{ id: d.id, reason: "status created" }],
-    });
-    expect((await ds.repo("parts").get(a.id))!.class_name).toBe("ECL_B_12345678"); // cleaned like the form
-    expect((await ds.repo("parts").get(c.id))!.class_name ?? null).toBeNull(); // not selected
-    const audit = await ds.repo("audit").all({ entity: "parts", action: "update" } as never);
-    expect(audit.filter((x) => x.record_id === a.id || x.record_id === b.id)).toHaveLength(2);
-    expect(audit.find((x) => x.record_id === "*")!.summary).toBe("Bulk edit: Class = sensor on 2 part(s)");
-  });
-
-  it("numbers like the form; text in a number field changes nothing; same value = unchanged", async () => {
-    const a = await newPart();
-    expect(
-      (await bulkEditParts(ds, [a.id], "price", "1.234,5", { can: all, rules: NO_RULES })).changed,
-    ).toEqual([a.id]);
-    expect((await ds.repo("parts").get(a.id))!.price).toBe(1234.5);
-    await expect(bulkEditParts(ds, [a.id], "price", "abc", { can: all, rules: NO_RULES })).rejects.toThrow(
-      /not a number/,
-    );
-    expect(
-      (await bulkEditParts(ds, [a.id], "price", "1234,5", { can: all, rules: NO_RULES })).unchanged,
-    ).toEqual([a.id]);
-    expect(
-      (await bulkEditParts(ds, [a.id], "military", true, { can: all, rules: NO_RULES })).changed,
-    ).toEqual([a.id]);
-  });
-
-  it("needs the right, a known field and a selection", async () => {
-    const a = await newPart();
-    await expect(
-      bulkEditParts(ds, [a.id], "price", "1", { can: () => false, rules: NO_RULES }),
-    ).rejects.toThrow(/bulk_edit/);
-    await expect(
-      bulkEditParts(ds, [a.id], "desc_en" as never, "x", { can: all, rules: NO_RULES }),
-    ).rejects.toThrow(ValidationError);
-    await expect(bulkEditParts(ds, [], "price", "1", { can: all, rules: NO_RULES })).rejects.toThrow(
-      /Select/,
-    );
-  });
-});
 
 describe("remarks", () => {
   it("are appended with date and name, in any status; old lines stay", async () => {

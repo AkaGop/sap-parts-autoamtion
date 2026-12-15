@@ -3,7 +3,7 @@
  * the unknown-page state.
  */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./sample-data";
 
 const REF = [
   "classes",
@@ -32,7 +32,9 @@ export const PAGES = [
   "quotes",
   "parts",
   "parts/SP-2026-00001",
-  "sap",
+  "quotes/Q-2026-00001",
+  "sap-monitor",
+  "sap/SP-2026-00006",
   "master-list",
   "help",
   ...REF.map((r) => `settings/reference/${r}`),

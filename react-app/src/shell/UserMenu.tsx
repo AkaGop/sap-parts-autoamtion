@@ -3,7 +3,6 @@ import { useConfirm } from "../ui/Confirm";
 import { useToast } from "../ui/Toasts";
 import { useApp } from "../app/AppContext";
 import { t } from "../i18n/t";
-import { getSetting } from "../services/settings-service";
 import { Icon } from "../ui/Icon";
 import { THEMES, type Theme } from "../ui/themes";
 
@@ -19,7 +18,7 @@ export function initials(name: string) {
 }
 
 export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (key: Theme["key"]) => void }) {
-  const { ds, access, testUsers, actAs, resetTestData, addSapTestParts } = useApp();
+  const { access, can, testUsers, actAs, deleteWorkData } = useApp();
   const confirm = useConfirm();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -40,30 +39,21 @@ export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (ke
     };
   }, [open]);
 
-  async function onReset() {
-    if (!resetTestData) return;
-    if (!(await confirm({ message: t("menu.resetConfirm"), action: t("menu.reset"), danger: true }))) return;
+  async function onDeleteAll() {
+    if (!deleteWorkData) return;
+    const ok = await confirm({
+      message: t("menu.deleteAllConfirm"),
+      action: t("menu.deleteAllAction"),
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
-      await resetTestData();
-      actAs(null);
-      toast("success", t("menu.resetDone")); // the menu has closed by now (the confirm dialog took the click)
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function onAddSapTest() {
-    if (!addSapTestParts) return;
-    if (!(await confirm({ message: t("menu.addSapTestConfirm"), action: t("menu.addSapTest") }))) return;
-    setBusy(true);
-    try {
-      const r = await addSapTestParts();
-      toast("success", t("menu.addSapTestDone", { count: r.count, run: r.run }));
-      // pages read their data once: open Parts (Excel workflow) or SAP hand-over fresh, so the new parts show at once (test data only)
-      const excel = await getSetting<boolean>(ds, "workflow.toFillExcel");
+      const n = await deleteWorkData();
+      toast("success", t("menu.deleteAllDone", n));
+      // pages read their data once: open Parts fresh, so the old lines are gone at once
       window.setTimeout(() => {
-        window.location.hash = excel ? "#/parts" : "#/sap";
+        window.location.hash = "#/parts";
         window.location.reload();
       }, 1500);
     } catch (e) {
@@ -154,28 +144,16 @@ export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (ke
           {local ? (
             <>
               <div className="menu-sep" />
-              {resetTestData ? (
+              {deleteWorkData && can("settings.edit") ? (
                 <button
                   type="button"
                   role="menuitem"
                   className="menu-item"
                   disabled={busy}
-                  onClick={() => void onReset()}
+                  onClick={() => void onDeleteAll()}
                 >
-                  <Icon name="refresh" size={16} />
-                  {t("menu.reset")}
-                </button>
-              ) : null}
-              {addSapTestParts ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="menu-item"
-                  disabled={busy}
-                  onClick={() => void onAddSapTest()}
-                >
-                  <Icon name="plus" size={16} />
-                  {t("menu.addSapTest")}
+                  <Icon name="trash" size={16} />
+                  {t("menu.deleteAll")}
                 </button>
               ) : null}
               <div className="menu-row muted">{t("menu.localMode")}</div>

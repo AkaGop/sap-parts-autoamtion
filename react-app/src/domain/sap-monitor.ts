@@ -1,8 +1,10 @@
 /**
- * SAP Monitor (M9.7, decision 90): what happened to the parts in SAP. A run = one request file of Create in SAP.
+ * SAP Monitor (decisions 90 and 95): what happened to the parts in SAP. A run = one text file for the SAP script.
  * The results are kept per run (handovers.result_rows); runs from before M9.7 have none, so their rows are worked
- * out from the parts (no seconds). A part sent twice has one row per run; only its last one counts in the tiles.
+ * out from the parts (no seconds). A part sent twice has one row per run; `last` marks the one that counts.
  */
+import { explain, isCheck, type Finding, type LogInfo } from "./sap-log";
+
 export type MonitorOutcome = "waiting" | "created" | "duplicate" | "failed";
 export const MONITOR_OUTCOMES: MonitorOutcome[] = ["waiting", "created", "duplicate", "failed"];
 
@@ -25,6 +27,8 @@ export interface StoredResult {
   seconds: number | null;
   /** SAP number or "Not created" typed in the app */
   by_hand?: boolean;
+  /** the message (and the log) in short findings; missing = kept before M9.9 */
+  findings?: Finding[];
 }
 
 export interface MonitorRun {
@@ -35,7 +39,8 @@ export interface MonitorRun {
   exported_by?: string | null;
   exported_at?: string | null;
   result_rows?: unknown;
-  content?: string | null;
+  log_info?: unknown;
+  archived_at?: string | null;
 }
 
 export interface MonitorPart {
@@ -52,13 +57,14 @@ export interface MonitorPart {
   sap_created_at?: string | null;
 }
 
-export interface MonitorRow extends Omit<StoredResult, "outcome"> {
+export interface MonitorRow extends Omit<StoredResult, "outcome" | "findings"> {
   outcome: MonitorOutcome;
   /** "" = not sent in a file (number typed by hand) */
   run: string;
   system: string;
   part_no: string;
-  /** the part's last row: the one that counts when all runs are shown */
+  findings: Finding[];
+  /** the part's last row: false = it was sent again later */
   last: boolean;
 }
 
@@ -79,6 +85,7 @@ function fromPart(p: MonitorPart, name: string, outcome: MonitorOutcome): Omit<M
     new: step(p.sap_new),
     unv: step(p.sap_unv),
     message: outcome === "waiting" ? "" : (p.sap_message ?? ""),
+    findings: created ? explain(p.sap_message) : [],
     time: created ? (p.sap_created_at ?? "") : "",
     seconds: null,
   };
@@ -120,6 +127,12 @@ export function monitorRows(
           system: run.sap_system ?? "",
           part_no: p?.mfr_part_no ?? "",
           name: p ? nameOf(id) : k.name,
+          // kept before M9.9: the part still has the whole message
+          findings:
+            k.findings ??
+            (k.outcome === "created"
+              ? explain((p?.sap_matnr === k.matnr && p.sap_message) || k.message)
+              : []),
         });
       else if (p?.handover_batch_id === run.id) {
         const o = outcomeOf(p);
@@ -136,35 +149,20 @@ export function monitorRows(
     const final = last.get(p.id);
     if (final && p.status !== "cancelled") final.last = true;
   }
-  // newest first; parts without a time (waiting) come first, those of no kept file after the others
-  const rank = (r: MonitorRow) => (r.time ? 2 : r.run ? 0 : 1);
-  return rows.reverse().sort((a, b) => rank(a) - rank(b) || b.time.localeCompare(a.time));
+  return rows;
 }
 
-/** The rows shown: one run with all its parts, or every part once with its last try. */
-export const rowsFor = (rows: readonly MonitorRow[], f: { run: string; system: string }) =>
-  rows.filter((r) => (f.run ? r.run === f.run : r.last) && (!f.system || r.system === f.system));
+/** The parts of one text file, in its order. */
+export const rowsOf = (rows: readonly MonitorRow[], run: string) => rows.filter((r) => r.run === run);
+
+/** Created, but something in SAP needs a look. */
+export const needsCheck = (r: Pick<MonitorRow, "outcome" | "partial" | "findings">) =>
+  r.outcome === "created" && (r.partial || r.findings.some(isCheck));
 
 export function countOutcomes(rows: readonly MonitorRow[]): Record<MonitorOutcome, number> {
   const n = { waiting: 0, created: 0, duplicate: 0, failed: 0 };
   for (const r of rows) n[r.outcome]++;
   return n;
-}
-
-/** The same message for different parts is one reason: SAP numbers and the like in it do not matter. */
-export const reasonOf = (message: string) =>
-  message
-    .replace(/\d{5,}/g, "…")
-    .replace(/\s+/g, " ")
-    .trim();
-
-export function failReasons(rows: readonly MonitorRow[]): { reason: string; count: number }[] {
-  const n = new Map<string, number>();
-  for (const r of rows)
-    if (r.outcome === "failed") n.set(reasonOf(r.message), (n.get(reasonOf(r.message)) ?? 0) + 1);
-  return [...n]
-    .map(([reason, count]) => ({ reason, count }))
-    .sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason));
 }
 
 export interface RunSummary extends Record<MonitorOutcome, number> {
@@ -174,16 +172,22 @@ export interface RunSummary extends Record<MonitorOutcome, number> {
   at: string;
   system: string;
   parts: number;
-  /** average seconds per part of the script; null = not known */
+  /** of the created parts */
+  toCheck: number;
+  /** whole run; without the log the sum of its parts; null = not known */
   seconds: number | null;
+  archived: boolean;
+  info: LogInfo | null;
+  rows: MonitorRow[];
 }
 
-/** One line per request file, newest first. */
+/** The runs, newest first. */
 export function runSummaries(runs: readonly MonitorRun[], rows: readonly MonitorRow[]): RunSummary[] {
   return [...runs]
     .sort((a, b) => (b.exported_at ?? "").localeCompare(a.exported_at ?? ""))
     .map((h) => {
-      const own = rows.filter((r) => r.run === h.id);
+      const own = rowsOf(rows, h.id);
+      const info = (h.log_info as LogInfo | null | undefined) ?? null;
       const secs = own.map((r) => r.seconds).filter((s): s is number => typeof s === "number");
       return {
         id: h.id,
@@ -192,7 +196,11 @@ export function runSummaries(runs: readonly MonitorRun[], rows: readonly Monitor
         at: h.exported_at ?? "",
         system: h.sap_system ?? "",
         parts: Array.isArray(h.part_ids) ? h.part_ids.length : 0,
-        seconds: secs.length ? secs.reduce((a, b) => a + b, 0) / secs.length : null,
+        toCheck: own.filter(needsCheck).length,
+        seconds: info?.seconds ?? (secs.length ? secs.reduce((a, b) => a + b, 0) : null),
+        archived: !!h.archived_at,
+        info,
+        rows: own,
         ...countOutcomes(own),
       };
     });

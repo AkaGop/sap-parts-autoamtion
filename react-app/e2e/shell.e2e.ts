@@ -1,10 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { en } from "../src/i18n/en";
-import { menuViews } from "../src/shell/routes";
-
-// the sample data starts without the Excel workflow (decision 90)
-const MENU = menuViews(false);
+import { MENU } from "../src/shell/routes";
 
 test("app opens on the dashboard", async ({ page }) => {
   await page.goto("/");
@@ -52,6 +49,11 @@ test("browser back and forward follow the pages", async ({ page }) => {
   await page.goto("/#/quotes");
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(en["nav.parts"]);
+});
+
+test("old links open SAP Monitor", async ({ page }) => {
+  await page.goto("/#/sap");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en["nav.sapMonitor"]);
 });
 
 for (const theme of ["dark", "light"] as const) {

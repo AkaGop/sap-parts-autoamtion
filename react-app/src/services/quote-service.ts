@@ -345,7 +345,10 @@ export async function takeQuotes(
 ): Promise<{ quotes: Quote[]; again: boolean }> {
   guard(can);
   const content = toBase64(read.bytes);
-  const same = (await ds.repo("quotes").all()).filter((q) => q.content === content);
+  // SharePoint keeps the content in its own list: there the name and size tell that it is the same file
+  const same = (await ds.repo("quotes").all()).filter((q) =>
+    q.content ? q.content === content : q.file_name === read.name && q.size === read.bytes.length,
+  );
   if (same.length) {
     const used = new Map<string, number>();
     for (const l of await ds.repo("quoteLines").all())
@@ -435,6 +438,37 @@ export async function deleteQuote(
     await ds.repo("quoteLines").remove(l.id, l.version);
   await ds.repo("quotes").remove(quote.id, quote.version);
 }
+
+/** Archived (M9.8, decision 93): done with it, out of the way; its PDF, lines and parts stay. */
+export const isArchived = (q: Pick<Quote, "archived_at">) => !!q.archived_at;
+
+interface ArchiveInput {
+  can: (p: Permission) => boolean;
+  user: string;
+  now?: Date;
+}
+
+async function setArchived(
+  ds: DataService,
+  quote: Quote,
+  input: ArchiveInput,
+  patch: { archived_at: string | null; archived_by: string | null },
+): Promise<Quote> {
+  guard(input.can);
+  const cur = await ds.repo("quotes").get(quote.id);
+  if (!cur) return fail("This quote was deleted in the meantime.");
+  if (isArchived(cur) === !!patch.archived_at) return cur;
+  return ds.repo("quotes").update(cur.id, patch as never, cur.version);
+}
+
+export const archiveQuote = (ds: DataService, quote: Quote, input: ArchiveInput) =>
+  setArchived(ds, quote, input, {
+    archived_at: (input.now ?? new Date()).toISOString(),
+    archived_by: input.user,
+  });
+
+export const restoreQuote = (ds: DataService, quote: Quote, input: ArchiveInput) =>
+  setArchived(ds, quote, input, { archived_at: null, archived_by: null });
 
 export const issuesOf = (v: unknown): QuoteIssue[] => (Array.isArray(v) ? (v as QuoteIssue[]) : []);
 

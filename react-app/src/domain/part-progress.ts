@@ -26,35 +26,3 @@ export function partProgress(part: Record<string, unknown>, rules: PartRules): P
     errors: issues.filter((i) => i.code !== "required"),
   };
 }
-
-export type NextStep =
-  | { key: "missing"; count: number; field: string }
-  | { key: "fix"; count: number; field: string }
-  | { key: "submit" }
-  | { key: "approve" }
-  | { key: "export" }
-  | { key: "sapNumber" }
-  | { key: "done"; sap: string }
-  | { key: "cancelled" };
-
-/** What has to happen next with this part. */
-export function nextStep(part: Record<string, unknown>, progress: PartProgress | null): NextStep {
-  switch (part.status) {
-    case "to_fill":
-      if (progress?.missing.length)
-        return { key: "missing", count: progress.missing.length, field: progress.missing[0]! };
-      if (progress?.errors.length)
-        return { key: "fix", count: progress.errors.length, field: progress.errors[0]!.field };
-      return { key: "submit" };
-    case "ready_for_check":
-      return { key: "approve" };
-    case "ready_for_sap":
-      return { key: "export" };
-    case "in_handover":
-      return { key: "sapNumber" };
-    case "created":
-      return { key: "done", sap: typeof part.sap_matnr === "string" ? part.sap_matnr : "" };
-    default:
-      return { key: "cancelled" };
-  }
-}

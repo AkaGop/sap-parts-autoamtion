@@ -9,13 +9,7 @@ import { ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
 
 export const MAX_REMARK = 500;
-const WRITERS: Permission[] = [
-  "parts.edit",
-  "parts.approve",
-  "parts.send_back",
-  "parts.cancel",
-  "parts.admin_correct",
-];
+const WRITERS: Permission[] = ["parts.edit", "parts.send_back", "parts.cancel", "parts.admin_correct"];
 
 export interface Remark {
   date: string;

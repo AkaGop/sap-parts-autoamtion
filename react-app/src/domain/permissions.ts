@@ -6,13 +6,10 @@ export const PERMISSIONS = {
   "quotes.upload": "Upload quotes and spare part lists",
   "parts.create": "Create parts",
   "parts.edit": "Edit parts",
-  "parts.bulk_edit": "Edit many parts at once",
-  "parts.submit": "Submit parts (mark complete)",
-  "parts.approve": "Approve parts",
-  "parts.send_back": "Send parts back to To fill",
+  "parts.submit": "Finish parts (complete, ready for the text file)",
+  "parts.send_back": "Open finished parts for changes",
   "parts.cancel": "Cancel parts",
-  "sap.export": "Export for SAP (Excel, not shown at the moment)",
-  "sap.create": "Create in SAP (SAP script / robot)",
+  "sap.create": "Get the text file for the SAP script",
   "sap.import_results": "Import SAP results",
   "sap.enter_number": "Enter SAP numbers by hand",
   "parts.admin_correct": "Correct created (locked) parts",
@@ -26,6 +23,13 @@ export const PERMISSIONS = {
 
 export type Permission = keyof typeof PERMISSIONS;
 export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
+
+/** Rights of the workflow before M9.8 (decision 92): roles saved with them still load, saving drops them. */
+export const RETIRED_PERMISSIONS: ReadonlySet<string> = new Set([
+  "parts.approve",
+  "parts.bulk_edit",
+  "sap.export",
+]);
 
 export function isPermission(key: string): key is Permission {
   return key in PERMISSIONS;
@@ -52,12 +56,9 @@ export const SEED_ROLES: { name: string; permissions: Permission[] }[] = [
       "quotes.upload",
       "parts.create",
       "parts.edit",
-      "parts.bulk_edit",
       "parts.submit",
-      "parts.approve",
       "parts.send_back",
       "parts.cancel",
-      "sap.export",
       "sap.create",
       "sap.import_results",
       "sap.enter_number",
@@ -66,6 +67,6 @@ export const SEED_ROLES: { name: string; permissions: Permission[] }[] = [
       "audit.view",
     ],
   },
-  { name: "Manager", permissions: ["parts.approve", "parts.send_back", "parts.cancel", "audit.view"] },
+  { name: "Manager", permissions: ["parts.send_back", "parts.cancel", "audit.view"] },
   { name: "Requester", permissions: ["quotes.upload", "parts.create", "parts.edit", "parts.submit"] },
 ];

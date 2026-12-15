@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { buildSeed } from "../../src/seed/build-seed";
-import { ensureSeeded, resetTestData, SEEDED_KEY } from "../../src/seed/load-seed";
+import { ensureSeeded, SEEDED_KEY } from "../../src/seed/load-seed";
 import type { SeedFile } from "../../src/seed/seed-format";
 import { createLocalDataService } from "../../src/services/service-factory";
 
@@ -36,6 +36,11 @@ describe("seed data from the real Excel files", () => {
     });
   });
 
+  it("has no parts and no quotes: the app starts empty (decision 94)", () => {
+    for (const k of ["parts", "quotes", "quoteLines", "handovers", "attachments"])
+      expect(committed.entities).not.toHaveProperty(k);
+  });
+
   it("loads completely into an empty database (every record passes the schema checks)", async () => {
     const ds = createLocalDataService(new MemoryDriver(), ctx);
     expect(await ensureSeeded(ds, async () => structuredClone(committed))).toBe("seeded");
@@ -45,7 +50,7 @@ describe("seed data from the real Excel files", () => {
     expect((profile.values as Record<string, { value: string }>).storage_loc?.value).toBe("023E");
   }, 30_000);
 
-  it("loads only once, and reset loads it again", async () => {
+  it("loads only once", async () => {
     const ds = createLocalDataService(new MemoryDriver(), ctx);
     const small: SeedFile = {
       format: 1,
@@ -54,9 +59,6 @@ describe("seed data from the real Excel files", () => {
     };
     await ensureSeeded(ds, async () => small);
     expect(await ensureSeeded(ds, async () => small)).toBe("present");
-    await ds.repo("classes").create({ class_name: "B", keyword: "b", active: true });
-    await resetTestData(ds, async () => small);
-    expect((await ds.repo("classes").all()).map((c) => c.class_name)).toEqual(["A"]);
     expect(await ds.repo("settings").count({ key: SEEDED_KEY })).toBe(1);
   });
 

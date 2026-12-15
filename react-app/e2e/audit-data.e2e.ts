@@ -4,23 +4,23 @@ import { readFileSync } from "node:fs";
 import { en } from "../src/i18n/en";
 import { confirmWith } from "./confirm";
 
-async function changeApproval(page: Page) {
+async function changeSetting(page: Page) {
   await page.goto("/#/settings/workflow");
   await page.locator(".setting-row").first().waitFor({ timeout: 30_000 });
-  await page.getByRole("switch", { name: en["setting.workflow.approval.label"] }).click();
+  await page.getByLabel(en["setting.workflow.cancelReasonMin.label"]).fill("12");
   await page.getByRole("button", { name: en["common.save"] }).click();
   await expect(page.getByText("Settings saved (1)")).toBeVisible();
 }
 
 test("a saved setting shows in the audit log with its old and new value; filters work", async ({ page }) => {
-  await changeApproval(page);
+  await changeSetting(page);
   await page.goto("/#/settings/audit");
   await page.locator(".audit-item").first().waitFor();
   const first = page.locator(".audit-item").first();
   await expect(first).toContainText("Added");
   await expect(first).toContainText("Settings");
   await first.getByRole("button", { name: /field change/ }).click();
-  await expect(first.locator("td.new")).toContainText(["workflow.approval", "true"]);
+  await expect(first.locator("td.new")).toContainText(["workflow.cancelReasonMin", "12"]);
   await page.getByLabel(en["audit.action"]).selectOption("import");
   await expect(page.locator(".audit-item").first()).toContainText("Import");
   await page.getByLabel(en["audit.what"]).selectOption("settings");
@@ -46,7 +46,7 @@ test("backup download, change, restore: the change is undone", async ({ page }) 
   const json = JSON.parse(readFileSync(file, "utf8")) as { entities: { suppliers: unknown[] } };
   expect(json.entities.suppliers).toHaveLength(3552);
 
-  await changeApproval(page);
+  await changeSetting(page);
   await page.goto("/#/settings/data");
   await page.locator('input[type="file"]').setInputFiles(file);
   await expect(page.locator('tr[data-entity="suppliers"]')).toContainText("3552");
@@ -55,7 +55,7 @@ test("backup download, change, restore: the change is undone", async ({ page }) 
   await expect(page.getByText(/Backup restored/)).toBeVisible({ timeout: 30_000 });
   await page.goto("/#/settings/workflow");
   await page.locator(".setting-row").first().waitFor();
-  await expect(page.getByRole("switch", { name: en["setting.workflow.approval.label"] })).not.toBeChecked();
+  await expect(page.getByLabel(en["setting.workflow.cancelReasonMin.label"])).toHaveValue("5");
 });
 
 test("a broken backup file is refused with the reasons", async ({ page }) => {

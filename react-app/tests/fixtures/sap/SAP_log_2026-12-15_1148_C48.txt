@@ -1,0 +1,66 @@
+15.12.2026 11:48:15  Request file: C:\Users\kelly\Downloads\SAP_request_2026-12-15_1147_C48.txt  (script version 2026-12-14)
+15.12.2026 11:48:15  5 part(s) for C48 (ERP_CONSOLIDATION_C48_SSO)
+15.12.2026 11:48:18  Connected: system C48, client 020, user KELLY
+15.12.2026 11:48:18  
+15.12.2026 11:48:18  Part: Support Bar  (320-A272-M04-122)
+15.12.2026 11:48:20  Screen reading: one call per screen (GetObjectTree: Id, Type, Name, Text, LeftLabel, Changeable, Tooltip, SubType)
+15.12.2026 11:48:23    searched '320-A272-M04-122': 0 hit(s)
+15.12.2026 11:48:28    searched '320*A*272*M*04*122': 0 hit(s)
+15.12.2026 11:48:33    searched '3*2*0*A*2*7*2*M*0*4*1*2*2': 0 hit(s)
+15.12.2026 11:48:43    searched '*320*A*272*M*04*122*': 0 hit(s)
+15.12.2026 11:48:46    searched '*320*A*272*M*04*122*': 0 hit(s)
+15.12.2026 11:48:50    searched '*Support*Bar*': 0 hit(s)
+15.12.2026 11:49:03    characteristic 'Product name (de)' = Stützstange
+15.12.2026 11:49:15    PO text EN written: 320-A272-M04-122 / Support Bar / 
+15.12.2026 11:49:17    dropdown DESC_LANGU_NEW_VORLAGE: none of the wanted values, SAP offered: [ = ]
+15.12.2026 11:49:20    PO text DE written: 320-A272-M04-122 / Stützstange / 
+15.12.2026 11:49:20    popup after confirming the PO text: Blank Texts Exist | Blank texts exist in the following languages | These texts will be deleted | Language | German
+15.12.2026 11:49:38    material 6020431 created
+15.12.2026 11:49:42    waited 2 s: the material was still locked from saving
+15.12.2026 11:49:42    SAP note (closed): Error | Material already maintained for this | transaction/event
+15.12.2026 11:49:54    NEW: Material 6020431 created
+15.12.2026 11:50:08    warning (UNV accounting 1): With price control V, enter a moving average price
+15.12.2026 11:50:10    UNV: Material 6020431 created
+15.12.2026 11:50:13    PO text EN in SAP: OK (320-A272-M04-122 Stützstange)
+15.12.2026 11:50:14    time: 115.9 s (duplicate check 32.5 s, main record 47.4 s, NEW 16.4 s, UNV 16.1 s, PO text check 3.4 s)
+15.12.2026 11:50:14  
+15.12.2026 11:50:14  Part: Side Guide  (320-A119-M04-118)
+15.12.2026 11:50:18    searched '320-A119-M04-118': 0 hit(s)
+15.12.2026 11:50:39    searched '*Side*Guide*': 0 hit(s)
+15.12.2026 11:51:00    PO text EN written: 320-A119-M04-118 / Side Guide / 
+15.12.2026 11:51:04    PO text DE written: 320-A119-M04-118 / Stützstange / 
+15.12.2026 11:51:21    material 6020432 created
+15.12.2026 11:51:51    PO text EN in SAP: OK (320-A119-M04-118 Side Guide)
+15.12.2026 11:51:51    time: 97.0 s (duplicate check 24.5 s, main record 42.5 s, NEW 11.4 s, UNV 14.8 s, PO text check 3.6 s)
+15.12.2026 11:51:52  
+15.12.2026 11:51:52  Part: Pipe Collar  (320-A119-M04-128)
+15.12.2026 11:51:56    searched '320-A119-M04-128': 0 hit(s)
+15.12.2026 11:52:40    classification incomplete -> status 3 ( Classification | MsgType | Message text | E | Required attribute "ECL_BAA563001 Interior diameter" was not | E | Required attribute "ECL_BAA992001 Total width of bearing" was | E | Required attribute "ECL_BAB376001 Outer diameter" was not mai)
+15.12.2026 11:52:47    PO text EN written: 320-A119-M04-128 / Pipe Collar / 
+15.12.2026 11:52:56    PO text DE written: 320-A119-M04-128 / Rohr-Stellring / 
+15.12.2026 11:53:16    material 6020433 created
+15.12.2026 11:53:55    PO text EN in SAP: OK (320-A119-M04-128 Rohr-Stellring)
+15.12.2026 11:53:57    time: 125.6 s (duplicate check 32.0 s, main record 52.1 s, NEW 16.5 s, UNV 16.9 s, PO text check 7.8 s)
+15.12.2026 11:53:58  
+15.12.2026 11:53:58  Part: Pin Holder  (320-A248-M04-112)
+15.12.2026 11:54:03    searched '320-A248-M04-112': 0 hit(s)
+15.12.2026 11:54:43    PO text EN written: 320-A248-M04-112 / Pin Holder / 
+15.12.2026 11:54:48    PO text DE written: 320-A248-M04-112 / Stift-Halter / 
+15.12.2026 11:55:05    material 6020434 created
+15.12.2026 11:55:34    PO text EN in SAP: OK (320-A248-M04-112 Pin Holder)
+15.12.2026 11:55:35    time: 97.0 s (duplicate check 25.7 s, main record 40.9 s, NEW 10.8 s, UNV 13.0 s, PO text check 6.3 s)
+15.12.2026 11:55:35  
+15.12.2026 11:55:35  Part: Stainless Round Bar Pull(Female Screw)  (A-1042-C-6)
+15.12.2026 11:55:41    searched 'A-1042-C-6': 0 hit(s)
+15.12.2026 11:55:58    searched '*Stainless*Round*': 0 hit(s)
+15.12.2026 11:56:22    PO text EN written: A-1042-C-6 / Stainless Round Bar Pull(Female Screw) / 
+15.12.2026 11:56:26    PO text DE written: A-1042-C-6 / Stützstange / 
+15.12.2026 11:56:44    material 6020435 created
+15.12.2026 11:57:36    PO text EN in SAP: OK (A-1042-C-6 Stützstange)
+15.12.2026 11:57:37    time: 121.9 s (duplicate check 22.5 s, main record 46.8 s, NEW 15.6 s, UNV 30.2 s, PO text check 6.6 s)
+15.12.2026 11:57:37  Done: 5 created, 0 already in SAP, 0 with errors, 0 done earlier (screen reading: json)
+15.12.2026 11:57:37  
+15.12.2026 11:57:38  ==== Speed summary ====
+15.12.2026 11:57:38  Whole run: 562.2 s (9.4 min), screen reading: json
+15.12.2026 11:57:38  Parts processed: 5, average 111.5 s per part, slowest 125.6 s
+15.12.2026 11:57:39    open SAP                1      2.6 s     2.6 s

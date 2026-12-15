@@ -3,7 +3,7 @@
  * create_in_sap.vbs, or type the SAP number by
  * hand. Created: the part gets its number, the step results and the message, status Created (locked), the EN/DE
  * pair goes into the glossary (as Python does) and the master list gets its row. Failed / already in SAP: back
- * to To export (Ready for SAP) with the message. Not processed: stays waiting. Only parts still waiting change.
+ * to Ready for SAP with the message. Not processed: stays waiting. Only parts still waiting change.
  */
 import type { Permission } from "../domain/permissions";
 import {
@@ -14,8 +14,9 @@ import {
   type ResultPart,
   type ResultRow,
 } from "../domain/sap-results";
+import { explain, isLogText, logInfo, parseSapLog, type LogPart } from "../domain/sap-log";
 import { MAX_MESSAGE, type StoredResult } from "../domain/sap-monitor";
-import { isResultsText, resultsTextToWorkbook } from "../domain/sap-request";
+import { isResultsText, resultsTextToWorkbook, splitResults } from "../domain/sap-request";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
@@ -81,6 +82,10 @@ export interface ApplyResult {
   created: string[];
   failed: string[];
   unchanged: string[];
+  /** rows of the file that could not be taken, with the reason */
+  notTaken: { name: string; note: string }[];
+  /** the text files (handovers) these parts were sent in */
+  runs: string[];
 }
 
 const STEP = (s: string) => (s.toUpperCase() === "OK" ? "ok" : s ? "failed" : null);
@@ -155,11 +160,12 @@ async function keepResults(
   for (const { part, result } of found) {
     const run = part.handover_batch_id;
     if (!run) continue;
-    const row = {
+    const row: StoredResult = {
       part_id: part.id,
       name: nameOf(part),
       ...result,
       message: result.message.slice(0, MAX_MESSAGE),
+      findings: result.outcome === "created" ? explain(result.message) : [],
     };
     byRun.set(run, [...(byRun.get(run) ?? []), row]);
   }
@@ -168,6 +174,12 @@ async function keepResults(
     if (!h) continue;
     const ids = new Set(rows.map((r) => r.part_id));
     const before = Array.isArray(h.result_rows) ? (h.result_rows as StoredResult[]) : [];
+    // the results file once more without its log: what the log said about the PO text stays
+    for (const r of rows) {
+      const old = before.find((b) => b.part_id === r.part_id && b.matnr === r.matnr);
+      const po = old?.findings?.find((f) => f.k === "poGerman" || f.k === "poOther");
+      if (po && r.findings) r.findings = [po, ...r.findings];
+    }
     const all = [...before.filter((r) => !ids.has(r.part_id)), ...rows];
     await ds.repo("handovers").update(
       h.id,
@@ -175,6 +187,9 @@ async function keepResults(
         result_rows: all,
         result_summary: resultSummary(all),
         imported_at: now.toISOString(),
+        // something new happened to an archived run: show it again
+        archived_at: null,
+        archived_by: null,
       } as never,
       h.version,
     );
@@ -193,19 +208,30 @@ export async function applyResults(
     throw new ValidationError("parts", [{ field: "file", message: "You cannot import SAP results" }]);
   const pre = await previewResults(ds, bytes);
   if (pre.problem) throw new ValidationError("parts", [{ field: "file", message: pre.problem }]);
-  const out: ApplyResult = { created: [], failed: [], unchanged: [] };
+  const out: ApplyResult = { created: [], failed: [], unchanged: [], notTaken: [], runs: [] };
   const via = `file ${input.fileName ?? ""}`.trim();
   const found: Parameters<typeof keepResults>[1] = [];
   try {
     for (const r of pre.rows) {
+      if (r.outcome === "changed" || r.outcome === "extra")
+        out.notTaken.push({ name: r.name || r.mfr_part_no, note: r.note });
       if (!r.part_id) continue;
       const p = await ds.repo("parts").get(r.part_id);
-      if (!p || p.status !== "in_handover") {
+      if (p?.handover_batch_id && !out.runs.includes(p.handover_batch_id)) out.runs.push(p.handover_batch_id);
+      const at = processedAt(r.time) || input.now.toISOString();
+      // the file again: the part stays as it is, the kept result gets all that the file says
+      const again = p?.status === "created" && r.outcome === "created" && p.sap_matnr === r.matnr;
+      const outcome = r.outcome;
+      if (
+        !p ||
+        (p.status !== "in_handover" && !again) ||
+        (outcome !== "created" && outcome !== "failed" && outcome !== "duplicate")
+      ) {
         out.unchanged.push(r.part_id);
         continue;
       }
-      const at = processedAt(r.time) || input.now.toISOString();
-      if (r.outcome === "created") {
+      if (again) out.unchanged.push(p.id);
+      else if (outcome === "created") {
         await setCreated(ds, p, {
           matnr: r.matnr,
           steps: r.steps,
@@ -215,21 +241,18 @@ export async function applyResults(
           via,
         });
         out.created.push(p.id);
-      } else if (r.outcome === "failed" || r.outcome === "duplicate") {
+      } else {
         await setFailed(ds, p, r.message || r.note, via);
         out.failed.push(p.id);
-      } else {
-        out.unchanged.push(p.id);
-        continue;
       }
       found.push({
         part: p,
         result: {
-          outcome: r.outcome,
+          outcome,
           matnr: r.matnr,
           partial: r.status === "PARTIAL",
           ...r.steps,
-          message: r.message || (r.outcome === "created" ? "" : r.note),
+          message: r.message || (outcome === "created" ? "" : r.note),
           time: at,
           seconds: r.seconds,
         },
@@ -238,6 +261,116 @@ export async function applyResults(
   } finally {
     // also when one part stops the import: the parts before it are changed, so their results are kept
     await keepResults(ds, found, input.now);
+  }
+  return out;
+}
+
+export interface DroppedFile {
+  name: string;
+  bytes: Uint8Array;
+}
+
+export interface TakenFiles extends ApplyResult {
+  /** runs that got something from a log */
+  logs: string[];
+  /** files that cannot be used, with the reason */
+  problems: { name: string; problem: string }[];
+}
+
+/** The script writes the results as UTF-8 and SAP_log_....txt as UTF-16. */
+function decode(bytes: Uint8Array): string {
+  const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe;
+  return new TextDecoder(utf16 ? "utf-16le" : "utf-8").decode(bytes);
+}
+
+const key = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim().toUpperCase();
+/** "SAP_request_2026-12-15_1147_C48 (1).txt" (downloaded twice) is the same file */
+const fileKey = (s: string | null | undefined) => key(s).replace(/ \(\d+\)(?=\.TXT$)/, "");
+
+/** Keep what the log says with its run: duplicate search, seconds, where it stopped, a wrong PO text. */
+async function applyLog(ds: DataService, text: string, runs: readonly string[]): Promise<string | null> {
+  const log = parseSapLog(text);
+  const all = await ds.repo("handovers").all();
+  const named = all.filter((h) => fileKey(h.file_name) === fileKey(log.file));
+  const run =
+    named.find((h) => runs.includes(h.id)) ??
+    (named.length === 1 ? named[0] : undefined) ??
+    (runs.length === 1 ? all.find((h) => h.id === runs[0]) : undefined);
+  if (!run) return null;
+  const ids = new Set(Array.isArray(run.part_ids) ? run.part_ids.map(String) : []);
+  const parts = (await ds.repo("parts").all()).filter((p) => ids.has(p.id));
+  const idOf = (l: LogPart): string | undefined => {
+    const byNo = l.matnr && parts.find((p) => p.sap_matnr === l.matnr);
+    if (byNo) return byNo.id;
+    const same = parts.filter((p) => key(p.mfr_part_no) === key(l.part_no));
+    if (same.length === 1) return same[0]!.id;
+    const named = (same.length ? same : parts).filter((p) =>
+      [nameOf(p), p.desc_en].some((n) => key(n) === key(l.name)),
+    );
+    return named.length === 1 ? named[0]!.id : undefined;
+  };
+  const info = logInfo(log, idOf);
+  if (!Object.keys(info.parts).length && !info.stopped) return null;
+  const po = new Map(log.parts.map((l) => [idOf(l), l.po]));
+  const rows = (Array.isArray(run.result_rows) ? (run.result_rows as StoredResult[]) : []).map((r) => {
+    const found = po.get(r.part_id);
+    if (!found || r.outcome !== "created") return r;
+    const rest = (r.findings ?? explain(r.message)).filter((f) => f.k !== "poGerman" && f.k !== "poOther");
+    return { ...r, findings: [found, ...rest] };
+  });
+  await ds
+    .repo("handovers")
+    .update(run.id, { log_info: info, ...(rows.length ? { result_rows: rows } : {}) } as never, run.version);
+  return run.id;
+}
+
+/**
+ * Files dropped on SAP Monitor: the results file (with the log in it), or, from a script before 2026-12-15, the
+ * results file and SAP_log_....txt together. Saved at once (the user's decision of 2026-12-15).
+ */
+export async function takeSapFiles(
+  ds: DataService,
+  files: readonly DroppedFile[],
+  input: { user: string; can: (p: Permission) => boolean; now: Date },
+): Promise<TakenFiles> {
+  const out: TakenFiles = {
+    created: [],
+    failed: [],
+    unchanged: [],
+    notTaken: [],
+    runs: [],
+    logs: [],
+    problems: [],
+  };
+  const logs: { name: string; text: string }[] = [];
+  for (const f of files) {
+    const text = f.bytes.length > MAX_RESULT_BYTES ? "" : decode(f.bytes);
+    if (isLogText(text)) {
+      logs.push({ name: f.name, text });
+      continue;
+    }
+    try {
+      const r = await applyResults(ds, f.bytes, { ...input, fileName: f.name });
+      out.created.push(...r.created);
+      out.failed.push(...r.failed);
+      out.unchanged.push(...r.unchanged);
+      out.notTaken.push(...r.notTaken);
+      out.runs.push(...r.runs.filter((id) => !out.runs.includes(id)));
+      const inside = isResultsText(text) ? splitResults(text).log : "";
+      if (inside) logs.unshift({ name: "", text: inside });
+    } catch (e) {
+      if (!(e instanceof ValidationError)) throw e;
+      out.problems.push({ name: f.name, problem: e.issues.map((i) => i.message).join(" ") });
+    }
+  }
+  if (logs.length && !input.can("sap.import_results")) return out;
+  for (const l of logs) {
+    const run = await applyLog(ds, l.text, out.runs);
+    if (run) {
+      out.logs.push(run);
+      if (!out.runs.includes(run)) out.runs.push(run);
+    } else if (l.name)
+      out.problems.push({ name: l.name, problem: "This log belongs to no text file that this app made" });
   }
   return out;
 }

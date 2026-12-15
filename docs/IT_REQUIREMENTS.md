@@ -26,7 +26,7 @@ with the Python SAP Spare Part Creator on the key user's PC.
 
 ## 4. Downloads
 
-- The app downloads Excel files (Export for SAP, exports, master list) and JSON backups in the browser.
+- The app downloads Excel files (Excel to fill, exports, master list), text files for the SAP script and JSON backups in the browser.
   Downloads from Power Apps must not be blocked for app users.
 
 ## 5. Later (optional)

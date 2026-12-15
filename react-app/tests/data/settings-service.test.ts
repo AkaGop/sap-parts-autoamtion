@@ -26,7 +26,7 @@ beforeEach(async () => {
 describe("settings service", () => {
   it("returns defaults when nothing is stored, and profile values decoded", async () => {
     const s = await loadSettings(ds);
-    expect(s.values["workflow.approval"]).toEqual({ value: false, invalid: false, isDefault: true });
+    expect(s.values["workflow.cancelReasonMin"]).toEqual({ value: 5, invalid: false, isDefault: true });
     expect(s.values["checks.supplierStrict"]!.value).toBe(true);
     expect(s.values["checks.useForMaxLength"]!.value).toBeNull();
     expect(s.values["texts.moqUse"]).toEqual({ value: "NONE", invalid: true, isDefault: false });
@@ -34,10 +34,10 @@ describe("settings service", () => {
   });
 
   it("saves an app setting, survives a reload, and writes the audit log", async () => {
-    await saveSetting(ds, "workflow.approval", true, await loadSettings(ds));
-    expect(await getSetting(ds, "workflow.approval")).toBe(true);
-    await saveSetting(ds, "workflow.approval", false, await loadSettings(ds));
-    expect(await getSetting(ds, "workflow.approval")).toBe(false);
+    await saveSetting(ds, "workflow.cancelReasonMin", 12, await loadSettings(ds));
+    expect(await getSetting(ds, "workflow.cancelReasonMin")).toBe(12);
+    await saveSetting(ds, "workflow.cancelReasonMin", 15, await loadSettings(ds));
+    expect(await getSetting(ds, "workflow.cancelReasonMin")).toBe(15);
     const log = await ds.repo("audit").all({ entity: "settings" });
     expect(log.map((l) => l.action).sort()).toEqual(["create", "update"]);
   });
@@ -64,19 +64,21 @@ describe("settings service", () => {
 
   it("detects a parallel edit (stale snapshot)", async () => {
     const stale = await loadSettings(ds);
-    await saveSetting(ds, "workflow.approval", true, stale);
-    await expect(saveSetting(ds, "workflow.approval", false, stale)).rejects.toBeInstanceOf(ConflictError);
+    await saveSetting(ds, "workflow.cancelReasonMin", 12, stale);
+    await expect(saveSetting(ds, "workflow.cancelReasonMin", 15, stale)).rejects.toBeInstanceOf(
+      ConflictError,
+    );
     await saveSetting(ds, "checks.supplierStrict", false, stale);
     await expect(saveSetting(ds, "texts.moqUse", "PO_TEXT", stale)).rejects.toBeInstanceOf(ConflictError);
   });
 
   it("reset: app row removed, profile value back to the default text", async () => {
-    await saveSetting(ds, "workflow.approval", true, await loadSettings(ds));
+    await saveSetting(ds, "workflow.cancelReasonMin", 12, await loadSettings(ds));
     await saveSetting(ds, "checks.supplierStrict", false, await loadSettings(ds));
-    await resetSetting(ds, "workflow.approval", await loadSettings(ds));
+    await resetSetting(ds, "workflow.cancelReasonMin", await loadSettings(ds));
     await resetSetting(ds, "checks.supplierStrict", await loadSettings(ds));
     const s = await loadSettings(ds);
-    expect(s.values["workflow.approval"]!.isDefault).toBe(true);
+    expect(s.values["workflow.cancelReasonMin"]!.isDefault).toBe(true);
     expect(s.values["checks.supplierStrict"]!.value).toBe(true);
   });
 

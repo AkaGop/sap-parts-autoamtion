@@ -1,4 +1,5 @@
-import { test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test } from "./sample-data";
 import { resolve } from "node:path";
 
 const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M3.4");
@@ -22,26 +23,21 @@ test("M3.4 To fill: submit blocked by check errors (dark)", async ({ page }) => 
   await shot(page, "01-to-fill-blocked");
 });
 
-test("M3.4 Ready for check as Manager: approve / send back / cancel (light)", async ({ page }) => {
-  await open(page, "SP-2026-00006", "light", "manager@example.invalid");
-  await shot(page, "02-ready-for-check-manager");
-});
-
 test("M3.4 cancel dialog (copper)", async ({ page }) => {
   await open(page, "SP-2026-00006", "copper");
   await page.getByTestId("part-actions").getByText("More", { exact: true }).click();
   await page.getByRole("button", { name: "Cancel part" }).click();
-  await page.getByRole("dialog").getByLabel("Reason *").fill("Duplicate of SP-2026-00009");
+  await page.getByRole("dialog").getByLabel("Reason *").fill("Same as another part");
   await shot(page, "03-cancel-dialog");
 });
 
 test("M3.4 cancelled part with reason and reopen (dark)", async ({ page }) => {
-  await open(page, "SP-2026-00016", "dark");
+  await open(page, "SP-2026-00013", "dark");
   await shot(page, "04-cancelled");
 });
 
 test("M3.4 created part: admin correction (light)", async ({ page }) => {
-  await open(page, "SP-2026-00013", "light");
+  await open(page, "SP-2026-00010", "light");
   await page.getByRole("button", { name: "Correct (admin)" }).click();
   await shot(page, "05-admin-correction");
 });

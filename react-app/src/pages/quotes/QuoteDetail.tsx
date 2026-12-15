@@ -5,15 +5,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useConfirm } from "../../ui/Confirm";
 import { useApp } from "../../app/AppContext";
+import { quoteStage } from "../../domain/quote-stage";
 import type { QuoteIssue } from "../../domain/quotes/validate";
 import { t, type TextKey } from "../../i18n/t";
 import {
+  archiveQuote,
   type CreatedFromQuote,
   deleteQuote,
+  isArchived,
   issuesOf,
   matchesSearch,
   quoteFile,
   quoteLines,
+  restoreQuote,
   type Quote,
   type QuoteLineRec,
   type SourceArea,
@@ -25,12 +29,12 @@ import { Empty, PageHead, Panel } from "../../ui/kit";
 import { LoadFailed, errorText } from "../../ui/useLoad";
 import { SegFilter } from "../../ui/SegFilter";
 import { useToast } from "../../ui/Toasts";
-import { partLabel } from "../parts/part-format";
+import { partLabel, STATUS_CHIP, statusLabel, writeNav } from "../parts/part-format";
+import { StageChips } from "../parts/QuoteBoard";
 import { CreatePartsDialog } from "./CreatePartsDialog";
-import { downloadToFill, toFillEnabled } from "../../services/to-fill-service";
 import type { RecordOf } from "../../domain/types";
 import { PdfView } from "./PdfView";
-import { CHECK_CHIP, LEVEL_CHIP, money, qtyText } from "./quote-format";
+import { CHECK_CHIP, LEVEL_CHIP, money, qtyText, quoteTitle } from "./quote-format";
 
 /** A value the reader did not find: a dash, with the reason on hover and for screen readers. */
 function Missing() {
@@ -71,14 +75,16 @@ const RESULTS = ["OK", "CHECK", "ERROR", "IN_SAP", "NOTE"] as const;
 type ResultFilter = "all" | (typeof RESULTS)[number];
 
 export function QuoteDetail({ id }: { id: string }) {
-  const { ds, can } = useApp();
+  const { ds, can, access } = useApp();
   const toast = useToast();
   const confirm = useConfirm();
   const [quote, setQuote] = useState<Quote | null | undefined>(undefined);
   const [lines, setLines] = useState<QuoteLineRec[]>([]);
-  // names of the parts created from this quote (decision 74: the internal id is not shown)
-  const [partNames, setPartNames] = useState<Map<string, string>>(new Map());
-  const [file, setFile] = useState<{ name: string; mime: string; bytes: Uint8Array } | null>(null);
+  // the parts made from this quote, by id (decision 74: the internal id is not shown)
+  const [parts, setParts] = useState<Map<string, RecordOf<"parts">>>(new Map());
+  const [busy, setBusy] = useState(false);
+  // undefined = still reading, null = the quote has no file any more
+  const [file, setFile] = useState<{ name: string; mime: string; bytes: Uint8Array } | null | undefined>();
   const [sel, setSel] = useState<string | null>(null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [creating, setCreating] = useState(false);
@@ -89,10 +95,10 @@ export function QuoteDetail({ id }: { id: string }) {
   const [result_, setResultFilter] = useState<ResultFilter>("all");
   useEffect(() => {
     let live = true;
-    // part names only label the "Created as" links: if they cannot be read, the links say "Open"
+    // the parts only label the "Part" links: if they cannot be read, the links say "Open"
     ds.repo("parts")
       .all({ quote_id: id } as never)
-      .then((ps) => live && setPartNames(new Map(ps.map((p) => [p.id, partLabel(p)]))))
+      .then((ps) => live && setParts(new Map(ps.map((p) => [p.id, p]))))
       .catch(() => undefined);
     Promise.all([ds.repo("quotes").get(id), quoteLines(ds, id)])
       .then(async ([q, ls]) => {
@@ -100,10 +106,8 @@ export function QuoteDetail({ id }: { id: string }) {
         setQuote(q);
         setLines(ls);
         setSel(ls[0]?.id ?? null);
-        if (q?.content) {
-          const f = await quoteFile(ds, id);
-          if (live) setFile(f);
-        }
+        const f = q?.content ? await quoteFile(ds, id) : null;
+        if (live) setFile(f ?? null);
       })
       .catch((e: unknown) => live && setError(errorText(e)));
     return () => {
@@ -130,25 +134,36 @@ export function QuoteDetail({ id }: { id: string }) {
       else next.delete(id);
       return next;
     });
-  const [toFillOn, setToFillOn] = useState(false);
+  // the way through the parts of this quote on the part page (Part 3 of 9, Save and next)
   useEffect(() => {
-    void toFillEnabled(ds).then(setToFillOn, () => setToFillOn(false));
-  }, [ds]);
-  const downloadCreated = async (parts: RecordOf<"parts">[]) => {
-    try {
-      const file = await downloadToFill(ds, parts);
-      toast("success", t("toFill.downloaded", { file, count: parts.length }));
-    } catch (e) {
-      toast("error", errorText(e));
-    }
-  };
+    const own = lines.flatMap((l) => (l.part_id ? (parts.get(l.part_id) ?? []) : []));
+    if (own.length) writeNav(own.map((p) => ({ id: p.id, s: p.status })));
+  }, [lines, parts]);
   const done = async (r: CreatedFromQuote, file?: string) => {
     setResult(r);
     setTicked(new Set());
     setLines(await quoteLines(ds, id));
-    setPartNames((m) => new Map([...m, ...r.created.map((c) => [c.part.id, partLabel(c.part)] as const)]));
+    setParts((m) => new Map([...m, ...r.created.map((c) => [c.part.id, c.part] as const)]));
     if (file) toast("success", t("toFill.linesDone", { count: r.created.length, file }));
-    else toast("success", t("quotes.created", { created: r.created.length, skipped: r.skipped.length }));
+  };
+  const setArchive = async (q: Quote, on: boolean) => {
+    const open = quoteStage([...parts.values()]);
+    if (on && open.parts && !open.done) {
+      const left = open.parts - open.created.length - open.duplicate.length;
+      const msg = t("quotes.archiveOpen", { count: left });
+      if (!(await confirm({ message: msg, action: t("quotes.archive") }))) return;
+    }
+    setBusy(true);
+    try {
+      const user = access.email || "local";
+      const saved = on ? await archiveQuote(ds, q, { can, user }) : await restoreQuote(ds, q, { can, user });
+      setQuote(saved);
+      toast("success", t(on ? "quotes.archived" : "quotes.restored", { name: quoteTitle(q) }));
+    } catch (e) {
+      toast("error", errorText(e));
+    } finally {
+      setBusy(false);
+    }
   };
   const selected = useMemo(() => lines.find((l) => l.id === sel) ?? null, [lines, sel]);
 
@@ -176,7 +191,7 @@ export function QuoteDetail({ id }: { id: string }) {
     return (
       <>
         <PageHead title={t("nav.quotes")}>{back}</PageHead>
-        <Empty icon="search" title={t("quotes.notFound", { id })} />
+        <Empty icon="search" title={t("quotes.notFound")} />
       </>
     );
   const docIssues = issuesOf(quote.issues);
@@ -211,10 +226,19 @@ export function QuoteDetail({ id }: { id: string }) {
   return (
     <>
       <PageHead
-        title={[quote.supplier_name || t("quotes.unknownSupplier"), quote.quote_no]
-          .filter(Boolean)
-          .join(" · ")}
-        sub={`${quote.id} · ${quote.file_name}`}
+        title={quoteTitle(quote)}
+        sub={
+          <>
+            {quote.file_name}
+            <div className="quote-stage-line" data-testid="quote-stage">
+              {isArchived(quote) ? (
+                <span className="chip neutral">{t("quotes.show.archived")}</span>
+              ) : (
+                <StageChips stage={quoteStage([...parts.values()])} />
+              )}
+            </div>
+          </>
+        }
       >
         {back}
         {file ? (
@@ -231,11 +255,22 @@ export function QuoteDetail({ id }: { id: string }) {
           <button
             type="button"
             className="btn btn-sm"
+            disabled={busy}
+            onClick={() => void setArchive(quote, !isArchived(quote))}
+          >
+            <Icon name={isArchived(quote) ? "restore" : "archive"} size={14} />
+            {t(isArchived(quote) ? "quotes.restore" : "quotes.archive")}
+          </button>
+        ) : null}
+        {can("quotes.upload") ? (
+          <button
+            type="button"
+            className="btn btn-sm"
             onClick={async () => {
-              const msg = t("quotes.deleteConfirm", { id: quote.id });
+              const msg = t("quotes.deleteConfirm", { name: quoteTitle(quote) });
               if (!(await confirm({ message: msg, action: t("common.delete"), danger: true }))) return;
               void deleteQuote(ds, quote, can).then(() => {
-                toast("success", t("quotes.deleted", { id: quote.id }));
+                toast("success", t("quotes.deleted", { name: quoteTitle(quote) }));
                 window.location.hash = hrefFor("quotes");
               });
             }}
@@ -287,9 +322,8 @@ export function QuoteDetail({ id }: { id: string }) {
                 data-testid="quote-create"
                 onClick={() => setCreating(true)}
               >
-                {/* Excel workflow: the Excel is the way to fill, the parts are made for it (decision 86) */}
-                <Icon name={toFillOn ? "download" : "plus"} size={14} />
-                {t(toFillOn ? "quotes.excelParts" : "quotes.createParts", { count: ticked.size })}
+                <Icon name="download" size={14} />
+                {t("quotes.excelParts", { count: ticked.size })}
               </button>
             ) : null
           }
@@ -305,19 +339,6 @@ export function QuoteDetail({ id }: { id: string }) {
                       <a href={hrefFor("parts", c.part.id)}>{partLabel(c.part)}</a>
                     </span>
                   ))}
-                </p>
-              ) : null}
-              {result.created.length && toFillOn && can("parts.edit") ? (
-                <p>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    data-testid="to-fill-created"
-                    onClick={() => void downloadCreated(result.created.map((c) => c.part))}
-                  >
-                    <Icon name="download" size={14} />
-                    {t("toFill.createdOffer", { count: result.created.length })}
-                  </button>
                 </p>
               ) : null}
               {result.skipped.length ? (
@@ -396,15 +417,7 @@ export function QuoteDetail({ id }: { id: string }) {
                     <th scope="col" className="num">
                       {t("quotes.col.price")}
                     </th>
-                    <th scope="col" className="num">
-                      {t("quotes.col.eur")}
-                    </th>
-                    <th scope="col" className="center">
-                      {t("quotes.col.check")}
-                    </th>
-                    <th scope="col" className="center">
-                      {t("quotes.col.part")}
-                    </th>
+                    <th scope="col">{t("quotes.col.part")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -446,7 +459,13 @@ export function QuoteDetail({ id }: { id: string }) {
                         </td>
                         <td className="quote-desc">
                           <div>{l.description}</div>
-                          {li.length ? <Issues issues={li} /> : null}
+                          {li.length ? (
+                            <Issues issues={li} />
+                          ) : (
+                            <span className={`chip ${CHECK_CHIP[l.check] ?? "neutral"}`}>
+                              {t(`quotes.check.${l.check}` as TextKey)}
+                            </span>
+                          )}
                         </td>
                         <td className="center nowrap">
                           <QtyCell qty={l.qty} moq={l.moq} unit={l.unit} />
@@ -456,18 +475,28 @@ export function QuoteDetail({ id }: { id: string }) {
                           {l.price_per && l.price_per !== 1 ? (
                             <div className="hint">{t("quotes.per", { n: l.price_per })}</div>
                           ) : null}
+                          {/* the price for SAP: in EUR, per unit, discount taken off */}
+                          {l.net_price_eur !== null &&
+                          (l.currency !== "EUR" || l.net_price_eur !== l.unit_price) ? (
+                            <div className="hint">
+                              {t("quotes.eurUnit", { price: money(l.net_price_eur) })}
+                            </div>
+                          ) : null}
                         </td>
-                        <td className="num">{money(l.net_price_eur)}</td>
-                        <td className="center">
-                          <span className={`chip ${CHECK_CHIP[l.check] ?? "neutral"}`}>
-                            {t(`quotes.check.${l.check}` as TextKey)}
-                          </span>
-                        </td>
-                        <td className="center nowrap">
+                        <td className="quote-part">
                           {l.part_id ? (
-                            <a href={hrefFor("parts", l.part_id)}>
-                              {partNames.get(l.part_id) ?? t("parts.open")}
-                            </a>
+                            <>
+                              <a href={hrefFor("parts", l.part_id)}>
+                                {parts.has(l.part_id) ? partLabel(parts.get(l.part_id)!) : t("parts.open")}
+                              </a>
+                              {parts.has(l.part_id) ? (
+                                <div>
+                                  <span className={`chip ${STATUS_CHIP[parts.get(l.part_id)!.status]}`}>
+                                    {statusLabel(parts.get(l.part_id)!.status)}
+                                  </span>
+                                </div>
+                              ) : null}
+                            </>
                           ) : null}
                         </td>
                       </tr>
@@ -483,7 +512,7 @@ export function QuoteDetail({ id }: { id: string }) {
             {file ? (
               <PdfView bytes={file.bytes} area={(selected?.source_area as SourceArea | null) ?? null} />
             ) : (
-              <p className="hint">{t("common.loading")}</p>
+              <p className="hint">{t(file === null ? "quotes.noFile" : "common.loading")}</p>
             )}
             {selected && !selected.source_area ? <p className="hint">{t("quotes.notLocated")}</p> : null}
           </Panel>
@@ -493,7 +522,6 @@ export function QuoteDetail({ id }: { id: string }) {
         <CreatePartsDialog
           quoteId={quote.id}
           lines={lines.filter((l) => ticked.has(l.id))}
-          excel={toFillOn && can("parts.edit")}
           onClose={() => setCreating(false)}
           onDone={(r, f) => void done(r, f)}
         />

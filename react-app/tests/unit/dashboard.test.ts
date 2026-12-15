@@ -44,7 +44,7 @@ const parts: DashPart[] = [
   },
   {
     id: "P3",
-    status: "ready_for_check",
+    status: "ready_for_sap",
     created_at: iso(2026, 11, 20),
     submitted_at: iso(2026, 11, 25),
     manufacturer_name: "SMC",
@@ -56,7 +56,6 @@ const parts: DashPart[] = [
     status: "ready_for_sap",
     created_at: iso(2026, 11, 10),
     submitted_at: iso(2026, 11, 11),
-    approved_at: iso(2026, 11, 12),
     manufacturer_name: "Festo",
     use_for: "dsm, HIRATA MAG",
     ...full,
@@ -85,8 +84,7 @@ describe("dashboard figures", () => {
   it("counts parts per status in workflow order", () => {
     expect(statusCounts(parts)).toEqual([
       { status: "to_fill", count: 2 },
-      { status: "ready_for_check", count: 1 },
-      { status: "ready_for_sap", count: 1 },
+      { status: "ready_for_sap", count: 2 },
       { status: "in_handover", count: 0 },
       { status: "created", count: 2 },
       { status: "cancelled", count: 1 },
@@ -133,7 +131,7 @@ describe("dashboard figures", () => {
     const w = waiting(parts, today);
     expect(w.map((r) => [r.id, r.days])).toEqual([
       ["P2", 30],
-      ["P4", 20],
+      ["P4", 21],
       ["P3", 7],
       ["P1", 1],
     ]);

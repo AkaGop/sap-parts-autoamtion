@@ -58,7 +58,6 @@ describe("settings registry", () => {
 
   describe("validation refuses invalid values", () => {
     const cases: [string, unknown, RegExp][] = [
-      ["workflow.approval", "Y", /on or off/],
       ["workflow.cancelReasonMin", 2.5, /whole number/],
       ["workflow.cancelReasonMin", 201, /0 to 200/],
       ["workflow.cancelReasonMin", null, /Enter a number/],
@@ -74,8 +73,6 @@ describe("settings registry", () => {
       ["masterList.systems", [], /at least one/],
       ["masterList.systems", ["X99"], /not valid/],
       ["masterList.machineNames", "HIRATA", /NAME=Value/],
-      ["export.fileName", "a/b.xlsx", /cannot contain/],
-      ["export.fileName", "export.csv", /\.xlsx/],
     ];
     it.each(cases)("%s = %j", (key, value, msg) => {
       expect(validateSetting(settingDef(key), value)).toMatch(msg);

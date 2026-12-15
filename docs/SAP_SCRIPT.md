@@ -4,32 +4,27 @@ Until Power Automate Desktop is installed, parts are created in SAP by a small s
 the Python Spare Part Creator did, but takes everything from the app. Later the Power Automate robot will run
 the same script, so nothing tested now is lost.
 
-Use **Create in SAP** (a .txt request file). The Excel button _Export for SAP_ (SP_input .xlsx for the old
-Python tool) is hidden since M8.2c; the app still reads old Python results files.
+The app makes one text file (`SAP_request_....txt`). The script reads it, creates the parts and writes one results
+file, which you drop on **SAP Monitor**.
 
 ## What you need
 
 - SAP GUI installed. SAP does not need to be open; the script opens it with single sign-on.
   - Check the version: **SAP Logon > top-left menu > About SAP Logon**. With **7.70 patch level 3 or newer** the
     script reads each SAP screen in one step (fast). Older versions work too, only slower.
-- The right **Create in SAP** in the app (Settings > Roles).
-- The script: in the app, **SAP hand-over > SAP script**. Save `create_in_sap.vbs` once, for
-  example on your desktop. In the Excel workflow the script is on **SAP Monitor**.
+- The right **Get the text file for the SAP script** in the app (Settings > Roles & rights).
+- The script: in the app, **SAP Monitor > SAP script**. Save `create_in_sap.vbs` once, for example on your desktop.
 
 ## Steps
 
-**Excel workflow:** the app saves the SAP file (`SAP_request_....txt`) by itself after you drop the filled Excel on
-**Parts > 2 Return filled Excel**. Start at step 3 below and drop the results file on **SAP Monitor**, also when the
-script's last message still says "Waiting for SAP number".
-
-1. In the app, open **SAP hand-over > To export** and click **Create in SAP**.
-2. Pick the system and the parts. **C48 = test**, **P50 = real**. Click **Create n part(s) in SAP**.
-   - The app downloads `SAP_request_<date>_<time>_<system>.txt`.
-   - The parts move to **Waiting for SAP number**.
+1. In the app, drop the filled Excel on **Parts > 2 Return filled Excel** and check the preview.
+   **C48 = test**, **P50 = real**.
+2. Click **Save and get text file**. The app downloads `SAP_request_<date>_<time>_<system>.txt`. The parts are
+   waiting for SAP now.
 3. Drag the request file onto `create_in_sap.vbs`. You can also double-click the script: it offers the newest
    request file in your Downloads folder.
    - **Keep one copy** of the script, e.g. on your desktop. The parts are in the request file, not in the script.
-     The button **SAP script (version)** shows the current version. If your copy is too old for a request file,
+     The tile **SAP script** on SAP Monitor shows the current version. If your copy is too old for a request file,
      it stops before SAP is touched and asks you to download it once again.
    - **Start it once.** Only one copy runs at a time on a PC. A second start (a double click, another request
      file) says "already running" and ends. If a copy crashed, the block ends by itself 15 minutes later.
@@ -45,19 +40,17 @@ script's last message still says "Waiting for SAP number".
       - save; the SAP number is read from the status bar
    3. **Valuation types NEW and UNV** (Accounting 1).
    4. **PO text check in MM03** (display only).
-5. At the end a message shows how many parts were created. The script writes the results file next to the request
-   file: `SAP_results_<date>_<time>_<system>.txt` (the same date, time and system as the request file). It also
-   writes `SAP_log_....txt` with the seconds per step.
+5. At the end a message shows how many parts were created. The script writes **one results file** next to the
+   request file: `SAP_results_<date>_<time>_<system>.txt`, with the result per part and the whole log.
+   `SAP_log_....txt` is a copy of the log. You need it only when a run ended before its first part.
    - **If the script stops halfway** (PC locked, SAP closed): start it again with the same request file. Parts
      already finished are skipped. Parts with an error are tried again.
-6. In the app, open **Waiting for SAP number** and drop the results file on the box. Check the preview and click
-   **Take n result(s)**.
+6. In the app, open **SAP Monitor** and drop the results file. It is saved at once.
    - **Created:** the part gets its SAP number and goes to the master list.
-   - **Already in SAP / SAP error:** the part goes back to **To export** with the message. Correct the part and
-     click **Create in SAP** again.
-
-While the script runs, do not work in that SAP window. It types into the screens like a person, so keep the PC
-unlocked.
+   - **Created, please check:** it has an SAP number, but class values are missing, or the PO text is not the
+     English one. Click the part to see what, and correct it in MM02.
+   - **Already in SAP / Failed:** click the part to see SAP's message. Correct it and click **New text file**.
+   - A results file of a script before 2026-12-15 has no log in it: drop it together with `SAP_log_....txt`.
 
 ## First test in C48 (checklist)
 
@@ -85,9 +78,9 @@ unlocked.
 | PARTIAL                                                | The material was created (it has an SAP number), but a later step failed, e.g. valuation type UNV or the PO text. Finish that step in MM01 / MM02 by hand.          |
 | SAP note "NEW was already in SAP, not changed"         | The valuation type was saved before, e.g. in a run that stopped halfway. The script went on. It did not compare the values: check the price in MM03 (Accounting 1). |
 | "already running on this PC"                           | Another copy of the script is still working. Wait for its Done box. After a crash the block ends 15 minutes after its last part.                                    |
-| "needs the SAP script of ... or newer"                 | Your copy is too old. Download it again (button SAP script), replace your copy, start again. Nothing was done in SAP.                                               |
+| "needs the SAP script of ... or newer"                 | Your copy is too old. Download it again (SAP Monitor, SAP script), replace your copy, start again. Nothing was done in SAP.                                         |
 
-**What to send me when a part fails:** the results file and the log file (`SAP_log_....txt`). They contain the
+**What to send me when a part fails:** the results file (the log is in it). It contains the
 part's description and SAP messages, but no passwords.
 
 ## Speed
@@ -116,15 +109,13 @@ Kept on purpose:
 
 ## Test run with 3 parts (C48 only)
 
-1. In the app (test data), open the menu at the top right and click **Add 3 test parts for C48**.
-   Each batch gets its own code, like `T1A2B07`, in the description and the Mfr part number, so SAP sees new parts.
-   Test parts of an earlier batch that were not sent yet are removed first, so a request never holds two batches.
-2. **SAP hand-over > To export > C48 > Create in SAP**. Tick the 3 test parts and click Create. The request .txt downloads.
+1. Drop a quote PDF, tick 3 lines and choose **C48**.
+2. Fill the Excel, drop it back and save. The text file downloads.
 3. Drag it onto **create_in_sap.vbs**. Don't use the PC for SAP while it runs.
 4. At the end, **SAP_log\_....txt** has a **Speed summary**: whole run, average seconds per part, parts per hour,
    and per step (open SAP, duplicate check, main record, NEW, UNV, PO text check) the average, the slowest and
    the share of the part's time, plus the 5 slowest parts. The summary is written after a stop too.
-5. Send the log and the results file. The step with the biggest share is the one to make faster first.
+5. Send the results file. The step with the biggest share is the one to make faster first.
 
 Stopped in the middle? Start the script again with the **same** request file: finished parts are skipped.
 Parts that got an SAP number but no NEW or UNV are **finished**: the script does only NEW, UNV and the PO text
@@ -137,7 +128,7 @@ What the script handles by itself (M8.2e, from the C48 run of 2026-12-07):
 - "The group data for the material ... is **locked** by <you>" right after saving: it waits 2 s and tries again,
   up to 10 s. The log says how long it waited.
 - **SAP closed or the connection lost**: it connects once more. If that fails it stops with
-  "STOP: connection to SAP lost at part N". The parts not done stay in _To export_; start again with the same file.
+  "STOP: connection to SAP lost at part N". The parts not done stay waiting; start again with the same file.
 
 ## For Power Automate Desktop (later)
 
@@ -181,7 +172,7 @@ are no screens at all.
 
 The SAP team should also confirm that AT&S's own checks (e.g. ZMDMVAL2CLASS) run for these functions too.
 
-**When it is ready:** only the flow behind **Create in SAP** changes. The app stays the same.
+**When it is ready:** only the way the text file reaches the script changes. The app stays the same.
 
 **Email to IT (ready to send):**
 

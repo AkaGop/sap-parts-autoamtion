@@ -1,15 +1,16 @@
-/** SAP Monitor (M9.7): loads the runs and the parts for domain/sap-monitor.ts. */
-import { monitorRows, runSummaries, type MonitorRow, type RunSummary } from "../domain/sap-monitor";
+/** SAP Monitor (decisions 90 and 95): the runs with their parts for the page; a run can be archived. */
+import type { Permission } from "../domain/permissions";
+import { monitorRows, rowsOf, runSummaries, type MonitorRow, type RunSummary } from "../domain/sap-monitor";
 import type { RecordOf } from "../domain/types";
+import { ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
 import { nameOf } from "./part-name";
 
 export interface MonitorData {
-  rows: MonitorRow[];
   runs: RunSummary[];
+  /** waiting or not created, but in no text file that is kept */
+  others: MonitorRow[];
   parts: Map<string, RecordOf<"parts">>;
-  /** parts Ready for SAP: they still need a file for the script */
-  ready: number;
 }
 
 export async function loadMonitor(ds: DataService): Promise<MonitorData> {
@@ -17,9 +18,31 @@ export async function loadMonitor(ds: DataService): Promise<MonitorData> {
   const parts = new Map(list.map((p) => [p.id, p]));
   const rows = monitorRows(runs, list, (id) => nameOf(parts.get(id)!));
   return {
-    rows,
     runs: runSummaries(runs, rows),
+    others: rowsOf(rows, "").filter((r) => r.last && r.outcome !== "created"),
     parts,
-    ready: list.filter((p) => p.status === "ready_for_sap").length,
   };
+}
+
+/** Archive a run or bring it back. Its parts do not change. */
+export async function setRunArchived(
+  ds: DataService,
+  runId: string,
+  archived: boolean,
+  input: { user: string; can: (p: Permission) => boolean; now?: Date },
+): Promise<void> {
+  if (!input.can("sap.import_results"))
+    throw new ValidationError("handovers", [
+      { field: "archived_at", message: "You cannot archive SAP runs" },
+    ]);
+  const h = await ds.repo("handovers").get(runId);
+  if (!h) throw new ValidationError("handovers", [{ field: "id", message: "This run was not found" }]);
+  await ds.repo("handovers").update(
+    h.id,
+    {
+      archived_at: archived ? (input.now ?? new Date()).toISOString() : null,
+      archived_by: archived ? input.user : null,
+    } as never,
+    h.version,
+  );
 }

@@ -149,6 +149,7 @@ SAP_Files/
 ```
             ┌─────────────── Cancel (reason) ───────────────┐
             │                                                ▼
+(Since M9.8 there is no approval: To fill ──submit──> Ready for SAP; see decision 92.)
  [To fill] ──submit──> [Ready for check] ──approve──> [Ready for SAP] ──export──> [In SAP hand-over] ──result──> [Created] (locked)
      ▲    (complete)        │  (only if approval on)        ▲                         │ failed / partial
      └──── send back ───────┘                               └─────────── back to queue ┘

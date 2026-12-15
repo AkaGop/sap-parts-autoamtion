@@ -8,10 +8,6 @@ export interface View {
   icon: string;
   milestone: string;
   inMenu: boolean;
-  /** not in the menu while the Excel workflow is on (decision 85); the page still opens by its link */
-  hideInExcel?: boolean;
-  /** only in the menu while the Excel workflow is on (decision 90) */
-  onlyInExcel?: boolean;
 }
 
 export const VIEWS: View[] = [
@@ -39,7 +35,6 @@ export const VIEWS: View[] = [
     icon: "activity",
     milestone: "M9.7",
     inMenu: true,
-    onlyInExcel: true,
   },
   {
     key: "sap",
@@ -47,8 +42,8 @@ export const VIEWS: View[] = [
     sub: "page.sap.sub",
     icon: "move",
     milestone: "M5.1",
-    inMenu: true,
-    hideInExcel: true,
+    // only the copy view of one part (#/sap/<part>); #/sap opens SAP Monitor (decision 92)
+    inMenu: false,
   },
   {
     key: "master-list",
@@ -56,8 +51,8 @@ export const VIEWS: View[] = [
     sub: "page.masterList.sub",
     icon: "archive",
     milestone: "M5.4",
-    inMenu: true,
-    hideInExcel: true,
+    // filled in the background; the page still opens by its link
+    inMenu: false,
   },
   {
     key: "reference",
@@ -108,9 +103,8 @@ export function parseHash(hash: string): Route {
 export const referenceHref = (list?: string) =>
   list ? `#/settings/reference/${encodeURIComponent(list)}` : "#/settings/reference";
 
-/** The pages of the menu: the Excel workflow has SAP Monitor instead of SAP hand-over and Master list. */
-export const menuViews = (excel: boolean) =>
-  VIEWS.filter((v) => v.inMenu && !(excel ? v.hideInExcel : v.onlyInExcel));
+/** The pages of the menu. */
+export const MENU = VIEWS.filter((v) => v.inMenu);
 
 export const hrefFor = (key: string, sub?: string) =>
   sub ? `#/${key}/${encodeURIComponent(sub)}` : `#/${key}`;

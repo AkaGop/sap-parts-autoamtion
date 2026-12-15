@@ -7,7 +7,7 @@ Why things are the way they are: [APP_DECISIONS.md](APP_DECISIONS.md).
 
 | Mode | Where | When |
 |---|---|---|
-| **Local (test data)** | IndexedDB of the browser. The menu shows "Test data (this browser)". | now: development, demo, user test |
+| **Local (test data)** | IndexedDB of the browser. It starts empty (no test data). | now: development, demo, user test |
 | **SharePoint** | SharePoint lists `SAP_*` (see [SAP_LIST_BLUEPRINT.md](../sharepoint/SAP_LIST_BLUEPRINT.md)), file content in the list `SAP_Files` | after go-live, see [GO_LIVE.md](GO_LIVE.md) |
 
 In local mode every browser has its own data. Move data between browsers or PCs with a backup (section 6).
@@ -20,7 +20,7 @@ On SharePoint, first follow [GO_LIVE.md](GO_LIVE.md) (lists, connect, publish, *
 2. Settings -> **SAP profile**: check plant, storage location, MRP values and the other defaults the hand-over file carries
    (they are the Defaults sheet of `SP_input_template.xlsx`, so the app and the Python tool use the same values).
 3. **Reference data**: import the current Excel files the Python tool uses (section 4).
-4. Settings -> **Workflow**: switch the approval step on if a manager has to approve parts before SAP.
+4. Settings -> **Workflow**: check the minimum length of a cancel reason. There is no approval step.
 5. Settings -> **Master list**: the SAP systems that go to the master list (default P50).
 
 ## 3. Roles and rights
@@ -28,7 +28,7 @@ On SharePoint, first follow [GO_LIVE.md](GO_LIVE.md) (lists, connect, publish, *
 | Role | Can |
 |---|---|
 | Requester | upload quotes, create and edit parts, submit |
-| Manager | approve, send back, cancel; read the audit log |
+| Manager | send back, cancel; read the audit log |
 | Key user | everything a requester and a manager can, plus bulk edit, SAP export / results / SAP numbers, master list, reference data |
 | Admin | everything, including settings, roles and users |
 
@@ -56,11 +56,11 @@ Rows that parts use are deactivated instead of deleted. German texts confirmed i
 
 | Group | What it controls |
 |---|---|
-| Workflow | approval step on / off; minimum length of a cancel reason |
+| Workflow | minimum length of a cancel reason |
 | Checks | duplicate part number / description: stop, warn or off; similar words; Use for required and max. length; supplier must be in the supplier master; allowed material groups |
 | Texts | German suggestion on / off; purchase order texts; extra languages; MOQ use |
 | Master list | SAP systems for the master list; "Use for" name -> machine manufacturer |
-| Export for SAP | file name pattern; allowed SAP systems |
+| Text file for SAP | allowed SAP systems |
 
 Every change is in the audit log with old and new value.
 

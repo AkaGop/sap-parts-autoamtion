@@ -44,7 +44,7 @@ test("rights matrix: give Requester the settings right; acting as Requester can 
   await page.goto("/#/settings/workflow");
   await page.locator(".setting-row").first().waitFor();
   await expect(page.getByText(en["common.readOnly"])).toHaveCount(0);
-  await expect(page.getByRole("switch", { name: en["setting.workflow.approval.label"] })).toBeEnabled();
+  await expect(page.getByLabel(en["setting.workflow.cancelReasonMin.label"])).toBeEnabled();
 });
 
 test("role switch changes visible buttons: Requester cannot add users or roles", async ({ page }) => {
@@ -66,7 +66,7 @@ test("add, rename and delete a role", async ({ page }) => {
   await page.getByRole("dialog").getByLabel(en["roles.name"]).fill("Approver");
   await page.getByRole("dialog").getByLabel(en["roles.copyFrom"]).selectOption("Manager");
   await page.getByRole("dialog").getByRole("button", { name: en["common.add"] }).click();
-  await expect(page.getByRole("checkbox", { name: "Approve parts - Approver" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Cancel parts - Approver" })).toBeChecked();
   await page.getByRole("button", { name: "Edit Approver" }).click();
   await page.getByRole("dialog").getByLabel(en["roles.name"]).fill("Checker");
   await page.getByRole("dialog").getByRole("button", { name: en["common.saveShort"] }).click();

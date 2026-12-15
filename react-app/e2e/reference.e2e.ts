@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, test } from "./sample-data";
 import { en } from "../src/i18n/en";
 
 const rowsReady = (page: Page) =>
@@ -66,7 +67,7 @@ test("tool lines: try Use for, and a line used by a group cannot be deleted", as
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("used by the group(s)");
   await page.keyboard.press("Escape");
 
-  // DSM is used by demo parts: it can only be deactivated (decision 50)
+  // DSM is used by sample parts: it can only be deactivated (decision 50)
   await page.getByRole("searchbox", { name: "Search Tool lines" }).fill("DSM");
   await page.getByRole("button", { name: "Delete DSM", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("is used by");

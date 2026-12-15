@@ -18,7 +18,7 @@ test("M6.2 data could not be loaded (light)", async ({ page }) => {
       return getAll.apply(this, a);
     };
   });
-  await page.getByRole("link", { name: "Master list" }).click();
+  await page.goto("/#/master-list");
   await expect(page.getByRole("alert")).toContainText("could not be loaded");
   await page.screenshot({ path: `${OUT}/01-load-failed-light.png` });
 });

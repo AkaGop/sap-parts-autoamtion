@@ -1,17 +1,18 @@
-import { expect, test } from "@playwright/test";
-import { exportP50, fillResults } from "./sap-results";
+import { expect, sendP50, test } from "./sample-data";
+import { fillResults } from "./sap-results";
 
 test("created P50 parts appear in the master list; people columns; Export to Excel", async ({ page }) => {
   await page.goto("/#/master-list");
   await expect(page.getByText("The master list is empty")).toBeVisible({ timeout: 30_000 });
-  const file = await fillResults(await exportP50(page), {
+  const file = await fillResults(await sendP50(page), {
     2: { matnr: "6023101", status: "OK" },
     3: { matnr: "6023102", status: "OK" },
   });
-  await page.locator("#result-file").setInputFiles(file);
-  await page.getByRole("button", { name: "Take 2 result(s)" }).click();
+  await page.goto("/#/sap-monitor");
+  await page.locator("#monitor-result-file").setInputFiles(file);
+  await page.getByText("Results saved").waitFor();
   await expect(page.getByText("2 part(s) created, 0 not created")).toBeVisible();
-  await page.getByRole("link", { name: "Master list" }).click();
+  await page.goto("/#/master-list");
   const rows = page.getByTestId("master-list").locator("tbody tr");
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText("6023101");

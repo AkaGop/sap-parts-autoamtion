@@ -1,18 +1,17 @@
 /**
  * Part status machine (ARCHITECTURE.md section 5, decision 56).
  *
- *   To fill --submit--> Ready for check --approve--> Ready for SAP --export--> In hand-over --result--> Created
- *   (approval off: submit goes straight to Ready for SAP)
- *   send back: Ready for check / Ready for SAP -> To fill (with a reason)
- *   cancel: To fill / Ready for check / Ready for SAP -> Cancelled (with a reason); reopen: Cancelled -> To fill
+ *   To fill --submit--> Ready for SAP --text file--> Sent to SAP --result--> Created
+ *   send back: Ready for SAP -> To fill (to change a part SAP did not create)
+ *   cancel: To fill / Ready for SAP -> Cancelled (with a reason); reopen: Cancelled -> To fill
  *
- * Pure rules: which action is allowed for a status, a permission and the check result. The service
- * (workflow-service.ts) applies them, writes the part and the audit entry. Export / result are Phase 5.
+ * One way of working since M9.8 (decision 92): no approval step. Pure rules: which action is allowed for a status, a
+ * permission and the check result. The service (workflow-service.ts) applies them, writes the part and the audit entry.
  */
 import type { Permission } from "./permissions";
 import type { PartStatus } from "./types";
 
-export const PART_ACTIONS = ["submit", "approve", "send_back", "cancel", "reopen"] as const;
+export const PART_ACTIONS = ["submit", "send_back", "cancel", "reopen"] as const;
 export type PartAction = (typeof PART_ACTIONS)[number];
 
 interface ActionDef {
@@ -26,15 +25,14 @@ interface ActionDef {
 
 export const ACTIONS: Record<PartAction, ActionDef> = {
   submit: { from: ["to_fill"], permission: "parts.submit", reason: false, needsChecks: true },
-  approve: { from: ["ready_for_check"], permission: "parts.approve", reason: false, needsChecks: true },
   send_back: {
-    from: ["ready_for_check", "ready_for_sap"],
+    from: ["ready_for_sap"],
     permission: "parts.send_back",
-    reason: true,
+    reason: false,
     needsChecks: false,
   },
   cancel: {
-    from: ["to_fill", "ready_for_check", "ready_for_sap"],
+    from: ["to_fill", "ready_for_sap"],
     permission: "parts.cancel",
     reason: true,
     needsChecks: false,
@@ -43,14 +41,12 @@ export const ACTIONS: Record<PartAction, ActionDef> = {
 };
 
 /** Statuses in which the form can be edited (with parts.edit). Created: admin correction only. */
-export const EDITABLE_STATUSES: ReadonlySet<string> = new Set(["to_fill", "ready_for_check"]);
+export const EDITABLE_STATUSES: ReadonlySet<string> = new Set(["to_fill"]);
 export const LOCKED_STATUSES: ReadonlySet<string> = new Set(["created"]);
 
-export function targetStatus(action: PartAction, approval: boolean): PartStatus {
+export function targetStatus(action: PartAction): PartStatus {
   switch (action) {
     case "submit":
-      return approval ? "ready_for_check" : "ready_for_sap";
-    case "approve":
       return "ready_for_sap";
     case "send_back":
     case "reopen":

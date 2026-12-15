@@ -19,7 +19,6 @@ import {
   type PeriodUnit,
 } from "../../domain/dashboard";
 import { t, type TextKey } from "../../i18n/t";
-import { getSetting } from "../../services/settings-service";
 import { listQuotes } from "../../services/quote-service";
 import { hrefFor } from "../../shell/routes";
 import { BarList, ColumnChart } from "../../ui/charts";
@@ -32,25 +31,21 @@ interface Data {
   parts: DashPart[];
   quotes: DashQuote[];
   lines: DashLine[];
-  /** Excel workflow: the SAP tiles open SAP Monitor */
-  excel: boolean;
 }
 
 export function DashboardPage() {
   const { ds } = useApp();
   const [unit, setUnit] = useState<PeriodUnit>("week");
   const load = useLoad<Data>(async () => {
-    const [parts, quotes, lines, excel] = await Promise.all([
+    const [parts, quotes, lines] = await Promise.all([
       ds.repo("parts").all(),
       listQuotes(ds),
       ds.repo("quoteLines").all(),
-      getSetting<boolean>(ds, "workflow.toFillExcel"),
     ]);
     return {
       parts: parts as unknown as DashPart[],
       quotes: quotes as unknown as DashQuote[],
       lines: lines as unknown as DashLine[],
-      excel: excel === true,
     };
   }, [ds]);
   const data = load.data;
@@ -62,8 +57,8 @@ export function DashboardPage() {
     const month = perPeriod(data.parts, "month", 1, today)[0]!;
     return {
       status,
-      open: n("to_fill") + n("ready_for_check") + n("ready_for_sap") + n("in_handover"),
-      forSap: n("ready_for_sap") + n("in_handover"),
+      open: n("to_fill") + n("ready_for_sap") + n("in_handover"),
+      forSap: n("in_handover"),
       createdMonth: month.sap,
       periods: perPeriod(data.parts, unit, unit === "week" ? 8 : 12, today),
       suppliers: topSuppliers(data.parts),
@@ -101,7 +96,7 @@ export function DashboardPage() {
           <span className="kpi-tile-value">{f.open}</span>
           <span className="kpi-tile-sub">{t("dash.kpi.openSub", { missing: f.missing })}</span>
         </a>
-        <a className="kpi-tile" href={data?.excel ? hrefFor("sap-monitor", "waiting") : hrefFor("sap")}>
+        <a className="kpi-tile" href={hrefFor("sap-monitor", "waiting")}>
           <span className="kpi-tile-head">
             <span className="kpi-tile-label">{t("dash.kpi.forSap")}</span>
             <span className="kpi-tile-icon">
@@ -111,10 +106,7 @@ export function DashboardPage() {
           <span className="kpi-tile-value">{f.forSap}</span>
           <span className="kpi-tile-sub">{t("dash.kpi.forSapSub")}</span>
         </a>
-        <a
-          className="kpi-tile"
-          href={data?.excel ? hrefFor("sap-monitor", "created") : hrefFor("master-list")}
-        >
+        <a className="kpi-tile" href={hrefFor("sap-monitor", "created")}>
           <span className="kpi-tile-head">
             <span className="kpi-tile-label">{t("dash.kpi.created")}</span>
             <span className="kpi-tile-icon">

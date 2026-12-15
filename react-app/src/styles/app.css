@@ -27,16 +27,6 @@
   text-align: left;
   cursor: pointer;
 }
-.checks-pre {
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 10px;
-  overflow: auto;
-  max-height: 300px;
-  font-size: 12px;
-  white-space: pre;
-}
 .panel + .panel {
   margin-top: 16px;
 }
@@ -272,20 +262,6 @@ button.step-box:not(:disabled):hover,
 .step-box.line > svg {
   display: none;
 }
-.parts-sap-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.parts-sap-bar > .step-box {
-  flex: 1;
-}
-.parts-sap-bar > .btn {
-  justify-content: center;
-}
-.parts-sap-bar > .hint {
-  margin: 0;
-}
 a.step-box {
   color: var(--fg);
   text-decoration: none;
@@ -303,7 +279,7 @@ a.step-box {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* SAP Monitor (M9.7): results drop and script, tiles as tabs, filters */
+/* SAP Monitor (M9.9): two tiles, then one panel per run; a click on a part opens its details */
 .monitor-top {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -313,63 +289,261 @@ a.step-box {
 .monitor-top .step-box {
   min-height: 104px;
 }
-.kpi-tile.chosen {
-  border-color: var(--kpi-c, var(--accent));
-  background: var(--surface-3);
-}
-.monitor-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin-bottom: 16px;
-}
-.monitor-filters select {
-  width: auto;
-  max-width: 100%;
-}
-.monitor-panel {
-  margin-bottom: 16px;
-}
 .monitor-top .hint,
-.monitor-panel .hint {
+.monitor-run .hint {
   margin: 0;
   color: var(--fg-muted);
   font-size: 12.5px;
 }
-.monitor-panel .panel-body > .hint {
-  margin-bottom: 12px;
+.monitor-view {
+  margin-bottom: 16px;
 }
-.monitor-part {
-  min-width: 170px;
+.monitor-run {
+  margin-bottom: 16px;
 }
-.monitor-by {
-  min-width: 130px;
-  overflow-wrap: anywhere;
+.monitor-run .panel-body {
+  padding-top: 4px;
 }
-.monitor-file {
-  min-width: 240px;
-  overflow-wrap: anywhere;
+.monitor-run.closed .panel-body {
+  display: none;
 }
-.monitor-file .link-btn {
+.monitor-run-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 16px;
+}
+.monitor-run-head h2 {
+  margin: 0;
+  font-size: 14px;
+}
+.monitor-run-head .btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.monitor-run-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   text-align: left;
+  cursor: pointer;
 }
-.monitor-msg {
-  min-width: 180px;
-  max-width: 520px;
+.monitor-turn {
+  display: inline-flex;
+  flex: none;
+  transition: transform 0.15s;
+}
+[aria-expanded="true"] > .monitor-turn {
+  transform: rotate(90deg);
+}
+.monitor-stopped {
+  margin: 0 0 12px;
+  color: var(--critical-fg);
   overflow-wrap: anywhere;
 }
-.link-btn.reason {
+.monitor-row {
+  cursor: pointer;
+}
+.monitor-name {
+  min-width: 190px;
+}
+.monitor-name button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
   text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ref-grid td.monitor-detail {
+  padding: 4px 16px 16px 36px;
   white-space: normal;
+  background: var(--surface-2);
+}
+.monitor-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 0 32px;
+}
+.monitor-detail h3 {
+  margin: 12px 0 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.monitor-detail p,
+.monitor-detail ul {
+  margin: 0;
   overflow-wrap: anywhere;
+}
+.monitor-detail ul {
+  padding-left: 18px;
+}
+.monitor-detail li + li {
+  margin-top: 2px;
+}
+.monitor-detail .btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.monitor-not-saved ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
 }
 @media (max-width: 800px) {
+  .monitor-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .monitor-top {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* To-fill Excel preview (M9.1): one conflict per line, ticked = use the Excel value */
+/* Parts (M9.8): the filled Excel under the steps, and one line per quote */
+.parts-work {
+  scroll-margin-top: 12px;
+}
+.fill-panel {
+  margin-bottom: 20px;
+}
+.fill-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.fill-head p {
+  margin: 0;
+}
+.fill-actions {
+  display: flex;
+  gap: 8px;
+}
+.fill-wrap {
+  max-height: 60vh;
+}
+.fill-grid th.fill-part {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 190px;
+  max-width: 240px;
+  background: var(--surface);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  border-bottom-color: var(--line);
+}
+.fill-grid td {
+  max-width: 260px;
+  overflow-wrap: break-word;
+}
+.fill-grid td.fill-wide {
+  min-width: 300px;
+  max-width: 360px;
+}
+.fill-new {
+  color: var(--ok-fg);
+  font-weight: 600;
+}
+.fill-missing {
+  padding: 1px 6px;
+  border: 1px solid var(--warning-fg);
+  border-radius: 4px;
+  color: var(--warning-fg);
+}
+.fill-grid tr.fill-notes td {
+  max-width: none;
+}
+.fill-note-box {
+  position: sticky;
+  left: 12px;
+  width: fit-content;
+  max-width: min(760px, 70vw);
+}
+.fill-note-box p {
+  margin: 0 0 4px;
+}
+.quote-stage-line {
+  margin-top: 8px;
+}
+/* names and chips keep their width, the table scrolls only when really too narrow */
+.quote-board td:first-child,
+.quotes-table td:first-child {
+  min-width: 250px;
+}
+.quotes-table td:first-child .chip,
+.quote-desc .chip {
+  margin-top: 4px;
+}
+.page-head > div:first-child {
+  flex: 1 1 0;
+  min-width: 260px;
+}
+.page-head > .spacer {
+  flex: 0 0 0;
+}
+.quotes-table td .chip,
+.quote-board td .chip {
+  white-space: nowrap;
+}
+table.grid td .hint,
+table.grid th .hint {
+  color: var(--fg-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.fill-grid tbody tr:last-child th.fill-part {
+  border-bottom: 0;
+}
+.stage-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.ref-grid.quote-board td.row-actions {
+  text-align: left;
+}
+.quote-board .row-actions .btn + .btn {
+  margin-left: 6px;
+}
+.quote-part .chip {
+  margin-top: 4px;
+}
+.monitor-finished p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.monitor-finished p + p {
+  margin-top: 8px;
+}
+.monitor-finished {
+  margin-bottom: 16px;
+}
+/* one difference between app and Excel per line, ticked = use the Excel value */
 .check-line {
   display: block;
   margin-top: 4px;
@@ -810,43 +984,7 @@ a.step-box {
 .parts-tools .spacer {
   flex: 1;
 }
-.col-chooser {
-  position: relative;
-}
-.col-chooser > summary {
-  list-style: none;
-  cursor: pointer;
-}
-.col-chooser > summary::-webkit-details-marker {
-  display: none;
-}
-.col-list {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
-  z-index: 5;
-  display: grid;
-  gap: 4px;
-  padding: 12px;
-  min-width: 260px;
-  max-height: 420px;
-  overflow: auto;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-panel);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-}
 /* one choice per line (they ran into each other) */
-.col-list .plain-fieldset {
-  display: grid;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-.parts-grid td a {
-  color: var(--accent);
-  text-decoration: none;
-  font-weight: 600;
-}
 .parts-tools .profile-search {
   width: 340px;
 }
@@ -942,10 +1080,6 @@ a.step-box {
   background: var(--warning-bg);
   color: var(--warning-fg);
 }
-.checks-bar.has-errors {
-  background: var(--danger-bg);
-  color: var(--danger-fg);
-}
 .checks-bar ul {
   flex-basis: 100%;
   margin: 0;
@@ -1001,13 +1135,6 @@ a.step-box {
   flex-direction: column;
   gap: 2px;
 }
-.wf-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
 .notice-row {
   display: flex;
   align-items: center;
@@ -1062,16 +1189,6 @@ a.step-box {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.parts-count-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.parts-grid .sel-col {
-  width: 34px;
-  text-align: center;
-}
 .part-extras > * {
   margin: 0;
 }
@@ -1085,12 +1202,6 @@ a.step-box {
 .dup-bar li::before {
   content: "•";
   margin: 0 6px 0 -12px;
-}
-.dup-flag {
-  display: inline-flex;
-  vertical-align: middle;
-  margin-left: 6px;
-  color: var(--warning-fg);
 }
 /* ---- quotes (M4.4) */
 .drop-zone {
@@ -1200,6 +1311,10 @@ a.step-box {
 .supplier-no {
   margin-left: 6px;
 }
+/* column titles of figures look like the others */
+table.grid th.num {
+  font-family: inherit;
+}
 td.nowrap,
 table.grid td.num {
   white-space: nowrap;
@@ -1249,21 +1364,8 @@ table.grid td.num {
   padding-left: 18px;
 }
 /* ---- SAP hand-over (M5.1, decision 76) */
-.sap-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin: 12px 0;
-}
-.sap-toolbar .hint {
-  margin: 0;
-}
 .row-title {
   font-weight: 600;
-}
-.sap-last-message {
-  color: var(--warning-fg);
 }
 .sap-done-banner {
   display: flex;
@@ -1614,124 +1716,6 @@ table.grid td.num {
 }
 
 /* M7.6 parts: preview next to the list, clickable rows, next step, filters popover, sticky actions */
-.parts-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: 14px;
-  align-items: start;
-}
-@media (max-width: 1100px) {
-  .parts-split {
-    grid-template-columns: 1fr;
-  }
-}
-.part-preview {
-  position: sticky;
-  top: 12px;
-  display: grid;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-panel, 10px);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
-  max-height: calc(100vh - 24px);
-  overflow: auto;
-}
-.part-preview:focus-visible {
-  outline: 2px solid var(--accent);
-}
-.part-preview-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-.part-preview-head h2 {
-  margin: 0 0 6px;
-  font-size: 17px;
-}
-.part-preview-step,
-.part-preview-missing {
-  margin: 0;
-}
-.part-preview-missing {
-  color: var(--warning-fg);
-  font-size: 13px;
-}
-.part-preview-facts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 14px;
-  margin: 0;
-}
-.part-preview-facts dt {
-  font-size: 12px;
-  color: var(--fg-muted);
-}
-.part-preview-facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.part-preview-facts .missing-fact dd {
-  color: var(--warning-fg);
-}
-.part-preview-id {
-  margin: 0;
-  font-size: 11px;
-}
-tr.click-row {
-  cursor: pointer;
-}
-tr.click-row:hover td,
-.parts-grid tr.selected td {
-  background: var(--accent-soft);
-}
-.parts-grid .part-name .link-btn {
-  font-weight: 600;
-  text-align: left;
-}
-.parts-grid .act-col {
-  width: 40px;
-  text-align: center;
-}
-.next-step {
-  white-space: nowrap;
-  font-size: 13px;
-}
-.next-step.missing,
-.next-step.fix {
-  color: var(--warning-fg);
-}
-.next-step.submit {
-  color: var(--ok-fg);
-  font-weight: 600;
-}
-.filter-pop {
-  left: 0;
-  right: auto;
-}
-.col-chooser > summary.active {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.views-box {
-  display: grid;
-  gap: 6px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-}
-.views-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.views-list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
 /* form: progress line, amber for empty required fields, sticky action bar, More menu */
 .progress-bar {
   display: grid;

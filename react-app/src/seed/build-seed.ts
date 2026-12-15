@@ -11,7 +11,6 @@ import {
   parseToolLines,
 } from "../domain/reference-parsers";
 import { readWorkbook } from "../services/excel-read";
-import { DEMO_PARTS } from "./demo-parts";
 import { withBuiltinTerms } from "./glossary-builtin";
 import type { SeedFile } from "./seed-format";
 
@@ -45,7 +44,6 @@ export async function buildSeed(
       charMap: parseCharMap(template),
       sapProfiles: [parseSapProfile(template)],
       exchangeRates: parseExchangeRates(text("exchange_rates.txt")),
-      parts: DEMO_PARTS,
       roles: SEED_ROLES.map((r) => ({ name: r.name, permissions: [...r.permissions], field_groups: null })),
       users: [
         { email: LOCAL_ADMIN_EMAIL, name: "Local Admin", roles: ["Admin"], active: true },

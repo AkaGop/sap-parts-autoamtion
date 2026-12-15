@@ -13,12 +13,12 @@ test("M0.4 user menu with roles, act-as and reset", async ({ page }) => {
   await page.screenshot({ path: `${OUT}/02-acting-as-requester.png`, animations: "disabled" });
 });
 
-test("M0.4 start screen while the test data loads", async ({ page }) => {
+test("M0.4 start screen while the start data loads", async ({ page }) => {
   await page.route("**/seed/seed.json", async (route) => {
     await new Promise((r) => setTimeout(r, 1500));
     await route.continue();
   });
   await page.goto("/");
-  await page.getByText("Loading the test data").waitFor();
+  await page.getByText("Loading the start data").waitFor();
   await page.screenshot({ path: `${OUT}/03-start-loading.png`, animations: "disabled" });
 });

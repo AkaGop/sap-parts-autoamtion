@@ -1,7 +1,7 @@
 /**
- * Status of one part (M3.4, M7.6): `WorkflowInfo` shows who did what (top of the form); `WorkflowActions` sits in
- * the sticky bar - Submit / Approve / Send back / Reopen, the reason why Submit is not possible yet (click: first
- * missing field), and a More menu with Cancel part and Duplicate part (decision 74).
+ * Status of one part (M3.4, M9.8): `WorkflowInfo` shows who did what (top of the form); `WorkflowActions` sits in the
+ * sticky bar - Save and get text file, Change this part, Reopen, the reason why it is not possible yet (click: first
+ * missing field), and a More menu with Cancel part.
  */
 import { useState } from "react";
 import { useApp } from "../../app/AppContext";
@@ -10,9 +10,9 @@ import { ACTIONS, visibleActions, type PartAction } from "../../domain/workflow"
 import { t, type TextKey } from "../../i18n/t";
 import { ConflictError, ValidationError } from "../../repositories/errors";
 import type { PartLists } from "../../services/part-rules";
-import { duplicatePart } from "../../services/parts-service";
+import { requestFilesFor } from "../../services/sap-export-service";
 import { runAction } from "../../services/workflow-service";
-import { hrefFor } from "../../shell/routes";
+import { useConfirm } from "../../ui/Confirm";
 import { Dialog, Field } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { Popover } from "../../ui/Popover";
@@ -20,11 +20,11 @@ import { useToast } from "../../ui/Toasts";
 import { errorText } from "../../ui/useLoad";
 import type { FormActionsState } from "./PartForm";
 import { partLabel } from "./part-format";
+import { saveSapFile } from "./sap-file";
 
 const ICON: Record<PartAction, string> = {
-  submit: "check",
-  approve: "check",
-  send_back: "chevron_left",
+  submit: "download",
+  send_back: "edit",
   cancel: "close",
   reopen: "restore",
 };
@@ -33,7 +33,6 @@ const when = (iso: unknown) => (iso ? String(iso).slice(0, 10) : "");
 export function WorkflowInfo({ part }: { part: RecordOf<"parts"> }) {
   const info: string[] = [];
   if (part.submitted_by) info.push(t("wf.submitted", { by: part.submitted_by, at: when(part.submitted_at) }));
-  if (part.approved_by) info.push(t("wf.approved", { by: part.approved_by, at: when(part.approved_at) }));
   if (part.status === "cancelled" && part.cancel_reason)
     info.push(
       t("wf.cancelled", {
@@ -71,12 +70,12 @@ export function WorkflowActions({
 }) {
   const { ds, can, access } = useApp();
   const toast = useToast();
+  const confirm = useConfirm();
   const [ask, setAsk] = useState<PartAction | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const actions = visibleActions(part.status, can);
   const main = actions.filter((a) => a !== "cancel");
-  const canDuplicate = can("parts.create");
   const name = partLabel(part);
   const blocked = form.missing.length + form.mistakes.length;
 
@@ -89,8 +88,18 @@ export function WorkflowActions({
         rules: lists.rules,
         reason: why,
       });
-      toast("success", t(`wf.done.${action}` as TextKey, { name }));
-      onChanged(p);
+      if (action !== "submit") {
+        toast("success", t(`wf.done.${action}` as TextKey, { name }));
+        onChanged(p);
+        return;
+      }
+      // a complete part gets its text file at once, like the parts of a filled Excel
+      const sap = await requestFilesFor(ds, [p.id], { user: access.email || "local", can, now: new Date() });
+      sap.files.forEach(saveSapFile);
+      if (sap.files[0]) toast("success", t("board.textSaved", { file: sap.files[0].fileName }));
+      for (const f of sap.failed) toast("error", t("toFill.sapFailed", f));
+      if (sap.noRight) toast("warning", t("toFill.sapNoRight"));
+      onChanged((await ds.repo("parts").get(p.id)) ?? p);
     } catch (e) {
       if (e instanceof ValidationError) return e.issues.map((i) => i.message).join(" ");
       if (e instanceof ConflictError) return t("parts.conflict");
@@ -100,20 +109,7 @@ export function WorkflowActions({
     }
   }
 
-  async function duplicate() {
-    setBusy(true);
-    try {
-      const copy = await duplicatePart(ds, part, can, access.email);
-      toast("success", t("parts.duplicated"));
-      window.location.hash = hrefFor("parts", copy.id);
-    } catch (e) {
-      toast("error", errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // Cancel / Send back / Reopen ask for a reason; with unsaved changes they wait (saving would reset the form
+  // Cancel asks for a reason; with unsaved changes they wait (saving would reset the form
   // and close the dialog, and the edits must not be lost silently)
   const needsReason = (a: PartAction) => !!ACTIONS[a].reason;
   const start = (a: PartAction) => {
@@ -123,6 +119,13 @@ export function WorkflowActions({
       return;
     }
     void (async () => {
+      if (
+        a === "submit" &&
+        part.sap_system === "P50" &&
+        can("sap.create") &&
+        !(await confirm({ message: t("toFill.sapP50"), action: t("wf.action.submit") }))
+      )
+        return;
       // unsaved changes are saved first, so Submit takes what is on the screen (and the new version)
       const target = form.dirty ? await form.save() : part;
       if (!target) return; // the form shows why the save failed
@@ -152,7 +155,7 @@ export function WorkflowActions({
         <button
           key={a}
           type="button"
-          className={a === "submit" || a === "approve" ? "btn-primary btn-sm" : "btn btn-sm"}
+          className={a === "submit" ? "btn-primary btn-sm" : "btn btn-sm"}
           disabled={
             busy || form.busy || (ACTIONS[a].needsChecks && blocked > 0) || (needsReason(a) && form.dirty)
           }
@@ -163,7 +166,7 @@ export function WorkflowActions({
           {t(`wf.action.${a}` as TextKey)}
         </button>
       ))}
-      {actions.includes("cancel") || canDuplicate ? (
+      {actions.includes("cancel") ? (
         <Popover
           className="more-menu"
           buttonClass="btn btn-sm"
@@ -176,32 +179,17 @@ export function WorkflowActions({
           }
         >
           <div className="more-list">
-            {canDuplicate ? (
-              <button
-                type="button"
-                className="btn btn-sm"
-                data-close
-                disabled={busy || form.dirty}
-                title={form.dirty ? t("wf.saveFirst") : undefined}
-                onClick={() => void duplicate()}
-              >
-                <Icon name="copy" size={14} />
-                {t("parts.duplicate")}
-              </button>
-            ) : null}
-            {actions.includes("cancel") ? (
-              <button
-                type="button"
-                className="btn-danger btn-sm"
-                data-close
-                disabled={busy || form.dirty}
-                title={form.dirty ? t("wf.saveFirst") : undefined}
-                onClick={() => start("cancel")}
-              >
-                <Icon name="close" size={14} />
-                {t("wf.action.cancel")}
-              </button>
-            ) : null}
+            <button
+              type="button"
+              className="btn-danger btn-sm"
+              data-close
+              disabled={busy || form.dirty}
+              title={form.dirty ? t("wf.saveFirst") : undefined}
+              onClick={() => start("cancel")}
+            >
+              <Icon name="close" size={14} />
+              {t("wf.action.cancel")}
+            </button>
           </div>
         </Popover>
       ) : null}

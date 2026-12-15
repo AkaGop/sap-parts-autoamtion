@@ -86,17 +86,20 @@ describe("Help page", () => {
     await screen.findByRole("navigation");
     const help = screen.getByRole("link", { name: t("topbar.help") });
     expect(help).toHaveAttribute("href", "#/help/parts");
-    await go("#/help/sap");
+    await go("#/help/sap-monitor");
     await screen.findByRole("heading", { level: 1, name: t("nav.help") });
     const topics = screen.getByTestId("help-topics");
     expect(within(topics).getAllByRole("region")).toHaveLength(HELP_TOPICS.length);
-    expect(document.getElementById("help-sap")).toHaveClass("current");
-    expect(within(topics).getByRole("link", { name: "Open SAP hand-over" })).toHaveAttribute("href", "#/sap");
-    fireEvent.change(screen.getByLabelText(t("help.search")), { target: { value: "german text" } });
+    expect(document.getElementById("help-sap-monitor")).toHaveClass("current");
+    expect(within(topics).getByRole("link", { name: "Open SAP Monitor" })).toHaveAttribute(
+      "href",
+      "#/sap-monitor",
+    );
+    fireEvent.change(screen.getByLabelText(t("help.search")), { target: { value: "amber" } });
     const titles = within(topics)
       .getAllByRole("heading", { level: 2 })
       .map((h) => h.textContent);
-    expect(titles).toContain("Parts: fill and check");
+    expect(titles).toContain("One part: fill or correct it in the app");
     expect(titles).not.toContain("Dashboard");
     fireEvent.change(screen.getByLabelText(t("help.search")), { target: { value: "zzzz" } });
     expect(screen.getByText(t("help.none", { q: "zzzz" }))).toBeInTheDocument();

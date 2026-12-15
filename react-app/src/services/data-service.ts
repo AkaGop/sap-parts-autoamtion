@@ -12,11 +12,9 @@ export type Changes = Record<string, [unknown, unknown]>;
 export interface DataService {
   readonly backend: string;
   repo<E extends EntityName>(entity: E): Repository<E>;
-  /** Extra audit entries written by services (status changes, imports, exports). */
-  /** Local mode only: delete every record (Reset test data). */
-  wipe?: () => Promise<void>;
   /** Local mode only: replace every table with these rows as they are (ids, versions kept) - backup restore. */
   replaceAll?: (tables: Partial<Record<EntityName, Record<string, unknown>[]>>) => Promise<void>;
+  /** Extra audit entries written by services (status changes, imports, exports). */
   log(entry: {
     entity: EntityName;
     record_id: string;
@@ -175,7 +173,6 @@ export function createDataService(
   backend: string,
   makeRepo: <E extends EntityName>(entity: E) => Repository<E>,
   ctx: ServiceContext,
-  wipe?: () => Promise<void>,
   replaceAll?: DataService["replaceAll"],
 ): DataService {
   const raw = new Map<EntityName, Repository<EntityName>>();
@@ -197,7 +194,6 @@ export function createDataService(
   const wrapped = new Map<EntityName, Repository<EntityName>>();
   return {
     backend,
-    wipe,
     replaceAll,
     log,
     repo<E extends EntityName>(entity: E): Repository<E> {

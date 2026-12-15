@@ -24,15 +24,13 @@ export const PERMISSION_AREAS: readonly { id: string; keys: readonly Permission[
     keys: [
       "parts.create",
       "parts.edit",
-      "parts.bulk_edit",
       "parts.submit",
-      "parts.approve",
       "parts.send_back",
       "parts.cancel",
       "parts.admin_correct",
     ],
   },
-  { id: "sap", keys: ["sap.create", "sap.export", "sap.import_results", "sap.enter_number"] },
+  { id: "sap", keys: ["sap.create", "sap.import_results", "sap.enter_number"] },
   { id: "data", keys: ["masterlist.edit", "ref.edit", "ref.import"] },
   { id: "admin", keys: ["settings.edit", "users.manage", "audit.view"] },
 ];

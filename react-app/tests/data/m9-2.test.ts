@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { fileSafe, supplierShort, toFillFileName } from "../../src/domain/to-fill";
-import { menuViews, parseHash, referenceHref } from "../../src/shell/routes";
+import { MENU, parseHash, referenceHref } from "../../src/shell/routes";
 
 const day = new Date(2026, 11, 11, 15, 30);
 const stepan = { id: "Q1", supplier_name: "Stepan GmbH", quote_no: "16621-1" };
@@ -44,22 +44,8 @@ describe("M9.2 To-fill file name", () => {
 });
 
 describe("M9.2 menu and Reference data", () => {
-  it("Excel workflow: Dashboard, Quotes, Parts, Settings; app form: SAP hand-over and Master list too", () => {
-    expect(menuViews(true).map((v) => v.key)).toEqual([
-      "dashboard",
-      "quotes",
-      "parts",
-      "sap-monitor",
-      "settings",
-    ]);
-    expect(menuViews(false).map((v) => v.key)).toEqual([
-      "dashboard",
-      "quotes",
-      "parts",
-      "sap",
-      "master-list",
-      "settings",
-    ]);
+  it("the menu: Dashboard, Quotes, Parts, SAP Monitor, Settings", () => {
+    expect(MENU.map((v) => v.key)).toEqual(["dashboard", "quotes", "parts", "sap-monitor", "settings"]);
   });
   it("Reference data is a tab of Settings: #/settings/reference/<list>, old links go there", () => {
     expect(parseHash("#/settings/reference/classes")).toMatchObject({

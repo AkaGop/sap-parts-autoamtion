@@ -1,4 +1,5 @@
-import { test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test } from "./sample-data";
 import { resolve } from "node:path";
 
 const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M3.2");
@@ -28,6 +29,6 @@ test("M3.2 live checks with suggestions (copper)", async ({ page }) => {
 });
 
 test("M3.2 created part is locked (dark)", async ({ page }) => {
-  await open(page, "SP-2026-00013", "dark");
+  await open(page, "SP-2026-00010", "dark");
   await page.screenshot({ path: `${OUT}/04-locked.png`, animations: "disabled" });
 });

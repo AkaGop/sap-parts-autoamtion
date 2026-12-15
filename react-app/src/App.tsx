@@ -15,8 +15,7 @@ import { ConfirmProvider } from "./ui/Confirm";
 import { ToastProvider } from "./ui/Toasts";
 import { PartsPage } from "./pages/parts/PartsPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
-import { getSetting } from "./services/settings-service";
-import { hrefFor, menuViews, referenceHref, type Route } from "./shell/routes";
+import { hrefFor, MENU, referenceHref, type Route } from "./shell/routes";
 import { useHashRoute } from "./shell/useHashRoute";
 import { UserMenu } from "./shell/UserMenu";
 import { Icon } from "./ui/Icon";
@@ -32,7 +31,7 @@ function pageFor({ view, sub, sub2 }: Route): ReactNode {
   if (view.key === "parts") return <PartsPage sub={sub} />;
   if (view.key === "quotes") return <QuotesPage sub={sub} />;
   if (view.key === "sap-monitor") return <SapMonitorPage sub={sub} />;
-  if (view.key === "sap") return <SapPage sub={sub} />;
+  if (view.key === "sap") return sub ? <SapPage sub={sub} /> : <SapMonitorPage />;
   if (view.key === "master-list") return <MasterListPage />;
   // Reference data is a tab of Settings since M9.2; the old link is replaced in Shell
   if (view.key === "reference") return <SettingsPage sub="reference" sub2={sub} />;
@@ -86,20 +85,9 @@ function Shell() {
   }, [route.view]);
   useEffect(() => {
     if (route.view.key === "reference") window.location.replace(referenceHref(route.sub));
+    // the old list SAP hand-over is SAP Monitor now (decision 92)
+    if (route.view.key === "sap" && !route.sub) window.location.replace(hrefFor("sap-monitor"));
   }, [route.view.key, route.sub]);
-  // Excel workflow (decision 85): a smaller menu; read again on every page change, so a saved setting shows at once
-  const [excel, setExcel] = useState(false);
-  useEffect(() => {
-    let live = true;
-    getSetting<boolean>(ds, "workflow.toFillExcel").then(
-      (v) => live && setExcel(v === true),
-      () => live && setExcel(false),
-    );
-    return () => {
-      live = false;
-    };
-  }, [ds, route.view.key, route.sub]);
-
   function pickTheme(key: Theme["key"]) {
     setTheme(key);
     saveTheme(key);
@@ -149,7 +137,7 @@ function Shell() {
       </header>
       <div className="body">
         <nav className="nav" aria-label={t("nav.main")}>
-          {menuViews(excel).map((v) => (
+          {MENU.map((v) => (
             <a
               key={v.key}
               className={`nav-item${route.view.key === v.key ? " active" : ""}`}

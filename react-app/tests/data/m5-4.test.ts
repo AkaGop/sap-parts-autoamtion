@@ -11,7 +11,6 @@ import {
 } from "../../src/domain/master-list";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
-import type { SeedFile } from "../../src/seed/seed-format";
 import type { DataService } from "../../src/services/data-service";
 import { readWorkbook } from "../../src/services/excel-read";
 import {
@@ -20,13 +19,13 @@ import {
   listMaster,
   updatePeopleFields,
 } from "../../src/services/masterlist-service";
-import { exportCandidates } from "../../src/services/sap-export-service";
 import { enterSapNumber } from "../../src/services/sap-results-service";
 import { createLocalDataService } from "../../src/services/service-factory";
 import { loadSettings, saveSetting } from "../../src/services/settings-service";
+import { readyParts, sampleSeed } from "../sample/sample-db";
 
 const root = resolve(import.meta.dirname, "../..");
-const seed = JSON.parse(readFileSync(resolve(root, "public/seed/seed.json"), "utf8")) as SeedFile;
+const seed = sampleSeed();
 const py = JSON.parse(readFileSync(resolve(root, "tests/fixtures/python/master_list.json"), "utf8")) as {
   parts: Record<string, unknown>[];
   cases: { ctx: string; part: number; entry: MasterEntry }[];
@@ -126,7 +125,7 @@ describe("parity with Python master_list.py", () => {
 
 describe("automatic row when a part is created", () => {
   it("adds P50 parts with the next item number, once", async () => {
-    const [a, b] = (await exportCandidates(ds, "P50")).parts;
+    const [a, b] = await readyParts(ds, "P50");
     await enterSapNumber(ds, a!.id, "6023001", { user: "kelly@x.invalid", can: all, now: today });
     await enterSapNumber(ds, b!.id, "6023002", { user: "kelly@x.invalid", can: all, now: today });
     const rows = await listMaster(ds);
@@ -147,19 +146,19 @@ describe("automatic row when a part is created", () => {
   });
 
   it("only for the systems in the setting", async () => {
-    const c48 = (await exportCandidates(ds, "C48")).parts[0]!;
+    const c48 = (await readyParts(ds, "C48"))[0]!;
     await enterSapNumber(ds, c48.id, "6023003", { user: "u", can: all, now: today });
     expect(await listMaster(ds)).toHaveLength(0);
     const audit = await ds.repo("audit").all({ record_id: c48.id } as never);
     expect(audit.some((x) => /system C48 is not in master_list_systems/.test(x.summary ?? ""))).toBe(true);
     await saveSetting(ds, "masterList.systems", ["P50", "C48"], await loadSettings(ds));
-    const p50 = (await exportCandidates(ds, "P50")).parts[0]!;
+    const p50 = (await readyParts(ds, "P50"))[0]!;
     await enterSapNumber(ds, p50.id, "6023004", { user: "u", can: all, now: today });
     expect((await listMaster(ds)).map((r) => r.sap_matnr)).toEqual(["6023004"]);
   });
 
   it("people fill their columns (right masterlist.edit)", async () => {
-    const p = (await exportCandidates(ds, "P50")).parts[0]!;
+    const p = (await readyParts(ds, "P50"))[0]!;
     await enterSapNumber(ds, p.id, "6023005", { user: "u", can: all, now: today });
     const [row] = await listMaster(ds);
     await expect(updatePeopleFields(ds, row!, { comments: "x" }, () => false)).rejects.toThrow(/cannot edit/);
@@ -171,7 +170,7 @@ describe("automatic row when a part is created", () => {
 
 describe("Export to Excel", () => {
   it("writes the master layout with a versioned name", async () => {
-    for (const [i, p] of (await exportCandidates(ds, "P50")).parts.entries())
+    for (const [i, p] of (await readyParts(ds, "P50")).entries())
       await enterSapNumber(ds, p.id, `602300${i + 6}`, { user: "u", can: all, now: today });
     const first = await exportMasterList(ds, today);
     expect(first.fileName).toBe("Spare_Part_Master_List_HTB3_2026-12-03_v1.xlsx");

@@ -42,39 +42,58 @@ test("a spare part list gives one quote per supplier", async ({ page }) => {
   expect(await page.getByTestId("quotes-table").locator("tbody tr").count()).toBeGreaterThan(1);
 });
 
-test("ticked quote lines become prefilled parts in To fill", async ({ page }) => {
+test("ticked quote lines get their Excel; the parts are named, opened and back to the quote", async ({
+  page,
+}) => {
   await page.goto("/#/quotes");
   await page.getByTestId("quote-drop").waitFor({ timeout: 30_000 });
   await page
     .locator("#quote-file")
     .setInputFiles(resolve(SAMPLES, "synthetic/Hirata Quote for Magazine Parts List.pdf"));
   await page.getByTestId("quote-lines").waitFor({ timeout: 30_000 });
-  await page.getByRole("checkbox", { name: "Tick pos. 01" }).check();
-  await page.getByRole("checkbox", { name: "Tick pos. 02" }).check();
-  await page.getByRole("button", { name: "Create parts (2)" }).click();
+  for (const pos of ["01", "02"]) await page.getByRole("checkbox", { name: `Tick pos. ${pos}` }).check();
+  await page.getByRole("button", { name: "Save Excel to fill (2)" }).click();
   const dlg = page.getByRole("dialog");
   await expect(dlg.getByTestId("create-lines").locator("li")).toHaveCount(2);
   await dlg.getByLabel("SAP system").selectOption("C48");
-  await dlg.getByRole("button", { name: "Create 2 part(s)" }).click();
-  await expect(page.getByText("2 part(s) created, 0 skipped")).toBeVisible();
-  const links = page.getByTestId("create-result").getByRole("link");
-  await expect(links).toHaveCount(2);
+  const download = page.waitForEvent("download");
+  await dlg.getByRole("button", { name: "Save Excel to fill (2 line(s))" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^To_fill_Hirata.*\.xlsx$/);
   await expect(page.getByRole("checkbox", { name: "Tick pos. 01" })).toBeDisabled();
-  // the result names the part by its description, never by the internal id (decision 74)
-  await expect(links.first()).toHaveText("Bottom Frame");
-  const quoteUrl = page.url();
-  await links.first().click();
+  await expect(page.getByTestId("quote-stage")).toContainText("2 to fill in Excel");
+  const lines = page.getByTestId("quote-lines");
+  await expect(lines).not.toContainText("SP-20"); // never the internal id (decision 74)
+  await lines.locator('a[href^="#/parts/"]').first().click();
   await expect(page.getByRole("heading", { name: "Bottom Frame" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("C48 · To fill")).toBeVisible();
-  await expect(page.locator(".page-head")).not.toContainText("SP-20");
   await expect(page.locator("#pf-mfr_part_no")).toHaveValue("320-A272-M04-101");
   await expect(page.locator("#pf-manufacturer_no")).toHaveValue("467470");
-  await page.goto(quoteUrl); // "Created as" shows the name too
+  await page.locator(".page-head").getByRole("link").first().click();
+  await expect(page.getByTestId("quote-lines")).toBeVisible({ timeout: 30_000 });
+});
+
+test("Archive with open parts asks first; the same PDF again offers to bring it back", async ({ page }) => {
+  const hirata = resolve(SAMPLES, "synthetic/Hirata Quote for Magazine Parts List.pdf");
+  await page.goto("/#/quotes");
+  await page.locator("#quote-file").setInputFiles(hirata, { timeout: 30_000 });
   await page.getByTestId("quote-lines").waitFor({ timeout: 30_000 });
-  await expect(page.getByTestId("quote-lines")).toContainText("Bottom Frame");
-  await expect(page.getByTestId("quote-lines")).not.toContainText("SP-20");
+  await page.getByRole("checkbox", { name: "Tick pos. 01" }).check();
+  await page.getByRole("button", { name: "Save Excel to fill (1)" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Save Excel to fill/ })
+    .click();
+  await expect(page.getByTestId("quote-stage")).toContainText("1 to fill in Excel");
+  await page.getByRole("button", { name: "Archive" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByTestId("quote-stage")).toContainText("Archived");
   await page.goto("/#/parts");
-  await expect(page.locator("table.parts-grid")).toContainText("Bottom Frame");
+  await expect(page.getByText("No quote in work")).toBeVisible();
+  await page.locator("#parts-pdf-file").setInputFiles(hirata);
+  await page.getByRole("dialog").getByRole("button", { name: "Bring back" }).click({ timeout: 30_000 });
+  await expect(page.getByTestId("quote-lines-pick")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("quote-board").locator("tbody tr")).toHaveCount(1);
 });
 
 test("M7.5: search, result buttons, summary, tidy text, PCS; list search and progress", async ({ page }) => {
@@ -86,7 +105,7 @@ test("M7.5: search, result buttons, summary, tidy text, PCS; list search and pro
   const rows = page.getByTestId("quote-lines").locator("tbody tr");
   await expect(rows).toHaveCount(9, { timeout: 30_000 });
   await expect(page.getByTestId("quote-summary")).toHaveText(
-    "9 parts · 9 OK · 0 to check · 0 already created",
+    "9 part(s) · 9 OK · 0 to check · 0 taken into an Excel",
   );
   await expect(rows.first()).toContainText("Bottom Frame");
   await expect(rows.first()).toContainText("1 PCS");
@@ -102,15 +121,15 @@ test("M7.5: search, result buttons, summary, tidy text, PCS; list search and pro
   await expect(page.getByText("No part matches the search or filter.")).toBeVisible();
 
   await page.getByRole("link", { name: "All quotes" }).click();
-  await expect(page.getByTestId("quote-progress")).toHaveText("0 of 9 created");
-  const search = page.getByRole("searchbox", { name: /Search supplier/ });
+  await expect(page.getByTestId("quote-stage")).toHaveText("No Excel made yet");
+  const search = page.getByRole("searchbox", { name: /Search quote/ });
   await search.fill("320-A272-M04-112");
   await expect(page.getByTestId("quotes-table").locator("tbody tr")).toHaveCount(1);
   await search.fill("no such part");
   await expect(page.getByText("No quote matches.")).toBeVisible();
   await search.fill("");
-  await page.getByRole("radio", { name: "Done" }).check({ force: true });
-  await expect(page.getByText("No quote matches.")).toBeVisible();
-  await page.getByRole("radio", { name: "Open" }).check({ force: true });
+  await page.getByRole("radio", { name: "Archived (0)" }).check({ force: true });
+  await expect(page.getByTestId("quotes-table")).toHaveCount(0);
+  await page.getByRole("radio", { name: "In work" }).check({ force: true });
   await expect(page.getByTestId("quotes-table").locator("tbody tr")).toHaveCount(1);
 });
