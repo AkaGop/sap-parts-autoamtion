@@ -1,5 +1,15 @@
 # Progress
 
+## M9.11 SAP script: PO text in English and German, one file after a run - built, to be tried in C48 (2026-12-15)
+
+- **Cause** (user's screenshot of 6020438 in MM03): only German was there, English was missing. The script added German while the new material was not saved yet, and SAP kept only one language. The old check read the German text and called it English.
+- **Now:** MM01 writes the first language. After NEW and UNV the script opens **MM02** (as in the user's recording), reads "Langs maintained", adds the missing language, corrects a wrong text and saves. Then it compares **both** texts as a whole in MM03; a second try if one is wrong.
+- A text still missing, wrong or not checked: PARTIAL, in the app **Created, please check**. Before, such a part was "OK".
+- **One file after a run:** the separate `SAP_log_....txt` is deleted when the log is in the results file. It stays when the run stopped.
+- SAP script version **2026-12-17**.
+- **Not tried in SAP yet.** The tests here only read the script text; nothing ran it. First run in C48, not in P50.
+- Tests: `tests/data/m9-11.test.ts`.
+
 ## M9.10 Japanese, Chinese and Korean part numbers go to SAP as they are - done (2026-12-15)
 
 - **No error and no warning** for such a part number, in C48 and in P50 (user). The rule came from the Python tool and was never tested in SAP. The user reports if SAP does not take them.

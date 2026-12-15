@@ -10,10 +10,10 @@
 '        - checks in MM03 that the part is not in SAP yet (manufacturer part number, then description),
 '        - creates it in MM01 (views, org. levels, all screens, descriptions, classification, PO text),
 '        - creates the valuation types NEW and UNV,
-'        - checks the PO text in MM03.
+'        - adds the second language of the PO text in MM02 and checks both languages in MM03.
 '   4. It writes SAP_results_<date>_<time>_<system>.txt next to the request file: the result per part and the
-'      whole log. Drop this one file in the app on SAP Monitor. (SAP_log_....txt is a copy of the log, for
-'      a run that ended before its first part.)
+'      whole log. Drop this one file in the app on SAP Monitor. (While it runs there is also SAP_log_....txt; it
+'      is deleted at the end and stays only when a run stopped on the way.)
 '      Started again with the same request file, it skips the parts that were finished (resume).
 '
 ' For Power Automate Desktop (no message boxes):
@@ -35,7 +35,7 @@
 Option Explicit
 
 Const FORMAT_VERSION = "1"
-Const SCRIPT_VERSION = "2026-12-16"   ' the app writes the version it needs into each request file (line "script")
+Const SCRIPT_VERSION = "2026-12-17"   ' the app writes the version it needs into each request file (line "script")
 Const RUN_LOCK_MINUTES = 15          ' a run lock older than this (no sign of life) belongs to a crashed copy
 Const REQUEST_MAGIC = "SAP-PARTS-REQUEST"
 Const RESULTS_MAGIC = "SAP-PARTS-RESULTS"
@@ -43,6 +43,7 @@ Const LOG_MAGIC = "SAP-PARTS-LOG"      ' line in the results file: the log start
 Const ERR_ROW = 513   ' vbObjectError + ERR_ROW: "this part failed, go on with the next one"
 Const ALREADY_THERE = "already maintained: "   ' start of the error OpenViews raises for an existing valuation type
 Const TABS = "wnd[0]/usr/tabsTABSPR1/tabp"
+Const PO_AREA = "wnd[0]/usr/tabsTABSPR1/tabpSP11/ssubTABFRA1:SAPLMGMM:2010/subSUB2:SAPLMGD1:2321"   ' tab Purchase Order Text
 
 Dim fso, shell
 Set fso = CreateObject("Scripting.FileSystemObject")
@@ -71,6 +72,7 @@ Dim oldHistory, oldSysMsg, locked   ' SAP GUI settings to restore at the end
 Dim stepStart, stepTimes    ' timing per step (log)
 Dim runStart, statSum, statCnt, statMax, partTimes   ' speed summary at the end of the log
 Dim summaryDone
+Dim logClosed               ' True when the log is complete in the results file and its own file was deleted
 Dim finishParts             ' Dictionary app id -> SAP number: created in an earlier run, NEW/UNV still to do
 Dim exitCode
 Dim valTypeTyped            ' True once the valuation type is typed on the Org. Levels box of this step
@@ -91,7 +93,7 @@ Sub Main()
     Set colCache = CreateObject("Scripting.Dictionary")
     Set treeIds = CreateObject("Scripting.Dictionary")
     treeMode = "": locked = False: haveLock = False
-    runStart = Timer: summaryDone = False
+    runStart = Timer: summaryDone = False: logClosed = False
     Set statSum = CreateObject("Scripting.Dictionary")
     Set statCnt = CreateObject("Scripting.Dictionary")
     Set statMax = CreateObject("Scripting.Dictionary")
@@ -134,7 +136,7 @@ Sub RunAll()
     LogLine "Request file: " & reqPath & "  (script version " & SCRIPT_VERSION & ")"
     LogLine parts.Count & " part(s) for " & reqSystem & " (" & reqLogon & ")"
     If done.Count > 0 Then LogLine done.Count & " part(s) already done in an earlier run - skipped"
-    If finishParts.Count > 0 Then LogLine finishParts.Count & " part(s) created earlier without NEW/UNV - only NEW, UNV and the PO text check"
+    If finishParts.Count > 0 Then LogLine finishParts.Count & " part(s) created earlier without NEW/UNV - only NEW, UNV and the PO texts"
 
     If reqSystem = "P50" Then
         If quiet Then
@@ -207,6 +209,7 @@ Sub RunAll()
             ", " & nSkip & " done earlier (screen reading: " & treeMode & ")"
     LogSpeedSummary          ' before the message box, so the time the box stays open is not counted
     WriteResults             ' once more, with the end of the log
+    If lostAt = 0 Then DropLogFile
     If nErr = 0 And lostAt = 0 Then exitCode = 0
     FreeRunLock              ' a new run may start while the message box is still open
     If IsCscript() Then WScript.StdOut.WriteLine resultsFile
@@ -220,8 +223,8 @@ Sub RunAll()
         "Drop this one file in the app on SAP Monitor:" & vbCrLf & resultsFile, vbInformation
 End Sub
 
-' One part: duplicate check, MM01, NEW, UNV, PO text check. Returns OK / PARTIAL / DUPLICATE / ERROR.
-' known: the SAP number when the main record was made in an earlier run (then only NEW, UNV, PO text check).
+' One part: duplicate check, MM01, NEW, UNV, PO texts. Returns OK / PARTIAL / DUPLICATE / ERROR.
+' known: the SAP number when the main record was made in an earlier run (then only NEW, UNV, PO texts).
 Function ProcessPart(p, known)
     Dim matnr, stepMain, stepNew, stepUnv, status, message, errText, stops, dupOn, started
     Set warnings = CreateObject("Scripting.Dictionary")
@@ -231,7 +234,7 @@ Function ProcessPart(p, known)
     LogLine ""
     LogLine "Part: " & p("name") & "  (" & Info(p, "mfr_part_no") & ")"
     If known <> "" Then
-        LogLine "  created earlier as " & known & " - now NEW, UNV and the PO text check"
+        LogLine "  created earlier as " & known & " - now NEW, UNV and the PO texts"
         matnr = known: stepMain = "OK"
     End If
 
@@ -290,13 +293,17 @@ Function ProcessPart(p, known)
             StepEnd "UNV"
         End If
     End If
-    ' 4) PO text check (MM03, display only)
-    If matnr <> "" And errText = "" And IsYes(Setting("verify_po_text", "Y")) Then
+    ' 4) PO text in English and German (MM02), checked in MM03
+    If matnr <> "" And errText = "" And p("po").Exists("EN") Then
         StepBegin
         Err.Clear
-        VerifyPoText p, matnr
+        EnsurePoTexts p, matnr
+        If Err.Number <> 0 Then
+            AddWarning "PO TEXT NOT CHECKED (" & TakeError() & ") - look at English and German in MM02"
+            BackToStart
+        End If
         Err.Clear
-        StepEnd "PO text check"
+        StepEnd "PO texts"
     End If
     On Error GoTo 0
 
@@ -310,7 +317,7 @@ Function ProcessPart(p, known)
         BackToStart
     Else
         status = "OK"
-        If HasWarning("PO TEXT MISSING") Then status = "PARTIAL"
+        If HasWarning("PO TEXT MISSING") Or HasWarning("PO TEXT WRONG") Or HasWarning("PO TEXT NOT CHECKED") Then status = "PARTIAL"
     End If
     message = JoinWarnings(message)
     Dim secsNum: secsNum = SecsSince(started)
@@ -592,6 +599,7 @@ End Sub
 
 Sub LogLine(text)
     Dim f
+    If logClosed Then Exit Sub
     On Error Resume Next
     Set f = fso.OpenTextFile(logFile, 8, True, -1)   ' append, Unicode
     f.WriteLine Now & "  " & text
@@ -663,6 +671,18 @@ Function LogText()
     f.Close
     Err.Clear
 End Function
+
+' After a whole run the log is in the results file: one file for the user. Only deleted when it really is in there.
+Sub DropLogFile()
+    Dim text
+    On Error Resume Next
+    text = ReadUtf8(resultsFile)
+    If Err.Number = 0 And InStr(text, LOG_MAGIC) > 0 And InStr(text, "==== Speed summary ====") > 0 Then
+        fso.DeleteFile logFile, True
+        logClosed = True
+    End If
+    Err.Clear
+End Sub
 
 Function Esc(v)
     Dim s: s = CStr(v & "")
@@ -2410,7 +2430,7 @@ End Sub
 ' ---------------------------------------------------------------- purchase order text
 Function Editor()
     Dim all, i, el, ed
-    Set ed = Find(TABS & "SP11/ssubTABFRA1:SAPLMGMM:2010/subSUB2:SAPLMGD1:2321/cntlLONGTEXT_BESTELL/shellcont/shell")
+    Set ed = Find(PO_AREA & "/cntlLONGTEXT_BESTELL/shellcont/shell")
     Set Editor = ed
     If Not ed Is Nothing Then Exit Function
     Set all = Tree(0, "usr")
@@ -2477,68 +2497,18 @@ Sub ConfirmPoScreen()
         Set tab = Find("wnd[0]/usr/tabsTABSPR1/tabp" & t)
         If Not tab Is Nothing Then tab.Select: Settle
     End If
-    If HasPopup(1) Then
-        LogLine "  popup after confirming the PO text: " & PopupText(1)
-        Find("wnd[1]").sendVKey 12
-        Settle
-    End If
+    CloseNote "confirming the PO text"
 End Sub
 
-Sub PoTexts(p)
-    Dim ed, textEn, textDe, btn, all, i, el, newLang, copyFrom, copied, didCopy
+' MM01 writes one language only. The second one is added after saving (EnsurePoTexts): while the material is new,
+' SAP does not hold the first text yet, and adding German then lost one of the two (C48, 2026-12-15).
+Sub FirstPoText(p)
+    Dim ed
     currentStep = "Purchase order text"
     If Not p("po").Exists("EN") Then Exit Sub
     Set ed = Editor()
-    If ed Is Nothing Then AddWarning "PO text editor not found": Exit Sub
-    textEn = p("po")("EN")
-    If Not WriteEditor(ed, textEn, "EN") Then
-        AddWarning "PO text could NOT be written (editor stayed empty) - add it in MM02"
-        Exit Sub
-    End If
-    ConfirmPoScreen
-    Set btn = Find(TABS & "SP11/ssubTABFRA1:SAPLMGMM:2010/subSUB2:SAPLMGD1:2321/btnTEAN")
-    If btn Is Nothing Then
-        Set all = Tree(0, "usr")
-        For i = 0 To all.Count - 1
-            Set el = all(i)
-            If RecType(el) = "GuiButton" Then
-                If RecGet(el, "name") = "TEAN" Or InStr(Norm(RecGet(el, "tooltip")), "create") > 0 Then Set btn = RecEl(el): Exit For
-            End If
-        Next
-    End If
-    If btn Is Nothing Then AddWarning "German PO text not created ('new language' button not found) - add it in MM02": Exit Sub
-    PressEl btn
-    Set newLang = Find("wnd[1]/usr/cmbDESC_LANGU_NEW")
-    If newLang Is Nothing Then AddWarning "German PO text not created (Create Text popup did not open) - add it in MM02": Exit Sub
-    SetValue newLang, Setting("po_de_language_key", "D"), "combo"
-    ' "Copy from" offers only languages SAP already holds. In C48 (2026-12-07) English was not in the list yet,
-    ' so copying is optional: without it the script types the German text itself.
-    didCopy = False
-    Set copyFrom = Find("wnd[1]/usr/cmbDESC_LANGU_NEW_VORLAGE")
-    If Not copyFrom Is Nothing Then didCopy = PickCombo(copyFrom, Array(Setting("po_copy_from_key", "E"), "EN", "English"))
-    If Not PressId("wnd[1]/tbar[0]/btn[0]") Then PressEnter 1
-    If HasPopup(1) Then
-        AddWarning "German PO text not created (" & PopupText(1) & ") - add it in MM02"
-        Find("wnd[1]").sendVKey 12: Settle
-        Exit Sub
-    End If
-    Set ed = Editor()
-    textDe = ""
-    If p("po").Exists("DE") Then textDe = p("po")("DE")
-    If textDe = "" Then textDe = textEn
-    If didCopy Then
-        ' SAP copied the English text into the new German text: if it is there, SAP received EN
-        copied = ""
-        If Not ed Is Nothing Then copied = Trim(Replace(Replace(ed.Text & "", vbCr, ""), vbLf, ""))
-        If Replace(copied, " ", "") <> Replace(Replace(Replace(textEn, vbCr, ""), vbLf, ""), " ", "") Then
-            AddWarning "PO text EN may not be saved (SAP did not receive it) - check in MM03"
-        End If
-        If textDe = textEn Then Exit Sub
-    End If
-    If ed Is Nothing Then AddWarning "German PO text editor not found - add it in MM02": Exit Sub
-    If Not WriteEditor(ed, textDe, "DE") Then AddWarning "German PO text stayed empty - add it in MM02": Exit Sub
-    ' Same round trip as for EN, so SAP takes the German text. Without it SAP said "Blank texts exist: German"
-    ' and deleted it (C48, 2026-12-07).
+    If ed Is Nothing Then LogLine "  PO text editor not found in MM01 - the text is added in MM02": Exit Sub
+    WriteEditor ed, p("po")("EN"), "EN"
     ConfirmPoScreen
 End Sub
 
@@ -2561,8 +2531,7 @@ Function CreateMain(p)
             If Not HandleClassTypePopup() Then
                 txt = PopupText(1)
                 If InStr(LCase(txt), "blank text") > 0 Or InStr(LCase(txt), "leere texte") > 0 Then
-                    AddWarning "SAP said a long text (PO text?) is empty: " & txt
-                    DumpScreen "blank texts popup"
+                    LogLine "  popup: " & txt      ' the PO texts are completed and checked after saving
                 Else
                     LogLine "  popup: " & txt
                     AddWarning "popup: " & txt
@@ -2596,7 +2565,7 @@ Function CreateMain(p)
                     state("desc") = True
                 Else
                     If (tab = "SP11" Or Not Editor() Is Nothing) And Not state("po") Then
-                        PoTexts p
+                        FirstPoText p
                         state("po") = True
                     End If
                     PressEnter 0
@@ -2707,19 +2676,75 @@ Sub CreateValuationType(p, matnr, which)
     LogLine "  " & which & ": " & tx
 End Sub
 
-' ---------------------------------------------------------------- PO text check in MM03 (display only)
-Sub VerifyPoText(p, matnr)
-    Dim m, n, pidx, ed, all, i, el, combo, key, lab, got, flat, ok, mfr, views
-    currentStep = "PO text check in MM03"
-    OkCode "/nMM03"
+' ---------------------------------------------------------------- PO text in English and German
+' As the user's recording in MM02 (C48, 2026-12-15): the list "Langs maintained" has one button per language
+' (btnSELE[0,row]) that shows its text; btnTEAN adds a language, copied from the one SAP already has.
+' Every text is compared as a whole, so a German text in the English place is found and corrected.
+Sub EnsurePoTexts(p, matnr)
+    Dim want, lab, round, changed, problems
+    Set want = CreateObject("Scripting.Dictionary")
+    want("EN") = p("po")("EN")
+    want("DE") = ""
+    If p("po").Exists("DE") Then want("DE") = p("po")("DE")
+    If want("DE") = "" Then want("DE") = want("EN")
+    Set problems = CreateObject("Scripting.Dictionary")
+    For round = 1 To 2
+        currentStep = "PO texts in MM02"
+        If Not OpenPoText(p, matnr, "MM02") Then
+            AddWarning "PO TEXT NOT CHECKED (MM02 did not show it: " & StatusText() & ") - look at English and German in MM02"
+            DumpScreen "PO texts"
+            BackToStart
+            Exit Sub
+        End If
+        LogLine "  PO text languages in SAP: " & PoLangList()
+        changed = False
+        For Each lab In want.Keys
+            If SelectPoLang(lab) Then
+                If Not SameText(PoShown(), want(lab)) Then
+                    changed = True
+                    WritePoLang lab, want(lab)
+                End If
+            ElseIf AddPoLang(lab) Then
+                changed = True
+                WritePoLang lab, want(lab)
+            End If
+        Next
+        If changed Then
+            SavePoTexts
+            If Not IsYes(Setting("verify_po_text", "Y")) Then Exit For
+            currentStep = "PO text check in MM03"
+            If Not OpenPoText(p, matnr, "MM03") Then
+                AddWarning "PO TEXT NOT CHECKED (MM03 did not show it: " & StatusText() & ") - look at English and German in MM03"
+                BackToStart
+                Exit Sub
+            End If
+        End If
+        problems.RemoveAll
+        For Each lab In want.Keys
+            CheckPoLang lab, want(lab), problems
+        Next
+        If problems.Count = 0 Then Exit For
+    Next
+    If problems.Count > 0 Then DumpScreen "PO texts"
+    For Each lab In problems.Keys
+        AddWarning problems(lab)
+    Next
+    BackToStart
+End Sub
+
+' Shows the Purchase Order Text of a material in MM02 or MM03.
+Function OpenPoText(p, matnr, tcode)
+    Dim m, n, pidx, views, viewsDone, askedViews, poTab
+    OpenPoText = False
+    OkCode "/n" & tcode
     Set m = Find("wnd[0]/usr/ctxtRMMG1-MATNR")
-    If m Is Nothing Then AddWarning "PO text check: MM03 not reachable": Exit Sub
+    If m Is Nothing Then Exit Function
     m.text = matnr
     PressEnter 0
+    WaitWhileLocked
     ' As in MM01, SAP may show the org. levels before the view list (C48, 2026-12-07): open the list from there.
     Set views = CreateObject("Scripting.Dictionary")
     views(Norm("Purchase Order Text")) = "Purchase Order Text"
-    Dim viewsDone, askedViews
     viewsDone = False: askedViews = False
     For n = 1 To 6
         If HasPopup(2) Then
@@ -2743,46 +2768,184 @@ Sub VerifyPoText(p, matnr)
             Exit For
         End If
     Next
-    Set ed = Editor()
-    If ed Is Nothing Then
+    If Editor() Is Nothing Then
         ' SAP opened other views: go to the Purchase Order Text tab if it is there
-        Dim poTab: Set poTab = Find("wnd[0]/usr/tabsTABSPR1/tabpSP11")
-        If Not poTab Is Nothing Then poTab.Select: Settle: Set ed = Editor()
+        Set poTab = Find(TABS & "SP11")
+        If Not poTab Is Nothing Then poTab.Select: Settle
     End If
-    If ed Is Nothing Then
-        DumpScreen "PO text check"
-        AddWarning "PO text check: PO text view not found in MM03"
-        OkCode "/nMM01"
+    OpenPoText = Not (Editor() Is Nothing)
+End Function
+
+Function PoTable()
+    Set PoTable = FindTable(PO_AREA & "/tblSAPLMGD1TC_LONGTEXT", 0, Array("SELE"))
+End Function
+
+' How SAP may name a language: key or name, in the logon language English or German.
+Function PoLangNames(lab)
+    If lab = "EN" Then
+        PoLangNames = Array(Setting("po_copy_from_key", "E"), "E", "EN", "English", "Englisch")
+    Else
+        PoLangNames = Array(Setting("po_de_language_key", "D"), "D", "DE", "German", "Deutsch")
+    End If
+End Function
+
+' The language written in a row of "Langs maintained" ("" = empty row).
+Function PoRowText(tbl, row)
+    Dim c, n, t
+    PoRowText = ""
+    On Error Resume Next
+    n = 0
+    n = tbl.Columns.Count
+    For c = 1 To n - 1
+        t = ""
+        t = Trim(tbl.GetCell(row, c).Text & "")
+        Err.Clear
+        If t <> "" Then PoRowText = t: Exit Function
+    Next
+End Function
+
+Function PoLangRow(lab)
+    Dim tbl, i, t, w
+    PoLangRow = -1
+    Set tbl = PoTable()
+    If tbl Is Nothing Then Exit Function
+    For i = 0 To tbl.VisibleRowCount - 1
+        t = Norm(PoRowText(tbl, i))
+        If t <> "" Then
+            For Each w In PoLangNames(lab)
+                If t = Norm(w) Then PoLangRow = i: Exit Function
+            Next
+        End If
+    Next
+End Function
+
+Function PoLangList()
+    Dim tbl, i, t, out
+    out = ""
+    Set tbl = PoTable()
+    If tbl Is Nothing Then PoLangList = "list not found": Exit Function
+    For i = 0 To tbl.VisibleRowCount - 1
+        t = PoRowText(tbl, i)
+        If t <> "" Then
+            If out <> "" Then out = out & ", "
+            out = out & t
+        End If
+    Next
+    If out = "" Then out = "none"
+    PoLangList = out
+End Function
+
+' Shows the text of a language. False: SAP does not have the language.
+Function SelectPoLang(lab)
+    Dim row
+    SelectPoLang = False
+    row = PoLangRow(lab)
+    If row < 0 Then Exit Function
+    If Not PressId(PO_AREA & "/tblSAPLMGD1TC_LONGTEXT/btnSELE[0," & row & "]") Then PressEl PoTable().GetCell(row, 0)
+    CloseNote "changing the language of the PO text"
+    SelectPoLang = True
+End Function
+
+Function PoShown()
+    Dim ed
+    PoShown = ""
+    Set ed = Editor()
+    If Not ed Is Nothing Then PoShown = ed.Text & ""
+End Function
+
+' Same text, whatever line breaks and spaces SAP uses.
+Function SameText(a, b)
+    Dim re
+    Set re = New RegExp
+    re.Pattern = "\s+": re.Global = True
+    SameText = (re.Replace(a & "", "") = re.Replace(b & "", ""))
+End Function
+
+' Adds a language (button Create Text). Afterwards the editor belongs to the new language.
+Function AddPoLang(lab)
+    Dim btn, all, i, el, newLang, copyFrom, other
+    AddPoLang = False
+    If lab = "EN" Then other = "DE" Else other = "EN"
+    Set btn = Find(PO_AREA & "/btnTEAN")
+    If btn Is Nothing Then
+        Set all = Tree(0, "usr")
+        For i = 0 To all.Count - 1
+            Set el = all(i)
+            If RecType(el) = "GuiButton" Then
+                If RecGet(el, "name") = "TEAN" Or InStr(Norm(RecGet(el, "tooltip")), "create") > 0 Then Set btn = RecEl(el): Exit For
+            End If
+        Next
+    End If
+    If btn Is Nothing Then LogLine "  PO text " & lab & ": button for a new language not found": Exit Function
+    PressEl btn
+    Set newLang = Find("wnd[1]/usr/cmbDESC_LANGU_NEW")
+    If newLang Is Nothing Then
+        LogLine "  PO text " & lab & ": the box for a new language did not open"
+        CloseNote "adding a language"
+        Exit Function
+    End If
+    If Not PickCombo(newLang, PoLangNames(lab)) Then
+        CloseNote "adding a language"
+        Exit Function
+    End If
+    Set copyFrom = Find("wnd[1]/usr/cmbDESC_LANGU_NEW_VORLAGE")
+    If Not copyFrom Is Nothing Then
+        If PoLangRow(other) >= 0 Then PickCombo copyFrom, PoLangNames(other)
+    End If
+    If Not PressId("wnd[1]/tbar[0]/btn[0]") Then PressEnter 1
+    If HasPopup(1) Then
+        CloseNote "adding a language"
+        Exit Function
+    End If
+    AddPoLang = True
+End Function
+
+' Writes the text of the language on the screen. SAP takes it when another language is shown (as in the recording).
+Sub WritePoLang(lab, text)
+    Dim ed, other
+    If lab = "EN" Then other = "DE" Else other = "EN"
+    Set ed = Editor()
+    If ed Is Nothing Then Exit Sub
+    WriteEditor ed, text, lab
+    If Not SelectPoLang(other) Then ConfirmPoScreen
+    SelectPoLang lab
+    If Not SameText(PoShown(), text) Then LogLine "  PO text " & lab & ": SAP did not take it yet"
+End Sub
+
+Sub SavePoTexts()
+    Dim n, mt, tx
+    If Not PressId("wnd[0]/tbar[0]/btn[11]") Then Find("wnd[0]").sendVKey 11: Settle
+    For n = 1 To 3
+        If Not HasPopup(1) Then Exit For
+        LogLine "  popup while saving the PO texts: " & PopupText(1)
+        If Not PressId("wnd[1]/usr/btnSPOP-OPTION1") Then PressEnter 1
+    Next
+    GetStatus mt, tx
+    LogLine "  PO texts saved: " & tx
+End Sub
+
+Sub CheckPoLang(lab, text, problems)
+    Dim shown
+    If Not SelectPoLang(lab) Then
+        problems(lab) = "PO TEXT MISSING IN SAP (" & lab & ") - add it in MM02"
         Exit Sub
     End If
-    Set combo = Nothing
-    Set all = Tree(0, "usr")
-    For i = 0 To all.Count - 1
-        Set el = all(i)
-        If RecType(el) = "GuiComboBox" And InStr(UCase(RecGet(el, "name")), "LANGU") > 0 Then Set combo = RecEl(el): Exit For
-    Next
-    mfr = Norm(Info(p, "mfr_part_no"))
-    For Each key In Array("E", "D")
-        If key = "E" Then lab = "EN" Else lab = "DE"
-        got = ""
-        If combo Is Nothing Then
-            If key = "E" Then got = ed.Text & ""
-        Else
-            SetValue combo, key, "combo"
-            Settle
-            If Not Editor() Is Nothing Then got = Editor().Text & ""
-        End If
-        flat = Trim(Replace(Replace(got, vbCr, " "), vbLf, " "))
-        ok = (flat <> "") And (mfr = "" Or InStr(Norm(flat), mfr) > 0)
-        If combo Is Nothing And key = "D" Then
-            AddWarning "(German PO text not checked - language field not found)"
-        ElseIf ok Then
-            LogLine "  PO text " & lab & " in SAP: OK (" & Left(flat, 60) & ")"
-        Else
-            AddWarning "PO TEXT MISSING IN SAP (" & lab & ") - add it in MM02"
-        End If
-    Next
-    OkCode "/nMM01"
+    shown = Trim(Replace(Replace(PoShown(), vbCr, " "), vbLf, " "))
+    If SameText(shown, text) Then
+        LogLine "  PO text " & lab & " in SAP: OK (" & Left(shown, 60) & ")"
+    ElseIf shown = "" Then
+        problems(lab) = "PO TEXT MISSING IN SAP (" & lab & ") - add it in MM02"
+    Else
+        problems(lab) = "PO TEXT WRONG IN SAP (" & lab & ") - correct it in MM02, SAP shows: " & Left(shown, 60)
+    End If
+End Sub
+
+' A box on top of the PO text: its text goes to the log, then Cancel.
+Sub CloseNote(when)
+    If Not HasPopup(1) Then Exit Sub
+    LogLine "  popup after " & when & ": " & PopupText(1)
+    Find("wnd[1]").sendVKey 12
+    Settle
 End Sub
 
 ' ============================================================================================================

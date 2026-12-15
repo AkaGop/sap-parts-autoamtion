@@ -171,7 +171,10 @@ describe("file format", () => {
     // only once the valuation type was typed: before that the message says nothing about NEW / UNV
     expect(open).toMatch(/currentStep = [^\n]+\s+valTypeTyped = False/);
     expect(script).toContain("If valTypeTyped Then SaysAlreadyThere = IsAlreadyMaintained(text)");
-    const val = script.slice(script.indexOf("Sub CreateValuationType("), script.indexOf("Sub VerifyPoText("));
+    const val = script.slice(
+      script.indexOf("Sub CreateValuationType("),
+      script.indexOf("Sub EnsurePoTexts("),
+    );
     expect(val.indexOf("If SaysAlreadyThere(msg)")).toBeLessThan(val.indexOf("Accounting 1 not reached"));
     expect(val.match(/NoteAlreadyThere which, /g)).toHaveLength(3);
     expect(script).toContain('AddWarning which & " was already in SAP, not changed"');

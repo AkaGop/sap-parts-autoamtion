@@ -36,19 +36,21 @@ file, which you drop on **SAP Monitor**.
       - all screens
       - descriptions DE / KO
       - class and characteristics
-      - PO text EN / DE
+      - PO text, first language
       - save; the SAP number is read from the status bar
    3. **Valuation types NEW and UNV** (Accounting 1).
-   4. **PO text check in MM03** (display only).
+   4. **PO texts in MM02, checked in MM03.** The script reads the list "Langs maintained", adds the language that is
+      missing and corrects a text that is wrong, so each part has English **and** German. Then it compares both
+      texts in MM03. If one is still missing or wrong, the part shows "Created, please check".
 5. At the end a message shows how many parts were created. The script writes **one results file** next to the
    request file: `SAP_results_<date>_<time>_<system>.txt`, with the result per part and the whole log.
-   `SAP_log_....txt` is a copy of the log. You need it only when a run ended before its first part.
+   While it runs there is also `SAP_log_....txt`. It is deleted at the end and stays only when a run stopped.
    - **If the script stops halfway** (PC locked, SAP closed): start it again with the same request file. Parts
      already finished are skipped. Parts with an error are tried again.
 6. In the app, open **SAP Monitor** and drop the results file. It is saved at once.
    - **Created:** the part gets its SAP number and goes to the master list.
-   - **Created, please check:** it has an SAP number, but class values are missing, or the PO text is not the
-     English one. Click the part to see what, and correct it in MM02.
+   - **Created, please check:** it has an SAP number, but class values are missing, or a PO text (English
+     or German) is missing or wrong. Click the part to see what, and correct it in MM02.
    - **Already in SAP / Failed:** click the part to see SAP's message. Correct it and click **New text file**.
    - A results file of a script before 2026-12-15 has no log in it: drop it together with `SAP_log_....txt`.
 
@@ -96,7 +98,7 @@ Microsoft's _RPA SAP playbook_):
   It is set back at the end, also after an error. System messages of the SAP administrators are held back the
   same way.
 - **Table columns** are read once per table, not again for every row.
-- **Seconds per step** are in the log (duplicate check, main record, NEW, UNV, PO text check). The results file
+- **Seconds per step** are in the log (duplicate check, main record, NEW, UNV, PO texts). The results file
   has a "Seconds" column too.
 
 Kept on purpose:
@@ -112,14 +114,14 @@ Kept on purpose:
 1. Drop a quote PDF, tick 3 lines and choose **C48**.
 2. Fill the Excel, drop it back and save. The text file downloads.
 3. Drag it onto **create_in_sap.vbs**. Don't use the PC for SAP while it runs.
-4. At the end, **SAP_log\_....txt** has a **Speed summary**: whole run, average seconds per part, parts per hour,
-   and per step (open SAP, duplicate check, main record, NEW, UNV, PO text check) the average, the slowest and
+4. At the end, the results file has a **Speed summary**: whole run, average seconds per part, parts per hour,
+   and per step (open SAP, duplicate check, main record, NEW, UNV, PO texts) the average, the slowest and
    the share of the part's time, plus the 5 slowest parts. The summary is written after a stop too.
 5. Send the results file. The step with the biggest share is the one to make faster first.
 
 Stopped in the middle? Start the script again with the **same** request file: finished parts are skipped.
-Parts that got an SAP number but no NEW or UNV are **finished**: the script does only NEW, UNV and the PO text
-check for them (no second material).
+Parts that got an SAP number but no NEW or UNV are **finished**: the script does only NEW, UNV and the PO
+texts for them (no second material).
 
 What the script handles by itself (M8.2e, from the C48 run of 2026-12-07):
 
