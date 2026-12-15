@@ -1,4 +1,7 @@
-/** A box to drop files on, with a "Choose" button (file input) - used for quotes and SAP results files. */
+/**
+ * A box to drop files on, with a "Choose" button (file input) - used for quotes and SAP results files.
+ * variant "tile" / "line" (steps on the Parts page): quiet, centred / one line, a click anywhere opens the file choice.
+ */
 import { useRef, useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 
@@ -11,6 +14,7 @@ export function DropZone({
   accept,
   multiple,
   busy,
+  variant = "full",
   onFiles,
 }: {
   /** id of the file input (tests and the label use it) */
@@ -22,6 +26,7 @@ export function DropZone({
   accept: string;
   multiple?: boolean;
   busy?: boolean;
+  variant?: "full" | "tile" | "line";
   onFiles: (files: File[]) => void | Promise<void>;
 }) {
   const [over, setOver] = useState(false);
@@ -41,9 +46,10 @@ export function DropZone({
       working.current = false;
     }
   };
+  const quiet = variant !== "full";
   return (
     <div
-      className={`drop-zone${over ? " over" : ""}`}
+      className={`drop-zone${quiet ? ` step-box ${variant}` : ""}${over ? " over" : ""}`}
       data-testid={testId}
       onDragOver={(e) => {
         e.preventDefault();
@@ -56,13 +62,17 @@ export function DropZone({
         void take(Array.from(e.dataTransfer.files));
       }}
     >
-      <Icon name="download" size={28} />
+      <Icon name="upload" size={quiet ? 20 : 28} />
       <div>
         <strong>{title}</strong>
         {hint ? <p className="hint">{hint}</p> : null}
       </div>
-      <label className="btn btn-primary" htmlFor={id} aria-disabled={busy ? true : undefined}>
-        <Icon name="plus" size={14} />
+      <label
+        className={quiet ? "step-box-go" : "btn btn-primary"}
+        htmlFor={id}
+        aria-disabled={busy ? true : undefined}
+      >
+        {quiet ? null : <Icon name="plus" size={14} />}
         {chooseLabel}
       </label>
       <input

@@ -1444,7 +1444,7 @@ table.grid tbody tr[tabindex]:focus-visible {
   gap: 2px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 16px;
-  overflow-x: auto;
+  overflow: auto hidden;
 }
 .tab-btn {
   display: inline-flex;

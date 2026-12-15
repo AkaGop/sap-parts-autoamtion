@@ -1,6 +1,6 @@
 /**
  * Excel workflow (M9.2, decision 85): Create in SAP and the results file on the Parts page, because the SAP hand-over
- * page is not in the menu then. Since M9.3 it is step 4 of the Excel steps (compact: no long drop hint). The same dialogs and services as SAP hand-over (M8.2).
+ * page is not in the menu then. Since M9.3 it is step 4 of the Excel steps. The same dialogs and services as SAP hand-over (M8.2).
  */
 import { useState } from "react";
 import { useApp } from "../../app/AppContext";
@@ -35,8 +35,8 @@ export function CreateInSapDialog({ onClose, onDone }: { onClose: () => void; on
   );
 }
 
-/** Tab "With SAP": Create in SAP, the SAP script, and the drop box for the results file. */
-export function PartsSapBar({ onChanged, compact = false }: { onChanged: () => void; compact?: boolean }) {
+/** Step 4 of the Excel steps: Create in SAP, the drop box for the results file, and the SAP script. */
+export function PartsSapBar({ onChanged }: { onChanged: () => void }) {
   const { ds, can } = useApp();
   const toast = useToast();
   const [creating, setCreating] = useState(false);
@@ -64,31 +64,29 @@ export function PartsSapBar({ onChanged, compact = false }: { onChanged: () => v
   if (!can("sap.create")) return null;
   return (
     <div className="parts-sap-bar" data-testid="parts-sap-bar">
-      <div className="parts-count-row">
-        <button type="button" className="btn btn-sm btn-primary" onClick={() => setCreating(true)}>
-          <Icon name="move" size={14} />
-          {t("sap.create")}
-        </button>
-        <a
-          className="btn btn-sm"
-          href={SCRIPT_URL}
-          download="create_in_sap.vbs"
-          title={t("sap.getScriptTitle", { version: SCRIPT_VERSION })}
-        >
-          <Icon name="download" size={14} />
-          {t("sap.getScript", { version: SCRIPT_VERSION })}
-        </a>
-      </div>
+      <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+        <Icon name="move" size={14} />
+        {t("sap.create")}
+      </button>
       <DropZone
         id="parts-result-file"
         testId="parts-result-drop"
-        title={reading ? t("sap.reading") : t("sap.dropTitle")}
-        hint={compact ? undefined : t("sap.dropHint")}
-        chooseLabel={t("sap.chooseResults")}
+        variant="line"
+        title={reading ? t("sap.reading") : t("excel.dropResults")}
+        chooseLabel={t("excel.choose")}
         accept=".xlsx,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain"
         busy={reading}
         onFiles={readResults}
       />
+      <a
+        className="script-link"
+        href={SCRIPT_URL}
+        download="create_in_sap.vbs"
+        title={t("sap.getScriptTitle", { version: SCRIPT_VERSION })}
+      >
+        <Icon name="download" size={14} />
+        {t("sap.getScript", { version: SCRIPT_VERSION })}
+      </a>
       {creating ? <CreateInSapDialog onClose={() => setCreating(false)} onDone={onChanged} /> : null}
       {importing ? (
         <ImportResultsDialog

@@ -1,4 +1,5 @@
 /** M9.1 To-fill Excel (decision 84): off by default; on: download the ticked To fill parts, fill, drop back. */
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import ExcelJS from "exceljs";
 import { tmpdir } from "node:os";
@@ -47,7 +48,7 @@ test("Excel workflow: step 2 downloads the 5 To fill parts, fill one field and c
     0,
   );
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download To-fill Excel (5)" }).click();
+  await page.getByRole("button", { name: "5 part(s) to fill Download Excel" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^To_fill_.*\d{4}-\d{2}-\d{2}\.xlsx$/);
   const path = join(tmpdir(), `e2e-${Date.now()}-${file.suggestedFilename()}`);
@@ -156,4 +157,38 @@ test("Reference data is a tab of Settings; the old link opens it", async ({ page
   await expect(page.getByRole("navigation", { name: /main/i }).locator(".nav-item")).not.toContainText([
     "Reference data",
   ]);
+});
+
+for (const theme of ["dark", "light", "hc"])
+  test(`Excel steps: four equal boxes, click anywhere opens the file choice, accessible (${theme})`, async ({
+    page,
+  }) => {
+    await page.addInitScript((th) => localStorage.setItem("sap.theme", th), theme);
+    await switchOn(page);
+    await openToFill(page);
+    const acts = page.locator(".excel-step-act");
+    await expect(acts).toHaveCount(4);
+    const boxes = await acts.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+    expect(new Set(boxes.map((b) => `${Math.round(b.top)}/${Math.round(b.height)}`)).size).toBe(1);
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByTestId("parts-pdf-drop").click({ position: { x: 8, y: 8 } });
+    await chooser;
+    const found = await new AxeBuilder({ page }).include(".excel-steps").analyze();
+    expect(found.violations.filter((v) => ["serious", "critical"].includes(v.impact ?? ""))).toEqual([]);
+  });
+
+test("Excel steps: without the right Create in SAP, step 4 says so instead of staying empty", async ({
+  page,
+}) => {
+  await switchOn(page);
+  await page.goto("/#/settings/roles");
+  await page.locator("table.rights-grid").waitFor({ timeout: 30_000 });
+  await page.getByRole("checkbox", { name: "Create in SAP (SAP script / robot) - Admin" }).uncheck();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Rights saved for 1 role(s)")).toBeVisible();
+  await openToFill(page);
+  await expect(page.getByTestId("parts-sap-bar")).toHaveCount(0);
+  await expect(page.getByTestId("excel-steps")).toContainText(
+    "Your role does not have the right “Create in SAP (SAP script / robot)”",
+  );
 });

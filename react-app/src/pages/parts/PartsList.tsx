@@ -308,8 +308,6 @@ export function PartsList() {
       </PageHead>
       {toFillOn ? (
         <ExcelSteps
-          canRead={can("quotes.upload") && can("parts.create")}
-          canFill={can("parts.edit")}
           toFillCount={allToFill.length}
           reading={reading}
           busy={busy || !lists}

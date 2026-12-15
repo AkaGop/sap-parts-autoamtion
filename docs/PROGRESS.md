@@ -1,5 +1,14 @@
 # Progress
 
+## M9.5 Excel steps on Parts: one calm panel - done (2026-12-15)
+
+- The four tiles are one panel with four equal steps: round step number, title, short text and a box that start at the same height. Below 1100 px two per row, on a phone one.
+- Only **Create in SAP** is a filled button. A click anywhere in a box opens the file choice or downloads the Excel.
+- Step 4: Create in SAP, the results file, and the link **SAP script (version)**.
+- A step without its right says which right is missing and where to turn it on (it was empty before).
+- Fixed on the way: grey outline (a colour name that did not exist in the theme), and the small scroll arrows at the right of every tab row on Windows.
+- Tests: equal boxes, click anywhere, accessibility in dark / light / high contrast, missing right. Screenshots `docs/screenshots/M9.5/`.
+
 ## M9.4 "Already maintained" for NEW / UNV: no stop, a note in the app - done (2026-12-14)
 
 - SAP script (version 2026-12-14): when NEW or UNV is in SAP already, the step counts as done and the script goes on, whether SAP says it in a popup or in the status bar. Before, a status bar message after the Org. Levels box had closed gave the error "Accounting 1 not reached".
