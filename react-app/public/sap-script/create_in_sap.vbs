@@ -35,7 +35,7 @@
 Option Explicit
 
 Const FORMAT_VERSION = "1"
-Const SCRIPT_VERSION = "2026-12-15"   ' the app writes the version it needs into each request file (line "script")
+Const SCRIPT_VERSION = "2026-12-16"   ' the app writes the version it needs into each request file (line "script")
 Const RUN_LOCK_MINUTES = 15          ' a run lock older than this (no sign of life) belongs to a crashed copy
 Const REQUEST_MAGIC = "SAP-PARTS-REQUEST"
 Const RESULTS_MAGIC = "SAP-PARTS-RESULTS"
@@ -2792,7 +2792,7 @@ End Sub
 Function Alnum(s)
     Dim re
     Set re = New RegExp
-    re.Pattern = "[^0-9A-Z]": re.Global = True
+    re.Pattern = "[^0-9A-Z\u3005-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\uFF66-\uFF9F]": re.Global = True   ' Japanese, Chinese, Korean count like letters
     Alnum = re.Replace(UCase(s & ""), "")
 End Function
 
@@ -2801,7 +2801,7 @@ Function Chunks(s)
     Dim re, ms, m, d
     Set d = CreateObject("Scripting.Dictionary")
     Set re = New RegExp
-    re.Pattern = "[0-9]+|[A-Za-z]+": re.Global = True
+    re.Pattern = "[0-9]+|[A-Za-z]+|[\u3005-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\uFF66-\uFF9F]+": re.Global = True
     Set ms = re.Execute(s & "")
     For Each m In ms
         d.Add d.Count, m.Value

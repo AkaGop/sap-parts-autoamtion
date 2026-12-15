@@ -22,6 +22,8 @@ interface Fixture {
   close: { word: string; possibilities: string[]; n: number; cutoff: number; out: string[] }[];
   ratios: { a: string; b: string; ratio: number }[];
 }
+/** Not in the app any more (decision 96): part numbers may have Japanese, Chinese or Korean characters. */
+const DROPPED = /contains non-Latin characters/;
 const fx = JSON.parse(
   readFileSync(resolve(import.meta.dirname, "../fixtures/python/validate_row.json"), "utf8"),
 ) as Fixture;
@@ -69,10 +71,10 @@ describe("part checks = Python validate_row", () => {
     (_i, _l, r) => {
       const res = checkPart(toApp(r.row), { ...base, supplierStrict: r.strict ?? true });
       const errors = res.issues.filter((x) => x.level === "error");
-      expect(errors.map((x) => kind(x.message))).toEqual(r.errors.map(kind));
+      expect(errors.map((x) => kind(x.message))).toEqual(r.errors.filter((m) => !DROPPED.test(m)).map(kind));
       const supNote = res.notes.find((n) => n.field === "manufacturer_no")?.text ?? "";
       if (r.supplier_note) expect(supNote).toBe(r.supplier_note);
-      if (!errors.some((x) => x.code === "class_multi")) {
+      if (!errors.some((x) => x.code === "class_multi") && !r.errors.some((m) => DROPPED.test(m))) {
         const want: Record<string, string> = { ...r.clean };
         if (want.lines) want.use_for = want.lines.split("; ").join(", ");
         delete want.lines;

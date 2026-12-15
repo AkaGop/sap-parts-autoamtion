@@ -198,14 +198,6 @@ export function validateQuote(doc: QuoteDoc, head: QuoteHeader, ctx: ValidateCon
       );
     if (ln.notes.some((x) => x.startsWith("several part numbers")))
       li.push(issue("check", "kit", "Several part numbers in one cell (kit?) - check."));
-    if (ln.notes.some((x) => x.startsWith("model number contains Japanese")))
-      li.push(
-        issue(
-          "check",
-          "japanese",
-          "Model number has Japanese characters - ask the supplier for the Latin part number.",
-        ),
-      );
     if (ln.customer_material_no)
       li.push(
         issue(
@@ -216,20 +208,20 @@ export function validateQuote(doc: QuoteDoc, head: QuoteHeader, ctx: ValidateCon
       );
     const d = ctx.duplicate?.(ln) ?? "";
     if (d) li.push(issue("check", "duplicate", d));
-    const worst = li.some((i) => i.level === "error")
-      ? "ERROR"
-      : li.some((i) => i.level === "check")
-        ? "CHECK"
-        : li.length
-          ? "NOTE"
-          : "OK";
     return {
-      check: ln.customer_material_no && worst !== "ERROR" ? "IN_SAP" : worst,
+      check: lineCheck(li, !!ln.customer_material_no),
       issues: li,
       net_price_eur: netPriceEur(ln, doc, rate),
     };
   });
   return { issues, lines };
+}
+
+/** The result of a line from its findings. */
+export function lineCheck(issues: readonly QuoteIssue[], inSap: boolean) {
+  const worst = worstLevel(issues);
+  if (inSap && worst !== "error") return "IN_SAP";
+  return worst === "error" ? "ERROR" : worst === "check" ? "CHECK" : worst ? "NOTE" : "OK";
 }
 
 /** Worst level of a list ("" = none). */

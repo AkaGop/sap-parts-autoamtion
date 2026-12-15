@@ -1,5 +1,17 @@
 # Progress
 
+## M9.10 Japanese, Chinese and Korean part numbers go to SAP as they are - done (2026-12-15)
+
+- **No error and no warning** for such a part number, in C48 and in P50 (user). The rule came from the Python tool and was never tested in SAP. The user reports if SAP does not take them.
+- Quotes read before: the old finding is not shown any more, on the quote page and in the list.
+- A part that was stopped by the rule: drop the same filled Excel again, or Save and get text file on its page.
+- **Duplicate check, app and SAP script:** these characters now count like letters. Before, C-185-B and its antistatic version counted as the same part number and the script would not have created the second one. Now it is only a "similar" note.
+- SAP script version **2026-12-16** (download again; the app asks for it).
+- **Tried by the user in C48** (2026-12-15, script 2026-12-16): both parts created with NEW and UNV; SAP gives the Japanese characters back in the PO text. The manufacturer part number in MM03 is still to be looked at.
+- Seen in that run, not corrected yet: SAP says the German PO text is empty ("Blank texts exist: German"), and the script does not report it; the separate `SAP_log_....txt` is still written although the results file has the log.
+- Check: unit 1585, browser tests of the pages concerned 37, smoke 7 passed.
+- Tests: `tests/data/m9-10.test.ts`.
+
 ## M9.9 SAP Monitor: two tiles, one file with results and log, one list per run - done (2026-12-15)
 
 - **Two tiles:** Drop the SAP results file, and SAP script. The four number tiles, the filters, the table of reasons, the table of files and the preview window are gone (user).

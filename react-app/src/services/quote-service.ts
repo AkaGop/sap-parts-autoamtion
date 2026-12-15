@@ -24,7 +24,7 @@ import {
 } from "../domain/quotes/transfer";
 import { SAP_SYSTEMS } from "../domain/schema";
 import { Translator, type GlossaryRow } from "../domain/translator";
-import { validateQuote, type QuoteIssue, type Validated } from "../domain/quotes/validate";
+import { lineCheck, validateQuote, type QuoteIssue, type Validated } from "../domain/quotes/validate";
 import { nameTokens, SupplierIndex } from "../domain/supplier-match";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
@@ -391,14 +391,15 @@ export async function listQuotes(ds: DataService): Promise<Quote[]> {
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id));
 }
 
-/** Per quote: how many of its parts are created already, and its parts' numbers and descriptions for the search. */
+/** Per quote: how many of its parts are created already, how many lines are to check, and its parts' numbers and descriptions for the search. */
 export async function quoteLineIndex(
   ds: DataService,
-): Promise<Map<string, { created: number; text: string }>> {
-  const out = new Map<string, { created: number; text: string }>();
-  for (const l of await ds.repo("quoteLines").all()) {
-    const e = out.get(l.quote_id) ?? { created: 0, text: "" };
+): Promise<Map<string, { created: number; toCheck: number; text: string }>> {
+  const out = new Map<string, { created: number; toCheck: number; text: string }>();
+  for (const l of (await ds.repo("quoteLines").all()).map(currentLine)) {
+    const e = out.get(l.quote_id) ?? { created: 0, toCheck: 0, text: "" };
     if (l.part_id) e.created++;
+    if (l.check === "CHECK" || l.check === "ERROR") e.toCheck++;
     e.text += ` ${l.mfr_part_no ?? ""} ${l.supplier_part_no ?? ""} ${l.description ?? ""}`.toLowerCase();
     out.set(l.quote_id, e);
   }
@@ -412,10 +413,20 @@ export function matchesSearch(text: string, query: string): boolean {
   return words.every((w) => hay.includes(w));
 }
 
+/** Lines saved before decision 96 still hold the finding about Japanese characters: left out. */
+function currentLine(l: QuoteLineRec): QuoteLineRec {
+  const all = issuesOf(l.issues);
+  const issues = all.filter((i) => i.code !== "japanese");
+  const notes = (l.notes as string[] | null)?.filter((x) => !x.startsWith("model number contains Japanese"));
+  return issues.length === all.length
+    ? l
+    : { ...l, issues, notes: notes ?? null, check: lineCheck(issues, !!l.ats_matnr) };
+}
+
 export async function quoteLines(ds: DataService, quoteId: string): Promise<QuoteLineRec[]> {
   const rows = await ds.repo("quoteLines").all({ quote_id: quoteId } as never);
   const n = (p: string | null) => (p && /^\d+$/.test(p) ? Number(p) : Number.MAX_SAFE_INTEGER);
-  return rows.sort((a, b) => n(a.pos) - n(b.pos) || a.id.localeCompare(b.id));
+  return rows.map(currentLine).sort((a, b) => n(a.pos) - n(b.pos) || a.id.localeCompare(b.id));
 }
 
 export async function quoteFile(

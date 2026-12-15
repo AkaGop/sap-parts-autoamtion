@@ -295,14 +295,6 @@ export function checkPart(input: Record<string, unknown>, rules: PartRules): Par
     const n = [...str(k)].length;
     if (n > 40) err(k, "too_long", `${FIELDS[k]!.label} is longer than 40 characters (${n})`);
   }
-  const mfr = str("mfr_part_no");
-  if (mfr && /[^\x20-\x7E]/.test(mfr))
-    err(
-      "mfr_part_no",
-      "non_latin",
-      "Mfr Part Number contains non-Latin characters (e.g. Japanese) - ask the supplier for the " +
-        "Latin part number",
-    );
 
   // Use for
   const lines = str("use_for");

@@ -45,8 +45,14 @@ export interface DupResult {
 const cp = (s: string, n: number) => [...s].slice(0, n).join("");
 const lstrip0 = (s: string) => s.replace(/^0+/, "");
 
-export const alnum = (s: string | null | undefined) => (s ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
-export const chunks = (part: string | null | undefined) => (part ?? "").match(/[0-9]+|[A-Za-z]+/g) ?? [];
+/**
+ * Japanese, Chinese and Korean characters count like letters (decision 96): they name the version of a part, so
+ * C-185-B and C-185-B\u9ed2\u53d7\u677f are two parts. The same ranges are in create_in_sap.vbs (Alnum, Chunks).
+ */
+const NOT_ALNUM = /[^0-9A-Z\u3005-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\uFF66-\uFF9F]/g;
+const CHUNK = /[0-9]+|[A-Za-z]+|[\u3005-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\uFF66-\uFF9F]+/g;
+export const alnum = (s: string | null | undefined) => (s ?? "").toUpperCase().replace(NOT_ALNUM, "");
+export const chunks = (part: string | null | undefined) => (part ?? "").match(CHUNK) ?? [];
 
 export function partPatterns(part: string | null | undefined): string[] {
   const p = (part ?? "").trim();

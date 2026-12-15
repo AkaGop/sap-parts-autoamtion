@@ -154,8 +154,7 @@ export function parseSpareList(file: string, wb: Workbook, today: Date): QuoteDo
       ln.notes.push(
         `several part numbers in one cell (kit?) - check: ${[...partLines.join(" / ")].slice(0, 120).join("")}`,
       );
-    if (/[^\x20-\x7E]/.test(ln.supplier_part_no + desc))
-      ln.notes.push("special characters - check part number / description");
+    if (/[^\x20-\x7E]/.test(desc)) ln.notes.push("special characters - check the description");
     const used = descs.get(desc.toLowerCase()) ?? 0;
     if (!ln.customer_material_no && used > 1 && ln.supplier_part_no) {
       const proposal = `${desc} ${ln.supplier_part_no}`;

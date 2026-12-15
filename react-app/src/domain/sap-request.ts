@@ -38,7 +38,7 @@ export const FORMAT_VERSION = "1";
  * Version of public/sap-script/create_in_sap.vbs (its Const SCRIPT_VERSION, a date). Raise both together when the
  * script changes in a way older copies must not run; the test m8-2 checks they are the same.
  */
-export const SCRIPT_VERSION = "2026-12-15";
+export const SCRIPT_VERSION = "2026-12-16";
 export const APP_ID_HEADER = "App ID";
 export const RESULT_HEADERS = [
   APP_ID_HEADER,

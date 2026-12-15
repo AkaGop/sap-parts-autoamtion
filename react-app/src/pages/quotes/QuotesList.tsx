@@ -34,7 +34,9 @@ export function QuotesList() {
   const toast = useToast();
   const confirm = useConfirm();
   const [rows, setRows] = useState<Quote[] | null>(null);
-  const [index, setIndex] = useState<Map<string, { created: number; text: string }>>(new Map());
+  const [index, setIndex] = useState<Map<string, { created: number; toCheck: number; text: string }>>(
+    new Map(),
+  );
   const [search, setSearch] = useState("");
   const [stages, setStages] = useState<Map<string, QuoteStage>>(new Map());
   const [show, setShow] = useState<"active" | "archived">("active");
@@ -213,6 +215,7 @@ export function QuotesList() {
                   <tbody>
                     {shown.map((q) => {
                       const lvl = worstLevel(issuesOf(q.issues));
+                      const toCheck = index.get(q.id)?.toCheck ?? 0;
                       return (
                         <tr key={q.id}>
                           <td>
@@ -220,9 +223,9 @@ export function QuotesList() {
                               {quoteTitle(q)}
                             </a>
                             <div className="hint">{q.file_name}</div>
-                            {q.check_count ? (
+                            {toCheck ? (
                               <span className="chip warning">
-                                {t("quotes.linesToCheck", { count: q.check_count })}
+                                {t("quotes.linesToCheck", { count: toCheck })}
                               </span>
                             ) : lvl ? (
                               <span className={`chip ${LEVEL_CHIP[lvl]}`}>

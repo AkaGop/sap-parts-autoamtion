@@ -247,9 +247,6 @@ export const HIRATA: Template = {
           stars.some((w) => Math.abs(w.x0 - moqW.x1) < 30 && w.top - moqW.top > 0 && w.top - moqW.top < 14)
         )
           ln.notes.push("MOQ set by manufacturer (*)");
-        // eslint-disable-next-line no-control-regex -- non-ASCII test, as in Python
-        if (/[^\x00-\x7F]/.test(model))
-          ln.notes.push("model number contains Japanese characters - ask supplier for the Latin part number");
         doc.lines.push(ln);
       }
     }
