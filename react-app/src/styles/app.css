@@ -130,6 +130,7 @@
   max-width: 120px;
 }
 .setting-unit {
+  margin-left: 8px;
   align-self: center;
   color: var(--fg-muted);
   font-size: 13px;
@@ -759,6 +760,12 @@ button.step-box:not(:disabled):hover,
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-panel);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+/* one choice per line (they ran into each other) */
+.col-list .plain-fieldset {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 .parts-grid td a {
   color: var(--accent);

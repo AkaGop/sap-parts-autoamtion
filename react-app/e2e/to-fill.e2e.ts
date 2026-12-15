@@ -48,7 +48,7 @@ test("Excel workflow: step 2 downloads the 5 To fill parts, fill one field and c
     0,
   );
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "5 part(s) to fill Download Excel" }).click();
+  await page.getByRole("button", { name: "5 part(s) to fill Download To-fill Excel" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^To_fill_.*\d{4}-\d{2}-\d{2}\.xlsx$/);
   const path = join(tmpdir(), `e2e-${Date.now()}-${file.suggestedFilename()}`);

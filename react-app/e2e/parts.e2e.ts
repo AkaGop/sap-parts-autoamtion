@@ -43,7 +43,10 @@ test("column choice and a saved view survive a reload", async ({ page }) => {
   await page.getByRole("checkbox", { name: "SAP system", exact: true }).check();
   await page.getByRole("checkbox", { name: "Changed", exact: true }).uncheck();
   await expect(page.getByRole("columnheader", { name: "SAP system" })).toBeVisible();
+  // a click on the tab closes the Columns box (decision 89)
   await page.getByRole("tab", { name: /^With SAP/ }).click();
+  await expect(page.locator("details[open]")).toHaveCount(0);
+  await page.getByText(/^Columns \(10\)$/).click();
   await page.getByRole("button", { name: en["parts.saveThisView"] }).click();
   await page.getByRole("dialog").getByLabel(en["parts.viewName"]).fill("SAP queue");
   await page.getByRole("dialog").getByRole("button", { name: en["common.saveShort"] }).click();
@@ -57,6 +60,8 @@ test("column choice and a saved view survive a reload", async ({ page }) => {
   await expect(count(page)).toHaveText("4 of 16 parts");
   await expect(page.getByRole("columnheader", { name: "SAP system" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Changed" })).toHaveCount(0);
+  // choosing the view closed the box
+  await page.getByText(/^Columns \(10\)$/).click();
   await page.getByRole("button", { name: "Delete view SAP queue" }).click();
   await expect(page.getByText(en["parts.noViews"])).toBeVisible();
 });

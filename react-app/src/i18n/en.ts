@@ -118,7 +118,7 @@ export const en = {
     "On: complete parts go to Ready for check and need an approval before Ready for SAP. Off: complete parts go straight to Ready for SAP.",
   "setting.workflow.toFillExcel.label": "Excel workflow (To-fill Excel)",
   "setting.workflow.toFillExcel.help":
-    "Two ways of working. Off (app form): parts are filled in the app. On (Excel): drop a supplier PDF on Parts > To fill, pick its lines, fill the downloaded To-fill Excel and drop it back; complete parts are submitted, and Create in SAP and the results file are on Parts > With SAP. The menu then shows Dashboard, Quotes, Parts and Settings only. The part form still works in both.",
+    "Two ways of working. Off (app form): parts are filled in the app. On (Excel): the Parts page shows four steps - drop a supplier PDF and pick its lines, download the To-fill Excel, drop it back filled (complete parts are submitted), Create in SAP and drop the results file. The menu then shows Dashboard, Quotes, Parts and Settings only. The part form still works in both.",
   "setting.workflow.cancelReasonMin.label": "Cancel reason - minimum length",
   "setting.workflow.cancelReasonMin.help":
     "How long the reason must be when a part is cancelled. 0 = a reason is optional.",
@@ -467,7 +467,7 @@ export const en = {
   "quotes.excelTitle": "To-fill Excel for {count} line(s)",
   "quotes.excelSubmit": "Download To-fill Excel ({count} line(s))",
   "quotes.excelHint":
-    "The ticked lines are kept as parts in To fill (so the filled file can be read back) and their To-fill Excel is downloaded, with only the columns that are still missing. Fill the yellow cells, then drop the file on Parts > To fill. Lines already in SAP or already made into a part are skipped.",
+    "The ticked lines are kept as parts in To fill (so the filled file can be read back) and their To-fill Excel is downloaded, with only the columns that are still missing. Fill the yellow cells, then drop the file on Parts, step 3. Lines already in SAP or already made into a part are skipped.",
   "quotes.createTitle": "Create {count} part(s) from this quote",
   "quotes.createSubmit": "Create {count} part(s)",
   "quotes.createHint":
@@ -482,7 +482,7 @@ export const en = {
   "sap.listTitle": "Parts on their way into SAP",
   "sap.systemLabel": "SAP system",
   "sap.tabHint.export":
-    "Approved parts. Create them in SAP with the SAP script, export them, or create one by hand with its copy view.",
+    "Approved parts. Create them in SAP with the SAP script, or create one by hand with its copy view.",
   "sap.tabHint.waiting":
     "Sent to SAP. Drop the results file of the SAP script (or the Excel file the SAP tool filled), or type the SAP number by hand.",
   "sap.tabHint.done": "Created in SAP in the last 30 days. Older parts are in the master list.",
@@ -712,15 +712,9 @@ export const en = {
   "wf.missingGo": "{count} field(s) missing - show the first",
   "wf.fixGo": "{count} mistake(s) - show the first",
   "bulk.submit": "Submit selected ({count})",
-  "toFill.download": "To-fill Excel ({count})",
-  "toFill.downloadTitle":
-    "Download the ticked To fill parts as one Excel file: fill the yellow cells, then drop it back here",
   "toFill.downloaded":
-    "{file} downloaded: {count} part(s). Fill the yellow cells, then drop the file on 'Drop filled To-fill Excel'",
-  "toFill.drop": "Drop supplier PDF, spare part list or filled To-fill Excel",
+    "{file} downloaded: {count} part(s). Fill the yellow cells, then drop the file on Parts, step 3",
   "toFill.choose": "Choose file",
-  "toFill.dropHint":
-    "The To_fill_....xlsx after filling. Empty fields get the Excel values; you choose where the app already has another value.",
   "toFill.previewTitle": "Filled To-fill Excel: {file}",
   "toFill.previewHint":
     "Nothing is saved yet. Complete parts are submitted; the others are saved and stay in To fill - fill the rest in the app or in the Excel file again.",
@@ -759,9 +753,9 @@ export const en = {
   "excel.stepsTitle": "Excel workflow steps",
   "excel.step1": "Drop supplier PDF",
   "excel.step1Hint": "Pick the lines, then their To-fill Excel downloads.",
-  "excel.step2": "Download To-fill Excel",
+  "excel.step2": "Download Excel",
   "excel.step2Hint": "All To fill parts that match your search, only the missing columns.",
-  "excel.step2Button": "Download Excel",
+  "excel.step2Button": "Download To-fill Excel",
   "excel.toFillCount": "{count} part(s) to fill",
   "excel.step3": "Drop the filled Excel",
   "excel.step3Hint": "Check the preview and save. Complete parts are submitted.",
@@ -827,8 +821,7 @@ export const en = {
 
   "roles.tab": "Roles & rights",
   "roles.title": "Rights per role",
-  "roles.sub":
-    "Tick what each role may do. A person's rights are the rights of all their roles together. Role names are a starting point (open question 4).",
+  "roles.sub": "Tick what each role may do. A person's rights are the rights of all their roles together.",
   "roles.add": "Add role",
   "roles.addTitle": "Add a role",
   "roles.editTitle": "Role “{name}”",

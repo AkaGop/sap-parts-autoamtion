@@ -27,9 +27,21 @@ export function Tabs<T extends string>({
       ink.current.style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`;
   };
   useLayoutEffect(place);
+  // more tabs than fit (Settings): the chosen one must not stay outside the row
+  const reveal = () => {
+    const row = bar.current;
+    const b = row?.querySelector<HTMLElement>(".tab-btn.active");
+    if (!row || !b) return;
+    if (b.offsetLeft < row.scrollLeft || b.offsetLeft + b.offsetWidth > row.scrollLeft + row.clientWidth)
+      row.scrollLeft = b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2;
+  };
+  useLayoutEffect(reveal, [active]);
   useEffect(() => {
     if (!bar.current || !("ResizeObserver" in window)) return;
-    const ro = new ResizeObserver(place);
+    const ro = new ResizeObserver(() => {
+      place();
+      reveal();
+    });
     ro.observe(bar.current);
     return () => ro.disconnect();
   }, []);

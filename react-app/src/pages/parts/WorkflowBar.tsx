@@ -15,6 +15,7 @@ import { runAction } from "../../services/workflow-service";
 import { hrefFor } from "../../shell/routes";
 import { Dialog, Field } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
+import { Popover } from "../../ui/Popover";
 import { useToast } from "../../ui/Toasts";
 import { errorText } from "../../ui/useLoad";
 import type { FormActionsState } from "./PartForm";
@@ -163,16 +164,23 @@ export function WorkflowActions({
         </button>
       ))}
       {actions.includes("cancel") || canDuplicate ? (
-        <details className="more-menu">
-          <summary className="btn btn-sm" aria-label={t("parts.more")}>
-            {t("parts.more")}
-            <Icon name="chevron_down" size={12} />
-          </summary>
+        <Popover
+          className="more-menu"
+          buttonClass="btn btn-sm"
+          label={t("parts.more")}
+          button={
+            <>
+              {t("parts.more")}
+              <Icon name="chevron_down" size={12} />
+            </>
+          }
+        >
           <div className="more-list">
             {canDuplicate ? (
               <button
                 type="button"
                 className="btn btn-sm"
+                data-close
                 disabled={busy || form.dirty}
                 title={form.dirty ? t("wf.saveFirst") : undefined}
                 onClick={() => void duplicate()}
@@ -185,6 +193,7 @@ export function WorkflowActions({
               <button
                 type="button"
                 className="btn-danger btn-sm"
+                data-close
                 disabled={busy || form.dirty}
                 title={form.dirty ? t("wf.saveFirst") : undefined}
                 onClick={() => start("cancel")}
@@ -194,7 +203,7 @@ export function WorkflowActions({
               </button>
             ) : null}
           </div>
-        </details>
+        </Popover>
       ) : null}
       {ask ? (
         <Dialog

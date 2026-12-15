@@ -1,5 +1,15 @@
 # Progress
 
+## M9.6 Small things: pop-ups close, tabs visible, texts up to date - done (2026-12-15)
+
+- **Filters, Columns and More** (part page) close with a click elsewhere, Escape (focus back to the button) or Tab out; only one is open at a time (`ui/Popover.tsx`). A box that would end below the window is scrolled into view. The chosen filter stays on.
+- Columns: one choice per line. Choosing a saved view or Save this view closes the box.
+- Tab rows with more tabs than fit (Settings) show the chosen tab, e.g. Roles & rights.
+- Step 2 is called **Download Excel** so it fits on one line; space before "characters" in Settings; dashboard numbers start at the same height.
+- Texts that named old places (Parts > With SAP, the hidden export, an internal note) corrected; unused texts removed.
+- Checked: all pages at 1195 and 1856 px in both workflows (overflow, cut texts, tiny scroll bars, browser errors).
+- Tests: `e2e/popover.e2e.ts` (9), `tests/style/css-names.test.ts` (every colour name used exists).
+
 ## M9.5 Excel steps on Parts: one calm panel - done (2026-12-15)
 
 - The four tiles are one panel with four equal steps: round step number, title, short text and a box that start at the same height. Below 1100 px two per row, on a phone one.

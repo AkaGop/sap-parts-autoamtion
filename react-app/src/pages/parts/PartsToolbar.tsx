@@ -3,6 +3,7 @@ import { DEFAULT_QUERY, PART_COLUMNS, type PartQuery, type SavedView } from "../
 import { SAP_SYSTEMS } from "../../domain/schema";
 import { t } from "../../i18n/t";
 import { Icon } from "../../ui/Icon";
+import { Popover } from "../../ui/Popover";
 import { SegFilter } from "../../ui/SegFilter";
 
 /** How many filters (not search / My parts) are on: the number on the Filters button. */
@@ -49,11 +50,16 @@ export function PartsToolbar({
           { value: "mine", label: t("parts.myParts") },
         ]}
       />
-      <details className="col-chooser">
-        <summary className={`btn btn-sm${activeFilters ? " active" : ""}`}>
-          <Icon name="sliders" size={14} />
-          {activeFilters ? t("parts.filtersCount", { count: activeFilters }) : t("parts.filters")}
-        </summary>
+      <Popover
+        className="col-chooser"
+        buttonClass={`btn btn-sm${activeFilters ? " active" : ""}`}
+        button={
+          <>
+            <Icon name="sliders" size={14} />
+            {activeFilters ? t("parts.filtersCount", { count: activeFilters }) : t("parts.filters")}
+          </>
+        }
+      >
         <div className="col-list filter-pop">
           <select
             className="input"
@@ -90,7 +96,7 @@ export function PartsToolbar({
             {t("parts.showCancelled")}
           </label>
         </div>
-      </details>
+      </Popover>
       {filtered ? (
         <button
           type="button"
@@ -103,11 +109,16 @@ export function PartsToolbar({
         </button>
       ) : null}
       <span className="spacer" />
-      <details className="col-chooser">
-        <summary className="btn btn-sm">
-          <Icon name="grid" size={14} />
-          {t("parts.columns", { count: cols.length })}
-        </summary>
+      <Popover
+        className="col-chooser"
+        buttonClass="btn btn-sm"
+        button={
+          <>
+            <Icon name="grid" size={14} />
+            {t("parts.columns", { count: cols.length })}
+          </>
+        }
+      >
         <div className="col-list">
           <fieldset className="plain-fieldset">
             <legend className="sr-only">{t("parts.columnsLegend")}</legend>
@@ -142,7 +153,7 @@ export function PartsToolbar({
               <ul className="views-list">
                 {views.map((v) => (
                   <li key={v.name}>
-                    <button type="button" className="link-btn" onClick={() => setQ(v.query)}>
+                    <button type="button" className="link-btn" data-close onClick={() => setQ(v.query)}>
                       {v.name}
                     </button>
                     <button
@@ -160,13 +171,13 @@ export function PartsToolbar({
             ) : (
               <p className="hint">{t("parts.noViews")}</p>
             )}
-            <button type="button" className="btn btn-sm" onClick={onSaveView}>
+            <button type="button" className="btn btn-sm" data-close onClick={onSaveView}>
               <Icon name="save" size={14} />
               {t("parts.saveThisView")}
             </button>
           </div>
         </div>
-      </details>
+      </Popover>
     </div>
   );
 }
