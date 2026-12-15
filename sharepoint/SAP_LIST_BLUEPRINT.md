@@ -31,7 +31,7 @@ A test fails when this file is out of date.
 | 1 | [SAP_Parts](#sap_parts) | One spare part from first idea (or quote line) to SAP number. | 53 |
 | 2 | [SAP_Quotes](#sap_quotes) | One uploaded supplier quote (PDF) or AT&S spare part list (Excel). | 27 |
 | 3 | [SAP_QuoteLines](#sap_quotelines) | One line read from a quote, with its check result. | 25 |
-| 4 | [SAP_Handovers](#sap_handovers) | One Export for SAP (SP_input_template file) and the results read back. | 12 |
+| 4 | [SAP_Handovers](#sap_handovers) | One Export for SAP (SP_input_template file) and the results read back. | 13 |
 | 5 | [SAP_MasterList](#sap_masterlist) | The master spare part list (replaces Spare_Part_Master_List_HTB3.xlsx). | 26 |
 | 6 | [SAP_Classes](#sap_classes) | Allowed classification classes (Material_Code.xlsx). | 5 |
 | 7 | [SAP_ToolLines](#sap_toollines) | Allowed 'Use for' entries: lines, names for several lines, groups, N/A (Tool_lines.xlsx). | 5 |
@@ -189,6 +189,7 @@ One Export for SAP (SP_input_template file) and the results read back. App entit
 | `result_file_ref` | Returned file | Single line of text |  |  |  |
 | `imported_at` | Results imported at | Date and time |  |  |  |
 | `result_summary` | Result summary | Single line of text |  |  |  |
+| `result_rows` | Results per part | Multiple lines of text (JSON) |  |  | What SAP said per part: result, SAP number, steps, message, time, seconds (SAP Monitor) |
 | `mime` | File type | Single line of text |  |  |  |
 | `size` | Size (bytes) | Number |  |  |  |
 | `content` | File content (base64) | Multiple lines of text (plain) |  |  | file: kept in SAP_Files; SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened |

@@ -161,6 +161,7 @@
    "<Field Name='result_file_ref' StaticName='result_file_ref' DisplayName='result_file_ref' Type='Text' MaxLength='255' />",
    "<Field Name='imported_at' StaticName='imported_at' DisplayName='imported_at' Type='DateTime' Format='DateTime' />",
    "<Field Name='result_summary' StaticName='result_summary' DisplayName='result_summary' Type='Text' MaxLength='255' />",
+   "<Field Name='result_rows' StaticName='result_rows' DisplayName='result_rows' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
    "<Field Name='mime' StaticName='mime' DisplayName='mime' Type='Text' MaxLength='255' />",
    "<Field Name='size' StaticName='size' DisplayName='size' Type='Number' />",
    "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"

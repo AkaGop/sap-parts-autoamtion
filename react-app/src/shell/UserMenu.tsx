@@ -3,6 +3,7 @@ import { useConfirm } from "../ui/Confirm";
 import { useToast } from "../ui/Toasts";
 import { useApp } from "../app/AppContext";
 import { t } from "../i18n/t";
+import { getSetting } from "../services/settings-service";
 import { Icon } from "../ui/Icon";
 import { THEMES, type Theme } from "../ui/themes";
 
@@ -18,7 +19,7 @@ export function initials(name: string) {
 }
 
 export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (key: Theme["key"]) => void }) {
-  const { access, testUsers, actAs, resetTestData, addSapTestParts } = useApp();
+  const { ds, access, testUsers, actAs, resetTestData, addSapTestParts } = useApp();
   const confirm = useConfirm();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -59,9 +60,10 @@ export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (ke
     try {
       const r = await addSapTestParts();
       toast("success", t("menu.addSapTestDone", { count: r.count, run: r.run }));
-      // pages read their data once: open SAP hand-over fresh, so the new parts show at once (test data only)
+      // pages read their data once: open Parts (Excel workflow) or SAP hand-over fresh, so the new parts show at once (test data only)
+      const excel = await getSetting<boolean>(ds, "workflow.toFillExcel");
       window.setTimeout(() => {
-        window.location.hash = "#/sap";
+        window.location.hash = excel ? "#/parts" : "#/sap";
         window.location.reload();
       }, 1500);
     } catch (e) {

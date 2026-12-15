@@ -6,7 +6,15 @@
  * to To export (Ready for SAP) with the message. Not processed: stays waiting. Only parts still waiting change.
  */
 import type { Permission } from "../domain/permissions";
-import { checkMatnr, processedAt, readResults, type ResultPart, type ResultRow } from "../domain/sap-results";
+import {
+  checkMatnr,
+  processedAt,
+  readResults,
+  resultSummary,
+  type ResultPart,
+  type ResultRow,
+} from "../domain/sap-results";
+import { MAX_MESSAGE, type StoredResult } from "../domain/sap-monitor";
 import { isResultsText, resultsTextToWorkbook } from "../domain/sap-request";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
@@ -134,6 +142,47 @@ async function setFailed(ds: DataService, part: Part, message: string, via: stri
   return saved;
 }
 
+/**
+ * Keep what SAP said about these parts with the file they were sent in (SAP Monitor). A part that is there already
+ * is replaced, so the same run read twice or finished later does not count double.
+ */
+async function keepResults(
+  ds: DataService,
+  found: { part: Part; result: Omit<StoredResult, "part_id" | "name"> }[],
+  now: Date,
+): Promise<void> {
+  const byRun = new Map<string, StoredResult[]>();
+  for (const { part, result } of found) {
+    const run = part.handover_batch_id;
+    if (!run) continue;
+    const row = {
+      part_id: part.id,
+      name: nameOf(part),
+      ...result,
+      message: result.message.slice(0, MAX_MESSAGE),
+    };
+    byRun.set(run, [...(byRun.get(run) ?? []), row]);
+  }
+  for (const [run, rows] of byRun) {
+    const h = await ds.repo("handovers").get(run);
+    if (!h) continue;
+    const ids = new Set(rows.map((r) => r.part_id));
+    const before = Array.isArray(h.result_rows) ? (h.result_rows as StoredResult[]) : [];
+    const all = [...before.filter((r) => !ids.has(r.part_id)), ...rows];
+    await ds.repo("handovers").update(
+      h.id,
+      {
+        result_rows: all,
+        result_summary: resultSummary(all),
+        imported_at: now.toISOString(),
+      } as never,
+      h.version,
+    );
+  }
+}
+
+const BY_HAND = { partial: false, main: "", new: "", unv: "", seconds: null, by_hand: true };
+
 /** Take the results of the file: created / failed parts change, the rest stays. */
 export async function applyResults(
   ds: DataService,
@@ -146,27 +195,49 @@ export async function applyResults(
   if (pre.problem) throw new ValidationError("parts", [{ field: "file", message: pre.problem }]);
   const out: ApplyResult = { created: [], failed: [], unchanged: [] };
   const via = `file ${input.fileName ?? ""}`.trim();
-  for (const r of pre.rows) {
-    if (!r.part_id) continue;
-    const p = await ds.repo("parts").get(r.part_id);
-    if (!p || p.status !== "in_handover") {
-      out.unchanged.push(r.part_id);
-      continue;
-    }
-    if (r.outcome === "created") {
-      await setCreated(ds, p, {
-        matnr: r.matnr,
-        steps: r.steps,
-        message: r.message,
-        at: processedAt(r.time) || input.now.toISOString(),
-        user: input.user,
-        via,
+  const found: Parameters<typeof keepResults>[1] = [];
+  try {
+    for (const r of pre.rows) {
+      if (!r.part_id) continue;
+      const p = await ds.repo("parts").get(r.part_id);
+      if (!p || p.status !== "in_handover") {
+        out.unchanged.push(r.part_id);
+        continue;
+      }
+      const at = processedAt(r.time) || input.now.toISOString();
+      if (r.outcome === "created") {
+        await setCreated(ds, p, {
+          matnr: r.matnr,
+          steps: r.steps,
+          message: r.message,
+          at,
+          user: input.user,
+          via,
+        });
+        out.created.push(p.id);
+      } else if (r.outcome === "failed" || r.outcome === "duplicate") {
+        await setFailed(ds, p, r.message || r.note, via);
+        out.failed.push(p.id);
+      } else {
+        out.unchanged.push(p.id);
+        continue;
+      }
+      found.push({
+        part: p,
+        result: {
+          outcome: r.outcome,
+          matnr: r.matnr,
+          partial: r.status === "PARTIAL",
+          ...r.steps,
+          message: r.message || (r.outcome === "created" ? "" : r.note),
+          time: at,
+          seconds: r.seconds,
+        },
       });
-      out.created.push(p.id);
-    } else if (r.outcome === "failed" || r.outcome === "duplicate") {
-      await setFailed(ds, p, r.message || r.note, via);
-      out.failed.push(p.id);
-    } else out.unchanged.push(p.id);
+    }
+  } finally {
+    // also when one part stops the import: the parts before it are changed, so their results are kept
+    await keepResults(ds, found, input.now);
   }
   return out;
 }
@@ -191,13 +262,17 @@ export async function enterSapNumber(
       message: `"${nameOf(p)}" is not waiting for SAP (${p.status})`,
     });
   if (issues.length) throw new ValidationError("parts", issues);
-  return setCreated(ds, p!, {
+  const at = input.now.toISOString();
+  const saved = await setCreated(ds, p!, {
     matnr: matnr.trim(),
     message: input.message,
-    at: input.now.toISOString(),
+    at,
     user: input.user,
     via: "entered by hand",
   });
+  const result = { ...BY_HAND, outcome: "created" as const, matnr: matnr.trim(), time: at };
+  await keepResults(ds, [{ part: saved, result: { ...result, message: input.message ?? "" } }], input.now);
+  return saved;
 }
 
 /** Not created in SAP (by hand): back to Ready for SAP with the reason. */
@@ -205,7 +280,7 @@ export async function markNotCreated(
   ds: DataService,
   partId: string,
   reason: string,
-  input: { can: (p: Permission) => boolean },
+  input: { can: (p: Permission) => boolean; now?: Date },
 ): Promise<Part> {
   const issues: { field: string; message: string }[] = [];
   if (!input.can("sap.enter_number"))
@@ -215,5 +290,9 @@ export async function markNotCreated(
   if (!p || p.status !== "in_handover")
     issues.push({ field: "sap_message", message: "This part is not waiting for an SAP number" });
   if (issues.length) throw new ValidationError("parts", issues);
-  return setFailed(ds, p!, reason.trim(), "entered by hand");
+  const saved = await setFailed(ds, p!, reason.trim(), "entered by hand");
+  const now = input.now ?? new Date();
+  const result = { ...BY_HAND, outcome: "failed" as const, matnr: "", time: now.toISOString() };
+  await keepResults(ds, [{ part: saved, result: { ...result, message: reason.trim() } }], now);
+  return saved;
 }

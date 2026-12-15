@@ -254,6 +254,12 @@ export const SCHEMA = {
       result_file_ref: text("Returned file"),
       imported_at: { type: "datetime", label: "Results imported at" },
       result_summary: text("Result summary"),
+      result_rows: {
+        type: "json",
+        label: "Results per part",
+        noAudit: true,
+        help: "What SAP said per part: result, SAP number, steps, message, time, seconds (SAP Monitor)",
+      },
       mime: text("File type"),
       size: num("Size (bytes)"),
       content: {

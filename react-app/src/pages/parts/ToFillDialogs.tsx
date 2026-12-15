@@ -1,8 +1,10 @@
 /**
  * To-fill Excel (M9.1, decision 84): the preview of a dropped file (what each row changes, conflicts to choose)
- * and the result after saving.
+ * and the result after saving. Since M9.7 (decision 90) the SAP file of the complete parts is saved right away.
  */
 import { useState } from "react";
+import { useApp } from "../../app/AppContext";
+import { permissionLabel } from "../../domain/access-rules";
 import { t } from "../../i18n/t";
 import {
   fieldLabel,
@@ -10,8 +12,12 @@ import {
   type ToFillApplied,
   type ToFillPreview,
 } from "../../services/to-fill-service";
+import type { SapFiles } from "../../services/sap-export-service";
+import { hrefFor } from "../../shell/routes";
 import { Dialog } from "../../ui/Dialog";
+import { Icon } from "../../ui/Icon";
 import { partLabel } from "./part-format";
+import { saveSapFile } from "./PartsSapBar";
 
 const rowName = (r: PreviewRow) => (r.part ? partLabel(r.part) : r.id);
 
@@ -29,8 +35,19 @@ export function ToFillPreviewDialog({
   onClose: () => void;
   onApply: (useExcel: ReadonlySet<string>) => Promise<string | void>;
 }) {
+  const { can } = useApp();
   const [useExcel, setUseExcel] = useState<ReadonlySet<string>>(new Set());
   const toSave = preview.rows.filter((r) => r.outcome !== "skipped").length;
+  const complete = preview.rows.filter((r) => r.outcome === "submit");
+  const sapFile = can("sap.create") && complete.length > 0;
+  // a conflict solved with the Excel value can complete a part too
+  const systems = [
+    ...new Set(
+      preview.rows
+        .filter((r) => r.outcome === "submit" || (r.outcome !== "skipped" && r.conflicts.length))
+        .map((r) => r.part?.sap_system ?? ""),
+    ),
+  ].sort();
   const pick = (key: string, on: boolean) =>
     setUseExcel((s) => {
       const n = new Set(s);
@@ -41,7 +58,7 @@ export function ToFillPreviewDialog({
   return (
     <Dialog
       title={t("toFill.previewTitle", { file: preview.file })}
-      submitLabel={t("toFill.apply", { count: toSave })}
+      submitLabel={t(sapFile ? "toFill.applySap" : "toFill.apply", { count: toSave })}
       wide
       onClose={onClose}
       onSubmit={toSave ? () => onApply(useExcel) : undefined}
@@ -100,27 +117,65 @@ export function ToFillPreviewDialog({
           </tbody>
         </table>
       </div>
+      {sapFile ? (
+        <div data-testid="to-fill-sap-note">
+          <p className="hint">{t("toFill.sapNote", { systems: systems.join(", ") })}</p>
+          {systems.includes("P50") ? <p className="form-warn">{t("toFill.sapP50")}</p> : null}
+        </div>
+      ) : null}
     </Dialog>
+  );
+}
+
+/** The SAP files just saved, or why there is none. */
+function SapFilesInfo({ sap }: { sap: SapFiles }) {
+  return (
+    <div data-testid="sap-files">
+      {sap.files.length ? (
+        <>
+          <p>{t("toFill.sapSaved")}</p>
+          <ul className="issue-list">
+            {sap.files.map((f) => (
+              <li key={f.fileName}>
+                <strong>{f.fileName}</strong> {t("toFill.sapParts", { count: f.parts.length })}{" "}
+                <button type="button" className="link-btn" onClick={() => saveSapFile(f)}>
+                  {t("toFill.sapAgain")}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="hint">{t("toFill.sapNext")}</p>
+          <a className="script-link" href={hrefFor("sap-monitor")}>
+            <Icon name="activity" size={14} />
+            {t("excel.openMonitor")}
+          </a>
+        </>
+      ) : null}
+      {sap.failed.map((f) => (
+        <p key={f.system} className="warn-text">
+          {t("toFill.sapFailed", { system: f.system, reason: f.reason })}
+        </p>
+      ))}
+      {sap.noRight ? (
+        <p className="warn-text">
+          {t("toFill.sapNoRight")} {t("excel.noRight", { right: permissionLabel("sap.create") })}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
 export function ToFillResultDialog({
   result,
+  sap,
   onClose,
-  onCreateSap,
 }: {
   result: ToFillApplied;
+  sap: SapFiles;
   onClose: () => void;
-  /** Excel workflow: go on with Create in SAP for the submitted parts */
-  onCreateSap?: () => void;
 }) {
   return (
-    <Dialog
-      title={t("toFill.resultTitle")}
-      onClose={onClose}
-      submitLabel={onCreateSap ? t("toFill.createSap") : undefined}
-      onSubmit={onCreateSap ? () => onCreateSap() : undefined}
-    >
+    <Dialog title={t("toFill.resultTitle")} onClose={onClose}>
       <div data-testid="to-fill-result">
         <p>
           {t("toFill.done", {
@@ -139,6 +194,7 @@ export function ToFillResultDialog({
             </ul>
           </>
         ) : null}
+        <SapFilesInfo sap={sap} />
         {result.kept.length ? (
           <>
             <p className="warn-text">{t("bulk.kept", { count: result.kept.length })}</p>

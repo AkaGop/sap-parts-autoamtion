@@ -45,6 +45,7 @@ const HEAD = [
   "Status",
   "Message",
   "Processed at",
+  "Seconds",
 ];
 
 /**
@@ -53,7 +54,7 @@ const HEAD = [
  */
 export async function fillResults(
   path: string,
-  rows: Record<number, { matnr?: string; status: string; message?: string }>,
+  rows: Record<number, { matnr?: string; status: string; message?: string; seconds?: string }>,
 ): Promise<string> {
   const ids = readFileSync(path, "utf8")
     .split("\r\n")
@@ -63,9 +64,19 @@ export async function fillResults(
   for (const [r, v] of Object.entries(rows)) {
     const ok = v.matnr ? "OK" : "";
     lines.push(
-      [ids[Number(r) - 2], "", "", v.matnr ?? "", ok, ok, ok, v.status, v.message ?? "", processedNow()].join(
-        "\t",
-      ),
+      [
+        ids[Number(r) - 2],
+        "",
+        "",
+        v.matnr ?? "",
+        ok,
+        ok,
+        ok,
+        v.status,
+        v.message ?? "",
+        processedNow(),
+        v.seconds ?? "",
+      ].join("\t"),
     );
   }
   const out = path.replace(/SAP_request_/, "SAP_results_");

@@ -55,8 +55,11 @@ export async function runAction(
       { field: def.reason && /reason/.test(why) ? "reason" : "status", message: why },
     ]);
 
+  // the Excel workflow has no approval: a complete part goes straight into the SAP file (decision 91)
   const approval =
-    action === "submit" ? (await getSetting<boolean>(ds, "workflow.approval")) === true : false;
+    action === "submit" &&
+    (await getSetting<boolean>(ds, "workflow.approval")) === true &&
+    (await getSetting<boolean>(ds, "workflow.toFillExcel")) !== true;
   const to = targetStatus(action, approval);
   const now = (input.now ?? new Date()).toISOString();
   const patch: Record<string, unknown> = { status: to };
@@ -90,6 +93,37 @@ export async function runAction(
     changes: { status: [part.status, to], ...(reason ? { reason: [null, reason] } : {}) },
   });
   return saved;
+}
+
+/**
+ * Excel workflow (decision 91): there is no Ready for check, so parts still waiting there from before go on -
+ * complete ones to Ready for SAP, the others back to To fill. Returns how many were moved.
+ */
+export async function releaseWaiting(
+  ds: DataService,
+  parts: readonly Part[],
+  input: ActionInput,
+): Promise<number> {
+  if (!input.can("parts.submit")) return 0;
+  let moved = 0;
+  for (const part of parts) {
+    if (part.status !== "ready_for_check") continue;
+    const to = partErrors(part, input.rules) ? "to_fill" : "ready_for_sap";
+    try {
+      await ds.repo("parts").update(part.id, { status: to } as never, part.version);
+    } catch {
+      continue; // changed by someone else just now: taken the next time the list is opened
+    }
+    moved++;
+    await ds.log({
+      entity: "parts",
+      record_id: part.id,
+      action: "transition",
+      summary: `Excel workflow has no check step: ready_for_check -> ${to}`,
+      changes: { status: ["ready_for_check", to] },
+    });
+  }
+  return moved;
 }
 
 export interface SubmitManyResult {

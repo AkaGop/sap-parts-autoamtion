@@ -333,6 +333,53 @@ export async function saveQuotes(
   return out;
 }
 
+/**
+ * The same file dropped again (M9.8): the quotes kept from the first time are used, nothing is saved twice. With
+ * copies from before, the one whose lines were made into parts is taken. A new file is saved.
+ */
+export async function takeQuotes(
+  ds: DataService,
+  read: ReadFile,
+  can: (p: Permission) => boolean,
+  today: Date,
+): Promise<{ quotes: Quote[]; again: boolean }> {
+  guard(can);
+  const content = toBase64(read.bytes);
+  const same = (await ds.repo("quotes").all()).filter((q) => q.content === content);
+  if (same.length) {
+    const used = new Map<string, number>();
+    for (const l of await ds.repo("quoteLines").all())
+      if (l.part_id) used.set(l.quote_id, (used.get(l.quote_id) ?? 0) + 1);
+    const found = read.quotes.map(
+      ({ doc }) =>
+        same
+          .filter(
+            (q) => (q.quote_no ?? "") === (doc.doc_no ?? "") && (q.supplier_name ?? "") === doc.supplier,
+          )
+          .sort((a, b) => (used.get(b.id) ?? 0) - (used.get(a.id) ?? 0) || a.id.localeCompare(b.id))[0],
+    );
+    if (found.length && found.every(Boolean)) return { quotes: found as Quote[], again: true };
+  }
+  return { quotes: await saveQuotes(ds, read, can, today), again: false };
+}
+
+/** The part each line already has: made from it, or with the same part number (not cancelled). */
+export async function partsOfLines(
+  ds: DataService,
+  lines: readonly QuoteLineRec[],
+): Promise<Map<string, RecordOf<"parts">>> {
+  const parts = (await ds.repo("parts").all()).filter((p) => p.status !== "cancelled");
+  const byId = new Map(parts.map((p) => [p.id, p]));
+  const byNo = new Map(parts.filter((p) => p.mfr_part_no).map((p) => [norm(p.mfr_part_no!), p]));
+  const out = new Map<string, RecordOf<"parts">>();
+  for (const l of lines) {
+    const no = (l.supplier_part_no || l.mfr_part_no || "").trim();
+    const part = (l.part_id ? byId.get(l.part_id) : undefined) ?? (no ? byNo.get(norm(no)) : undefined);
+    if (part) out.set(l.id, part);
+  }
+  return out;
+}
+
 /** Quotes, newest first, without the file content. */
 export async function listQuotes(ds: DataService): Promise<Quote[]> {
   const rows = await ds.repo("quotes").all();
@@ -468,7 +515,11 @@ export async function createPartsFromQuote(
   const out: CreatedFromQuote = { created: [], skipped: [] };
   for (const r of results) {
     if (!r.part) {
-      out.skipped.push({ line_id: r.line_id, pos: r.pos, reason: r.skip });
+      out.skipped.push({
+        line_id: r.line_id,
+        pos: r.pos,
+        reason: r.skip.replace(/^already part \S+$/, "a part for it exists already"),
+      });
       continue;
     }
     const part = await ds.repo("parts").create({

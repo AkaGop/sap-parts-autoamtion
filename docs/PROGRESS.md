@@ -1,5 +1,20 @@
 # Progress
 
+## M9.7 Files save by themselves, and the new page SAP Monitor - done (2026-12-15)
+
+- **Parts has three steps** (Excel workflow): **1 Add supplier quote** (the Excel to fill is saved after the lines are picked), **2 Return filled Excel** (the SAP file .txt is saved after the preview), **3 Run in SAP**. The download tile is gone; **Download Excel again** is a small button above the To fill list.
+- **SAP file:** one per SAP system of the parts (`requestFilesFor`). The preview names the system and shows the P50 warning. Without the right Create in SAP there is no file and the dialog says why. Parts that are Ready for SAP without a file: **Create SAP file** in step 3.
+- **No approval in the Excel workflow** (user): the setting Approval step is ignored there and the tab Ready for check is gone. Parts still waiting there from before go on when Parts is opened: complete ones to Ready for SAP, the others to To fill.
+- Two SAP files in the same minute get different names (`..._0930-2_P50.txt`), so the script does not mix up their results.
+- Several filled Excel files dropped together are shown one after the other (before, only the last one was).
+- **SAP Monitor** (new in the menu of the Excel workflow): results drop, SAP script, tiles Waiting / Created / Already in SAP / Failed, reasons, parts list, one line per SAP file with the seconds per part. Enter SAP number and Not created are there for waiting parts.
+- Results are kept per SAP file (`handovers.result_rows`, new column in the SharePoint list). Files from before have no seconds.
+- In the Excel workflow the dashboard tiles Waiting for SAP and Created this month open SAP Monitor.
+- The SAP script did not change (version 2026-12-14). Its last message still names the old place for the results file; that goes into the next script change.
+- **The same PDF dropped again** (found by the user): the Excel to fill comes again with the parts that are not filled yet; the quote is not saved twice; no internal ids in the messages.
+- Check: unit 1606, build, screenshots 87 and smoke 7 passed. Browser tests: 119 of 125 passed; the menu test was outdated and is corrected, not run again; "Add 3 test parts" (removed in M9.8) failed; accessibility in 2 to 3 themes and the speed test stopped because the test machine ran out of memory.
+- Tests: `tests/data/m9-7.test.ts` (12), `e2e/sap-monitor.e2e.ts`, `e2e/to-fill.e2e.ts`. Screenshots `docs/screenshots/M9.7/`.
+
 ## M9.6 Small things: pop-ups close, tabs visible, texts up to date - done (2026-12-15)
 
 - **Filters, Columns and More** (part page) close with a click elsewhere, Escape (focus back to the button) or Tab out; only one is open at a time (`ui/Popover.tsx`). A box that would end below the window is scrolled into view. The chosen filter stays on.

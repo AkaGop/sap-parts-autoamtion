@@ -5,7 +5,7 @@
 import { expect, test } from "@playwright/test";
 import { resolve } from "node:path";
 import { en } from "../src/i18n/en";
-import { VIEWS } from "../src/shell/routes";
+import { menuViews } from "../src/shell/routes";
 import { exportP50, fillResults } from "./sap-results";
 import { quoteToMasterList } from "./user-flow";
 
@@ -17,7 +17,7 @@ test("phase 0: app starts, loads test data, every page opens, act-as works", asy
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(en["nav.dashboard"], { timeout: 30_000 });
 
-  for (const v of VIEWS.filter((x) => x.inMenu)) {
+  for (const v of menuViews(false)) {
     await page.goto(`/#/${v.key}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(en[v.label]);
   }

@@ -153,7 +153,7 @@
 }
 .excel-steps-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px; /* the thin lines between the steps */
   overflow: hidden;
   border-radius: calc(var(--radius-panel) - 1px);
@@ -249,6 +249,7 @@ button.step-box:disabled {
   opacity: 0.5;
   cursor: default;
 }
+a.step-box:hover,
 button.step-box:not(:disabled):hover,
 .drop-zone.step-box:hover,
 .drop-zone.step-box.over {
@@ -272,9 +273,22 @@ button.step-box:not(:disabled):hover,
   display: none;
 }
 .parts-sap-bar {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+}
+.parts-sap-bar > .step-box {
+  flex: 1;
+}
+.parts-sap-bar > .btn {
+  justify-content: center;
+}
+.parts-sap-bar > .hint {
+  margin: 0;
+}
+a.step-box {
+  color: var(--fg);
+  text-decoration: none;
 }
 .script-link {
   display: inline-flex;
@@ -284,13 +298,74 @@ button.step-box:not(:disabled):hover,
   color: var(--accent);
   font-size: 12.5px;
 }
-@media (max-width: 1100px) {
+@media (max-width: 800px) {
   .excel-steps-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 640px) {
-  .excel-steps-grid {
+/* SAP Monitor (M9.7): results drop and script, tiles as tabs, filters */
+.monitor-top {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.monitor-top .step-box {
+  min-height: 104px;
+}
+.kpi-tile.chosen {
+  border-color: var(--kpi-c, var(--accent));
+  background: var(--surface-3);
+}
+.monitor-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.monitor-filters select {
+  width: auto;
+  max-width: 100%;
+}
+.monitor-panel {
+  margin-bottom: 16px;
+}
+.monitor-top .hint,
+.monitor-panel .hint {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 12.5px;
+}
+.monitor-panel .panel-body > .hint {
+  margin-bottom: 12px;
+}
+.monitor-part {
+  min-width: 170px;
+}
+.monitor-by {
+  min-width: 130px;
+  overflow-wrap: anywhere;
+}
+.monitor-file {
+  min-width: 240px;
+  overflow-wrap: anywhere;
+}
+.monitor-file .link-btn {
+  text-align: left;
+}
+.monitor-msg {
+  min-width: 180px;
+  max-width: 520px;
+  overflow-wrap: anywhere;
+}
+.link-btn.reason {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .monitor-top {
     grid-template-columns: minmax(0, 1fr);
   }
 }

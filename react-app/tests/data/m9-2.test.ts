@@ -45,7 +45,13 @@ describe("M9.2 To-fill file name", () => {
 
 describe("M9.2 menu and Reference data", () => {
   it("Excel workflow: Dashboard, Quotes, Parts, Settings; app form: SAP hand-over and Master list too", () => {
-    expect(menuViews(true).map((v) => v.key)).toEqual(["dashboard", "quotes", "parts", "settings"]);
+    expect(menuViews(true).map((v) => v.key)).toEqual([
+      "dashboard",
+      "quotes",
+      "parts",
+      "sap-monitor",
+      "settings",
+    ]);
     expect(menuViews(false).map((v) => v.key)).toEqual([
       "dashboard",
       "quotes",

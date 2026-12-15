@@ -1,6 +1,6 @@
 import { test } from "@playwright/test";
 import { resolve } from "node:path";
-import { VIEWS } from "../src/shell/routes";
+import { menuViews } from "../src/shell/routes";
 
 const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M0.2");
 
@@ -16,7 +16,7 @@ for (const theme of ["dark", "light", "copper", "hc"] as const) {
 test("M0.2 pages, user menu, collapsed menu", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("sap.theme", "dark"));
   let n = 2;
-  for (const v of VIEWS.filter((x) => x.inMenu)) {
+  for (const v of menuViews(false)) {
     await page.goto(`/#/${v.key}`);
     await page.getByRole("heading", { level: 1 }).waitFor();
     await page.screenshot({

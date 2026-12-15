@@ -1,9 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { en } from "../src/i18n/en";
-import { VIEWS } from "../src/shell/routes";
+import { menuViews } from "../src/shell/routes";
 
-const MENU = VIEWS.filter((v) => v.inMenu);
+// the sample data starts without the Excel workflow (decision 90)
+const MENU = menuViews(false);
 
 test("app opens on the dashboard", async ({ page }) => {
   await page.goto("/");

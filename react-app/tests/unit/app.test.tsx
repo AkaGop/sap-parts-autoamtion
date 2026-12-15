@@ -2,7 +2,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { renderApp } from "../helpers/render-app";
 import { t } from "../../src/i18n/t";
-import { VIEWS } from "../../src/shell/routes";
+import { menuViews } from "../../src/shell/routes";
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -16,7 +16,7 @@ describe("App shell", () => {
     await screen.findByRole("navigation");
     expect(screen.getByText(t("app.name"))).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: t("nav.main") });
-    for (const v of VIEWS.filter((x) => x.inMenu))
+    for (const v of menuViews(false))
       expect(within(nav).getByRole("link", { name: t(v.label) })).toHaveAttribute("href", `#/${v.key}`);
     expect(await screen.findByRole("heading", { level: 1, name: t("nav.dashboard") })).toBeInTheDocument();
   });

@@ -25,7 +25,7 @@ import { t } from "../../i18n/t";
 import { listDuplicateFlags } from "../../services/duplicate-service";
 import { loadPartRules, type PartLists } from "../../services/part-rules";
 import { getSetting } from "../../services/settings-service";
-import { submitMany, type SubmitManyResult } from "../../services/workflow-service";
+import { releaseWaiting, submitMany, type SubmitManyResult } from "../../services/workflow-service";
 import {
   applyToFill,
   downloadToFill,
@@ -35,14 +35,16 @@ import {
 } from "../../services/to-fill-service";
 import { ToFillPreviewDialog, ToFillResultDialog } from "./ToFillDialogs";
 import { QuoteLinesDialog } from "./QuoteLinesDialog";
-import { CreateInSapDialog } from "./PartsSapBar";
+import { CreateInSapDialog, saveSapFile } from "./PartsSapBar";
+import { requestFilesFor, type SapFiles } from "../../services/sap-export-service";
 import { ExcelSteps } from "./ExcelSteps";
 import { TO_FILL_SHEET } from "../../domain/to-fill";
 import { readWorkbook } from "../../services/excel-read";
 import {
   quoteLines,
   readQuoteFile,
-  saveQuotes,
+  partsOfLines,
+  takeQuotes,
   type Quote,
   type QuoteLineRec,
 } from "../../services/quote-service";
@@ -93,12 +95,17 @@ export function PartsList() {
   const [preview, setPreview] = useState<string | null>(null);
   const [submitResult, setSubmitResult] = useState<SubmitManyResult | null>(null);
   const [toFillOn, setToFillOn] = useState(false);
-  const [fillPreview, setFillPreview] = useState<ToFillPreview | null>(null);
-  const [fillResult, setFillResult] = useState<ToFillApplied | null>(null);
+  /** filled Excel files waiting for their preview to be saved (one dialog after the other) */
+  const [fillPreviews, setFillPreviews] = useState<ToFillPreview[]>([]);
+  const fillPreview = fillPreviews[0];
+  const [fillResult, setFillResult] = useState<{ saved: ToFillApplied; sap: SapFiles } | null>(null);
   const [reading, setReading] = useState(false);
   /** quotes read from dropped files, waiting for their lines to be picked (one dialog after the other) */
-  const [picking, setPicking] = useState<{ quote: Quote; lines: QuoteLineRec[] }[]>([]);
-  const [sapCreate, setSapCreate] = useState(false);
+  const [picking, setPicking] = useState<{ quote: Quote; lines: QuoteLineRec[]; parts: Map<string, Part> }[]>(
+    [],
+  );
+  /** Create in SAP open with this system */
+  const [sapCreate, setSapCreate] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Excel workflow: the list is for reading, filling goes through the Excel file (or opening a part, decision 86)
   const canBulk = !toFillOn && (can("parts.bulk_edit") || can("parts.submit"));
@@ -107,19 +114,21 @@ export function PartsList() {
   const reload = useCallback(async () => {
     setError(null);
     // parts are read once: the rules (duplicate check) reuse them
-    const p = await ds.repo("parts").all();
+    let p = await ds.repo("parts").all();
     const [mg, l, a, tf] = await Promise.all([
       ds.repo("materialGroups").all(),
       loadPartRules(ds, p),
       getSetting<boolean>(ds, "workflow.approval"),
       getSetting<boolean>(ds, "workflow.toFillExcel"),
     ]);
+    if (tf === true && (await releaseWaiting(ds, p, { can, user: me, rules: l.rules })))
+      p = await ds.repo("parts").all();
     setToFillOn(tf === true);
     setParts(p as unknown as Row[]);
     setLists(l);
-    setApproval(a === true);
+    setApproval(a === true && tf !== true);
     setGroups(mg.map((m) => m.code).sort());
-  }, [ds]);
+  }, [ds, can, me]);
   useEffect(() => {
     reload().catch((e: unknown) => setError(errorText(e)));
   }, [reload]);
@@ -140,7 +149,7 @@ export function PartsList() {
   // Ready for check shows while the approval step is on or any part waits there (not only the filtered ones),
   // so a search does not make the open tab disappear
   const waiting = useMemo(() => (parts ?? []).filter((p) => p.status === "ready_for_check").length, [parts]);
-  const tabKeys = tabsFor(approval, waiting);
+  const tabKeys = tabsFor(approval, toFillOn ? 0 : waiting);
   const tabMissing = !!parts && !tabKeys.includes(q.status);
   useEffect(() => {
     // a stored query or view on a tab that is not shown: go to To fill, so the tab and the rows agree
@@ -192,8 +201,7 @@ export function PartsList() {
     ? (shown.find((p) => p.id === preview) as unknown as Part | undefined)
     : undefined;
   const selectedToFill = shown.filter((p) => selected.has(p.id) && p.status === "to_fill");
-  // step 2 of the Excel workflow: every To fill part that matches the search and filters (any tab)
-  const allToFill = toFillOn ? applyPartQuery(parts, { ...q, status: "to_fill" }, me) : [];
+  const ready = parts.filter((p) => p.status === "ready_for_sap").map((p) => String(p.sap_system ?? ""));
 
   function saveViews(next: SavedView[]) {
     setViews(next);
@@ -244,15 +252,19 @@ export function PartsList() {
         const bytes = new Uint8Array(await f.arrayBuffer());
         try {
           if (/\.xlsx$/i.test(f.name) && TO_FILL_SHEET in (await readWorkbook(bytes))) {
-            setFillPreview(await previewToFill(ds, bytes, f.name, lists, access.email));
+            const p = await previewToFill(ds, bytes, f.name, lists, access.email);
+            setFillPreviews((x) => [...x, p]);
             continue;
           }
           const today = new Date();
           const { pdfjs } = await import("../../services/pdfjs-browser");
           const read = await readQuoteFile({ name: f.name, bytes }, { pdfjs, today });
-          const qs = await saveQuotes(ds, read, can, today);
+          const { quotes } = await takeQuotes(ds, read, can, today);
           const found = await Promise.all(
-            qs.map(async (q) => ({ quote: q, lines: await quoteLines(ds, q.id) })),
+            quotes.map(async (quote) => {
+              const lines = await quoteLines(ds, quote.id);
+              return { quote, lines, parts: await partsOfLines(ds, lines) };
+            }),
           );
           setPicking((x) => [...x, ...found]);
         } catch (e) {
@@ -287,9 +299,29 @@ export function PartsList() {
       ) : (
         <span className={`next-step ${s.key}`}>{text}</span>
       );
+    if (s.key === "export" && toFillOn)
+      // the file for the SAP script comes from step 3 above the list
+      return can("sap.create") ? (
+        <button
+          type="button"
+          className="link-btn next-step export"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSapCreate(String(p.sap_system ?? "P50"));
+          }}
+        >
+          {text}
+        </button>
+      ) : (
+        <span className="next-step export">{text}</span>
+      );
     if (s.key === "export" || s.key === "sapNumber")
       return (
-        <a className={`next-step ${s.key}`} href={hrefFor("sap")} onClick={(e) => e.stopPropagation()}>
+        <a
+          className={`next-step ${s.key}`}
+          href={toFillOn ? hrefFor("sap-monitor", "waiting") : hrefFor("sap")}
+          onClick={(e) => e.stopPropagation()}
+        >
           {text}
         </a>
       );
@@ -308,11 +340,10 @@ export function PartsList() {
       </PageHead>
       {toFillOn ? (
         <ExcelSteps
-          toFillCount={allToFill.length}
+          ready={ready}
+          waiting={parts.filter((p) => p.status === "in_handover").length}
           reading={reading}
-          busy={busy || !lists}
           onFiles={readDropped}
-          onDownload={() => void downloadToFillParts(allToFill)}
           onChanged={() => void reload().catch((e: unknown) => toast("error", errorText(e)))}
         />
       ) : null}
@@ -333,6 +364,19 @@ export function PartsList() {
               <p className="hint" data-testid="parts-count">
                 {t("parts.count", { count: shown.length, total: parts.length })}
               </p>
+              {toFillOn && tab === "to_fill" && shown.length && can("parts.edit") ? (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={busy || !lists}
+                  title={t("excel.againTitle")}
+                  data-testid="to-fill-download"
+                  onClick={() => void downloadToFillParts(shown)}
+                >
+                  <Icon name="download" size={14} />
+                  {t("excel.again", { count: shown.length })}
+                </button>
+              ) : null}
               {canBulk && selected.size ? (
                 <>
                   {can("parts.submit") && selectedToFill.length ? (
@@ -568,10 +612,11 @@ export function PartsList() {
           }}
         />
       ) : null}
-      {fillPreview && lists ? (
+      {fillPreview && lists && !fillResult ? (
         <ToFillPreviewDialog
+          key={fillPreview.file + fillPreviews.length}
           preview={fillPreview}
-          onClose={() => setFillPreview(null)}
+          onClose={() => setFillPreviews((x) => x.slice(1))}
           onApply={async (useExcel) => {
             try {
               const r = await applyToFill(ds, fillPreview, useExcel, {
@@ -579,9 +624,14 @@ export function PartsList() {
                 user: access.email,
                 lists,
               });
-              setFillPreview(null);
-              setFillResult(r);
-              setSelected(new Set());
+              // the SAP file (one per system) of the complete parts is saved at once
+              const sap = await requestFilesFor(
+                ds,
+                r.submitted.map((p) => p.id),
+                { user: access.email || "local", can, now: new Date() },
+              );
+              sap.files.forEach(saveSapFile);
+              setFillResult({ saved: r, sap });
               await reload();
             } catch (e) {
               return errorText(e);
@@ -591,21 +641,15 @@ export function PartsList() {
       ) : null}
       {fillResult ? (
         <ToFillResultDialog
-          result={fillResult}
+          result={fillResult.saved}
+          sap={fillResult.sap}
           onClose={() => setFillResult(null)}
-          onCreateSap={
-            toFillOn && can("sap.create") && fillResult.submitted.length
-              ? () => {
-                  setFillResult(null);
-                  setSapCreate(true);
-                }
-              : undefined
-          }
         />
       ) : null}
       {sapCreate ? (
         <CreateInSapDialog
-          onClose={() => setSapCreate(false)}
+          system={sapCreate}
+          onClose={() => setSapCreate(null)}
           onDone={() => {
             set({ status: "with_sap" });
             void reload();
@@ -617,10 +661,12 @@ export function PartsList() {
           key={picking[0].quote.id}
           quote={picking[0].quote}
           lines={picking[0].lines}
+          parts={picking[0].parts}
           onClose={() => setPicking((x) => x.slice(1))}
           onDone={(r) => {
             const skipped = r.created.skipped.map((k) => `${k.pos}: ${k.reason}`).join("; ");
-            toast("success", t("toFill.linesDone", { count: r.created.created.length, file: r.file || "-" }));
+            const count = r.created.created.length + r.again.length;
+            if (r.file) toast("success", t("toFill.linesDone", { count, file: r.file }));
             if (skipped) toast("warning", t("toFill.linesSkipped", { list: skipped }));
             void reload();
           }}

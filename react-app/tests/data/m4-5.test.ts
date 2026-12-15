@@ -83,7 +83,7 @@ describe("lines -> parts", () => {
     // again: the line already has its part
     const again = await createPartsFromQuote(ds, quote.id, [lines[0]!.id], input);
     expect(again.created).toEqual([]);
-    expect(again.skipped[0]!.reason).toBe(`already part ${p.id}`);
+    expect(again.skipped[0]!.reason).toBe("a part for it exists already");
   });
 
   it("takes all Hirata lines with JPY -> EUR prices, unit, supplier and class hint", async () => {
@@ -127,7 +127,7 @@ describe("lines -> parts", () => {
     );
     expect(r2.created).toEqual([]);
     expect(r2.skipped.slice(1).map((s) => s.reason)).toEqual(
-      res.created.map((c) => `already part ${c.part.id}`),
+      res.created.map(() => "a part for it exists already"),
     );
   });
 

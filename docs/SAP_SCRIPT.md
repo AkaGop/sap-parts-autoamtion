@@ -14,9 +14,13 @@ Python tool) is hidden since M8.2c; the app still reads old Python results files
     script reads each SAP screen in one step (fast). Older versions work too, only slower.
 - The right **Create in SAP** in the app (Settings > Roles).
 - The script: in the app, **SAP hand-over > SAP script**. Save `create_in_sap.vbs` once, for
-  example on your desktop.
+  example on your desktop. In the Excel workflow the script is on **SAP Monitor**.
 
 ## Steps
+
+**Excel workflow:** the app saves the SAP file (`SAP_request_....txt`) by itself after you drop the filled Excel on
+**Parts > 2 Return filled Excel**. Start at step 3 below and drop the results file on **SAP Monitor**, also when the
+script's last message still says "Waiting for SAP number".
 
 1. In the app, open **SAP hand-over > To export** and click **Create in SAP**.
 2. Pick the system and the parts. **C48 = test**, **P50 = real**. Click **Create n part(s) in SAP**.

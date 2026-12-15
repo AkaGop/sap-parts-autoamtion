@@ -20,6 +20,8 @@ export interface ResultRow {
   steps: { main: string; new: string; unv: string };
   message: string;
   time: string;
+  /** seconds the script needed for the part; null when the file has no such column (Python tool) */
+  seconds: number | null;
   /** why the row is not taken / what to check */
   note: string;
   desc_en: string;
@@ -51,6 +53,14 @@ export function checkMatnr(v: string): string {
   if (!s) return "Enter the SAP material number";
   if (!/^\d{5,18}$/.test(s)) return `"${s}" is not an SAP material number (5-18 digits)`;
   return "";
+}
+
+const SECONDS_HEADER = "Seconds";
+
+/** "41.5" (or "41,5") -> 41.5; anything else -> null */
+function secondsOf(s: string): number | null {
+  const n = Number(s.replace(",", "."));
+  return s && Number.isFinite(n) && n >= 0 ? n : null;
 }
 
 const text = (c: Cell | undefined) => (c === null || c === undefined ? "" : String(c).trim());
@@ -99,6 +109,7 @@ export function readResults(wb: Workbook, parts: readonly ResultPart[]): ReadRes
   const at = (k: keyof typeof H) => header.indexOf(H[k]);
   // results of create_in_sap.vbs carry the part's app id: exact match, no guessing
   const idCol = header.indexOf(APP_ID_HEADER);
+  const secCol = header.indexOf(SECONDS_HEADER);
   const byId = new Map(parts.map((p) => [p.id, p]));
   const rows: ResultRow[] = [];
   for (let i = 1; i < sheet.length; i++) {
@@ -122,6 +133,7 @@ export function readResults(wb: Workbook, parts: readonly ResultPart[]): ReadRes
       steps: { main: v("main"), new: v("new"), unv: v("unv") },
       message: v("message"),
       time: v("time"),
+      seconds: secCol >= 0 ? secondsOf(text(r[secCol])) : null,
       desc_en: desc,
       mfr_part_no: mfr,
     };

@@ -300,7 +300,7 @@ export async function exportForSap(
   const pattern = String(snap.values["export.fileName"]?.value ?? "");
   const fileName =
     format === "script"
-      ? requestFileName(input.now, input.system)
+      ? await freeRequestName(ds, input.now, input.system)
       : exportFileName(pattern, { date: input.now, system: input.system });
   const defaults = defaultsRows(
     (profile!.values ?? {}) as Record<string, { value?: unknown; note?: string | null }>,
@@ -380,6 +380,58 @@ export function requestFileName(now: Date, system: string): string {
   const p = (n: number) => String(n).padStart(2, "0");
   const d = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
   return `SAP_request_${d}_${p(now.getHours())}${p(now.getMinutes())}_${system}.txt`;
+}
+
+/**
+ * Two files in the same minute get different names (..._0930-2_C48.txt): the script names its results file after the
+ * request file and would take the first file's results as already done.
+ */
+async function freeRequestName(ds: DataService, now: Date, system: string): Promise<string> {
+  const used = new Set((await ds.repo("handovers").all()).map((h) => h.file_name));
+  const name = requestFileName(now, system);
+  let free = name;
+  for (let i = 2; used.has(free); i++) free = name.replace(/_([^_]+)$/, `-${i}_$1`);
+  return free;
+}
+
+export interface SapFiles {
+  files: ExportResult[];
+  /** one entry per SAP system whose file could not be made; its parts stay Ready for SAP */
+  failed: { system: string; reason: string }[];
+  /** the right Create in SAP is missing: no file at all */
+  noRight: boolean;
+}
+
+/** Excel workflow (M9.7): the request files for these parts, one per SAP system. */
+export async function requestFilesFor(
+  ds: DataService,
+  partIds: readonly string[],
+  input: { user: string; can: (p: Permission) => boolean; now: Date },
+): Promise<SapFiles> {
+  const out: SapFiles = { files: [], failed: [], noRight: false };
+  const bySystem = new Map<string, string[]>();
+  for (const id of partIds) {
+    const p = await ds.repo("parts").get(id);
+    if (p?.status === "ready_for_sap")
+      bySystem.set(p.sap_system ?? "", [...(bySystem.get(p.sap_system ?? "") ?? []), id]);
+  }
+  if (!bySystem.size) return out;
+  if (!input.can("sap.create")) return { ...out, noRight: true };
+  for (const [system, ids] of [...bySystem].sort(([a], [b]) => a.localeCompare(b)))
+    try {
+      out.files.push(
+        await exportForSap(ds, { ...input, system, partIds: ids, template: fetchTemplate, format: "script" }),
+      );
+    } catch (e) {
+      const reason =
+        e instanceof ValidationError
+          ? [...new Set(e.issues.map((i) => i.message))].join(" ")
+          : e instanceof Error
+            ? e.message
+            : String(e);
+      out.failed.push({ system, reason });
+    }
+  return out;
 }
 
 /** The SAP Logon entry of the system (SAP profile sap_logon_c48 / sap_logon_p50, else the AT&S SSO names). */

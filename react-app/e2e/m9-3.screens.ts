@@ -66,7 +66,7 @@ test("M9.3 Excel workflow: switch, steps, quote button, preview, result (light)"
   await page.locator("#to-fill-file").setInputFiles(filled);
   await page.getByTestId("to-fill-preview").waitFor({ timeout: 30_000 });
   await shot(page, "04-preview", false);
-  await page.getByRole("button", { name: "Save 5 part(s)" }).click();
+  await page.getByRole("button", { name: /^Save (5 part|and download)/ }).click();
   await page.getByTestId("to-fill-result").waitFor();
   await shot(page, "05-result", false);
 

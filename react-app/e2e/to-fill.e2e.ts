@@ -36,7 +36,7 @@ test("To-fill Excel is off at first: no download button, no drop box", async ({ 
   await expect(page.getByTestId("to-fill-drop")).toHaveCount(0);
 });
 
-test("Excel workflow: step 2 downloads the 5 To fill parts, fill one field and change one, step 3, pick, save", async ({
+test("Excel workflow: Download Excel again for the 5 To fill parts, fill one field and change one, step 2, pick, save", async ({
   page,
 }) => {
   await switchOn(page);
@@ -48,7 +48,7 @@ test("Excel workflow: step 2 downloads the 5 To fill parts, fill one field and c
     0,
   );
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "5 part(s) to fill Download To-fill Excel" }).click();
+  await page.getByRole("button", { name: "Download Excel again (5)" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^To_fill_.*\d{4}-\d{2}-\d{2}\.xlsx$/);
   const path = join(tmpdir(), `e2e-${Date.now()}-${file.suggestedFilename()}`);
@@ -89,7 +89,7 @@ test("Excel workflow: step 2 downloads the 5 To fill parts, fill one field and c
   const conflict = page.getByTestId("to-fill-conflict").filter({ hasText: "Pneumatic" });
   await expect(conflict).toContainText("Excel has “Pneumatic cylinder 32x100”");
   await conflict.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Save 5 part(s)" }).click();
+  await page.getByRole("button", { name: /^Save (5 part|and download)/ }).click();
   const result = page.getByTestId("to-fill-result");
   await expect(result).toBeVisible();
   await expect(result).toContainText("saved in To fill");
@@ -112,13 +112,42 @@ test("Excel workflow: drop a supplier PDF on Parts, pick lines, the To-fill Exce
   await page.getByRole("checkbox", { name: "Select all lines" }).uncheck();
   await boxes.first().check();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Create 1 part(s) and download To-fill Excel" }).click();
+  await page.getByRole("button", { name: "Save Excel to fill (1)" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^To_fill_Stepan_16621-1_\d{4}-\d{2}-\d{2}\.xlsx$/);
-  await expect(page.getByText(/1 part\(s\) created in To fill/)).toBeVisible();
+  await expect(page.getByText(/Excel to fill saved: .*\(1 part\(s\)\)/)).toBeVisible();
 });
 
-test("Excel workflow: on a quote page the button downloads the To-fill Excel instead of only creating parts", async ({
+test("the same PDF dropped again: the Excel for the parts not filled yet, no second quote, no internal ids", async ({
+  page,
+}) => {
+  await switchOn(page);
+  await openToFill(page);
+  const drop = async () => {
+    await page.locator("#parts-pdf-file").setInputFiles(resolve(SAMPLES, "Stepan offer 16621-1.pdf"));
+    await expect(page.getByTestId("quote-lines-pick")).toBeVisible({ timeout: 60_000 });
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: /^Save Excel to fill/ }).click();
+    const path = join(tmpdir(), `e2e-again-${Date.now()}.xlsx`);
+    await (await download).saveAs(path);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.readFile(path);
+    await expect(page.getByTestId("quote-lines-pick")).toHaveCount(0);
+    return wb.getWorksheet(TO_FILL_SHEET)!.rowCount - 1;
+  };
+  const first = await drop();
+  const all = page.getByRole("tab", { name: /^All/ });
+  const before = await all.textContent();
+  const second = await drop();
+  expect(first).toBeGreaterThan(0);
+  expect(second).toBe(first);
+  await expect(all).toHaveText(before!);
+  await expect(page.getByText(/SP-\d{4}/)).toHaveCount(0);
+  await page.goto("/#/quotes");
+  await expect(page.getByTestId("quotes-table").locator("tbody tr")).toHaveCount(1);
+});
+
+test("Excel workflow: on a quote page the button saves the Excel to fill instead of only creating parts", async ({
   page,
 }) => {
   await switchOn(page);
@@ -130,24 +159,105 @@ test("Excel workflow: on a quote page the button downloads the To-fill Excel ins
   await page.getByTestId("quote-lines").waitFor({ timeout: 30_000 });
   await page.getByRole("checkbox", { name: "Tick pos. 01" }).check();
   await expect(page.getByRole("button", { name: "Create parts (1)" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Download To-fill Excel (1)" }).click();
+  await page.getByRole("button", { name: "Save Excel to fill (1)" }).click();
   const download = page.waitForEvent("download");
-  await page.getByRole("dialog").getByRole("button", { name: "Download To-fill Excel (1 line(s))" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save Excel to fill (1 line(s))" }).click();
   expect((await download).suggestedFilename()).toMatch(/^To_fill_Hirata.*\.xlsx$/);
-  await expect(page.getByText(/1 part\(s\) created in To fill/)).toBeVisible();
+  await expect(page.getByText(/Excel to fill saved: .*\(1 part\(s\)\)/)).toBeVisible();
 });
 
-test("Excel workflow: the menu shows Dashboard, Quotes, Parts and Settings; step 4 has Create in SAP", async ({
+test("Excel workflow: the menu has SAP Monitor; step 3 opens it", async ({ page }) => {
+  await switchOn(page);
+  await openToFill(page);
+  const nav = page.getByRole("navigation", { name: /main/i });
+  await expect(nav.locator(".nav-item")).toHaveText([
+    "Dashboard",
+    "Quotes",
+    "Parts",
+    "SAP Monitor",
+    "Settings",
+  ]);
+  await page.getByTestId("open-monitor").click();
+  await expect(page.getByRole("heading", { name: "SAP Monitor", level: 1 })).toBeVisible();
+});
+
+test("Excel workflow: no Ready for check, also when the approval step is on; its old parts can go to SAP", async ({
+  page,
+}) => {
+  await page.goto("/#/settings/workflow");
+  await page.getByRole("switch", { name: "Approval step" }).click({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Settings saved (1)")).toBeVisible();
+  await openToFill(page);
+  await expect(page.getByRole("tab", { name: /^Ready for check/ })).toBeVisible();
+  await switchOn(page);
+  await openToFill(page);
+  await expect(page.getByTestId("excel-steps")).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^To fill/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^Ready for check/ })).toHaveCount(0);
+  await page.getByRole("tab", { name: /^All/ }).click();
+  await expect(page.locator("table.parts-grid")).not.toContainText("Ready for check");
+});
+
+test("Excel workflow: the filled Excel of a complete part saves the SAP file at once (P50 warning before)", async ({
   page,
 }) => {
   await switchOn(page);
   await openToFill(page);
-  const nav = page.getByRole("navigation", { name: /main/i });
-  await expect(nav.locator(".nav-item")).toHaveText(["Dashboard", "Quotes", "Parts", "Settings"]);
-  const bar = page.getByTestId("parts-sap-bar");
-  await expect(bar.getByRole("button", { name: "Create in SAP" })).toBeVisible();
-  await expect(bar.getByRole("link", { name: /SAP script/ })).toBeVisible();
-  await expect(page.getByTestId("parts-result-drop")).toBeVisible();
+  const again = page.waitForEvent("download");
+  await page.getByTestId("to-fill-download").click();
+  const path = join(tmpdir(), `e2e-full-${Date.now()}.xlsx`);
+  await (await again).saveAs(path);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(path);
+  const ws = wb.getWorksheet(TO_FILL_SHEET)!;
+  const colOf = colsIn(ws);
+  // a person fills every empty cell of the sensor
+  const VALUES: Record<string, string | number> = {
+    part_category: "New part",
+    class_name: String(wb.getWorksheet("Classes")!.getCell("A2").value),
+    material_group: String(wb.getWorksheet("Material groups")!.getCell("A2").value),
+    use_for: "N/A",
+    manufacturer_no: String(wb.getWorksheet("Suppliers")!.getCell("A2").value),
+    de_ok: "Y",
+    desc_de: "Induktiver Sensor M12",
+    reorder_point: 2,
+    max_stock: 5,
+    price: 10,
+    moq: 1,
+    delivery_time: 10,
+  };
+  let row = 0;
+  for (let i = 2; i <= ws.rowCount; i++)
+    if (String(ws.getCell(i, colOf("desc_en")).value).startsWith("M12 Inductive Sensor")) row = i;
+  for (const c of FILL_COLUMNS) {
+    let col = 0;
+    try {
+      col = colOf(c.key);
+    } catch {
+      continue; // not missing anywhere
+    }
+    const cell = ws.getCell(row, col);
+    if ((cell.value === null || cell.value === "") && VALUES[c.key] !== undefined)
+      cell.value = VALUES[c.key]!;
+  }
+  // only this part in the file
+  for (let i = ws.rowCount; i >= 2; i--) if (i !== row) ws.spliceRows(i, 1);
+  const filled = join(tmpdir(), `e2e-full-filled-${Date.now()}.xlsx`);
+  await wb.xlsx.writeFile(filled);
+
+  await page.locator("#to-fill-file").setInputFiles(filled);
+  const preview = page.getByTestId("to-fill-preview");
+  await expect(preview).toContainText("Complete - goes into the SAP file", { timeout: 30_000 });
+  await expect(page.getByTestId("to-fill-sap-note")).toContainText("P50 is the real SAP system");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save and download SAP file" }).click();
+  const name = (await download).suggestedFilename();
+  expect(name).toMatch(/^SAP_request_\d{4}-\d{2}-\d{2}_\d{4}_P50\.txt$/);
+  await expect(page.getByTestId("sap-files")).toContainText(name);
+  await page.getByTestId("sap-files").getByRole("link", { name: "Open SAP Monitor" }).click();
+  await expect(page.getByTestId("monitor-waiting")).toContainText("2"); // one is in the sample data
+  await expect(page.getByTestId("monitor-list")).toContainText("M12 Inductive Sensor");
 });
 
 test("Reference data is a tab of Settings; the old link opens it", async ({ page }) => {
@@ -160,14 +270,14 @@ test("Reference data is a tab of Settings; the old link opens it", async ({ page
 });
 
 for (const theme of ["dark", "light", "hc"])
-  test(`Excel steps: four equal boxes, click anywhere opens the file choice, accessible (${theme})`, async ({
+  test(`Excel steps: three equal boxes, click anywhere opens the file choice, accessible (${theme})`, async ({
     page,
   }) => {
     await page.addInitScript((th) => localStorage.setItem("sap.theme", th), theme);
     await switchOn(page);
     await openToFill(page);
     const acts = page.locator(".excel-step-act");
-    await expect(acts).toHaveCount(4);
+    await expect(acts).toHaveCount(3);
     const boxes = await acts.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
     expect(new Set(boxes.map((b) => `${Math.round(b.top)}/${Math.round(b.height)}`)).size).toBe(1);
     const chooser = page.waitForEvent("filechooser");
@@ -177,9 +287,7 @@ for (const theme of ["dark", "light", "hc"])
     expect(found.violations.filter((v) => ["serious", "critical"].includes(v.impact ?? ""))).toEqual([]);
   });
 
-test("Excel steps: without the right Create in SAP, step 4 says so instead of staying empty", async ({
-  page,
-}) => {
+test("Excel steps: without the right Create in SAP, step 3 says so", async ({ page }) => {
   await switchOn(page);
   await page.goto("/#/settings/roles");
   await page.locator("table.rights-grid").waitFor({ timeout: 30_000 });
@@ -187,7 +295,7 @@ test("Excel steps: without the right Create in SAP, step 4 says so instead of st
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Rights saved for 1 role(s)")).toBeVisible();
   await openToFill(page);
-  await expect(page.getByTestId("parts-sap-bar")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Create SAP file/ })).toHaveCount(0);
   await expect(page.getByTestId("excel-steps")).toContainText(
     "Your role does not have the right “Create in SAP (SAP script / robot)”",
   );

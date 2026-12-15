@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { SAP_SYSTEMS } from "../../domain/schema";
+import type { RecordOf } from "../../domain/types";
 import { t } from "../../i18n/t";
 import { ValidationError } from "../../repositories/errors";
 import {
@@ -16,28 +17,36 @@ import {
 import { downloadToFill } from "../../services/to-fill-service";
 import { Dialog, Field } from "../../ui/Dialog";
 import { CHECK_CHIP, money } from "../quotes/quote-format";
+import { statusLabel } from "./part-format";
 
 export interface LinesDone {
   created: CreatedFromQuote;
+  /** parts from before that are not filled yet: they are in the Excel again */
+  again: RecordOf<"parts">[];
   file: string;
 }
-
-/** A line that cannot become a part: already in SAP, or a part was made from it before. */
-const blocked = (l: QuoteLineRec) => !!l.ats_matnr || !!l.part_id;
 
 export function QuoteLinesDialog({
   quote,
   lines,
+  parts,
   onClose,
   onDone,
 }: {
   quote: Quote;
   lines: QuoteLineRec[];
+  /** the part each line already has (partsOfLines) */
+  parts: ReadonlyMap<string, RecordOf<"parts">>;
   onClose: () => void;
   onDone: (r: LinesDone) => void;
 }) {
   const { ds, can, access } = useApp();
   const [system, setSystem] = useState("P50");
+  // a line cannot be ticked when it is in SAP, or when its part is filled already
+  const blocked = (l: QuoteLineRec) => {
+    const part = parts.get(l.id);
+    return part ? part.status !== "to_fill" : !!l.ats_matnr;
+  };
   const open = lines.filter((l) => !blocked(l));
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(open.map((l) => l.id)));
   const allOn = open.length > 0 && open.every((l) => ticked.has(l.id));
@@ -58,34 +67,42 @@ export function QuoteLinesDialog({
       onSubmit={async () => {
         if (!ticked.size) return t("toFill.linesNone");
         try {
-          const created = await createPartsFromQuote(ds, quote.id, [...ticked], {
-            sapSystem: system,
-            user: access.email || "local",
-            can,
-          });
-          const file = created.created.length
-            ? await downloadToFill(
-                ds,
-                created.created.map((c) => c.part),
-              )
-            : "";
-          onDone({ created, file });
+          const fresh = [...ticked].filter((id) => !parts.has(id));
+          const created = fresh.length
+            ? await createPartsFromQuote(ds, quote.id, fresh, {
+                sapSystem: system,
+                user: access.email || "local",
+                can,
+              })
+            : { created: [], skipped: [] };
+          // two lines can have the same part
+          const again = [
+            ...new Map([...ticked].flatMap((id) => parts.get(id) ?? []).map((p) => [p.id, p])).values(),
+          ];
+          const all = [...created.created.map((c) => c.part), ...again];
+          const file = all.length ? await downloadToFill(ds, all) : "";
+          onDone({ created, again, file });
         } catch (e) {
           if (e instanceof ValidationError) return e.issues.map((i) => i.message).join(" ");
           throw e;
         }
       }}
     >
-      <p className="hint">{t("toFill.linesHint")}</p>
-      <Field label={t("parts.system")} hint={t("parts.systemHint")} htmlFor="ql-system">
-        <select id="ql-system" value={system} onChange={(e) => setSystem(e.target.value)}>
-          {SAP_SYSTEMS.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <p className={open.length ? "hint" : "form-warn"}>
+        {t(open.length ? "toFill.linesHint" : "toFill.linesAllDone")}
+      </p>
+      {/* parts from before keep their SAP system */}
+      {open.some((l) => !parts.has(l.id)) ? (
+        <Field label={t("parts.system")} hint={t("parts.systemHint")} htmlFor="ql-system">
+          <select id="ql-system" value={system} onChange={(e) => setSystem(e.target.value)}>
+            {SAP_SYSTEMS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </Field>
+      ) : null}
       <div className="table-wrap">
         <table className="grid" data-testid="quote-lines-pick">
           <thead>
@@ -127,10 +144,12 @@ export function QuoteLinesDialog({
                   <td>{l.description}</td>
                   <td className="num">{money(l.unit_price, l.currency)}</td>
                   <td>
-                    {l.ats_matnr ? (
+                    {parts.has(l.id) ? (
+                      <span className={`chip ${blocked(l) ? "blocked" : "neutral"}`}>
+                        {blocked(l) ? statusLabel(parts.get(l.id)!.status) : t("toFill.linesAgain")}
+                      </span>
+                    ) : l.ats_matnr ? (
                       <span className="chip blocked">{t("quotes.check.IN_SAP")}</span>
-                    ) : l.part_id ? (
-                      <span className="chip neutral">{t("toFill.linesHasPart")}</span>
                     ) : (
                       <span className={`chip ${CHECK_CHIP[l.check] ?? "neutral"}`}>
                         {t(`quotes.check.${l.check}` as never)}
