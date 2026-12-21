@@ -1,6 +1,6 @@
 # Architecture: SAP Spare Part Creator code app
 
-Status: as built (M9.12). Short overview for changing code: [CLAUDE.md](../CLAUDE.md). Decisions: [APP_DECISIONS.md](APP_DECISIONS.md). Phases: [PLAN.md](PLAN.md).
+Status: as built (M9.12). Short overview for changing code: [CLAUDE.md](../CLAUDE.md). Decisions: [APP_DECISIONS.md](APP_DECISIONS.md).
 Reference for structure and principles: `abf-tracker/react-app`.
 
 ## 1. Principles
@@ -69,7 +69,7 @@ react-app/src/
   app/, identity/, config/       app context, who is signed in, .env settings
   i18n/            every text on screen (en.ts) and the help topics (help.en.ts -> docs/HOW_TO_USE.md)
   seed/            start data: reference lists, roles, SAP profile
-e2e/               Playwright: flows (*.e2e.ts), screenshots (*.screens.ts), helpers (confirm.ts ...)
+e2e/               Playwright: flows (*.e2e.ts), the smoke test, helpers (confirm.ts ...)
 tests/             Vitest: unit (domain, components), data (services against the local and SharePoint drivers)
 ```
 
@@ -197,7 +197,6 @@ Not in the menu, open by link: the MM01 copy view (`#/sap/<part>`) and the maste
 | Two people editing the same part | `version` check on save; reload + redo message (as ABF) |
 | Deleting reference rows on import (decision 19) | parts keep values as text; preview before delete; versioned copy of each imported file |
 | German suggestion without the local AI | glossary + learned terms only; AI option stays open |
-| Export not matching what SAP / the Python tool needs | export = SP_input_template format (to confirm) so the existing tool can be the bridge |
 
 ## 10. Quote reading and validation (industry-standard pipeline)
 

@@ -12,14 +12,7 @@ export default defineConfig({
     // containers (Codespace, CI) have a 64 MB /dev/shm - Chromium crashes on big pages without this
     launchOptions: { args: ["--disable-dev-shm-usage"] },
   },
-  projects: [
-    { name: "e2e", testMatch: /.*\.e2e\.ts/ },
-    {
-      name: "screenshots",
-      testMatch: /.*\.screens\.ts/,
-      use: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
-    },
-  ],
+  projects: [{ name: "e2e", testMatch: /.*\.e2e\.ts/ }],
   webServer: {
     command: `npx webpack serve --config webpack.config.cjs --mode development --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}`,

@@ -1,6 +1,6 @@
 /**
  * Smoke test on the production build: one quick pass through the main flow.
- * It grows with every phase (see docs/PLAN.md); each block names the phase it covers.
+ * It grows with every phase; each block names the phase it covers.
  */
 import { actAs } from "./act-as";
 import { expect, sendP50, test } from "./sample-data";

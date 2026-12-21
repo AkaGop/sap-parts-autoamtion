@@ -1,7 +1,7 @@
 # Create in SAP with the SAP script (create_in_sap.vbs)
 
-Until Power Automate Desktop is installed, parts are created in SAP by a small script on your PC. It does what
-the Python Spare Part Creator did, but takes everything from the app. Later the Power Automate robot will run
+Until Power Automate Desktop is installed, parts are created in SAP by a small script on your PC. It takes
+everything from the app. Later the Power Automate robot will run
 the same script, so nothing tested now is lost.
 
 The app makes one text file (`SAP_request_....txt`). The script reads it, creates the parts and writes one results
@@ -17,7 +17,7 @@ file, which you drop on **SAP Monitor**.
 
 ## Steps
 
-1. In the app, drop the filled Excel on **Parts > 2 Return filled Excel** and check the preview.
+1. In the app, drop the quote on **Parts** and fill the missing values (or drop the filled Excel and check the preview).
    **C48 = test**, **P50 = real**.
 2. Click **Save and get text file**. The app downloads `SAP_request_<date>_<time>_<system>.txt`. The parts are
    waiting for SAP now.

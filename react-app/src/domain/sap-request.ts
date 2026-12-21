@@ -1,7 +1,7 @@
 /**
  * "Create in SAP" without the robot yet (M8.2, decision 77): the app writes one small text file with everything
  * MM01 needs - already checked and turned into SAP values by the same code as the copy view - and the script
- * create_in_sap.vbs (tools/sap-script) types it into SAP and writes a results file that is dropped back.
+ * create_in_sap.vbs (public/sap-script) types it into SAP and writes a results file that is dropped back.
  *
  * Both files are plain text, one record per line, fields separated by TAB, so a VBScript can read and write them
  * without any library. Inside a field TAB, line break and backslash are written as \t, \n and \\.
@@ -22,14 +22,13 @@
  *     po <TAB> EN|DE <TAB> text              purchase order text
  *   end
  *
- * Results file (the script writes it; the same columns as the SP_input file plus the app id):
+ * Results file (the script writes it):
  *   SAP-PARTS-RESULTS <TAB> 1
  *   App ID <TAB> Description EN (max 40) <TAB> Mfr Part Number <TAB> SAP Material No <TAB> Main record
  *     <TAB> Val. type NEW <TAB> Val. type UNV <TAB> Status <TAB> Message <TAB> Processed at
  *   one line per part
  */
 import type { CopyScreen } from "./sap-values";
-import type { Cell, Workbook } from "./reference-parsers";
 
 export const REQUEST_MAGIC = "SAP-PARTS-REQUEST";
 export const RESULTS_MAGIC = "SAP-PARTS-RESULTS";
@@ -159,23 +158,19 @@ export function isResultsText(text: string): boolean {
   return text.replace(/^\uFEFF/, "").startsWith(RESULTS_MAGIC);
 }
 
-/**
- * The results file as a workbook with one sheet "Parts" (the same columns as the SP_input file plus App ID), so the
- * results are read by the same code as the Excel file from the Python tool.
- */
-export function resultsTextToWorkbook(text: string): { problem: string; workbook: Workbook } {
+/** The table in the results file: the header line and one line per part, for sap-results.ts readResults. */
+export function readResultLines(text: string): { problem: string; lines: string[][] } {
   const lines = splitResults(text)
     .results.replace(/^\uFEFF/, "")
     .split(/\r?\n/)
     .filter((l) => l.trim());
   const [magic, version] = (lines[0] ?? "").split("\t");
   if (magic !== RESULTS_MAGIC)
-    return { problem: "This is not a results file of create_in_sap.vbs", workbook: {} };
+    return { problem: "This is not a results file of create_in_sap.vbs", lines: [] };
   if (version !== FORMAT_VERSION)
     return {
       problem: `This results file has format ${version ?? "?"} - this app reads format ${FORMAT_VERSION}`,
-      workbook: {},
+      lines: [],
     };
-  const rows: Cell[][] = lines.slice(1).map((l) => l.split("\t").map(unesc));
-  return { problem: "", workbook: { Parts: rows } };
+  return { problem: "", lines: lines.slice(1).map((l) => l.split("\t").map(unesc)) };
 }

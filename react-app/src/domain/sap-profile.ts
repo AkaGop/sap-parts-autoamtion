@@ -12,7 +12,7 @@ export interface ProfileSection {
   keys: readonly string[];
 }
 
-/** Order = MM01 order. Every Defaults key is in exactly one section or on the Settings tabs (test enforces it). */
+/** Order = MM01 order. Every Defaults key is in exactly one section, on the Settings tabs or in OLD_TOOL_KEYS (tested). */
 export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   { id: "initial", keys: ["industry_sector", "material_type"] },
   {
@@ -73,28 +73,32 @@ export const PROFILE_SECTIONS: readonly ProfileSection[] = [
     keys: ["date_format", "decimal_separator", "de_language_name", "views_main", "views_valuation"],
   },
   {
-    id: "python",
+    id: "sapSearch",
     keys: [
-      "class_list_file",
-      "glossary_file",
-      "tool_lines_file",
-      "supplier_list_file",
-      "supplier_master_file",
-      "translate_ollama_url",
-      "translate_model",
       "duplicate_check",
       "duplicate_check_part_no",
       "duplicate_check_description",
       "duplicate_check_similar_description",
       "duplicate_max_hits",
-      "master_list_file",
-      "master_list_sheet",
-      "master_list_entries_folder",
       "sap_logon_c48",
       "sap_logon_p50",
     ],
   },
 ];
+
+/** Defaults only the old Python tool read (its file names and local AI): kept in the data, not shown. */
+export const OLD_TOOL_KEYS: ReadonlySet<string> = new Set([
+  "class_list_file",
+  "glossary_file",
+  "tool_lines_file",
+  "supplier_list_file",
+  "supplier_master_file",
+  "translate_ollama_url",
+  "translate_model",
+  "master_list_file",
+  "master_list_sheet",
+  "master_list_entries_folder",
+]);
 
 /** Python REQUIRED_DEFAULTS: MM01 cannot be filled without these. */
 export const REQUIRED_PROFILE_KEYS: ReadonlySet<string> = new Set([
@@ -231,7 +235,9 @@ export function profileRule(key: string): Rule {
 /** Keys in the stored profile that no section knows (shown under "Other" so nothing is lost). */
 export function unknownKeys(values: ProfileValues): string[] {
   const known = new Set(PROFILE_SECTIONS.flatMap((s) => s.keys));
-  return Object.keys(values).filter((k) => !known.has(k) && !PROFILE_KEYS_IN_SETTINGS.has(k));
+  return Object.keys(values).filter(
+    (k) => !known.has(k) && !PROFILE_KEYS_IN_SETTINGS.has(k) && !OLD_TOOL_KEYS.has(k),
+  );
 }
 
 /** Notes from the Defaults sheet that say "check!" = value not confirmed yet. */

@@ -19,7 +19,9 @@ describe("Stepan PDF (golden)", () => {
   it("equals the Python result and the golden file in samples/quotes", async () => {
     const pages = await readPdf(
       pdfjs as unknown as PdfJsLike,
-      new Uint8Array(readFileSync(resolve(import.meta.dirname, "../fixtures/stepan-16621-1.pdf"))),
+      new Uint8Array(
+        readFileSync(resolve(import.meta.dirname, "../../../samples/quotes/Stepan offer 16621-1.pdf")),
+      ),
     );
     const doc = extractFromPages("Stepan offer 16621-1.pdf", pages, opts);
     const py = fixture.cases.find((c) => c.name === "stepan-pdf")!.result;

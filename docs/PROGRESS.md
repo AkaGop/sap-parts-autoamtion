@@ -1,6 +1,15 @@
 # Progress
 
-Screenshots are kept only for M9.8. The older folders named below were deleted on 2026-12-21; they are in the git history.
+Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
+the git history.
+
+## M9.17 Only what is needed - done (2026-12-21)
+
+- **The Python tool is not used any more** (decision 106). SAP Monitor takes only the results file of the SAP script (.txt), matched by the part itself. An Excel there gives a clear message.
+- **The Excel way stays** (decision 107): "After the PDF" > "Fill in Excel".
+- **Deleted:** 48 screenshots and the 19 tests that made them, `tools/python-parity/`, PLAN, CODE_REVIEW, TEST_STRATEGY (its table is in `CLAUDE.md`), unused and double test files, the placeholder page nobody could open.
+- **SAP profile:** ten values that only the Python tool read (file names, local AI) are not shown any more; they stay in the data. The rest of that group is now "Duplicate search in SAP and SAP Logon", because the SAP script uses it.
+- Texts in Help, the Admin guide and the IT requirements no longer say that the Python tool is needed.
 
 ## M9.16 Fill table easier to read, class list by description - built, to be checked in the browser (2026-12-21)
 
@@ -284,7 +293,7 @@ From the C48 run of 2026-12-07 16:42: 100 parts in the request ("Add 50" pressed
 
 ## M8.0 Code health - done (2026-12-03)
 
-**What was changed** (decision 75, details in [CODE_REVIEW.md](CODE_REVIEW.md), questions in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md))
+**What was changed** (decision 75, details in CODE_REVIEW.md, questions in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md))
 
 - **Faster master list:** only the rows in view are drawn and the search text is built once - opening 2,000 rows went from 2-6 s to 0.3 s, searching from up to 1 s to 0.04 s.
 - **Parts list reads the parts once** (the duplicate check reuses them).

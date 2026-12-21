@@ -11,10 +11,10 @@ import {
   esc,
   FORMAT_VERSION,
   REQUEST_MAGIC,
+  readResultLines,
   RESULT_HEADERS,
   SCRIPT_VERSION,
   RESULTS_MAGIC,
-  resultsTextToWorkbook,
   unesc,
 } from "../../src/domain/sap-request";
 import { readResults } from "../../src/domain/sap-results";
@@ -24,6 +24,7 @@ import type { DataService } from "../../src/services/data-service";
 import { exportForSap, logonEntry, requestFileName, sentFile } from "../../src/services/sap-export-service";
 import { applyResults, previewResults } from "../../src/services/sap-results-service";
 import { createLocalDataService } from "../../src/services/service-factory";
+import { resultLine, resultsFile } from "../sample/results-file";
 import { readyParts, sampleSeed } from "../sample/sample-db";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -38,40 +39,6 @@ beforeEach(async () => {
   ds = createLocalDataService(new MemoryDriver(), { now: () => today, user: () => "kelly@x.invalid" });
   await ensureSeeded(ds, async () => structuredClone(seed));
 });
-
-/** One TAB separated results line, as create_in_sap.vbs writes it. */
-function resultLine(v: {
-  id: string;
-  desc?: string;
-  mfr?: string;
-  matnr?: string;
-  main?: string;
-  nw?: string;
-  unv?: string;
-  status: string;
-  message?: string;
-}) {
-  return [
-    v.id,
-    v.desc ?? "",
-    v.mfr ?? "",
-    v.matnr ?? "",
-    v.main ?? "",
-    v.nw ?? "",
-    v.unv ?? "",
-    v.status,
-    v.message ?? "",
-    "2026-12-07 09:41",
-  ]
-    .map(esc)
-    .join("\t");
-}
-const resultsFile = (...rows: string[]) =>
-  new TextEncoder().encode(
-    "\uFEFF" +
-      [`${RESULTS_MAGIC}\t${FORMAT_VERSION}`, RESULT_HEADERS.join("\t"), ...rows].join("\r\n") +
-      "\r\n",
-  );
 
 /** The test data has several parts Ready for SAP in P50 (one in C48). */
 async function sendP50() {
@@ -308,7 +275,7 @@ describe("file format", () => {
   });
 
   it("a results file is matched by the app id, not by description and part number", () => {
-    const { workbook, problem } = resultsTextToWorkbook(
+    const { lines, problem } = readResultLines(
       new TextDecoder().decode(
         resultsFile(
           resultLine({ id: "B", desc: "changed in SAP", status: "OK", matnr: "6021767", main: "OK" }),
@@ -318,10 +285,10 @@ describe("file format", () => {
     );
     expect(problem).toBe("");
     const parts = [
-      { id: "A", status: "in_handover", desc_en: "Part A", mfr_part_no: "A" },
-      { id: "B", status: "in_handover", desc_en: "Part B", mfr_part_no: "B" },
+      { id: "A", status: "in_handover" },
+      { id: "B", status: "in_handover" },
     ];
-    const res = readResults(workbook, parts);
+    const res = readResults(lines, parts);
     expect(res.rows.map((r) => [r.part_id, r.outcome])).toEqual([
       ["B", "created"],
       [null, "extra"],
@@ -329,8 +296,8 @@ describe("file format", () => {
   });
 
   it("refuses other files and other format versions", () => {
-    expect(resultsTextToWorkbook("hello").problem).toMatch(/not a results file/);
-    expect(resultsTextToWorkbook(`${RESULTS_MAGIC}\t9\n`).problem).toMatch(/format 9/);
+    expect(readResultLines("hello").problem).toMatch(/not a results file/);
+    expect(readResultLines(`${RESULTS_MAGIC}\t9\n`).problem).toMatch(/format 9/);
   });
 });
 

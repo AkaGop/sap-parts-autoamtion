@@ -1,7 +1,7 @@
 /**
  * What goes into MM01 for a part (M5.1): port of the Python SparePartCreator value building - main_values,
  * valuation_values, po_text_en / po_text_de, char_values - plus the screen-by-screen copy view in MM01 order.
- * Parity test against Python (tools/python-parity/gen_sap_values.py). Decision 63.
+ * Parity test against Python (tests/fixtures/python/sap_values.json). Decision 63.
  */
 import { trimText } from "./text";
 export type Row = Record<string, string | number>;

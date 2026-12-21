@@ -7,7 +7,6 @@ import { DashboardPage } from "./pages/dashboard/DashboardPage";
 import { MasterListPage } from "./pages/masterlist/MasterListPage";
 import { HELP_TOPICS } from "./i18n/help.en";
 import { HelpPage } from "./pages/help/HelpPage";
-import { Placeholder } from "./pages/Placeholder";
 import { QuotesPage } from "./pages/quotes/QuotesPage";
 import { SapMonitorPage } from "./pages/monitor/SapMonitorPage";
 import { SapPage } from "./pages/sap/SapPage";
@@ -36,8 +35,7 @@ function pageFor({ view, sub, sub2 }: Route): ReactNode {
   // Reference data is a tab of Settings since M9.2; the old link is replaced in Shell
   if (view.key === "reference") return <SettingsPage sub="reference" sub2={sub} />;
   if (view.key === "settings") return <SettingsPage sub={sub} sub2={sub2} />;
-  if (view.key === "help") return <HelpPage sub={sub} />;
-  return <Placeholder view={view} />;
+  return <HelpPage sub={sub} />;
 }
 
 /** The "?" button opens the help topic of the current page. */

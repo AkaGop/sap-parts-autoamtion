@@ -187,7 +187,7 @@ describe("Export to Excel", () => {
     expect(await readWorkbook(readFileSync(SAMPLE))).toEqual(wb);
   });
 
-  it("Python append_to_excel keeps adding to the exported file (tools/python-parity/gen_master_list.py)", async () => {
+  it("Python append_to_excel keeps adding to the exported file", async () => {
     expect(existsSync(SAMPLE)).toBe(true);
     expect(py.compat).toMatchObject({
       first: "added to the master list (row 4)",

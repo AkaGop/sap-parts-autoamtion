@@ -2,8 +2,8 @@
 
 SAP Parts Automation runs as a **Power Apps code app** and stores its data in **SharePoint lists**.
 Sign-in comes from Power Apps itself: **no Entra app registration, no Microsoft Graph permissions,
-no client secrets and no data gateway are needed.** The app does not talk to SAP; the SAP GUI step stays
-with the Python SAP Spare Part Creator on the key user's PC.
+no client secrets and no data gateway are needed.** The app does not talk to SAP; the SAP GUI step is done
+by a script (`create_in_sap.vbs`, Windows Script Host) on the key user's PC, see [SAP_SCRIPT.md](SAP_SCRIPT.md).
 
 ## 1. Code apps in the environment (needed before go-live)
 

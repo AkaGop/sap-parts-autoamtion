@@ -1,12 +1,11 @@
 import type { TextKey } from "../i18n/t";
 
-/** Every page of the app. `milestone` = when its real content arrives (docs/PLAN.md). */
+/** Every page of the app. */
 export interface View {
   key: string;
   label: TextKey;
   sub: TextKey;
   icon: string;
-  milestone: string;
   inMenu: boolean;
 }
 
@@ -16,7 +15,6 @@ export const VIEWS: View[] = [
     label: "nav.dashboard",
     sub: "page.dashboard.sub",
     icon: "gauge",
-    milestone: "M6.1",
     inMenu: true,
   },
   {
@@ -24,16 +22,14 @@ export const VIEWS: View[] = [
     label: "nav.quotes",
     sub: "page.quotes.sub",
     icon: "inbox",
-    milestone: "M4.4",
     inMenu: true,
   },
-  { key: "parts", label: "nav.parts", sub: "page.parts.sub", icon: "grid", milestone: "M3.1", inMenu: true },
+  { key: "parts", label: "nav.parts", sub: "page.parts.sub", icon: "grid", inMenu: true },
   {
     key: "sap-monitor",
     label: "nav.sapMonitor",
     sub: "page.sapMonitor.sub",
     icon: "activity",
-    milestone: "M9.7",
     inMenu: true,
   },
   {
@@ -41,7 +37,6 @@ export const VIEWS: View[] = [
     label: "nav.sap",
     sub: "page.sap.sub",
     icon: "move",
-    milestone: "M5.1",
     // only the copy view of one part (#/sap/<part>); #/sap opens SAP Monitor (decision 92)
     inMenu: false,
   },
@@ -50,7 +45,6 @@ export const VIEWS: View[] = [
     label: "nav.masterList",
     sub: "page.masterList.sub",
     icon: "archive",
-    milestone: "M5.4",
     // filled in the background; the page still opens by its link
     inMenu: false,
   },
@@ -59,7 +53,6 @@ export const VIEWS: View[] = [
     label: "nav.reference",
     sub: "page.reference.sub",
     icon: "folder",
-    milestone: "M2.1",
     // a tab of Settings since M9.2 (decision 85); #/reference/<tab> goes to #/settings/reference/<tab>
     inMenu: false,
   },
@@ -68,10 +61,9 @@ export const VIEWS: View[] = [
     label: "nav.settings",
     sub: "page.settings.sub",
     icon: "settings",
-    milestone: "M1.1",
     inMenu: true,
   },
-  { key: "help", label: "nav.help", sub: "page.help.sub", icon: "help", milestone: "M6.3", inMenu: false },
+  { key: "help", label: "nav.help", sub: "page.help.sub", icon: "help", inMenu: false },
 ];
 
 export const DEFAULT_VIEW = "dashboard";

@@ -4,8 +4,8 @@ Read this first. It says where things are and which rules hold. Details live in 
 
 ## What the app does
 
-A Power Apps code app (React 18, TypeScript, webpack) that turns supplier quotes into spare parts in SAP. It replaces
-the Python "SAP Spare Part Creator" (repository `SAP_Projects`), which stays the reference for the ported rules.
+A Power Apps code app (React 18, TypeScript, webpack) that turns supplier quotes into spare parts in SAP. It replaced
+the Python "SAP Spare Part Creator", which is not used any more (decision 106).
 
 There is **one way of working** (decisions 92 and 102). The setting `workflow.fillIn` says where the missing values are filled:
 in the app (default) or in an Excel:
@@ -83,6 +83,18 @@ Paths are below `react-app/`.
 | `npx playwright test --project=e2e <file>` | browser tests; uses a running dev server                            |
 | `npm run check`                            | everything, the gate before a milestone is done                     |
 
+What the tests are (all below `react-app/`):
+
+| Folder                   | Runner     | What it proves                                                      |
+| ------------------------ | ---------- | ------------------------------------------------------------------- |
+| `tests/unit/`            | Vitest     | rules and components                                                |
+| `tests/data/`            | Vitest     | services on the storage in memory                                   |
+| `tests/parity/`          | Vitest     | readers and ported rules give the frozen answers of the Python tool |
+| `tests/contract/`        | Vitest     | local storage and SharePoint behave the same                        |
+| `tests/style/`           | Vitest     | class and icon names used in the app exist                          |
+| `e2e/*.e2e.ts`           | Playwright | real flows in the browser, accessibility, speed                     |
+| `e2e/main-flow.smoke.ts` | Playwright | the main flow on the production build                               |
+
 Generated, never edit by hand:
 
 | File                               | Made by                                    |
@@ -97,8 +109,10 @@ Generated, never edit by hand:
 - Every text on screen comes from `src/i18n/en.ts` through `t()`; ESLint refuses text in the markup.
 - Never show internal ids (`SP-...`, `HO-...`, `Q-...`) to the user. Name a part with `nameOf`.
 - Services check the right again (`can(...)`), not only the page.
-- The readers in `src/domain/quotes/` and the other Python ports stay 1:1 with Python, so the parity tests keep their
-  meaning. Tidying happens in the services.
+- The readers in `src/domain/quotes/` and the other rules ported from Python stay as they are: `tests/parity/` compares
+  them with frozen answers (`tests/fixtures/python/*.json`). Tidying happens in the services.
+- Results come back only as the text file of `create_in_sap.vbs`, matched by `App ID`. No Excel.
+- Both ways to fill stay: in the app and in an Excel (setting `workflow.fillIn`).
 - Script version: `SCRIPT_VERSION` in `create_in_sap.vbs` and in `src/domain/sap-request.ts` are raised together. The
   script is plain ASCII with CRLF line endings. No test runs it: a change is only proven by a run in C48.
 - No demo data in the app (decision 94). Sample parts are in `tests/sample/`.
@@ -124,6 +138,5 @@ Generated, never edit by hand:
 | [docs/PROGRESS.md](docs/PROGRESS.md)             | what was built, newest first       |
 | [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | what is not decided or not checked |
 | [docs/SAP_SCRIPT.md](docs/SAP_SCRIPT.md)         | how the SAP script works           |
-| [docs/TEST_STRATEGY.md](docs/TEST_STRATEGY.md)   | test layers                        |
 | [docs/GO_LIVE.md](docs/GO_LIVE.md)               | SharePoint go-live                 |
 | [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md)       | roles, settings, backup            |

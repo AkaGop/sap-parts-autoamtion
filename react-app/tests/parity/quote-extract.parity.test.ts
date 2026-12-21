@@ -11,7 +11,9 @@ import helpers from "../fixtures/python/quote_helpers.json";
 import plumber from "../fixtures/python/stepan_pdfplumber.json";
 
 const stepan = () =>
-  new Uint8Array(readFileSync(resolve(import.meta.dirname, "../fixtures/stepan-16621-1.pdf")));
+  new Uint8Array(
+    readFileSync(resolve(import.meta.dirname, "../../../samples/quotes/Stepan offer 16621-1.pdf")),
+  );
 const gold = plumber.pages[0]!;
 
 describe("pdf.js extract vs pdfplumber (Stepan offer)", () => {

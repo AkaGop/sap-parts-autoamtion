@@ -5,8 +5,8 @@ import { THEMES } from "../../src/ui/themes";
 
 describe("text catalog", () => {
   it("fills placeholders and leaves unknown ones", () => {
-    expect(t("page.comingIn", { milestone: "M3.1" })).toBe("Coming in milestone M3.1");
-    expect(t("page.comingIn")).toBe("Coming in milestone {milestone}");
+    expect(t("help.open", { page: "Parts" })).toBe("Open Parts");
+    expect(t("help.open")).toBe("Open {page}");
   });
   it("has no empty texts", () => {
     for (const [k, v] of Object.entries(en)) expect(v.trim(), k).not.toBe("");

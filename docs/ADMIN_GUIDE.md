@@ -17,9 +17,8 @@ In local mode every browser has its own data. Move data between browsers or PCs 
 On SharePoint, first follow [GO_LIVE.md](GO_LIVE.md) (lists, connect, publish, **Load start data**). Then:
 
 1. Settings -> **Users**: add every person with their e-mail address and give them one or more roles.
-2. Settings -> **SAP profile**: check plant, storage location, MRP values and the other defaults the hand-over file carries
-   (they are the Defaults sheet of `SP_input_template.xlsx`, so the app and the Python tool use the same values).
-3. **Reference data**: import the current Excel files the Python tool uses (section 4).
+2. Settings -> **SAP profile**: check plant, storage location, MRP values and the other default values the text file for SAP carries.
+3. **Reference data**: import the current Excel files (section 4).
 4. Settings -> **Workflow**: check the minimum length of a cancel reason. There is no approval step.
 5. Settings -> **Master list**: the SAP systems that go to the master list (default P50).
 
@@ -37,7 +36,7 @@ Settings -> **Users**: deactivate people who leave instead of deleting them - th
 
 ## 4. Reference data
 
-| Tab | Import from (Python tool file) |
+| Tab | Import from (Excel file) |
 |---|---|
 | Classes | `Material_Code.xlsx` (Keyword, Language, Ty., Class) |
 | Tool lines (Use for) | `Tool_lines.xlsx` |
@@ -49,7 +48,7 @@ Settings -> **Users**: deactivate people who leave instead of deleting them - th
 | Exchange rates | `exchange_rates.txt` |
 
 Import always shows a preview (new / changed / unchanged / problems) before anything is saved.
-**Export** writes the same layout back, so the Python tool can keep using the file.
+**Export** writes the same layout back.
 Rows that parts use are deactivated instead of deleted. German texts confirmed in SAP are learned into the glossary automatically.
 
 ## 5. Settings
@@ -70,7 +69,7 @@ Settings -> **Data**:
 
 - **Download backup** writes one JSON file with all lists (parts, quotes and their files, reference data, settings, users, audit log).
 - **Replace all data with this backup** checks the file first and lists every problem; a good file replaces **all** data (in local mode the browser, with SharePoint the lists). Download a backup before you restore. On SharePoint a restore writes every row and takes a few minutes.
-- **Load start data** (SharePoint only, empty site): reference data, roles and SAP profile from the Python tool's Excel files; you become the first admin.
+- **Load start data** (SharePoint only, empty site): reference data, roles and SAP profile from the reference Excel files; you become the first admin.
 
 Make a backup before big imports and before every update of the app.
 
@@ -79,15 +78,13 @@ Make a backup before big imports and before every update of the app.
 Settings -> **Audit log** shows every create, change, status change, import, export and restore: who, when, what (old -> new).
 Filter by person, list, action, date and text.
 
-## 8. The SAP Spare Part Creator (Python tool)
+## 8. Creating the parts in SAP
 
-The app makes the hand-over file; the Python tool still does the SAP GUI work:
+1. The app writes a text file (`SAP_request_....txt`) with the parts of one SAP system.
+2. `create_in_sap.vbs` on the user's PC types them into SAP and writes `SAP_results_....txt`.
+3. Drop the results file on SAP Monitor: created parts get their number, are locked and go to the master list.
 
-1. Export for SAP in the app -> `SP_input_<...>.xlsx` (layout of `SP_input_template.xlsx`, all reference sheets filled).
-2. The tool checks and creates the parts in SAP and writes SAP numbers and messages into the same file.
-3. Import SAP results in the app: created parts get their number, are locked and go to the master list.
-
-Keep the Python tool's reference files and the app's reference data the same (import / export in section 4).
+How to run the script and what it checks: [SAP_SCRIPT.md](SAP_SCRIPT.md).
 
 ## 9. Quality checks built into the app
 

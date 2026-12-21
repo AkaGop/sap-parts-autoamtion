@@ -1,5 +1,5 @@
 /**
- * The one way of working (M9.8, decision 92), shared by the e2e tests and the screenshots:
+ * The one way of working (M9.8, decision 92), shared by the e2e tests and the smoke test:
  * supplier PDF -> Excel to fill -> filled Excel -> text file for the SAP script -> results file.
  */
 import { expect, type Page } from "@playwright/test";

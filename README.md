@@ -1,7 +1,7 @@
 # SAP Parts Automation
 
-Power Apps code app (React + TypeScript, webpack) that replaces the Python "SAP Spare Part Creator":
-supplier quote (PDF / spare part list) -> Excel to fill -> text file for the SAP script -> results on SAP Monitor -> master list.
+Power Apps code app (React + TypeScript, webpack) for new spare parts in SAP:
+supplier quote (PDF / spare part list) -> fill the missing values in the app (or in an Excel) -> text file for the SAP script -> results on SAP Monitor -> master list.
 Data in SharePoint lists (`APP_DATA_BACKEND=sharepoint`) or, without a `.env`, in the browser (starts empty). Same principles as `abf-tracker`.
 
 Status: ready for go-live on SharePoint; until then the data is in the browser. The SAP script runs on the user's PC
@@ -20,10 +20,9 @@ Start the app: `open-app.bat` on a Windows PC, or see [react-app/README.md](reac
 | [docs/IT_REQUIREMENTS.md](docs/IT_REQUIREMENTS.md) | what to ask IT for (code apps, licences, site) |
 | [docs/APP_DECISIONS.md](docs/APP_DECISIONS.md) | everything decided + open questions |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | layers, folders, data model, status flow, permissions, screens, quote pipeline, risks |
-| [docs/PLAN.md](docs/PLAN.md) | phases and milestones, milestone gate (tests + screenshots) |
-| [docs/TEST_STRATEGY.md](docs/TEST_STRATEGY.md) | test layers, coverage, screenshots, commands |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | what was built, newest first |
+| [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | what is not decided or not checked |
 | [sharepoint/SAP_LIST_BLUEPRINT.md](sharepoint/SAP_LIST_BLUEPRINT.md) | every SharePoint list and column (generated from the code) |
 | [sharepoint/CREATE_LISTS.md](sharepoint/CREATE_LISTS.md) | Power Automate flow that creates the lists from `sap-lists.json`; `connect-lists.ps1` connects them |
-| `samples/quotes/` | sample supplier quotes + the Python tool's result (golden files) |
-
-Behaviour reference: the Python tool in the `SAP_Projects` repo.
+| `samples/reference/` | the Excel lists the start data is made from (`npm run seed`) |
+| `samples/quotes/` | sample supplier quotes and the expected result (the tests read them) |

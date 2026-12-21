@@ -1,12 +1,11 @@
 /**
- * M5.3: SAP results back - import the file the Python tool filled (written by the real Workbook.write, see
- * tools/python-parity/gen_sap_results.py) or type the number by hand (decisions 65 and 76). Rows are matched to
- * parts by Description EN + Mfr part number - no hand-over number.
+ * M5.3: SAP results back - drop the results file of create_in_sap.vbs or type the number by hand (decisions 65, 76
+ * and 77). Rows are matched to parts by the App ID in the file.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import ExcelJS from "exceljs";
 import { beforeEach, describe, expect, it } from "vitest";
+import { RESULT_HEADERS } from "../../src/domain/sap-request";
 import { checkMatnr, processedAt, readResults } from "../../src/domain/sap-results";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
@@ -18,14 +17,13 @@ import {
   markNotCreated,
   previewResults,
 } from "../../src/services/sap-results-service";
-import { loadExcel } from "../../src/services/excel-read";
 import { createLocalDataService } from "../../src/services/service-factory";
+import { resultLine, resultsFile } from "../sample/results-file";
 import { readyParts, sampleSeed } from "../sample/sample-db";
 
 const root = resolve(import.meta.dirname, "../..");
 const seed = sampleSeed();
 const templateBytes = readFileSync(resolve(root, "../samples/reference/SP_input_template.xlsx"));
-const fx = (n: string) => new Uint8Array(readFileSync(resolve(root, "tests/fixtures/export", n)));
 const today = new Date(2026, 11, 3, 12);
 const all = () => true;
 const user = { user: "kelly@x.invalid", can: all, now: today };
@@ -46,11 +44,28 @@ beforeEach(async () => {
 
 const part = async (id: string) => (await ds.repo("parts").get(id))!;
 
-async function edit(bytes: Uint8Array, fn: (ws: ExcelJS.Worksheet, wb: ExcelJS.Workbook) => void) {
-  const wb = await loadExcel(bytes);
-  fn(wb.getWorksheet("Parts")!, wb);
-  return new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer);
-}
+/** Both parts created: the first one completely, the second one with a problem. */
+const allCreated = () =>
+  resultsFile(
+    resultLine({
+      id: ids[0]!,
+      matnr: "6023001",
+      main: "OK",
+      nw: "OK",
+      unv: "OK",
+      status: "OK",
+      time: "2026-12-03 09:15",
+    }),
+    resultLine({
+      id: ids[1]!,
+      matnr: "6023002",
+      main: "OK",
+      nw: "OK",
+      unv: "OK",
+      status: "PARTIAL",
+      message: "PO TEXT MISSING (DE)",
+    }),
+  );
 
 describe("result rules", () => {
   it("checks SAP numbers and the processed time", () => {
@@ -61,37 +76,26 @@ describe("result rules", () => {
     expect(processedAt("yesterday")).toBe("");
   });
 
-  it("maps the Python status per row", () => {
-    const head = [
-      "Description EN (max 40)",
-      "Mfr Part Number",
-      "SAP Material No",
-      "Main record",
-      "Val. type NEW",
-      "Val. type UNV",
-      "Status",
-      "Message",
-      "Processed at",
-    ];
-    const parts = new Map(
-      ["A", "B", "C", "D", "E"].map((x) => [
-        x,
-        { id: x, status: "in_handover", desc_en: `Part ${x}`, mfr_part_no: x },
-      ]),
-    );
+  it("maps the status of the script per row", () => {
+    const row = (id: string, matnr: string, status: string, message = "") =>
+      RESULT_HEADERS.map(
+        (h) =>
+          ({ "App ID": id, "SAP Material No": matnr, Status: status, Message: message })[h as string] ?? "",
+      );
+    const parts = ["A", "B", "C", "D", "E", "F"].map((id) => ({ id, status: "in_handover" }));
     const res = readResults(
-      {
-        Parts: [
-          head,
-          ["Part A", "A", 6000001, "OK", "OK", "OK", "OK", "", ""],
-          ["Part B", "B", "6000002", "OK", "", "", "PARTIAL", "PO TEXT MISSING", ""],
-          ["Part C", "C", null, null, null, null, "ERROR", "boom", ""],
-          ["Part D", "D", null, null, null, null, "DRYRUN", "Dry run OK", ""],
-          ["Part E", "E", "6000005", null, null, null, null, null, null],
-          ["Extra", "X", null, null, null, null, null, null, null],
-        ],
-      },
-      [...parts.values()],
+      [
+        [...RESULT_HEADERS],
+        row("A", "6000001", "OK"),
+        row("B", "6000002", "PARTIAL", "PO TEXT MISSING"),
+        row("C", "", "ERROR", "boom"),
+        row("D", "", ""),
+        row("E", "6000005", ""),
+        row("F", "60-5", "OK"),
+        row("X", "6000006", "OK"),
+        row("", "6000007", "OK"),
+      ],
+      parts,
     );
     expect(res.problem).toBe("");
     expect(res.rows.map((r) => [r.part_id, r.outcome, r.matnr])).toEqual([
@@ -100,46 +104,30 @@ describe("result rules", () => {
       ["C", "failed", ""],
       ["D", "open", ""],
       ["E", "created", "6000005"],
-      [null, "extra", ""],
+      ["F", "changed", "60-5"],
+      [null, "extra", "6000006"],
+      [null, "extra", "6000007"],
     ]);
     expect(res.rows[4]!.note).toMatch(/without a status/);
+    expect(res.rows[5]!.note).toMatch(/not an SAP material number/);
   });
 
-  it("matches without case and extra spaces, prefers the waiting part, refuses two waiting twins", () => {
-    const head = [
-      "Description EN (max 40)",
-      "Mfr Part Number",
-      "SAP Material No",
-      "Main record",
-      "Val. type NEW",
-      "Val. type UNV",
-      "Status",
-      "Message",
-      "Processed at",
-    ];
-    const row = ["  gear MOTOR ", "ab-1", "6000001", "OK", "OK", "OK", "OK", "", ""];
-    const one = readResults({ Parts: [head, row] }, [
-      { id: "old", status: "created", desc_en: "Gear motor", mfr_part_no: "AB-1" },
-      { id: "new", status: "in_handover", desc_en: "Gear motor", mfr_part_no: "AB-1" },
-    ]);
-    expect(one.rows[0]).toMatchObject({ part_id: "new", outcome: "created" });
-    const twins = readResults({ Parts: [head, row] }, [
-      { id: "a", status: "in_handover", desc_en: "Gear motor", mfr_part_no: "AB-1" },
-      { id: "b", status: "in_handover", desc_en: "Gear motor", mfr_part_no: "AB-1" },
-    ]);
-    expect(twins.rows[0]).toMatchObject({ part_id: null, outcome: "changed" });
-    expect(twins.rows[0]!.note).toMatch(/2 parts sent to SAP .* by hand/);
+  it("a file without a needed column is refused, one without Seconds (older script) is not", () => {
+    const without = (h: string) => [RESULT_HEADERS.filter((x) => x !== h)];
+    expect(readResults(without("App ID"), []).problem).toMatch(/columns missing: App ID/);
+    expect(readResults(without("Status"), []).problem).toMatch(/columns missing: Status/);
+    expect(readResults(without("Seconds"), []).problem).toBe("");
   });
 });
 
-describe("import the filled file", () => {
+describe("drop the results file", () => {
   it("all created (OK and PARTIAL with a number): parts are Created, locked and learned", async () => {
-    const pre = await previewResults(ds, fx("SP_input_results_all.xlsx"));
+    const pre = await previewResults(ds, allCreated());
     expect(pre.problem).toBe("");
     expect(pre.rows.map((r) => r.outcome)).toEqual(["created", "created"]);
-    const res = await applyResults(ds, fx("SP_input_results_all.xlsx"), {
+    const res = await applyResults(ds, allCreated(), {
       ...user,
-      fileName: "SP_input_results_all.xlsx",
+      fileName: "SAP_results_2026-12-03_0915_P50.txt",
     });
     expect(res.created).toEqual(ids);
     const a = await part(ids[0]!);
@@ -157,16 +145,25 @@ describe("import the filled file", () => {
     expect(learned.find((g) => g.sap_matnr === "6023001")?.de).toBe(a.desc_de);
     expect(await ds.repo("masterList").count({ sap_matnr: "6023001" } as never)).toBe(1);
     // a second import changes nothing; the preview says the parts are done
-    const pre2 = await previewResults(ds, fx("SP_input_results_all.xlsx"));
+    const pre2 = await previewResults(ds, allCreated());
     expect(pre2.rows.map((r) => r.current)).toEqual(["created", "created"]);
     expect(pre2.rows[0]!.name).toBe(a.desc_en);
-    const again = await applyResults(ds, fx("SP_input_results_all.xlsx"), user);
+    const again = await applyResults(ds, allCreated(), user);
     expect(again.created).toEqual([]);
     expect(again.unchanged).toEqual(ids);
   });
 
   it("partial: one created, one failed back to Ready for SAP with the message", async () => {
-    const res = await applyResults(ds, fx("SP_input_results_mixed.xlsx"), user);
+    const file = resultsFile(
+      resultLine({ id: ids[0]!, matnr: "6023001", main: "OK", nw: "OK", unv: "OK", status: "OK" }),
+      resultLine({
+        id: ids[1]!,
+        main: "ERROR",
+        status: "ERROR",
+        message: "basic data: material group 3602 not allowed",
+      }),
+    );
+    const res = await applyResults(ds, file, user);
     expect(res.created).toEqual([ids[0]]);
     expect(res.failed).toEqual([ids[1]]);
     const b = await part(ids[1]!);
@@ -177,40 +174,51 @@ describe("import the filled file", () => {
   });
 
   it("already in SAP and not processed rows", async () => {
-    const res = await applyResults(ds, fx("SP_input_results_dup.xlsx"), user);
+    const file = resultsFile(
+      resultLine({
+        id: ids[0]!,
+        status: "DUPLICATE",
+        message: "Already in SAP: 6011111 (same Mfr Part Number)",
+      }),
+      resultLine({ id: ids[1]!, status: "" }),
+    );
+    const res = await applyResults(ds, file, user);
     expect(res.failed).toEqual([ids[0]]);
     expect((await part(ids[0]!)).sap_message).toMatch(/Already in SAP: 6011111/);
     expect((await part(ids[1]!)).status).toBe("in_handover");
   });
 
-  it("wrong file: template, not Excel, no sheet Parts, no matching row", async () => {
-    expect((await previewResults(ds, new Uint8Array(templateBytes))).problem).toMatch(
-      /No row of this file matches/,
+  it("wrong file: an Excel, any text, no matching row - nothing changes", async () => {
+    const excel = new Uint8Array(templateBytes);
+    expect((await previewResults(ds, excel)).problem).toMatch(
+      /cannot be read.*results file of the SAP script/,
     );
     expect((await previewResults(ds, new TextEncoder().encode("hello"))).problem).toMatch(/cannot be read/);
-    const quote = await edit(fx("SP_input_results_all.xlsx"), (ws) => (ws.name = "Lines"));
-    expect((await previewResults(ds, quote)).problem).toMatch(/no sheet Parts/);
-    await expect(applyResults(ds, new Uint8Array(templateBytes), user)).rejects.toThrow(/No row/);
+    const other = resultsFile(resultLine({ id: "someone-else", matnr: "6023001", status: "OK" }));
+    expect((await previewResults(ds, other)).problem).toMatch(/No row of this file matches/);
+    await expect(applyResults(ds, excel, user)).rejects.toThrow(/cannot be read/);
+    await expect(applyResults(ds, other, user)).rejects.toThrow(/No row/);
     expect((await part(ids[0]!)).status).toBe("in_handover");
   });
 
-  it("any file works: row order does not matter, a row without a matching part is not taken", async () => {
-    const changed = await edit(fx("SP_input_results_all.xlsx"), (ws) => {
-      ws.getCell("I2").value = "OTHER-PART"; // Mfr Part Number of row 2
-      ws.spliceRows(2, 0, []); // an empty row on top: the rows move down
-    });
-    const pre = await previewResults(ds, changed);
+  it("row order does not matter, a row without a matching part is not taken", async () => {
+    const file = resultsFile(
+      resultLine({ id: "someone-else", desc: "Other part", matnr: "6023009", status: "OK" }),
+      resultLine({ id: ids[1]!, matnr: "6023002", main: "OK", status: "OK" }),
+    );
+    const pre = await previewResults(ds, file);
     expect(pre.rows.map((r) => r.outcome)).toEqual(["extra", "created"]);
-    expect(pre.rows[0]!.note).toMatch(/No part sent to SAP/);
-    const res = await applyResults(ds, changed, user);
+    expect(pre.rows[0]!.note).toMatch(/not waiting for SAP/);
+    const res = await applyResults(ds, file, user);
     expect(res.created).toEqual([ids[1]]);
+    expect(res.notTaken.map((r) => r.name)).toEqual(["Other part"]);
     expect((await part(ids[0]!)).status).toBe("in_handover");
   });
 
   it("needs the right to import", async () => {
-    await expect(
-      applyResults(ds, fx("SP_input_results_all.xlsx"), { ...user, can: () => false }),
-    ).rejects.toThrow(/cannot import/);
+    await expect(applyResults(ds, allCreated(), { ...user, can: () => false })).rejects.toThrow(
+      /cannot import/,
+    );
   });
 });
 

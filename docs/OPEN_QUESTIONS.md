@@ -1,6 +1,6 @@
 # Open questions and things to check (2026-12-03, updated 2026-12-07)
 
-Collected during the code review ([CODE_REVIEW.md](CODE_REVIEW.md)). I went with my recommendation where I could;
+Collected during the code review of 2026-12-03. I went with my recommendation where I could;
 these are the points I cannot decide or verify from the code alone. **Critical** = could stop the app from working
 after go-live.
 
@@ -16,21 +16,17 @@ after go-live.
 
 2. **How many parts per year, and how long are they kept?** (critical for scalability) - **answered 2026-12-04:**
    50-500 parts per month; a part stays until it is taken out of inventory (weekly LS24 stock). The parts list
-   will ask SharePoint per tab (recommendation E), planned with the SharePoint lists.
+   will ask SharePoint per tab, planned with the SharePoint lists.
    The parts list, the duplicate check and the dashboard read all parts and filter in the browser. Tested: 3,000
    parts and 2,000 master list rows are fast. If you expect much more (e.g. 10,000+ parts or many years without
-   archiving), the parts list should ask SharePoint only for one tab (status) - recommendation E in the review.
+   archiving), the parts list should ask SharePoint only for one tab (status).
    **Please give a rough number** (parts per month, years to keep).
 
 3. **The audit log grows forever.** Every change is one entry in `SAP_Audit`. Is there a rule how long it must be
    kept (e.g. 2 years, or forever for SAP-relevant changes)? Without a rule I keep everything; an archive / clean-up
    step can be added to Settings > Data.
 
-4. **A real results file from the SAP Spare Part Creator** - **no longer needed:** the test files are written by
-   the tool's own Workbook.write code (tools/python-parity), and the SAP script's results are matched by part (M8.2). The repo has only the empty `SP_input_template.xlsx`.
-   For the hand-over change (results matched by Mfr Part Number + Description EN, no hand-over number) I need one
-   file the tool has filled, to confirm it keeps these two columns unchanged (e.g. no trimming or upper-casing).
-   **Please put one (anonymised is fine) into `samples/reference/`.**
+4. ~~A real results file from the Python tool~~ **Not needed:** the Python tool is not used any more (decision 106).
 
 ## Decisions I took (tell me if you want them differently)
 

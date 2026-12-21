@@ -159,7 +159,6 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Search the list; people fill Standard designation, storage conditions, comments and the transfer flag (Edit).",
       "Export to Excel writes the layout of Spare_Part_Master_List_HTB3.xlsx with a versioned name (..._v3.xlsx).",
     ],
-    tips: ["The Python tool can keep appending to the exported file."],
   },
   {
     id: "dashboard",
@@ -180,7 +179,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     summary: "Classes, material groups, suppliers, glossary, lines, exchange rates.",
     steps: [
       "Open Settings -> Reference data and pick a list. Search, add, edit or deactivate rows (Key user / Admin). Old links to the Reference data page open this tab.",
-      "Import: choose the Excel file the Python tool uses (e.g. Material_Code.xlsx, Supplier_Master_List.xlsx). The preview shows new, changed and unchanged rows before anything is saved.",
+      "Import: choose the Excel file of the list (e.g. Material_Code.xlsx, Supplier_Master_List.xlsx). The preview shows new, changed and unchanged rows before anything is saved.",
       "Export writes the table back to Excel in the same layout.",
     ],
     tips: ["Rows used by parts are deactivated instead of deleted."],

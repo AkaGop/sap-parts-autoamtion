@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { en } from "../../src/i18n/en";
 import {
+  OLD_TOOL_KEYS,
   PROFILE_SECTIONS,
   REQUIRED_PROFILE_KEYS,
   needsCheck,
@@ -24,8 +25,12 @@ describe("SAP profile", () => {
     expect(validateProfile(values)).toEqual([]);
   });
 
-  it("every Defaults key is in exactly one section or on the Settings tabs", () => {
-    const placed = [...PROFILE_SECTIONS.flatMap((s) => s.keys), ...PROFILE_KEYS_IN_SETTINGS];
+  it("every Defaults key is in exactly one section, on the Settings tabs or only for the old tool", () => {
+    const placed = [
+      ...PROFILE_SECTIONS.flatMap((s) => s.keys),
+      ...PROFILE_KEYS_IN_SETTINGS,
+      ...OLD_TOOL_KEYS,
+    ];
     expect(new Set(placed).size).toBe(placed.length);
     expect(Object.keys(values).filter((k) => !placed.includes(k))).toEqual([]);
     expect(unknownKeys(values)).toEqual([]);

@@ -32,8 +32,7 @@ import { RunTable } from "./RunTable";
 type Part = RecordOf<"parts">;
 
 const SCRIPT_URL = "sap-script/create_in_sap.vbs";
-const RESULT_TYPES =
-  ".xlsx,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain";
+const RESULT_TYPES = ".txt,text/plain";
 /** Runs shown at first; "Show more" adds as many again. */
 const PAGE = 20;
 

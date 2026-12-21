@@ -51,8 +51,6 @@ export const en = {
   "page.reference.sub": "Classes, tool lines, suppliers, glossary, CharMap - edit or import from Excel",
   "page.settings.sub": "SAP profile, checks, texts, roles and users, audit log",
   "page.help.sub": "How to use the app",
-  "page.comingIn": "Coming in milestone {milestone}",
-  "page.comingText": "This page is a placeholder. Its content is planned in docs/PLAN.md.",
   "page.unknown": "Unknown page “{path}” - showing the dashboard.",
 
   "error.title": "Something went wrong on this page",
@@ -183,7 +181,7 @@ export const en = {
   "profile.section.accounting": "Accounting / Costing",
   "profile.section.valuation": "Valuation types NEW / UNV",
   "profile.section.user": "Your SAP user settings and MM01 views",
-  "profile.section.python": "Python tool only (files, SAP Logon, SAP duplicate search)",
+  "profile.section.sapSearch": "Duplicate search in SAP and SAP Logon",
   "profile.section.other": "Other values",
 
   "common.close": "Close",
@@ -238,7 +236,7 @@ export const en = {
   "imp.changed": "{count} changed",
   "imp.removed": "{count} not in the file",
   "imp.unchanged": "{count} unchanged",
-  "imp.skipped": "Left out (as in the Python tool): {list}",
+  "imp.skipped": "Left out: {list}",
   "imp.problems": "{count} problem(s) - nothing can be imported until the file is fixed:",
   "imp.problemRow": "Row {row}: {message}",
   "imp.nothing": "The file matches the list - nothing to import.",
@@ -510,7 +508,7 @@ export const en = {
   "nav.dataSharePoint": "SharePoint lists",
   "data.startTitle": "Start data for a new SharePoint site",
   "data.startSub":
-    "Loads the reference data (classes, tool lines, material groups, CharMap, suppliers, supplier aliases, glossary, exchange rates), the roles and the SAP profile - the same data as the test data, made from the Python tool's Excel files. No parts and no test users: you become the first admin. Only possible while the site is empty.",
+    "Loads the reference data (classes, tool lines, material groups, CharMap, suppliers, supplier aliases, glossary, exchange rates), the roles and the SAP profile - the same data as the test data, made from the reference Excel files. No parts and no test users: you become the first admin. Only possible while the site is empty.",
   "data.startBlocked": "Not available: the site already has data ({lists}). Use Restore a backup instead.",
   "data.startLoad": "Load start data",
   "data.startConfirm":

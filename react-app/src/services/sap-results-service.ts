@@ -1,26 +1,17 @@
 /**
- * SAP results back (M5.3, decisions 65, 76 and 77): drop the file the Python tool filled or the results file of
- * create_in_sap.vbs, or type the SAP number by
- * hand. Created: the part gets its number, the step results and the message, status Created (locked), the EN/DE
- * pair goes into the glossary (as Python does) and the master list gets its row. Failed / already in SAP: back
- * to Ready for SAP with the message. Not processed: stays waiting. Only parts still waiting change.
+ * SAP results back (M8.2, decision 77): drop the results file of create_in_sap.vbs, or type the SAP number by hand.
+ * Created: the part gets its number, the step results and the message, status Created (locked), the EN/DE pair
+ * goes into the glossary and the master list gets its row. Failed / already in SAP: back to Ready for SAP with the
+ * message. Not processed: stays waiting. Only parts still waiting change.
  */
 import type { Permission } from "../domain/permissions";
-import {
-  checkMatnr,
-  processedAt,
-  readResults,
-  resultSummary,
-  type ResultPart,
-  type ResultRow,
-} from "../domain/sap-results";
+import { checkMatnr, processedAt, readResults, resultSummary, type ResultRow } from "../domain/sap-results";
 import { explain, isLogText, logInfo, parseSapLog, type LogPart } from "../domain/sap-log";
 import { MAX_MESSAGE, type StoredResult } from "../domain/sap-monitor";
-import { isResultsText, resultsTextToWorkbook, splitResults } from "../domain/sap-request";
+import { isResultsText, readResultLines, splitResults } from "../domain/sap-request";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
-import { readWorkbook } from "./excel-read";
 import { addToMasterList } from "./masterlist-service";
 import { nameOf } from "./part-name";
 import { learnPair } from "./parts-service";
@@ -47,27 +38,18 @@ async function resultParts(ds: DataService): Promise<Part[]> {
 /** Read the file and say per row what would happen (nothing is changed). */
 export async function previewResults(ds: DataService, bytes: Uint8Array): Promise<ResultPreview> {
   if (bytes.length > MAX_RESULT_BYTES) return { problem: "The file is larger than 15 MB", rows: [] };
-  let wb;
-  const head = new TextDecoder().decode(bytes.slice(0, 64));
-  if (isResultsText(head)) {
-    const r = resultsTextToWorkbook(new TextDecoder().decode(bytes));
-    if (r.problem) return { problem: r.problem, rows: [] };
-    wb = r.workbook;
-  } else {
-    try {
-      wb = await readWorkbook(bytes);
-    } catch {
-      return {
-        problem:
-          "This file cannot be read - drop the Excel file (.xlsx) or the results file of the SAP script (.txt)",
-        rows: [],
-      };
-    }
-  }
+  const text = new TextDecoder().decode(bytes);
+  if (!isResultsText(text))
+    return {
+      problem: "This file cannot be read - drop the results file of the SAP script (SAP_results_....txt)",
+      rows: [],
+    };
+  const table = readResultLines(text);
+  if (table.problem) return { problem: table.problem, rows: [] };
   const parts = await resultParts(ds);
-  const res = readResults(wb, parts as ResultPart[]);
+  const res = readResults(table.lines, parts);
   if (!res.problem && !res.rows.some((r) => r.part_id))
-    res.problem = "No row of this file matches a part sent to SAP (description and Mfr part number)";
+    res.problem = "No row of this file matches a part sent to SAP";
   const byId = new Map(parts.map((p) => [p.id, p]));
   return {
     problem: res.problem,

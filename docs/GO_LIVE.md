@@ -89,7 +89,7 @@ the named lists, then step 4.
 
 1. Open the app. While no user with the right to manage users exists, **everyone counts as admin**
    ("First-time setup" in the user menu) - do the next step straight away.
-2. Settings > **Data** > **Load start data**. It loads the reference data made from the Python tool's
+2. Settings > **Data** > **Load start data**. It loads the reference data made from the reference
    Excel files (classes, tool lines, material groups, CharMap, 3,552 suppliers, supplier aliases, glossary,
    exchange rates), the four roles and the SAP profile. No parts, no test users. **You become the first
    admin**, which ends the first-time setup. Takes a few minutes; keep the app open.
@@ -111,7 +111,7 @@ the named lists, then step 4.
    - SharePoint: add them to the site's **Members** group (Edit rights, not Owner).
    - Power Apps: Apps > SAP Parts Automation > Share > add them (or a group).
 3. Send them the app link. Help is in the app (? button); the same text is [HOW_TO_USE.md](HOW_TO_USE.md).
-4. The Python tool is no longer needed for SAP: the app gives a text file, `create_in_sap.vbs` creates the parts, the results file goes to SAP Monitor (docs/SAP_SCRIPT.md).
+4. Creating the parts in SAP: the app gives a text file, `create_in_sap.vbs` creates the parts, the results file goes to SAP Monitor (docs/SAP_SCRIPT.md).
 
 ---
 
