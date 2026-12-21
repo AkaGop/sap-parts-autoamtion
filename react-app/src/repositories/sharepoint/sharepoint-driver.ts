@@ -2,8 +2,9 @@
  * SharePoint storage under the same repository as local mode (M7.2, decision 71): one SAP_* list per entity,
  * so validation, versions, audit and every service work unchanged and pass the same contract tests.
  *
- * - Reads: the whole list (all pages) for `getAll`, kept for a few seconds so one screen does not read a list
- *   several times; `get` always reads the one item fresh (filter on the indexed app_id) and adds file content.
+ * - Reads: `getAll` reads the whole list (all pages) and keeps it: 10 seconds, reference lists 5 minutes. Asked for
+ *   the rows of one value of an indexed text column (the lines of a quote), it reads only those. Two reads of a
+ *   list at the same time are one. `get` always reads the one item fresh (indexed app_id) and adds file content.
  * - Writes: the item is read fresh first; if its version is not the one the change was based on, nothing is
  *   written (ConflictError, "someone else saved in the meantime").
  * - Files (quotes, hand-overs, attachments): in SAP_Files, parts of 60,000 characters; a new revision is written
@@ -11,9 +12,9 @@
  * - Readable ids: claims in SAP_Counters - every client adds its claim, the lowest SharePoint ID wins, the others
  *   take the next value. Safe with several people creating parts at the same time.
  */
-import { ENTITY_NAMES } from "../../domain/schema";
+import { ENTITY_NAMES, type EntityName } from "../../domain/schema";
 import { ConflictError } from "../errors";
-import type { Row, StorageDriver } from "../local/driver";
+import type { ReadOptions, Row, StorageDriver } from "../local/driver";
 import type { ListClient, ListItem } from "./list-client";
 import {
   COUNTERS_LIST,
@@ -21,6 +22,7 @@ import {
   fileFields,
   fromItem,
   hashText,
+  indexFilter,
   listOf,
   markerOf,
   PART_CHARS,
@@ -28,13 +30,27 @@ import {
   type FileMarker,
 } from "./mapping";
 
+type Rows = Map<string, { itemId: string; row: Row }>;
+
 interface Cached {
   at: number;
-  rows: Map<string, { itemId: string; row: Row }>;
+  rows: Rows;
 }
 
+/** Lists that change rarely and that almost every screen needs. */
+const REFERENCE = new Set<string>([
+  "classes",
+  "toolLines",
+  "suppliers",
+  "supplierAliases",
+  "glossary",
+  "charMap",
+  "materialGroups",
+  "exchangeRates",
+] satisfies EntityName[]);
+
 export interface SharePointDriverOptions {
-  /** how long a list read is reused (ms); writes of this app update it at once */
+  /** how long a list read is reused (ms), for every list; writes of this app update it at once */
   cacheMs?: number;
   clock?: () => number;
 }
@@ -44,7 +60,12 @@ const fileKey = (table: string, id: string, field: string) => `${table}/${id}/${
 export class SharePointDriver implements StorageDriver {
   readonly kind = "sharepoint";
   private readonly cache = new Map<string, Cached>();
+  /** reads of a whole list on their way, with the write count they started at */
+  private readonly reading = new Map<string, { writes: number; rows: Promise<Rows> }>();
+  /** finished writes per table: a read that started before one is not reused after it */
+  private readonly writes = new Map<string, number>();
   private readonly cacheMs: number;
+  private readonly referenceMs: number;
   private readonly clock: () => number;
 
   constructor(
@@ -52,6 +73,7 @@ export class SharePointDriver implements StorageDriver {
     opts: SharePointDriverOptions = {},
   ) {
     this.cacheMs = opts.cacheMs ?? 10_000;
+    this.referenceMs = opts.cacheMs ?? 5 * 60_000;
     this.clock = opts.clock ?? (() => Date.now());
   }
 
@@ -75,19 +97,53 @@ export class SharePointDriver implements StorageDriver {
     this.cache.get(table)?.rows.set(row.id, { itemId, row: this.plain(table, row) });
   }
 
-  async getAll(table: string): Promise<Row[]> {
-    let c = this.cache.get(table);
-    if (!c || this.clock() - c.at > this.cacheMs) {
-      const items = await this.client.read(listOf(table));
-      const rows = new Map<string, { itemId: string; row: Row }>();
-      for (const it of items) {
-        const r = fromItem(it);
-        if (r) rows.set(String(r.id), { itemId: String(it.ID), row: this.plain(table, r) });
-      }
-      c = { at: this.clock(), rows };
-      this.cache.set(table, c);
+  private writesOf(table: string) {
+    return this.writes.get(table) ?? 0;
+  }
+
+  private written(table: string) {
+    this.writes.set(table, this.writesOf(table) + 1);
+  }
+
+  async getAll(table: string, { where, fresh }: ReadOptions = {}): Promise<Row[]> {
+    const reference = REFERENCE.has(table);
+    const keep = reference && !fresh ? this.referenceMs : this.cacheMs;
+    const c = this.cache.get(table);
+    let rows = c && this.clock() - c.at <= keep ? c.rows : null;
+    if (!rows) {
+      // a reference list is read whole once and then kept: cheaper than asking for each value
+      const filter = reference ? null : indexFilter(table, where);
+      rows = filter ? await this.readRows(table, filter) : await this.readList(table);
     }
-    return [...c.rows.values()].map((x) => structuredClone(x.row));
+    return [...rows.values()].map((x) => structuredClone(x.row));
+  }
+
+  private async readRows(table: string, filter?: Record<string, string>): Promise<Rows> {
+    const rows: Rows = new Map();
+    for (const it of await this.client.read(listOf(table), filter)) {
+      const r = fromItem(it);
+      if (r) rows.set(String(r.id), { itemId: String(it.ID), row: this.plain(table, r) });
+    }
+    return rows;
+  }
+
+  /** The whole list, kept for the next calls. A call while it is being read waits for the same read. */
+  private readList(table: string): Promise<Rows> {
+    const writes = this.writesOf(table);
+    const running = this.reading.get(table);
+    if (running?.writes === writes) return running.rows;
+    const at = this.clock();
+    const rows = this.readRows(table)
+      .then((r) => {
+        // something was written meanwhile: this answer may miss it
+        if (this.writesOf(table) === writes) this.cache.set(table, { at, rows: r });
+        return r;
+      })
+      .finally(() => {
+        if (this.reading.get(table)?.rows === rows) this.reading.delete(table);
+      });
+    this.reading.set(table, { writes, rows });
+    return rows;
   }
 
   /** The stored item of an id, read fresh. */
@@ -104,6 +160,7 @@ export class SharePointDriver implements StorageDriver {
   }
 
   async get(table: string, id: string): Promise<Row | null> {
+    const writes = this.writesOf(table);
     const found = await this.item(table, id);
     if (!found) {
       this.cache.get(table)?.rows.delete(id);
@@ -114,7 +171,7 @@ export class SharePointDriver implements StorageDriver {
       const m = markerOf(row[f]);
       row[f] = m ? await this.readFile(fileKey(table, id, f), m) : null;
     }
-    this.remember(table, found.itemId, row);
+    if (this.writesOf(table) === writes) this.remember(table, found.itemId, row);
     return row;
   }
 
@@ -172,8 +229,10 @@ export class SharePointDriver implements StorageDriver {
     const found = await this.item(table, row.id);
     const have = Number(found?.stored.version ?? 0);
     const based = Number(row.version) - 1;
-    if (found ? have !== based && based > 0 : based > 0)
+    if (found ? have !== based && based > 0 : based > 0) {
+      this.cache.delete(table); // someone else saved: read the list again
       throw new ConflictError(table, row.id, based, found ? this.plain(table, found.stored) : null);
+    }
     await this.write(table, row, found);
   }
 
@@ -187,8 +246,9 @@ export class SharePointDriver implements StorageDriver {
     let itemId = found?.itemId;
     if (itemId) await this.client.update(listOf(table), itemId, fields);
     else itemId = await this.client.create(listOf(table), fields);
-    await this.removeFiles(stale);
+    this.written(table);
     this.remember(table, itemId, row);
+    await this.removeFiles(stale);
   }
 
   /** Many rows (restore, imports): one list read for the whole batch, no version check (new or replaced rows). */
@@ -204,14 +264,16 @@ export class SharePointDriver implements StorageDriver {
   async delete(table: string, id: string): Promise<void> {
     for (const it of await this.client.read(listOf(table), { app_id: id }))
       await this.client.remove(listOf(table), String(it.ID));
-    await this.removeFiles(fileFields(table).map((f) => ({ key: fileKey(table, id, f), keepRev: -1 })));
+    this.written(table);
     this.cache.get(table)?.rows.delete(id);
+    await this.removeFiles(fileFields(table).map((f) => ({ key: fileKey(table, id, f), keepRev: -1 })));
   }
 
   async clear(table?: string): Promise<void> {
     const lists = table ? [listOf(table)] : SharePointDriver.lists();
     for (const list of lists)
       for (const it of await this.client.read(list)) await this.client.remove(list, String(it.ID));
+    for (const t of table ? [table] : ENTITY_NAMES) this.written(t);
     if (table) {
       for (const f of fileFields(table))
         for (const p of await this.client.read(FILES_LIST))

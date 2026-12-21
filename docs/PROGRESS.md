@@ -3,6 +3,16 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M9.18 Simpler code, faster loading on SharePoint - built, screens to be checked in the browser (2026-12-21)
+
+- **Smaller code** (decision 108): type casts and copied helpers removed, about 1,500 lines of unused styles deleted, seven fields that were never filled removed from the lists. Old records and backups still open.
+- **One window for "Excel to fill":** the quote page now uses the same window as the Parts page.
+- **Quote page and SAP Monitor** are split into small files. Their HTML is the same as before.
+- **A failed delete of a quote** now shows a message.
+- **SharePoint reads less:** the lines of one quote and the files of one part are asked by an indexed column, not by reading the whole list. Two reads of a list at the same time are one. Reference lists (classes, suppliers, glossary and so on) are kept 5 minutes; a change by another person can show that much later. The check for double values does not use the 5 minutes. Local mode is unchanged.
+- Duplicates, dashboard and lists still need all parts, so they still read the whole list.
+- Tests: `tests/unit/quote-and-monitor-pages.test.tsx`, `tests/data/sharepoint.test.ts`. Browser tests are adjusted but **not run**; not tried on a real SharePoint site.
+
 ## M9.17 Only what is needed - done (2026-12-21)
 
 - **The Python tool is not used any more** (decision 106). SAP Monitor takes only the results file of the SAP script (.txt), matched by the part itself. An Excel there gives a clear message.

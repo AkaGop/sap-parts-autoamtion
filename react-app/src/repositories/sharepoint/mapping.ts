@@ -12,6 +12,20 @@ export const PART_CHARS = 60_000;
 export const FILES_LIST = "SAP_Files";
 export const COUNTERS_LIST = "SAP_Counters";
 
+/** Equality filter SharePoint can answer by an index, or null. Choice columns are stored as { Value }: left out. */
+export function indexFilter(
+  table: string,
+  where: Record<string, unknown> = {},
+): Record<string, string> | null {
+  const { fields } = defOf(table);
+  for (const [name, v] of Object.entries(where)) {
+    const def = fields[name];
+    if (def?.type !== "text" || !def.indexed) continue;
+    if (typeof v === "string" && v && v === v.trim() && v.length <= 255) return { [name]: v };
+  }
+  return null;
+}
+
 export interface Column {
   name: string;
   def: FieldDef;

@@ -4,7 +4,13 @@ import { resolve } from "node:path";
 import { ENTITY_NAMES, SCHEMA } from "../../src/domain/schema";
 import { ConflictError } from "../../src/repositories/errors";
 import { MemoryListClient } from "../../src/repositories/sharepoint/list-client";
-import { columnsOf, FILES_LIST, PART_CHARS, SUPPORT_LISTS } from "../../src/repositories/sharepoint/mapping";
+import {
+  columnsOf,
+  FILES_LIST,
+  indexFilter,
+  PART_CHARS,
+  SUPPORT_LISTS,
+} from "../../src/repositories/sharepoint/mapping";
 import { SharePointDriver } from "../../src/repositories/sharepoint/sharepoint-driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
 import { listMaster } from "../../src/services/masterlist-service";
@@ -164,6 +170,114 @@ describe("several people at the same time", () => {
     expect(client.calls.read).toBe(reads);
     now = 11_000;
     expect(await kelly.getAll("suppliers")).toHaveLength(1);
+  });
+
+  describe("reads only what is needed", () => {
+    const line = (quote: string, n: number) => ({ quote_id: quote, pos: String(n), check: "OK" }) as never;
+    const setup = async () => {
+      const client = new MemoryListClient();
+      const tom = createSharePointDataService(client, ctx("tom@x.invalid"));
+      const filters: unknown[] = [];
+      const read = client.read.bind(client);
+      client.read = (list, where) => {
+        filters.push(where);
+        return read(list, where);
+      };
+      return { client, tom, filters };
+    };
+
+    it("the lines of one quote are asked by the indexed column, and are the same rows", async () => {
+      const { client, tom, filters } = await setup();
+      for (const [q, n] of [
+        ["Q-1", 1],
+        ["Q-2", 1],
+        ["Q-1", 2],
+      ] as const)
+        await tom.repo("quoteLines").create(line(q, n));
+      const kelly = createSharePointDataService(client, ctx());
+      filters.length = 0;
+      expect((await kelly.repo("quoteLines").all({ quote_id: "Q-1" })).map((l) => l.quote_id)).toEqual([
+        "Q-1",
+        "Q-1",
+      ]);
+      expect(await kelly.repo("quoteLines").count({ quote_id: "Q-2" })).toBe(1);
+      expect(filters).toEqual([{ quote_id: "Q-1" }, { quote_id: "Q-2" }]);
+      // the few rows are not taken for the whole list
+      expect(await kelly.repo("quoteLines").all()).toHaveLength(3);
+      // and a list just read answers without a new read
+      filters.length = 0;
+      expect(await kelly.repo("quoteLines").all({ quote_id: "Q-1" })).toHaveLength(2);
+      expect(filters).toEqual([]);
+    });
+
+    it("no filter for a choice, an empty value, spaces at the end or a column without index", () => {
+      expect(indexFilter("parts", { status: "to_fill" })).toBeNull();
+      expect(indexFilter("parts", { quote_id: null })).toBeNull();
+      expect(indexFilter("parts", { quote_id: "" })).toBeNull();
+      expect(indexFilter("parts", { quote_id: "Q-1 " })).toBeNull();
+      expect(indexFilter("suppliers", { city: "Wien" })).toBeNull();
+      expect(indexFilter("parts", { status: "to_fill", quote_id: "Q-1" })).toEqual({ quote_id: "Q-1" });
+    });
+
+    it("two reads of a list at the same time are one", async () => {
+      const { client } = await setup();
+      const driver = new SharePointDriver(client);
+      const [a, b] = await Promise.all([driver.getAll("parts"), driver.getAll("parts")]);
+      expect(client.calls.read).toBe(1);
+      expect(a).toEqual(b);
+    });
+
+    it("a failed read is not kept", async () => {
+      const { client } = await setup();
+      const driver = new SharePointDriver(client);
+      client.hook = () => {
+        throw new Error("offline");
+      };
+      await expect(driver.getAll("parts")).rejects.toThrow("offline");
+      client.hook = undefined;
+      expect(await driver.getAll("parts")).toEqual([]);
+    });
+
+    it("a row saved while the list is being read is there for the next read", async () => {
+      const { client } = await setup();
+      const driver = new SharePointDriver(client);
+      const read = client.read.bind(client);
+      let release = () => {};
+      const gate = new Promise<void>((r) => (release = r));
+      let first = true;
+      client.read = async (list, where) => {
+        const items = await read(list, where);
+        if (!where && first) {
+          first = false;
+          await gate; // the answer is on its way while the row is saved
+        }
+        return items;
+      };
+      const slow = driver.getAll("suppliers");
+      await driver.put("suppliers", { id: "S-1", version: 1, supplier_no: "1", name: "One" });
+      expect(await driver.getAll("suppliers")).toHaveLength(1);
+      release();
+      expect(await slow).toHaveLength(0);
+      expect(await driver.getAll("suppliers")).toHaveLength(1);
+    });
+
+    it("reference lists are kept 5 minutes, other lists 10 seconds; the check for double values is fresh", async () => {
+      const { client, tom } = await setup();
+      let now = 0;
+      const driver = new SharePointDriver(client, { clock: () => now });
+      await driver.getAll("suppliers");
+      await driver.getAll("quoteLines");
+      await tom.repo("suppliers").create({ supplier_no: "1", name: "One" });
+      await tom.repo("quoteLines").create(line("Q-1", 1));
+      now = 11_000;
+      expect(await driver.getAll("quoteLines")).toHaveLength(1);
+      expect(await driver.getAll("suppliers")).toHaveLength(0);
+      expect(await driver.getAll("suppliers", { fresh: true })).toHaveLength(1);
+      now = 11_000 + 5 * 60_000 + 1;
+      const reads = client.calls.read;
+      await driver.getAll("suppliers");
+      expect(client.calls.read).toBe(reads + 1);
+    });
   });
 });
 

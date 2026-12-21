@@ -52,26 +52,27 @@ flowchart TD
 
 Paths are below `react-app/`.
 
-| Topic                         | Code                                                                                        | Tests                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Read a PDF or spare part list | `src/domain/quotes/`, `src/services/quote-service.ts`                                       | `tests/parity/`, `tests/data/m4-4.test.ts`                   |
-| Quote lines to parts          | `src/domain/quotes/transfer.ts`                                                             | `tests/data/m4-5.test.ts`                                    |
-| Fill table in the app         | `src/domain/fill-table.ts`, `src/services/fill-service.ts`, `src/pages/parts/FillTable.tsx` | `tests/data/m9-14.test.ts`, `tests/unit/fill-table.test.tsx` |
-| Excel to fill, filled Excel   | `src/domain/to-fill.ts`, `src/services/to-fill-service.ts`                                  | `tests/data/m9-1.test.ts`, `e2e/to-fill.e2e.ts`              |
-| Class suggestions             | `src/domain/class-suggest.ts`                                                               | `tests/data/m9-12.test.ts`                                   |
-| Checks of a part              | `src/domain/part-checks.ts`, `src/services/part-rules.ts`                                   | `tests/parity/part-checks.parity.test.ts`                    |
-| Values for MM01               | `src/domain/sap-values.ts`, `src/domain/sap-profile.ts`                                     | `tests/parity/sap-values.parity.test.ts`                     |
-| Text file for the script      | `src/domain/sap-request.ts`, `src/services/sap-export-service.ts`                           | `tests/data/m8-2.test.ts`                                    |
-| SAP script                    | `public/sap-script/create_in_sap.vbs`                                                       | text checks only, in `tests/data/` (m8-2, m9-*)              |
-| Results and log from SAP      | `src/domain/sap-results.ts`, `src/domain/sap-log.ts`, `src/services/sap-results-service.ts` | `tests/data/m5-3.test.ts`, `tests/data/m9-9.test.ts`         |
-| SAP Monitor                   | `src/domain/sap-monitor.ts`, `src/pages/monitor/`                                           | `e2e/sap-monitor.e2e.ts`                                     |
-| Duplicates                    | `src/domain/duplicates.ts`, `src/services/duplicate-service.ts`                             | `tests/unit/duplicates.test.ts`                              |
-| Master list                   | `src/domain/master-list.ts`, `src/services/masterlist-service.ts`                           | `tests/data/m5-4.test.ts`                                    |
-| Rights and users              | `src/domain/permissions.ts`, `src/services/users-service.ts`, `src/identity/access.ts`      | `tests/unit/access.test.ts`                                  |
-| Settings                      | `src/domain/settings-registry.ts`, `src/services/settings-service.ts`                       | `tests/data/settings-service.test.ts`                        |
-| SharePoint storage            | `src/repositories/sharepoint/`                                                              | `tests/contract/`, `tests/data/sharepoint.test.ts`           |
-| Backup and restore            | `src/services/backup-service.ts`                                                            | `tests/data/backup.test.ts`                                  |
-| Screen texts and Help         | `src/i18n/en.ts`, `src/i18n/help.en.ts`                                                     | `tests/unit/i18n.test.ts`, `tests/unit/help.test.tsx`        |
+| Topic                           | Code                                                                                        | Tests                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Read a PDF or spare part list   | `src/domain/quotes/`, `src/services/quote-service.ts`                                       | `tests/parity/`, `tests/data/m4-4.test.ts`                   |
+| Quote lines to parts            | `src/domain/quotes/transfer.ts`                                                             | `tests/data/m4-5.test.ts`                                    |
+| Fill table in the app           | `src/domain/fill-table.ts`, `src/services/fill-service.ts`, `src/pages/parts/FillTable.tsx` | `tests/data/m9-14.test.ts`, `tests/unit/fill-table.test.tsx` |
+| Excel to fill, filled Excel     | `src/domain/to-fill.ts`, `src/services/to-fill-service.ts`                                  | `tests/data/m9-1.test.ts`, `e2e/to-fill.e2e.ts`              |
+| Class suggestions               | `src/domain/class-suggest.ts`                                                               | `tests/data/m9-12.test.ts`                                   |
+| Checks of a part                | `src/domain/part-checks.ts`, `src/services/part-rules.ts`                                   | `tests/parity/part-checks.parity.test.ts`                    |
+| Values for MM01                 | `src/domain/sap-values.ts`, `src/domain/sap-profile.ts`                                     | `tests/parity/sap-values.parity.test.ts`                     |
+| Text file for the script        | `src/domain/sap-request.ts`, `src/services/sap-export-service.ts`                           | `tests/data/m8-2.test.ts`                                    |
+| SAP script                      | `public/sap-script/create_in_sap.vbs`                                                       | text checks only, in `tests/data/` (m8-2, m9-*)              |
+| Results and log from SAP        | `src/domain/sap-results.ts`, `src/domain/sap-log.ts`, `src/services/sap-results-service.ts` | `tests/data/m5-3.test.ts`, `tests/data/m9-9.test.ts`         |
+| SAP Monitor                     | `src/domain/sap-monitor.ts`, `src/pages/monitor/`                                           | `e2e/sap-monitor.e2e.ts`                                     |
+| Quote page and SAP Monitor page | `src/pages/quotes/QuoteDetail.tsx`, `src/pages/monitor/SapMonitorPage.tsx`                  | `tests/unit/quote-and-monitor-pages.test.tsx`                |
+| Duplicates                      | `src/domain/duplicates.ts`, `src/services/duplicate-service.ts`                             | `tests/unit/duplicates.test.ts`                              |
+| Master list                     | `src/domain/master-list.ts`, `src/services/masterlist-service.ts`                           | `tests/data/m5-4.test.ts`                                    |
+| Rights and users                | `src/domain/permissions.ts`, `src/services/users-service.ts`, `src/identity/access.ts`      | `tests/unit/access.test.ts`                                  |
+| Settings                        | `src/domain/settings-registry.ts`, `src/services/settings-service.ts`                       | `tests/data/settings-service.test.ts`                        |
+| SharePoint storage              | `src/repositories/sharepoint/`                                                              | `tests/contract/`, `tests/data/sharepoint.test.ts`           |
+| Backup and restore              | `src/services/backup-service.ts`                                                            | `tests/data/backup.test.ts`                                  |
+| Screen texts and Help           | `src/i18n/en.ts`, `src/i18n/help.en.ts`                                                     | `tests/unit/i18n.test.ts`, `tests/unit/help.test.tsx`        |
 
 ## Commands (in `react-app/`)
 
@@ -122,6 +123,9 @@ Generated, never edit by hand:
 ## Known traps
 
 - `repo.all()` on SharePoint returns file fields (`content`) as `null`; only `repo.get(id)` reads the file.
+- SharePoint lists are kept 10 seconds, reference lists 5 minutes (`REFERENCE` in `sharepoint-driver.ts`). Code that
+  decides about a write reads with `{ fresh: true }` or `repo.get(id)`.
+- Removed fields stay in old records and backups: list them in `RETIRED_FIELDS` (`schema.ts`), or saving fails.
 - SharePoint has no transactions: a write of many rows can stop half way. Make steps repeatable.
 - `src/i18n/en.ts` keys are often built in code (`t(`monitor.find.${key}`)`), so a search for the full key is no
   proof that a text is unused.

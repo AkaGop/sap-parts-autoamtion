@@ -11,7 +11,7 @@ import {
   type Repository,
   type Where,
 } from "../repository";
-import type { Row, StorageDriver } from "./driver";
+import type { ReadOptions, Row, StorageDriver } from "./driver";
 
 export interface RepoContext {
   now(): Date;
@@ -50,13 +50,14 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
     this.fields = SCHEMA[entity].fields;
   }
 
-  private async rows(): Promise<RecordOf<E>[]> {
-    const rows = await this.driver.getAll(this.entity);
+  private async rows(options?: ReadOptions): Promise<RecordOf<E>[]> {
+    const rows = await this.driver.getAll(this.entity, options);
     return rows.map((r) => withoutRetired(this.entity, r)) as unknown as RecordOf<E>[];
   }
 
   async list(query: ListQuery<E> = {}): Promise<Page<RecordOf<E>>> {
-    let rows = (await this.rows()).filter((r) => matchesWhere(r, query.where as Record<string, unknown>));
+    const where = query.where as Record<string, unknown> | undefined;
+    let rows = (await this.rows({ where })).filter((r) => matchesWhere(r, where));
     const text = query.search?.text.trim().toLowerCase();
     if (text && query.search) {
       const fields = query.search.fields;
@@ -93,7 +94,8 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
   }
 
   async count(where?: Where<E>) {
-    return (await this.rows()).filter((r) => matchesWhere(r, where as Record<string, unknown>)).length;
+    const only = where as Record<string, unknown> | undefined;
+    return (await this.rows({ where: only })).filter((r) => matchesWhere(r, only)).length;
   }
 
   private async newRow(data: NewRecord<E>): Promise<Row> {
@@ -130,7 +132,7 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
       for (const issue of validateRecord(this.entity, row))
         issues.push({ field: issue.field, message: `Row ${i + 1}: ${issue.message}` });
     });
-    const existing = (await this.rows()) as unknown as Row[];
+    const existing = (await this.rows({ fresh: true })) as unknown as Row[];
     for (const [name, def] of Object.entries(this.fields).filter(([, d]) => d.unique)) {
       const seen = new Set(existing.map((r) => norm(r[name])));
       rows.forEach((row, i) => {
@@ -194,7 +196,7 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
     const issues = validateRecord(this.entity, row);
     const uniques = Object.entries(this.fields).filter(([, d]) => d.unique);
     if (uniques.length) {
-      const others = (await this.rows()).filter((r) => r.id !== row.id) as unknown as Row[];
+      const others = (await this.rows({ fresh: true })).filter((r) => r.id !== row.id) as unknown as Row[];
       for (const [name, def] of uniques) {
         const v = norm(row[name]);
         if (v !== null && v !== undefined && v !== "" && others.some((o) => norm(o[name]) === v))

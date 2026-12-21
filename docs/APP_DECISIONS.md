@@ -113,6 +113,7 @@ Status: planning. No code until a phase is started. Reference project for princi
 | 105 | One part at a time (user, 2026-12-21, M9.16) | The fill table shows one part, with Back, Next part and a number per part (complete, to fill, not taken). Save and the text file are for all ticked parts. |
 | 106 | Python tool not used any more (user, 2026-12-21, M9.17) | Its results Excel is not read any more: results come only from the text file of `create_in_sap.vbs`. Its generators, the screenshots and the old plan, review and test documents are deleted. The ported rules stay and are tested against its frozen answers. |
 | 107 | Excel way stays (user, 2026-12-21, M9.17) | Filling in an Excel stays next to filling in the app (setting "After the PDF"). |
+| 108 | Simpler code in five steps (user, 2026-12-21, M9.18) | All five refactoring steps are done: small copies, unused styles and fields, one window for the Excel to fill, the two longest screens split, less reading on SharePoint. |
 
 ## SharePoint lists (draft)
 

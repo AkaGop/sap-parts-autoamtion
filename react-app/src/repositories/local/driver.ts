@@ -1,9 +1,16 @@
 /** Raw storage under the local repository: one table per entity, plus counters. */
 export type Row = { id: string } & Record<string, unknown>;
 
+export interface ReadOptions {
+  /** Only these rows are needed. A driver may return more: the repository filters again. */
+  where?: Record<string, unknown>;
+  /** The answer decides about a write (unique values, clean-up): no long-kept copy. */
+  fresh?: boolean;
+}
+
 export interface StorageDriver {
   readonly kind: string;
-  getAll(table: string): Promise<Row[]>;
+  getAll(table: string, options?: ReadOptions): Promise<Row[]>;
   get(table: string, id: string): Promise<Row | null>;
   put(table: string, row: Row): Promise<void>;
   /** Many rows in one transaction. */
