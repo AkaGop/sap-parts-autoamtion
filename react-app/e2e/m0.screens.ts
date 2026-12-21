@@ -2,7 +2,7 @@ import { test } from "@playwright/test";
 import { resolve } from "node:path";
 import { MENU } from "../src/shell/routes";
 
-const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M0.2");
+const OUT = resolve(import.meta.dirname, "../test-results/screenshots/M0.2");
 
 for (const theme of ["dark", "light", "copper", "hc"] as const) {
   test(`M0.2 shell (${theme})`, async ({ page }) => {

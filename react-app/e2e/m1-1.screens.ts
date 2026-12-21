@@ -1,7 +1,7 @@
 import { test } from "@playwright/test";
 import { resolve } from "node:path";
 
-const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M1.1");
+const OUT = resolve(import.meta.dirname, "../test-results/screenshots/M1.1");
 const GROUPS = ["workflow", "checks", "texts", "masterList", "export"];
 
 for (const [i, g] of GROUPS.entries()) {

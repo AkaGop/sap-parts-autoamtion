@@ -27,7 +27,8 @@ Not covered by any test: `create_in_sap.vbs` in a real SAP. The tests only read 
 
 - Taken by Playwright at the end of each milestone (`npm run screenshots`), 1440x900, scale 2, light and
   dark theme for main screens.
-- Saved in `docs/screenshots/<milestone>/<nn>-<screen>.png` and listed in `docs/PROGRESS.md`.
+- The newest are kept in `docs/screenshots/<milestone>/`. The tests of older milestones still run and write to
+  `react-app/test-results/screenshots/`, which is not in git.
 - Same seed data every time, so screenshots are comparable between milestones.
 
 ## Commands (from Phase 0)

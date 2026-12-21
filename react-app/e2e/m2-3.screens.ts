@@ -1,7 +1,7 @@
 import { test } from "@playwright/test";
 import { resolve } from "node:path";
 
-const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M2.3");
+const OUT = resolve(import.meta.dirname, "../test-results/screenshots/M2.3");
 
 test("M2.3 import preview (dark)", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("sap.theme", "dark"));

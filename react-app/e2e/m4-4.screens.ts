@@ -1,9 +1,10 @@
-import { test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { test } from "./excel-way";
 import { resolve } from "node:path";
 import { dropFile, SAMPLES } from "./quote-drop";
 
 test.setTimeout(120_000);
-const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M4.4");
+const OUT = resolve(import.meta.dirname, "../test-results/screenshots/M4.4");
 const setup = async (page: Page, theme: string, height = 900) => {
   await page.addInitScript((th) => localStorage.setItem("sap.theme", th), theme);
   await page.setViewportSize({ width: 1440, height });

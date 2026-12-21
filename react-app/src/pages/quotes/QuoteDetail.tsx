@@ -22,6 +22,8 @@ import {
   type QuoteLineRec,
   type SourceArea,
 } from "../../services/quote-service";
+import { getSetting } from "../../services/settings-service";
+import { askToFill } from "../parts/fill-request";
 import { hrefFor } from "../../shell/routes";
 import { downloadBlob } from "../../ui/download";
 import { Icon } from "../../ui/Icon";
@@ -88,6 +90,8 @@ export function QuoteDetail({ id }: { id: string }) {
   const [sel, setSel] = useState<string | null>(null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [creating, setCreating] = useState(false);
+  /** setting "After the PDF": the ticked lines go to the table on Parts, or into an Excel */
+  const [inApp, setInApp] = useState(true);
   const [result, setResult] = useState<CreatedFromQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -100,9 +104,10 @@ export function QuoteDetail({ id }: { id: string }) {
       .all({ quote_id: id } as never)
       .then((ps) => live && setParts(new Map(ps.map((p) => [p.id, p]))))
       .catch(() => undefined);
-    Promise.all([ds.repo("quotes").get(id), quoteLines(ds, id)])
-      .then(async ([q, ls]) => {
+    Promise.all([ds.repo("quotes").get(id), quoteLines(ds, id), getSetting<string>(ds, "workflow.fillIn")])
+      .then(async ([q, ls, fillIn]) => {
         if (!live) return;
+        setInApp(fillIn !== "EXCEL");
         setQuote(q);
         setLines(ls);
         setSel(ls[0]?.id ?? null);
@@ -320,10 +325,14 @@ export function QuoteDetail({ id }: { id: string }) {
                 className="btn btn-primary btn-sm"
                 disabled={!ticked.size}
                 data-testid="quote-create"
-                onClick={() => setCreating(true)}
+                onClick={() => {
+                  if (!inApp) return setCreating(true);
+                  askToFill({ quoteId: quote.id, lineIds: ticked });
+                  window.location.hash = hrefFor("parts");
+                }}
               >
-                <Icon name="download" size={14} />
-                {t("quotes.excelParts", { count: ticked.size })}
+                <Icon name={inApp ? "grid" : "download"} size={14} />
+                {t(inApp ? "quotes.fillParts" : "quotes.excelParts", { count: ticked.size })}
               </button>
             ) : null
           }

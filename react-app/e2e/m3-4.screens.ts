@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { test } from "./sample-data";
 import { resolve } from "node:path";
 
-const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M3.4");
+const OUT = resolve(import.meta.dirname, "../test-results/screenshots/M3.4");
 const open = async (page: Page, id: string, theme: string, actAs?: string) => {
   await page.addInitScript(
     ([th, who]) => {

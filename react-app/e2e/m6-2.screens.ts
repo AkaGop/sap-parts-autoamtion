@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { resolve } from "node:path";
 
-const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M6.2");
+const OUT = resolve(import.meta.dirname, "../test-results/screenshots/M6.2");
 const setup = async (page: Page, theme: string, height = 900) => {
   await page.addInitScript((th) => localStorage.setItem("sap.theme", th), theme);
   await page.setViewportSize({ width: 1440, height });

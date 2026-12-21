@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./excel-way";
 import { resolve } from "node:path";
 import { dropFile, SAMPLES } from "./quote-drop";
 
@@ -60,7 +61,7 @@ test("ticked quote lines get their Excel; the parts are named, opened and back t
   await dlg.getByRole("button", { name: "Save Excel to fill (2 line(s))" }).click();
   expect((await download).suggestedFilename()).toMatch(/^To_fill_Hirata.*\.xlsx$/);
   await expect(page.getByRole("checkbox", { name: "Tick pos. 01" })).toBeDisabled();
-  await expect(page.getByTestId("quote-stage")).toContainText("2 to fill in Excel");
+  await expect(page.getByTestId("quote-stage")).toContainText("2 to fill");
   const lines = page.getByTestId("quote-lines");
   await expect(lines).not.toContainText("SP-20"); // never the internal id (decision 74)
   await lines.locator('a[href^="#/parts/"]').first().click();
@@ -83,7 +84,7 @@ test("Archive with open parts asks first; the same PDF again offers to bring it 
     .getByRole("dialog")
     .getByRole("button", { name: /^Save Excel to fill/ })
     .click();
-  await expect(page.getByTestId("quote-stage")).toContainText("1 to fill in Excel");
+  await expect(page.getByTestId("quote-stage")).toContainText("1 to fill");
   await page.getByRole("button", { name: "Archive" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Archive" }).click();
   await expect(page.getByTestId("quote-stage")).toContainText("Archived");
@@ -121,7 +122,7 @@ test("M7.5: search, result buttons, summary, tidy text, PCS; list search and pro
   await expect(page.getByText("No part matches the search or filter.")).toBeVisible();
 
   await page.getByRole("link", { name: "All quotes" }).click();
-  await expect(page.getByTestId("quote-stage")).toHaveText("No Excel made yet");
+  await expect(page.getByTestId("quote-stage")).toHaveText("Not started");
   const search = page.getByRole("searchbox", { name: /Search quote/ });
   await search.fill("320-A272-M04-112");
   await expect(page.getByTestId("quotes-table").locator("tbody tr")).toHaveCount(1);

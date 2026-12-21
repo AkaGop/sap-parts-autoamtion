@@ -1,7 +1,7 @@
 import { test } from "@playwright/test";
 import { resolve } from "node:path";
 
-const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M2.4");
+const OUT = resolve(import.meta.dirname, "../test-results/screenshots/M2.4");
 
 test("M2.4 export button + toast (light)", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("sap.theme", "light"));

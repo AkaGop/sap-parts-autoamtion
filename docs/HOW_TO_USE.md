@@ -11,7 +11,8 @@ Admins: see also [ADMIN_GUIDE.md](ADMIN_GUIDE.md).
 
 - [Getting started](#start) - The one way from a supplier quote to an SAP number.
 - [Quotes: look at a quote, archive it](#quotes) - All supplier quotes, in work and archived.
-- [Parts: the three steps](#parts) - PDF in, Excel out, filled Excel in, text file out.
+- [Parts: the three steps](#parts) - PDF in, fill what is missing, text file out.
+- [Fill in Excel instead](#parts-excel) - For filling outside the app: an admin chooses it in Settings > Workflow, After the PDF.
 - [One part: fill or correct it in the app](#workflow) - When you do not want to use the Excel for a single part.
 - [SAP Monitor](#sap-monitor) - The results of the SAP script: SAP numbers, NEW, UNV, time and what to check.
 - [Values for SAP: create a part by hand](#sap) - The way out when the SAP script cannot run.
@@ -62,22 +63,38 @@ _All supplier quotes, in work and archived._
 
 ## Parts: the three steps
 
-_PDF in, Excel out, filled Excel in, text file out._
+_PDF in, fill what is missing, text file out._
 
-1. Step 1, Add supplier quote: drop the PDF or spare part list. All lines are ticked; untick what you do not need and choose the SAP system. The Excel is named after supplier and quote number.
-2. The Excel has only the columns with something missing, plus the description and part number. Filled cells are grey and locked, empty ones are yellow. Class, material group, Use for and supplier have lists to pick from. Still missing in column A says what is open.
-3. Class: the app puts its best guess into the cell. Put Y in Class OK? when it is right, or pick another class from the list. Other possible classes are in the note of the cell. Without a guess the cell is empty. The app learns from the parts created in SAP: a class you corrected is suggested the next time.
-4. Put Y in German OK? when the suggested German text is right, or correct the text. English OK? is there only when the app translated the English text.
-5. Step 2, Return filled Excel: drop it. The preview shows the whole file: new values are green, missing ones are marked. Nothing is saved yet.
-6. If the app has another value than the Excel, both are shown and you choose.
-7. Save and get text file saves the parts. The complete ones go into the text file (SAP_request_..., one per SAP system). The others stay open: get their Excel again in the list below, or open the part.
-8. Step 3, Run in SAP: drag the text file onto the SAP script, then open SAP Monitor.
+1. Step 1, Add supplier quote: drop the PDF or spare part list. A table opens below the steps with one row per part.
+2. Untick the parts you do not need and choose the SAP system: C48 (test) or P50 (real).
+3. Step 2, Fill the missing cells: only empty, wrong or suggested cells can be typed. Show all cells also opens what was read from the PDF.
+4. Class: click one of the suggested classes, or type a word and pick from the list. The app learns from the parts created in SAP.
+5. Suggested: click OK when the German or English text is right, or correct it.
+6. Same for all puts the first value of a column into its empty cells.
+7. Check in the PDF: the reader was not sure about this line. Compare it with the PDF.
+8. Save and get text file saves the ticked parts. The complete ones go into the text file (SAP_request_..., one per SAP system). The others stay open: click Fill in on the line of the quote.
+9. Save keeps your work without a text file. Before you save, nothing is stored.
+10. Step 3, Run in SAP: drag the text file onto the SAP script, then open SAP Monitor.
 
 **Good to know**
 
-- Lost a file? Excel again and Text file again are on the line of the quote.
+- Lost the text file? Text file again is on the line of the quote.
 - Use for: line abbreviations separated by ; (DSM; ECP), a group name, one name for several lines (HIRATA, TCM ...) or N/A on purpose.
 - Descriptions are max. 40 characters - they cannot be changed in SAP later.
+
+<a id="parts-excel"></a>
+
+## Fill in Excel instead
+
+_For filling outside the app: an admin chooses it in Settings > Workflow, After the PDF._
+
+1. Step 1: drop the PDF, tick the lines and choose the SAP system. The Excel is named after supplier and quote number.
+2. The Excel has only the columns with something missing, plus the description and part number. Filled cells are grey and locked, empty ones are yellow. Still missing in column A says what is open.
+3. Class: the best guess is in the cell. Put Y in Class OK? when it is right, or pick another class from the list. Other possible classes are in the note of the cell.
+4. Put Y in German OK? when the suggested German text is right, or correct the text. English OK? is there only when the app translated the English text.
+5. Step 2, Return filled Excel: drop it. The preview shows the whole file: new values are green, missing ones are marked. Nothing is saved yet.
+6. If the app has another value than the Excel, both are shown and you choose.
+7. Save and get text file works as above. Excel again on the line of the quote gives the Excel with what is still open.
 
 <a id="workflow"></a>
 

@@ -25,7 +25,7 @@ import { SAP_SYSTEMS } from "../domain/schema";
 import { Translator, type GlossaryRow } from "../domain/translator";
 import { lineCheck, validateQuote, type QuoteIssue, type Validated } from "../domain/quotes/validate";
 import { nameTokens, SupplierIndex } from "../domain/supplier-match";
-import type { RecordOf } from "../domain/types";
+import type { NewRecord, RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import { cleanFileName, fromBase64 } from "./attachment-service";
 import type { DataService } from "./data-service";
@@ -529,13 +529,26 @@ export function transferRemarks(quote: Quote, r: TransferResult, user: string, d
     .join("\n");
 }
 
-/** Creates a part in To fill for each ticked line (decision 62) and links the line to it. */
-export async function createPartsFromQuote(
+/** A part as it would be created from a line; nothing is saved yet. */
+export interface PartDraft {
+  line: QuoteLineRec;
+  pos: string;
+  data: NewRecord<"parts">;
+}
+export interface PartInput {
+  sapSystem: string;
+  user: string;
+  can: (p: Permission) => boolean;
+  now?: Date;
+}
+
+/** The parts in To fill for the ticked lines (decision 62), and why a line gives none. */
+export async function draftParts(
   ds: DataService,
   quoteId: string,
   lineIds: readonly string[],
-  input: { sapSystem: string; user: string; can: (p: Permission) => boolean; now?: Date },
-): Promise<CreatedFromQuote> {
+  input: PartInput,
+): Promise<{ drafts: PartDraft[]; skipped: CreatedFromQuote["skipped"] }> {
   if (!input.can("parts.create"))
     throw new ValidationError("parts", [
       { field: "quote_id", message: 'You do not have the right "parts.create"' },
@@ -571,35 +584,58 @@ export async function createPartsFromQuote(
   });
   const [profile] = profiles.sort((a, b) => a.name.localeCompare(b.name));
   const day = (input.now ?? new Date()).toISOString().slice(0, 10);
-  const out: CreatedFromQuote = { created: [], skipped: [] };
+  const drafts: PartDraft[] = [];
+  const skipped: CreatedFromQuote["skipped"] = [];
   for (const r of results) {
     if (!r.part) {
-      out.skipped.push({
-        line_id: r.line_id,
-        pos: r.pos,
-        reason: r.skip.replace(/^already part \S+$/, "a part for it exists already"),
-      });
+      const reason = r.skip.replace(/^already part \S+$/, "a part for it exists already");
+      skipped.push({ line_id: r.line_id, pos: r.pos, reason });
       continue;
     }
-    const part = await ds.repo("parts").create({
-      status: "to_fill",
-      plant: profile?.plant ?? "0230",
-      sap_profile_id: profile?.id ?? null,
-      sap_system: input.sapSystem,
-      part_category: "New part",
-      military: false,
-      consignment: false,
-      create_anyway: false,
-      ...Object.fromEntries(Object.entries(r.part).map(([k, v]) => [k, v === "" ? null : v])),
-      // tidy English input gives "unterer Rahmen": a description starts with a capital
-      desc_de: r.part.desc_de ? r.part.desc_de.charAt(0).toUpperCase() + r.part.desc_de.slice(1) : null,
-      de_state: r.part.de_state,
-      desc_en_suggested: r.part.desc_en_suggested,
-      remarks: transferRemarks(quote, r, input.user, day),
-    } as never);
-    const line = lines.find((l) => l.id === r.line_id)!;
-    await ds.repo("quoteLines").update(line.id, { part_id: part.id } as never, line.version);
-    out.created.push({ line_id: r.line_id, pos: r.pos, part });
+    drafts.push({
+      line: lines.find((l) => l.id === r.line_id)!,
+      pos: r.pos,
+      data: {
+        status: "to_fill",
+        plant: profile?.plant ?? "0230",
+        sap_profile_id: profile?.id ?? null,
+        sap_system: input.sapSystem,
+        part_category: "New part",
+        military: false,
+        consignment: false,
+        create_anyway: false,
+        ...Object.fromEntries(Object.entries(r.part).map(([k, v]) => [k, v === "" ? null : v])),
+        // tidy English input gives "unterer Rahmen": a description starts with a capital
+        desc_de: r.part.desc_de ? r.part.desc_de.charAt(0).toUpperCase() + r.part.desc_de.slice(1) : null,
+        de_state: r.part.de_state,
+        desc_en_suggested: r.part.desc_en_suggested,
+        remarks: transferRemarks(quote, r, input.user, day),
+      } as never,
+    });
   }
-  return out;
+  return { drafts, skipped };
+}
+
+/** Saves a drafted part and links its line to it. */
+export async function createDraft(
+  ds: DataService,
+  draft: PartDraft,
+  data = draft.data,
+): Promise<RecordOf<"parts">> {
+  const part = await ds.repo("parts").create(data);
+  await ds.repo("quoteLines").update(draft.line.id, { part_id: part.id } as never, draft.line.version);
+  return part;
+}
+
+/** Creates a part in To fill for each ticked line (decision 62) and links the line to it. */
+export async function createPartsFromQuote(
+  ds: DataService,
+  quoteId: string,
+  lineIds: readonly string[],
+  input: PartInput,
+): Promise<CreatedFromQuote> {
+  const { drafts, skipped } = await draftParts(ds, quoteId, lineIds, input);
+  const created: CreatedFromQuote["created"] = [];
+  for (const d of drafts) created.push({ line_id: d.line.id, pos: d.pos, part: await createDraft(ds, d) });
+  return { created, skipped };
 }

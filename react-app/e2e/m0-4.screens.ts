@@ -1,7 +1,7 @@
 import { test } from "@playwright/test";
 import { resolve } from "node:path";
 
-const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M0.4");
+const OUT = resolve(import.meta.dirname, "../test-results/screenshots/M0.4");
 
 test("M0.4 user menu with roles, act-as and reset", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("sap.theme", "dark"));

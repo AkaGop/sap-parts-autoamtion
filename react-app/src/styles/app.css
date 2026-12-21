@@ -484,6 +484,52 @@ a.step-box {
 .fill-note-box p {
   margin: 0 0 4px;
 }
+/* the fill table (M9.14): inputs instead of values, only where something is to do */
+.fill-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.fill-options .input {
+  display: inline-block;
+  width: auto;
+}
+.fill-table td,
+.fill-table tbody th {
+  vertical-align: top;
+}
+.fill-table td.fill-cell {
+  min-width: 130px;
+}
+.fill-table td.fill-wide {
+  min-width: 260px;
+}
+.fill-table td .input {
+  width: 100%;
+}
+.fill-table td.fill-open {
+  background: var(--warning-bg);
+}
+.fill-name {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.fill-name .hint {
+  display: block;
+}
+.fill-known,
+.fill-off {
+  color: var(--fg-muted);
+}
+.fill-same {
+  display: block;
+  font-size: 12px;
+  text-transform: none;
+}
 .quote-stage-line {
   margin-top: 8px;
 }

@@ -7,11 +7,14 @@ Read this first. It says where things are and which rules hold. Details live in 
 A Power Apps code app (React 18, TypeScript, webpack) that turns supplier quotes into spare parts in SAP. It replaces
 the Python "SAP Spare Part Creator" (repository `SAP_Projects`), which stays the reference for the ported rules.
 
-There is **one way of working** (decision 92):
+There is **one way of working** (decisions 92 and 102). The setting `workflow.fillIn` says where the missing values are filled:
+in the app (default) or in an Excel:
 
 ```mermaid
 flowchart LR
   pdf["Supplier quote<br/>PDF or spare part list"] --> lines["Pick lines<br/>(Parts, step 1)"]
+  pdf --> table["Fill table in the app<br/>(Parts, default)"]
+  table --> txt
   lines --> excel["Excel to fill"]
   excel --> filled["Filled Excel, preview<br/>(Parts, step 2)"]
   filled --> txt["SAP_request_....txt<br/>one per SAP system"]
@@ -49,44 +52,45 @@ flowchart TD
 
 Paths are below `react-app/`.
 
-| Topic | Code | Tests |
-|---|---|---|
-| Read a PDF or spare part list | `src/domain/quotes/`, `src/services/quote-service.ts` | `tests/parity/`, `tests/data/m4-4.test.ts` |
-| Quote lines to parts | `src/domain/quotes/transfer.ts` | `tests/data/m4-5.test.ts` |
-| Excel to fill, filled Excel | `src/domain/to-fill.ts`, `src/services/to-fill-service.ts` | `tests/data/m9-1.test.ts`, `e2e/to-fill.e2e.ts` |
-| Class suggestions | `src/domain/class-suggest.ts` | `tests/data/m9-12.test.ts` |
-| Checks of a part | `src/domain/part-checks.ts`, `src/services/part-rules.ts` | `tests/parity/part-checks.parity.test.ts` |
-| Values for MM01 | `src/domain/sap-values.ts`, `src/domain/sap-profile.ts` | `tests/parity/sap-values.parity.test.ts` |
-| Text file for the script | `src/domain/sap-request.ts`, `src/services/sap-export-service.ts` | `tests/data/m8-2.test.ts` |
-| SAP script | `public/sap-script/create_in_sap.vbs` | text checks only, in `tests/data/` (m8-2, m9-*) |
-| Results and log from SAP | `src/domain/sap-results.ts`, `src/domain/sap-log.ts`, `src/services/sap-results-service.ts` | `tests/data/m5-3.test.ts`, `tests/data/m9-9.test.ts` |
-| SAP Monitor | `src/domain/sap-monitor.ts`, `src/pages/monitor/` | `e2e/sap-monitor.e2e.ts` |
-| Duplicates | `src/domain/duplicates.ts`, `src/services/duplicate-service.ts` | `tests/unit/duplicates.test.ts` |
-| Master list | `src/domain/master-list.ts`, `src/services/masterlist-service.ts` | `tests/data/m5-4.test.ts` |
-| Rights and users | `src/domain/permissions.ts`, `src/services/users-service.ts`, `src/identity/access.ts` | `tests/unit/access.test.ts` |
-| Settings | `src/domain/settings-registry.ts`, `src/services/settings-service.ts` | `tests/data/settings-service.test.ts` |
-| SharePoint storage | `src/repositories/sharepoint/` | `tests/contract/`, `tests/data/sharepoint.test.ts` |
-| Backup and restore | `src/services/backup-service.ts` | `tests/data/backup.test.ts` |
-| Screen texts and Help | `src/i18n/en.ts`, `src/i18n/help.en.ts` | `tests/unit/i18n.test.ts`, `tests/unit/help.test.tsx` |
+| Topic                         | Code                                                                                        | Tests                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Read a PDF or spare part list | `src/domain/quotes/`, `src/services/quote-service.ts`                                       | `tests/parity/`, `tests/data/m4-4.test.ts`                   |
+| Quote lines to parts          | `src/domain/quotes/transfer.ts`                                                             | `tests/data/m4-5.test.ts`                                    |
+| Fill table in the app         | `src/domain/fill-table.ts`, `src/services/fill-service.ts`, `src/pages/parts/FillTable.tsx` | `tests/data/m9-14.test.ts`, `tests/unit/fill-table.test.tsx` |
+| Excel to fill, filled Excel   | `src/domain/to-fill.ts`, `src/services/to-fill-service.ts`                                  | `tests/data/m9-1.test.ts`, `e2e/to-fill.e2e.ts`              |
+| Class suggestions             | `src/domain/class-suggest.ts`                                                               | `tests/data/m9-12.test.ts`                                   |
+| Checks of a part              | `src/domain/part-checks.ts`, `src/services/part-rules.ts`                                   | `tests/parity/part-checks.parity.test.ts`                    |
+| Values for MM01               | `src/domain/sap-values.ts`, `src/domain/sap-profile.ts`                                     | `tests/parity/sap-values.parity.test.ts`                     |
+| Text file for the script      | `src/domain/sap-request.ts`, `src/services/sap-export-service.ts`                           | `tests/data/m8-2.test.ts`                                    |
+| SAP script                    | `public/sap-script/create_in_sap.vbs`                                                       | text checks only, in `tests/data/` (m8-2, m9-*)              |
+| Results and log from SAP      | `src/domain/sap-results.ts`, `src/domain/sap-log.ts`, `src/services/sap-results-service.ts` | `tests/data/m5-3.test.ts`, `tests/data/m9-9.test.ts`         |
+| SAP Monitor                   | `src/domain/sap-monitor.ts`, `src/pages/monitor/`                                           | `e2e/sap-monitor.e2e.ts`                                     |
+| Duplicates                    | `src/domain/duplicates.ts`, `src/services/duplicate-service.ts`                             | `tests/unit/duplicates.test.ts`                              |
+| Master list                   | `src/domain/master-list.ts`, `src/services/masterlist-service.ts`                           | `tests/data/m5-4.test.ts`                                    |
+| Rights and users              | `src/domain/permissions.ts`, `src/services/users-service.ts`, `src/identity/access.ts`      | `tests/unit/access.test.ts`                                  |
+| Settings                      | `src/domain/settings-registry.ts`, `src/services/settings-service.ts`                       | `tests/data/settings-service.test.ts`                        |
+| SharePoint storage            | `src/repositories/sharepoint/`                                                              | `tests/contract/`, `tests/data/sharepoint.test.ts`           |
+| Backup and restore            | `src/services/backup-service.ts`                                                            | `tests/data/backup.test.ts`                                  |
+| Screen texts and Help         | `src/i18n/en.ts`, `src/i18n/help.en.ts`                                                     | `tests/unit/i18n.test.ts`, `tests/unit/help.test.tsx`        |
 
 ## Commands (in `react-app/`)
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | the app on http://127.0.0.1:5175, local mode without a `.env` |
-| `npm test` | all Vitest tests, about 80 seconds; `npx vitest run <file>` for one |
-| `npm run typecheck`, `npm run lint` | types; ESLint and Prettier |
-| `npx playwright test --project=e2e <file>` | browser tests; uses a running dev server |
-| `npm run check` | everything, the gate before a milestone is done |
+| Command                                    | What it does                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------- |
+| `npm run dev`                              | the app on http://127.0.0.1:5175, local mode without a `.env`       |
+| `npm test`                                 | all Vitest tests, about 80 seconds; `npx vitest run <file>` for one |
+| `npm run typecheck`, `npm run lint`        | types; ESLint and Prettier                                          |
+| `npx playwright test --project=e2e <file>` | browser tests; uses a running dev server                            |
+| `npm run check`                            | everything, the gate before a milestone is done                     |
 
 Generated, never edit by hand:
 
-| File | Made by |
-|---|---|
-| `docs/HOW_TO_USE.md` | `npm run docs`, from `src/i18n/help.en.ts` |
-| `sharepoint/SAP_LIST_BLUEPRINT.md` | `npm run blueprint`, from the schema |
-| `sharepoint/sap-lists.json` | `npm run lists`, from the schema |
-| `react-app/public/seed/seed.json` | `npm run seed`, from `samples/reference/` |
+| File                               | Made by                                    |
+| ---------------------------------- | ------------------------------------------ |
+| `docs/HOW_TO_USE.md`               | `npm run docs`, from `src/i18n/help.en.ts` |
+| `sharepoint/SAP_LIST_BLUEPRINT.md` | `npm run blueprint`, from the schema       |
+| `sharepoint/sap-lists.json`        | `npm run lists`, from the schema           |
+| `react-app/public/seed/seed.json`  | `npm run seed`, from `samples/reference/`  |
 
 ## Rules
 
@@ -113,13 +117,13 @@ Generated, never edit by hand:
 
 ## Documents
 
-| Document | For |
-|---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | data model, quote pipeline, risks |
-| [docs/APP_DECISIONS.md](docs/APP_DECISIONS.md) | every decision with its number |
-| [docs/PROGRESS.md](docs/PROGRESS.md) | what was built, newest first |
+| Document                                         | For                                |
+| ------------------------------------------------ | ---------------------------------- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)     | data model, quote pipeline, risks  |
+| [docs/APP_DECISIONS.md](docs/APP_DECISIONS.md)   | every decision with its number     |
+| [docs/PROGRESS.md](docs/PROGRESS.md)             | what was built, newest first       |
 | [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | what is not decided or not checked |
-| [docs/SAP_SCRIPT.md](docs/SAP_SCRIPT.md) | how the SAP script works |
-| [docs/TEST_STRATEGY.md](docs/TEST_STRATEGY.md) | test layers |
-| [docs/GO_LIVE.md](docs/GO_LIVE.md) | SharePoint go-live |
-| [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | roles, settings, backup |
+| [docs/SAP_SCRIPT.md](docs/SAP_SCRIPT.md)         | how the SAP script works           |
+| [docs/TEST_STRATEGY.md](docs/TEST_STRATEGY.md)   | test layers                        |
+| [docs/GO_LIVE.md](docs/GO_LIVE.md)               | SharePoint go-live                 |
+| [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md)       | roles, settings, backup            |

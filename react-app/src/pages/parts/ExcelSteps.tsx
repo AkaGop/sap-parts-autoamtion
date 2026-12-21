@@ -1,7 +1,8 @@
 /**
  * The three steps at the top of Parts (M9.7, decisions 90 and 92):
  *  1. add the supplier quote (PDF or spare part list) - pick the lines, the Excel to fill is saved at once;
- *  2. return the filled Excel - preview, then the parts are saved and the text file for SAP is saved at once;
+ *  2. return the filled Excel - preview, then the parts are saved and the text file for SAP is saved at once.
+ *     With the setting "Fill in the app" (decision 102) steps 1 and 2 are the fill table below instead;
  *  3. run the SAP script with that file; the results and the script are on SAP Monitor.
  * A step without the right says so instead of staying empty.
  */
@@ -53,10 +54,16 @@ function Step({
 }
 
 export function ExcelSteps({
+  inApp,
+  toFill,
   waiting,
   reading,
   onFiles,
 }: {
+  /** setting "After the PDF": fill in the app instead of an Excel */
+  inApp: boolean;
+  /** parts that still have something to fill */
+  toFill: number;
   /** parts in a text file whose result is not back yet */
   waiting: number;
   reading: boolean;
@@ -69,7 +76,7 @@ export function ExcelSteps({
         <Step
           n={1}
           title={t("excel.step1")}
-          hint={t("excel.step1Hint")}
+          hint={t(inApp ? "excel.step1HintApp" : "excel.step1Hint")}
           needs={["quotes.upload", "parts.create"]}
         >
           <DropZone
@@ -84,19 +91,29 @@ export function ExcelSteps({
             onFiles={onFiles}
           />
         </Step>
-        <Step n={2} title={t("excel.step2")} hint={t("excel.step2Hint")} needs={["parts.edit"]}>
-          <DropZone
-            id="to-fill-file"
-            testId="to-fill-drop"
-            variant="tile"
-            title={reading ? t("common.loading") : t("excel.dropFilled")}
-            chooseLabel={t("excel.choose")}
-            accept={XLSX}
-            multiple
-            busy={reading}
-            onFiles={onFiles}
-          />
-        </Step>
+        {inApp ? (
+          <Step n={2} title={t("excel.step2App")} hint={t("excel.step2HintApp")} needs={["parts.edit"]}>
+            <div className="step-box" data-testid="fill-step">
+              <Icon name="grid" size={20} />
+              <strong>{toFill ? t("excel.toFill", { count: toFill }) : t("excel.noneToFill")}</strong>
+              {toFill ? <span className="hint">{t("excel.toFillGo")}</span> : null}
+            </div>
+          </Step>
+        ) : (
+          <Step n={2} title={t("excel.step2")} hint={t("excel.step2Hint")} needs={["parts.edit"]}>
+            <DropZone
+              id="to-fill-file"
+              testId="to-fill-drop"
+              variant="tile"
+              title={reading ? t("common.loading") : t("excel.dropFilled")}
+              chooseLabel={t("excel.choose")}
+              accept={XLSX}
+              multiple
+              busy={reading}
+              onFiles={onFiles}
+            />
+          </Step>
+        )}
         <Step n={3} title={t("excel.step3")} hint={t("excel.step3Hint")} needs={[]}>
           <a className="step-box tile" href={hrefFor("sap-monitor")} data-testid="open-monitor">
             <Icon name="activity" size={20} />

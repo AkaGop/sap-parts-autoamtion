@@ -22,7 +22,7 @@ import { saveSapFile } from "./sap-file";
 
 type Part = RecordOf<"parts">;
 
-/** "12 waiting for the filled Excel": every count that is not 0, in the order of the work. */
+/** "12 to fill": every count that is not 0, in the order of the work. */
 export function StageChips({ stage }: { stage: QuoteStage | undefined }) {
   if (!stage?.parts) return <span className="chip neutral">{t("board.none")}</span>;
   if (stage.done) return <span className="chip ok">{t("board.done")}</span>;
@@ -54,6 +54,7 @@ export function QuoteBoard({
   quotes,
   stages,
   parts,
+  inApp,
   onPick,
   onChanged,
 }: {
@@ -61,7 +62,9 @@ export function QuoteBoard({
   quotes: Quote[];
   stages: Map<string, QuoteStage>;
   parts: Map<string, Part>;
-  /** open the lines of a quote no Excel was made for yet */
+  /** fill in the app instead of an Excel */
+  inApp: boolean;
+  /** open the fill table, or pick the lines for the Excel */
   onPick: (q: Quote) => void;
   onChanged: () => void;
 }) {
@@ -120,14 +123,21 @@ export function QuoteBoard({
     const s = stages.get(q.id);
     if (!s?.parts)
       return can("parts.create") && q.line_count
-        ? [button(t("board.pick"), "download", () => onPick(q))]
+        ? [button(t(inApp ? "board.fill" : "board.pick"), inApp ? "grid" : "download", () => onPick(q))]
         : [];
     if (s.done)
       return can("quotes.upload") ? [button(t("quotes.archive"), "archive", () => void archive(q)())] : [];
     const out: ReactNode[] = [];
     if (s.toFill.length && can("parts.edit"))
       out.push(
-        button(t("board.excelAgain"), "download", () => void excelAgain(s.toFill)(), t("board.excelTitle")),
+        inApp
+          ? button(t("board.fill"), "grid", () => onPick(q))
+          : button(
+              t("board.excelAgain"),
+              "download",
+              () => void excelAgain(s.toFill)(),
+              t("board.excelTitle"),
+            ),
       );
     if (s.noFile.length && can("sap.create"))
       out.push(button(t("board.makeText"), "download", () => void makeText(s.noFile)()));

@@ -4,24 +4,10 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApp } from "../../app/AppContext";
-import {
-  checkPart,
-  ClassIndex,
-  PART_REQUIRED,
-  suggestionIssues,
-  type PartIssue,
-} from "../../domain/part-checks";
-import {
-  changedFields,
-  FORM_GROUPS,
-  PART_FIELD_DEFS,
-  toForm,
-  UNITS,
-  type FormValues,
-} from "../../domain/part-form";
-import { PART_CATEGORIES } from "../../domain/schema";
+import { PART_REQUIRED, type PartIssue } from "../../domain/part-checks";
+import { checkForm } from "../../domain/fill-table";
+import { changedFields, FORM_GROUPS, PART_FIELD_DEFS, toForm, type FormValues } from "../../domain/part-form";
 import type { RecordOf } from "../../domain/types";
-import { expandLines } from "../../domain/use-for";
 import { t, type TextKey } from "../../i18n/t";
 import { ConflictError, ValidationError } from "../../repositories/errors";
 import type { PartLists } from "../../services/part-rules";
@@ -33,6 +19,7 @@ import { Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
 import { errorText } from "../../ui/useLoad";
 import { partLabel, takeFocusField } from "./part-format";
+import { PartFieldHelp, PartFieldInput, PartFieldLists, type PartFieldProps } from "./PartFieldInput";
 import { DuplicatesPanel, fieldId, ProgressPanel } from "./PartFormPanels";
 
 const REQUIRED = new Set<string>(PART_REQUIRED);
@@ -67,10 +54,9 @@ export function PartForm({
   const [error, setError] = useState("");
   const { rules } = lists;
   const check = useMemo(() => {
-    const c = checkPart(form, rules);
+    const c = checkForm(form, rules);
     // a cancelled part is history: no checks to fix
-    if (part.status === "cancelled") return { ...c, issues: [] };
-    return { ...c, issues: [...suggestionIssues(form), ...c.issues] };
+    return part.status === "cancelled" ? { ...c, issues: [] } : c;
   }, [form, rules, part.status]);
   const dupSrc = lists.duplicates;
   const [mfrNo, supNo, descEn] = [form.mfr_part_no, form.manufacturer_no, form.desc_en].map(String);
@@ -82,20 +68,6 @@ export function PartForm({
     [dupSrc, part.id, part.status, mfrNo, supNo, descEn],
   );
   const changed = changedFields(form, saved);
-  const set = (k: string, v: string | boolean) =>
-    setForm((f) => {
-      const next = { ...f, [k]: v };
-      // typed by a person = confirmed (Python: an edited suggestion counts as checked)
-      if (k === "desc_de") next.de_state = String(v).trim() ? "confirmed" : "empty";
-      if (k === "desc_en") next.desc_en_suggested = false;
-      return next;
-    });
-  const suggestion = (k: "desc_en" | "desc_de") => {
-    if (k === "desc_de") return str("desc_en").trim() ? lists.translator.translate(str("desc_en")) : null;
-    const de = str("desc_de").trim() || String(part.src_desc ?? "").trim();
-    return de ? lists.translator.toEnglish(de) : null;
-  };
-
   const byField = (k: string) => check.issues.filter((i) => i.field === k);
   const errors = check.issues.filter((i) => i.level === "error");
   const warnings = check.issues.filter((i) => i.level === "warning");
@@ -149,202 +121,17 @@ export function PartForm({
     }
   }
 
-  const str = (k: string) => String(form[k] ?? "");
-  const control = (k: string): ReactNode => {
-    const d = PART_FIELD_DEFS[k]!;
-    const issues = byField(k);
-    const common = {
-      id: fieldId(k),
-      disabled: !editable || busy,
-      "aria-invalid": issues.some((i) => i.level === "error") || undefined,
-      "aria-describedby": `${fieldId(k)}-msg`,
-    };
-    if (d.type === "bool")
-      return (
-        <input
-          type="checkbox"
-          {...common}
-          checked={form[k] === true}
-          onChange={(e) => set(k, e.target.checked)}
-        />
-      );
-    if (d.type === "note")
-      return (
-        <textarea
-          {...common}
-          className="input"
-          rows={2}
-          value={str(k)}
-          onChange={(e) => set(k, e.target.value)}
-        />
-      );
-    if (k === "part_category" || k === "material_group") {
-      const opts: [string, string][] =
-        k === "part_category"
-          ? PART_CATEGORIES.map((c) => [c, c])
-          : [...lists.materialGroups].map(([c, m]) => [c, `${c} - ${m}`]);
-      if (str(k) && !opts.some(([v]) => v === str(k))) opts.unshift([str(k), str(k)]);
-      return (
-        <select {...common} className="input" value={str(k)} onChange={(e) => set(k, e.target.value)}>
-          <option value="">{t("ref.choose")}</option>
-          {opts.map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
-      );
-    }
-    const list = k === "base_uom" ? "pf-units" : k === "class_name" ? "pf-classes" : undefined;
-    return (
-      <input
-        {...common}
-        className="input"
-        type="text"
-        list={list}
-        inputMode={d.type === "number" ? "decimal" : undefined}
-        autoComplete="off"
-        value={str(k)}
-        onChange={(e) => set(k, e.target.value)}
-      />
-    );
-  };
-
-  const extra = (k: string): ReactNode => {
-    if (k === "desc_en" || k === "desc_de") {
-      const pending = k === "desc_de" ? form.de_state === "suggested" : form.desc_en_suggested === true;
-      const sug = editable && !str(k).trim() ? suggestion(k) : null;
-      return (
-        <>
-          <span className="hint">{t("parts.chars", { count: [...str(k).trim()].length })}</span>
-          {pending && str(k).trim() ? (
-            <div className="sug-box pending" data-testid={`${k}-pending`}>
-              <span className="chip warning">{t("parts.sugPending")}</span>
-              {editable ? (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() =>
-                    setForm((f) => ({
-                      ...f,
-                      ...(k === "desc_de" ? { de_state: "confirmed" } : { desc_en_suggested: false }),
-                    }))
-                  }
-                >
-                  <Icon name="check" size={14} />
-                  {t("parts.sugConfirm")}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-          {sug?.text ? (
-            <div className="sug-box" data-testid={`${k}-suggestion`}>
-              <span className="sug-text">
-                {t("parts.sugText", {
-                  text: sug.text,
-                  source: t(`parts.sugSource.${sug.source}` as TextKey),
-                })}
-              </span>
-              {sug.note ? <span className="hint">{sug.note}</span> : null}
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() =>
-                  setForm((f) => ({
-                    ...f,
-                    [k]: sug.text,
-                    ...(k === "desc_de" ? { de_state: "suggested" } : { desc_en_suggested: true }),
-                  }))
-                }
-              >
-                {t("parts.sugUse")}
-              </button>
-            </div>
-          ) : null}
-        </>
-      );
-    }
-    if (k === "class_name" && rules.classes) {
-      const empty = !str(k).trim();
-      const tips = empty
-        ? lists.classTips
-            .suggest(str("desc_en"), lists.translator.toEnglish(str("desc_de")).text)
-            .map((x) => x.class_name)
-        : byField(k).some((i) => i.code === "class")
-          ? rules.classes.suggestions(str(k), str("desc_en"))
-          : [];
-      const label = t(empty ? "parts.classTips" : "parts.didYouMean");
-      return tips.length && editable ? (
-        <div className="pick-row" role="group" aria-label={label} data-testid="class-tips">
-          <span className="hint">{label}</span>
-          {tips.map((c) => (
-            <button key={c} type="button" className="btn btn-sm" onClick={() => set(k, c)}>
-              {ClassIndex.pickText(c, rules.classes!.keyword(c))}
-            </button>
-          ))}
-        </div>
-      ) : null;
-    }
-    if (k === "use_for") {
-      const text = expandLines(str(k), rules.toolLines).join(", ");
-      return (
-        <>
-          {text ? (
-            <span className="hint">
-              {t("parts.useForSap", {
-                text,
-                count: [...text].length,
-                max: rules.useForMax || "-",
-              })}
-            </span>
-          ) : null}
-          {editable ? (
-            <select
-              className="input pick-add"
-              aria-label={t("parts.addLine")}
-              value=""
-              onChange={(e) => {
-                const v = e.target.value;
-                if (v)
-                  set(
-                    k,
-                    str(k).trim()
-                      ? `${str(k)
-                          .trim()
-                          .replace(/[;,]\s*$/, "")}; ${v}`
-                      : v,
-                  );
-              }}
-            >
-              <option value="">{t("parts.addLine")}</option>
-              {lists.lineCodes.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.meaning ? `${l.code} - ${l.meaning}` : l.code}
-                </option>
-              ))}
-            </select>
-          ) : null}
-        </>
-      );
-    }
-    if (k === "manufacturer_no" && rules.suppliers && editable) {
-      const no = str(k).trim();
-      const bad = byField(k).some((i) => i.level === "error");
-      if (no && !bad) return null;
-      const cands = rules.suppliers.find(str("manufacturer_name")).slice(0, 5);
-      return cands.length ? (
-        <div className="pick-row" role="group" aria-label={t("parts.supplierFits")}>
-          {cands.map((c) => (
-            <button key={c.rec.no} type="button" className="btn btn-sm" onClick={() => set(k, c.rec.no)}>
-              {t("parts.supplierPick", { no: c.rec.no, name: c.rec.name, country: c.rec.country })}
-            </button>
-          ))}
-        </div>
-      ) : null;
-    }
-    return null;
-  };
-
+  /** what the input of a field and its helpers need */
+  const fieldProps = (k: string): PartFieldProps => ({
+    field: k,
+    id: fieldId(k),
+    form,
+    issues: byField(k),
+    lists,
+    source: part.src_desc,
+    disabled: !editable || busy,
+    onChange: setForm,
+  });
   const messages = (k: string) => {
     const issues = byField(k);
     const notes = check.notes.filter((n) => n.field === k);
@@ -420,16 +207,16 @@ export function PartForm({
                   >
                     {d.type === "bool" ? (
                       <label className="check">
-                        {control(k)}
+                        <PartFieldInput {...fieldProps(k)} />
                         {label}
                       </label>
                     ) : (
                       <>
                         <label htmlFor={fieldId(k)}>{label}</label>
-                        {control(k)}
+                        <PartFieldInput {...fieldProps(k)} />
                       </>
                     )}
-                    {extra(k)}
+                    <PartFieldHelp {...fieldProps(k)} editable={editable} />
                     {messages(k)}
                   </div>
                 );
@@ -437,16 +224,7 @@ export function PartForm({
             </div>
           </Panel>
         ))}
-        <datalist id="pf-units">
-          {UNITS.map((u) => (
-            <option key={u} value={u} />
-          ))}
-        </datalist>
-        <datalist id="pf-classes">
-          {[...(rules.classes?.entries ?? [])].map(([c, kw]) => (
-            <option key={c} value={c} label={kw} />
-          ))}
-        </datalist>
+        <PartFieldLists lists={lists} />
       </form>
       {editable || actions ? (
         <div

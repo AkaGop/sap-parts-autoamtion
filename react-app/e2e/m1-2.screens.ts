@@ -1,7 +1,7 @@
 import { test } from "@playwright/test";
 import { resolve } from "node:path";
 
-const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M1.2");
+const OUT = resolve(import.meta.dirname, "../test-results/screenshots/M1.2");
 const ready = (page: import("@playwright/test").Page) =>
   page.locator("table.profile-grid").first().waitFor({ timeout: 30_000 });
 

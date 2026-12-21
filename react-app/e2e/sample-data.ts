@@ -21,6 +21,8 @@ function seedText(): string {
     ...seed,
     entities: {
       ...seed.entities,
+      // these tests fill in Excel; the table in the app has its own tests (tests/unit/fill-table.test.tsx)
+      settings: [{ key: "workflow.fillIn", value: "EXCEL" }],
       quotes: QUOTES.map(({ file_name, supplier_name, quote_no }) => ({
         file_name,
         supplier_name,

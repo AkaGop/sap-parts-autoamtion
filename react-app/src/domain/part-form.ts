@@ -56,6 +56,14 @@ export function toForm(part: Record<string, unknown>): FormValues {
   return out;
 }
 
+/** One field changed by a person: a text typed over a suggestion counts as checked (Python does the same). */
+export function setField(form: FormValues, field: string, value: string | boolean): FormValues {
+  const next = { ...form, [field]: value };
+  if (field === "desc_de") next.de_state = String(value).trim() ? "confirmed" : "empty";
+  if (field === "desc_en") next.desc_en_suggested = false;
+  return next;
+}
+
 /** Field names whose form value differs from the saved record. */
 export function changedFields(a: FormValues, b: FormValues): string[] {
   return FORM_FIELDS.filter((k) => a[k] !== b[k]);

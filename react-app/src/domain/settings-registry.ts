@@ -88,6 +88,14 @@ export function checkNameMap(v: string): string | null {
 export const SETTINGS: readonly SettingDef[] = [
   // Workflow
   {
+    key: "workflow.fillIn",
+    group: "workflow",
+    store: "app",
+    kind: "choice",
+    options: ["APP", "EXCEL"],
+    default: "APP",
+  },
+  {
     key: "workflow.cancelReasonMin",
     group: "workflow",
     store: "app",

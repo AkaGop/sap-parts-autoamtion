@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { test } from "./sample-data";
 import { resolve } from "node:path";
 
-const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M3.2");
+const OUT = resolve(import.meta.dirname, "../test-results/screenshots/M3.2");
 const open = async (page: Page, id: string, theme: string) => {
   await page.addInitScript((th) => localStorage.setItem("sap.theme", th), theme);
   await page.setViewportSize({ width: 1440, height: 1100 });

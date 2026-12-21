@@ -2,7 +2,7 @@ import { test } from "@playwright/test";
 import { resolve } from "node:path";
 import { en } from "../src/i18n/en";
 
-const OUT = resolve(import.meta.dirname, "../../docs/screenshots/M1.4");
+const OUT = resolve(import.meta.dirname, "../test-results/screenshots/M1.4");
 
 test("M1.4 audit log with a change opened (dark)", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("sap.theme", "dark"));

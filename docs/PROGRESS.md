@@ -1,5 +1,30 @@
 # Progress
 
+Screenshots are kept only for M9.8. The older folders named below were deleted on 2026-12-21; they are in the git history.
+
+## M9.14 Fill in the app instead of an Excel - built, to be checked in the browser (2026-12-21)
+
+- **After the PDF a table opens** on the Parts page (`pages/parts/FillTable.tsx`). It has one row per part and only the cells that are empty, wrong or only suggested. "Show all cells" shows the rest.
+- **One screen:** untick lines, choose P50 or C48, fill, "Save and get text file". Only complete parts go into the text file; the others stay under their quote ("Fill in").
+- **Same for all** puts the first value of a column into its empty cells. Not offered for descriptions, part numbers and prices.
+- **Suggestions:** a German text counts only after OK, a class only after a click.
+- **Doubts of the PDF reader** stand under the part name ("Check in the PDF: ...").
+- **Nothing is saved before Save.** Closing, or a click on the menu, asks first when something was typed.
+- **Setting "After the PDF"** (Settings > Workflow): "Fill in the app" (default) or "Fill in Excel" (as before). A filled Excel can be dropped in both cases.
+- The page of a quote sends its ticked lines to the same table.
+- Tests: `tests/data/m9-14.test.ts`, `tests/unit/fill-table.test.tsx`. **Browser tests were not run** (user checks the browser); the old ones use the Excel setting.
+
+## M9.13 Seven faults corrected - done (2026-12-21)
+
+- A part in C48 no longer blocks its SAP number in P50.
+- One refused row no longer stops the rest of a results file.
+- A missing master list row comes when the same results file is dropped again.
+- A quote saved only half gets its missing lines when the PDF is dropped again.
+- A SharePoint backup has the files (PDF, text files, attachments).
+- A restore that stops half way leaves no empty lists.
+- Class suggestions take the part created last, not the highest SAP number.
+- Tests: `tests/data/m9-13.test.ts`.
+
 ## M9.12 Class suggestions, faster SAP script, Admin has all rights - built, script to be tried in C48 (2026-12-18)
 
 - **Class in the Excel to fill:** the best guess stands in the cell. New column **Class OK? (Y)**: Y takes it, another class from the list counts as checked. Without one of the two the part stays open, and the preview says "Suggested, not checked". Other possible classes are in the note of the cell. No guess: empty cell, normal list.
@@ -12,7 +37,7 @@
 - **E23** is confirmed: all C48 runs used it and SAP took it. The "check!" flag is gone for the three E23 values; `unv_price_control` keeps it.
 - **Admin** always has every right, also new ones; fixed on the page Roles & rights, no rename or delete.
 - `open-app.bat` is in the repository: starts the app on a Windows PC.
-- Tests: `tests/data/m9-12.test.ts`, browser tests and screenshots `docs/screenshots/M9.12/`.
+- Tests: `tests/data/m9-12.test.ts`, browser tests.
 
 ## M9.11 SAP script: PO text in English and German, one file after a run - built, to be tried in C48 (2026-12-15)
 
@@ -224,7 +249,7 @@ From the C48 run of 2026-12-07 16:42: 100 parts in the request ("Add 50" pressed
 - The results file is dropped on _Waiting for SAP number_ like the Excel file. It is matched by the part itself, not by description. Created parts get their number and go to the master list. _Already in SAP_ and SAP errors go back to _To export_ with the message and can be sent again.
 - Next step on To export and in the Parts list says _Create in SAP_.
 
-**Tests:** request and results format, script constants checked against the app, the round trip (created, already in SAP, SAP error, sent again, partly created), the right, e2e Create in SAP with the script's results file, screens [docs/screenshots/M8.2](screenshots/M8.2).
+**Tests:** request and results format, script constants checked against the app, the round trip (created, already in SAP, SAP error, sent again, partly created), the right, e2e Create in SAP with the script's results file, screens docs/screenshots/M8.2.
 **Not testable here:** the script itself needs Windows and SAP. Checked for VBScript mistakes (blocks, undeclared variables, argument counts, ASCII only). First real run: one part in C48 (checklist in SAP_SCRIPT.md).
 
 ## M8.1 SAP hand-over without hand-over numbers - done (2026-12-04)
@@ -239,7 +264,7 @@ From the C48 run of 2026-12-07 16:42: 100 parts in the request ("Add 50" pressed
 - Reusable drop box (`ui/DropZone.tsx`) shared with Quotes. Files dropped while the previous ones are still being read now wait and are read afterwards (before, the new box ignored them).
 - Tests: Playwright starts Chromium with `--disable-dev-shm-usage` (the Codespace has only 64 MB shared memory). No internal part ids in SAP messages, dialogs or the dashboard's waiting list.
 
-**Tests:** results matching (case, spaces, row order, twins, created parts read twice), export without batch, SAP e2e rewritten (tabs, copy all, number box, drop file), user flow and smoke updated. Screens: [docs/screenshots/M8.1](screenshots/M8.1).
+**Tests:** results matching (case, spaces, row order, twins, created parts read twice), export without batch, SAP e2e rewritten (tabs, copy all, number box, drop file), user flow and smoke updated. Screens: docs/screenshots/M8.1.
 
 ## M8.0 Code health - done (2026-12-03)
 
@@ -278,7 +303,7 @@ From the C48 run of 2026-12-07 16:42: 100 parts in the request ("Add 50" pressed
 - Errors from Duplicate, Submit selected and saving before Submit are shown instead of being lost; the quote page opens even when part names cannot be read; a duplicate no longer copies the quote source fields.
 - Dialogs that only inform show one **Close** button (no Cancel next to Close).
 
-**Tests:** unit (tabs, old views mapped, progress, next step, Submit selected, Duplicate), component (tabs, preview, Filters badge, My parts, no ID in list and form head), e2e flows updated; screenshots in [docs/screenshots/M7.6](screenshots/M7.6).
+**Tests:** unit (tabs, old views mapped, progress, next step, Submit selected, Duplicate), component (tabs, preview, Filters badge, My parts, no ID in list and form head), e2e flows updated; screenshots in docs/screenshots/M7.6.
 
 ## M7.5 Quotes polish - done (2026-12-03)
 

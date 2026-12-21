@@ -3,7 +3,8 @@
  * Parts page, text file, results, archive.
  */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./excel-way";
 import ExcelJS from "exceljs";
 import { TO_FILL_SHEET } from "../src/domain/to-fill";
 import { colIn, fillExcel, HIRATA, openParts, pdfToExcel, saveFilled, STEPAN } from "./one-way";
@@ -29,7 +30,7 @@ test("the whole way: PDF, Excel, preview, text file, results, quote done, archiv
   expect(excel.name).toMatch(/^To_fill_Stepan_16621-1_\d{4}-\d{2}-\d{2}\.xlsx$/);
   const row = page.getByTestId("quote-board").locator("tbody tr");
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText("1 to fill in Excel");
+  await expect(row).toContainText("1 to fill");
 
   // the preview is on the page, not in a window; nothing is saved yet
   const filled = await fillExcel(excel.path);
@@ -39,7 +40,7 @@ test("the whole way: PDF, Excel, preview, text file, results, quote done, archiv
   await expect(page.getByTestId("fill-summary")).toContainText("1 of 1 part(s) complete");
   await expect(page.getByText("P50 is the real SAP system")).toBeVisible();
   await page.getByRole("button", { name: "Close without saving" }).click();
-  await expect(row).toContainText("1 to fill in Excel");
+  await expect(row).toContainText("1 to fill");
 
   const text = await saveFilled(page, filled);
   expect(text.name).toMatch(/^SAP_request_\d{4}-\d{2}-\d{2}_\d{4}_P50\.txt$/);
@@ -92,7 +93,7 @@ test("a part not filled yet is kept, named and gets its Excel again; a different
   await expect(result).toContainText("1 part(s) are saved but not complete");
   await expect(result).toContainText("Reorder point");
   const row = page.getByTestId("quote-board").locator("tbody tr");
-  await expect(row).toContainText("1 to fill in Excel");
+  await expect(row).toContainText("1 to fill");
   await expect(row).toContainText("1 waiting for SAP");
   const again = page.waitForEvent("download");
   await row.getByRole("button", { name: "Excel again" }).click();
