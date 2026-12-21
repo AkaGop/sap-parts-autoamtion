@@ -228,13 +228,6 @@ export function profileRule(key: string): Rule {
   return PROFILE_RULES[key] ?? { kind: "text", max: 132 };
 }
 
-/** The profile keys the SAP profile editor shows (all except those on the Settings tabs). */
-export function editorKeys(values: ProfileValues): string[] {
-  const known = new Set(PROFILE_SECTIONS.flatMap((s) => s.keys));
-  const extra = Object.keys(values).filter((k) => !known.has(k) && !PROFILE_KEYS_IN_SETTINGS.has(k));
-  return [...PROFILE_SECTIONS.flatMap((s) => s.keys), ...extra];
-}
-
 /** Keys in the stored profile that no section knows (shown under "Other" so nothing is lost). */
 export function unknownKeys(values: ProfileValues): string[] {
   const known = new Set(PROFILE_SECTIONS.flatMap((s) => s.keys));

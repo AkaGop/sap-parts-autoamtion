@@ -10,7 +10,6 @@ import { changedFields, PART_FIELD_DEFS, setField, toForm, type FormValues } fro
 import { SAP_SYSTEMS } from "../../domain/schema";
 import type { RecordOf } from "../../domain/types";
 import { t } from "../../i18n/t";
-import { ValidationError } from "../../repositories/errors";
 import { saveFillRows, type FillSource, type FillSources } from "../../services/fill-service";
 import type { PartLists } from "../../services/part-rules";
 import { issuesOf, type Quote } from "../../services/quote-service";
@@ -20,7 +19,7 @@ import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
 import { useLeaveGuard } from "../../ui/useLeaveGuard";
-import { errorText } from "../../ui/useLoad";
+import { problemText } from "../../ui/useLoad";
 import { quoteTitle } from "../quotes/quote-format";
 import { partLabel, statusLabel } from "./part-format";
 import { PartFieldHelp, PartFieldInput, PartFieldLists } from "./PartFieldInput";
@@ -281,7 +280,7 @@ export function FillTable({
       if (send) await onSend(parts);
       else toast("success", t("table.saved", { count: parts.length }));
     } catch (e) {
-      setError(e instanceof ValidationError ? e.issues.map((i) => i.message).join(" ") : errorText(e));
+      setError(problemText(e));
     } finally {
       setBusy(false);
     }

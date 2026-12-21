@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./start-data";
 import { readFileSync } from "node:fs";
 import { en } from "../src/i18n/en";
 import { confirmWith } from "./confirm";

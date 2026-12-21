@@ -18,7 +18,7 @@ export function initials(name: string) {
 }
 
 export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (key: Theme["key"]) => void }) {
-  const { access, can, testUsers, actAs, deleteWorkData } = useApp();
+  const { access, can, deleteWorkData } = useApp();
   const confirm = useConfirm();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -117,30 +117,6 @@ export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (ke
               </button>
             ))}
           </div>
-          {local && testUsers.length ? (
-            <>
-              <div className="menu-sep" />
-              <div className="menu-row">
-                <span>{t("menu.actAs")}</span>
-              </div>
-              <div className="theme-picks" role="group" aria-label={t("menu.actAs")}>
-                {testUsers.map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={u.email === access.email}
-                    className={`menu-item${u.email === access.email ? " active" : ""}`}
-                    onClick={() => actAs(u.email)}
-                  >
-                    <Icon name="user" size={16} />
-                    <span>{u.name}</span>
-                    <span className="menu-aside">{u.roles.join(", ")}</span>
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : null}
           {local ? (
             <>
               <div className="menu-sep" />

@@ -111,14 +111,3 @@ export async function saveSetting(
   // update() checks the version, so a profile changed meanwhile fails with ConflictError.
   await ds.repo("sapProfiles").update(seen.id, { values }, seen.version);
 }
-
-/** Back to the default: app rows are deleted; profile values get the default text. */
-export async function resetSetting(ds: DataService, key: string, snapshot: SettingsSnapshot): Promise<void> {
-  const def = settingDef(key);
-  if (def.store === "app") {
-    const seen = snapshot.versions.rows[key];
-    if (seen) await ds.repo("settings").remove(seen.id, seen.version);
-    return;
-  }
-  await saveSetting(ds, key, def.default, snapshot);
-}

@@ -72,10 +72,10 @@ describe("App shell", () => {
   });
 
   it("acts as another test user, and audit entries name that user", async () => {
+    sessionStorage.setItem("sap.actAs", "requester@example.invalid");
     const { ds, actor } = renderApp();
     await screen.findByRole("navigation");
     fireEvent.click(screen.getByRole("button", { name: new RegExp(t("topbar.userMenu")) }));
-    fireEvent.click(screen.getByRole("menuitemradio", { name: /Test Requester/ }));
     expect(screen.getByTestId("user-roles")).toHaveTextContent("Roles: Requester");
     expect(actor()).toBe("requester@example.invalid");
     await ds.repo("classes").create({ class_name: "ECL_B_2", keyword: "PUMP", active: true });

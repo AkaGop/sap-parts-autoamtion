@@ -2,6 +2,7 @@
  * Smoke test on the production build: one quick pass through the main flow.
  * It grows with every phase (see docs/PLAN.md); each block names the phase it covers.
  */
+import { actAs } from "./act-as";
 import { expect, sendP50, test } from "./sample-data";
 import { resolve } from "node:path";
 import { en } from "../src/i18n/en";
@@ -9,7 +10,7 @@ import { MENU } from "../src/shell/routes";
 import { fillExcel, openParts, pdfToExcel, saveFilled, STEPAN } from "./one-way";
 import { fillResults } from "./sap-results";
 
-test("phase 0: app starts, loads test data, every page opens, act-as works", async ({ page }) => {
+test("phase 0: app starts, loads test data, every page opens, rights of another user", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -22,8 +23,8 @@ test("phase 0: app starts, loads test data, every page opens, act-as works", asy
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(en[v.label]);
   }
 
+  await actAs(page, "manager@example.invalid");
   await page.getByRole("button", { name: new RegExp(en["topbar.userMenu"]) }).click();
-  await page.getByRole("menuitemradio", { name: /Test Manager/ }).click();
   await expect(page.getByTestId("user-roles")).toHaveText("Roles: Manager");
 
   expect(errors).toEqual([]);

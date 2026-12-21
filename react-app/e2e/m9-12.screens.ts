@@ -1,6 +1,6 @@
 /** M9.12: class suggestions in the preview and on the part page, Admin with all rights. */
 import { expect } from "@playwright/test";
-import { test } from "./excel-way";
+import { test } from "./start-data";
 import { resolve } from "node:path";
 import { fillExcel, HIRATA, pdfToExcel } from "./one-way";
 

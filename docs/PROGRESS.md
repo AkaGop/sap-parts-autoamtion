@@ -2,6 +2,14 @@
 
 Screenshots are kept only for M9.8. The older folders named below were deleted on 2026-12-21; they are in the git history.
 
+## M9.15 Clean-up - done (2026-12-21)
+
+- **Demo users are gone** (user: no demo data), with the menu "Act as (test users)". A new start has only Local Admin; a browser that has the old users keeps them until they are deleted in Settings > Users. The tests get their users from `tests/sample/test-users.ts`.
+- **Unused code removed**, with the tests that only tested it: quick duplicate flags for the old parts list, reset of a setting, "open at a field", 13 type names and some small helpers.
+- **One helper instead of copies:** `services/base64.ts` (was 3 times), `problemText` in `ui/useLoad.tsx` (was 2 times).
+- **Files deleted:** screenshots before M9.8 and the unused `package.json` in the main folder.
+- Browser tests are adjusted to this but **not run** yet.
+
 ## M9.14 Fill in the app instead of an Excel - built, to be checked in the browser (2026-12-21)
 
 - **After the PDF a table opens** on the Parts page (`pages/parts/FillTable.tsx`). It has one row per part and only the cells that are empty, wrong or only suggested. "Show all cells" shows the rest.

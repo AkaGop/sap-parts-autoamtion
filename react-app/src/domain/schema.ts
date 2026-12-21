@@ -68,7 +68,6 @@ export const QUOTE_KINDS = ["pdf", "spare_part_list"] as const;
 export const LINE_CHECKS = ["OK", "NOTE", "CHECK", "ERROR", "IN_SAP"] as const;
 export const TOOL_LINE_KINDS = ["line", "name", "group", "na"] as const;
 export const GLOSSARY_SOURCES = ["seed", "learned"] as const;
-export const SETTING_TYPES = ["text", "number", "bool", "choice", "json"] as const;
 export const AUDIT_ACTIONS = [
   "create",
   "update",

@@ -1,7 +1,7 @@
 /** How parts and their status are named, and the way through the parts of a quote. */
 import type { PartStatus } from "../../domain/types";
 import { t, type TextKey } from "../../i18n/t";
-import { readJson, readStored, writeJson, writeStored } from "../../ui/storage";
+import { readJson, writeJson } from "../../ui/storage";
 
 export const statusLabel = (s: unknown) => t(`status.${String(s)}` as TextKey);
 
@@ -21,9 +21,8 @@ export function partLabel(p: object, withSap = false): string {
   return withSap && sap ? t("parts.nameWithSap", { name, sap }) : name;
 }
 
-/** sessionStorage: the order of the parts of a quote (for ← / → and Save and next) and the field to open at. */
+/** sessionStorage: the order of the parts of a quote (for ← / → and Save and next). */
 export const NAV_KEY = "sap.partsNav";
-export const FOCUS_KEY = "sap.focusField";
 export interface NavEntry {
   id: string;
   s: string;
@@ -33,9 +32,3 @@ export function readNav(): NavEntry[] {
   return Array.isArray(v) ? (v as NavEntry[]).filter((e) => e && typeof e.id === "string") : [];
 }
 export const writeNav = (entries: NavEntry[]) => writeJson(NAV_KEY, entries.slice(0, 5000), "session");
-export const openAtField = (field: string | null) => writeStored(FOCUS_KEY, field || null, "session");
-export function takeFocusField(): string | null {
-  const f = readStored(FOCUS_KEY, "session");
-  writeStored(FOCUS_KEY, null, "session");
-  return f;
-}

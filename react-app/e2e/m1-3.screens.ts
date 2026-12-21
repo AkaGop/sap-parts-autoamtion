@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { test } from "./start-data";
 import { resolve } from "node:path";
 
 const OUT = resolve(import.meta.dirname, "../test-results/screenshots/M1.3");

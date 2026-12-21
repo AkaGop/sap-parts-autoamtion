@@ -31,7 +31,6 @@ export const en = {
   "menu.roles": "Roles: {roles}",
   "menu.noRoles": "No roles - read only",
   "menu.firstSetup": "First-time setup: all rights until an admin is set up",
-  "menu.actAs": "Act as (test users)",
 
   "start.title": "Starting\u2026",
   "start.local": "Loading the start data into this browser (first start only).",
@@ -410,7 +409,6 @@ export const en = {
   "sap.createdBy": "Created in SAP on {date} by {user}",
   "sap.matnrBar": "SAP number:",
   "sap.matnrSave": "Save",
-  "sap.tabCount": "{label} ({count})",
   "sap.back": "SAP Monitor",
   "sap.openPart": "Open part",
   "sap.copySub": "SAP system {system} · values for MM01",

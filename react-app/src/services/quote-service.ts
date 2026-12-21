@@ -27,7 +27,8 @@ import { lineCheck, validateQuote, type QuoteIssue, type Validated } from "../do
 import { nameTokens, SupplierIndex } from "../domain/supplier-match";
 import type { NewRecord, RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
-import { cleanFileName, fromBase64 } from "./attachment-service";
+import { cleanFileName } from "./attachment-service";
+import { fromBase64, toBase64 } from "./base64";
 import type { DataService } from "./data-service";
 import { loadDuplicateSource } from "./duplicate-service";
 import { readWorkbook } from "./excel-read";
@@ -70,12 +71,6 @@ const extOf = (name: string) => (name.includes(".") ? name.split(".").pop()!.toL
 const fail = (message: string): never => {
   throw new ValidationError("quotes", [{ field: "file_name", message }]);
 };
-
-function toBase64(bytes: Uint8Array): string {
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
 
 const clean = (s: string) => s.toUpperCase().replace(/[^0-9A-Z]/g, "");
 

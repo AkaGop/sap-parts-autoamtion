@@ -41162,30 +41162,6 @@
      "Admin"
     ],
     "active": true
-   },
-   {
-    "email": "key.user@example.invalid",
-    "name": "Test Key User",
-    "roles": [
-     "Key user"
-    ],
-    "active": true
-   },
-   {
-    "email": "manager@example.invalid",
-    "name": "Test Manager",
-    "roles": [
-     "Manager"
-    ],
-    "active": true
-   },
-   {
-    "email": "requester@example.invalid",
-    "name": "Test Requester",
-    "roles": [
-     "Requester"
-    ],
-    "active": true
    }
   ]
  }

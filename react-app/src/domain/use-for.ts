@@ -120,9 +120,6 @@ export function expandLines(text: string, allowed?: ToolLines | null): string[] 
   return out.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-/** "DSM, ECP, FET" - the text that goes into SAP "Use for (de)/(en)". */
-export const useForText = (text: string, allowed?: ToolLines | null) => expandLines(text, allowed).join(", ");
-
 /** Entries not in the allowed list (for the check "unknown line"). N/A must stand alone. */
 export function useForProblems(codes: string[], allowed: ToolLines | null): string[] {
   const out: string[] = [];

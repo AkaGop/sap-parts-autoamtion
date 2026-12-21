@@ -10,11 +10,10 @@ import type { SeedFile } from "../seed/seed-format";
 import type { DataService } from "../services/data-service";
 import { deleteWorkData } from "../services/work-data-service";
 import { AppContext, type AppState } from "./AppContext";
-import { readStored, writeStored } from "../ui/storage";
+import { readStored } from "../ui/storage";
 
+/** Local mode: the automatic tests start as a user with fewer rights by writing the email here. */
 const ACT_AS_KEY = "sap.actAs";
-
-const readActAs = () => readStored(ACT_AS_KEY, "session");
 
 export interface AppRootProps {
   config: AppConfig;
@@ -45,7 +44,7 @@ export function AppRoot({
   const [signedIn, setSignedIn] = useState<SignedInUser | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
-  const [actAsEmail, setActAsEmail] = useState<string | null>(readActAs);
+  const [actAsEmail] = useState(() => readStored(ACT_AS_KEY, "session"));
   const started = useRef(false);
 
   const refreshAccess = useCallback(async () => {
@@ -86,19 +85,11 @@ export function AppRoot({
       ds,
       access,
       can: (p) => access.permissions.has(p),
-      testUsers:
-        signedIn.source === "local"
-          ? users.filter((u) => u.active).sort((a, b) => a.name.localeCompare(b.name))
-          : [],
-      actAs: (email) => {
-        setActAsEmail(email);
-        writeStored(ACT_AS_KEY, email || null, "session");
-      },
       refreshAccess,
       deleteWorkData:
         config.backend === "local" ? () => deleteWorkData(ds, (p) => access.permissions.has(p)) : undefined,
     };
-  }, [access, signedIn, ds, users, refreshAccess, config.backend]);
+  }, [access, signedIn, ds, refreshAccess, config.backend]);
 
   if (phase.kind === "error")
     return (

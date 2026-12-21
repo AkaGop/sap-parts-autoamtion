@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { alnum, checkDuplicates, chunks, duplicateFlags, type DupModes } from "../../src/domain/duplicates";
+import { alnum, checkDuplicates, chunks, type DupModes } from "../../src/domain/duplicates";
 import { checkPart } from "../../src/domain/part-checks";
 import type { RecordOf } from "../../src/domain/types";
 import { MemoryDriver } from "../../src/repositories/local/driver";
@@ -63,7 +63,6 @@ describe("part numbers in other scripts", () => {
     const jp = [{ ...sap[0]!, partNo: MAGNET }];
     expect(checkDuplicates({ mfr_part_no: "C-185-B" }, jp, modes).stop).toEqual([]);
     expect(checkDuplicates({ mfr_part_no: MAGNET }, jp, modes).stop).toHaveLength(1);
-    expect(duplicateFlags([{ id: "a", ...sap[0]!, matnr: "a" }], jp, modes).size).toBe(0);
     expect(alnum("C-185-B")).not.toBe(alnum(MAGNET));
     expect(chunks("C-30導電")).toEqual(["C", "30", "導電"]);
   });

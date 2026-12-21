@@ -2,7 +2,6 @@
 import { describe, expect, it } from "vitest";
 import {
   allowedMaterialGroups,
-  blocking,
   checkPart,
   ClassIndex,
   materialGroupCode,
@@ -77,7 +76,7 @@ describe("checkPart", () => {
       ["use_for_inactive", "warning"],
       ["material_group_inactive", "warning"],
     ]);
-    expect(blocking(c)).toEqual([]);
+    expect(c.issues.filter((i) => i.level === "error")).toEqual([]);
   });
   it("cleans the values SAP gets", () => {
     const c = checkPart(

@@ -2,7 +2,7 @@
  * The part form (M3.2): fields grouped like the SAP views, pickers for unit, material group, class (with its
  * meaning), Use for and supplier, and live checks (port of the Python validate_row) on every key stroke.
  */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useApp } from "../../app/AppContext";
 import { PART_REQUIRED, type PartIssue } from "../../domain/part-checks";
 import { checkForm } from "../../domain/fill-table";
@@ -18,7 +18,7 @@ import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
 import { errorText } from "../../ui/useLoad";
-import { partLabel, takeFocusField } from "./part-format";
+import { partLabel } from "./part-format";
 import { PartFieldHelp, PartFieldInput, PartFieldLists, type PartFieldProps } from "./PartFieldInput";
 import { DuplicatesPanel, fieldId, ProgressPanel } from "./PartFormPanels";
 
@@ -74,14 +74,6 @@ export function PartForm({
   // M7.6: an empty required field is "missing" (amber), not a mistake (red)
   const missing = errors.filter((i) => i.code === "required").map((i) => i.field);
   const mistakes = errors.filter((i) => i.code !== "required");
-  // opened from the list at a field ("3 fields missing")
-  useEffect(() => {
-    const f = takeFocusField();
-    if (!f) return;
-    const el = document.getElementById(fieldId(f));
-    el?.scrollIntoView({ block: "center" });
-    el?.focus();
-  }, []);
 
   let ok = true;
   let lastSaved: RecordOf<"parts"> | null = null;

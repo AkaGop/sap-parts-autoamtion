@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { test } from "./excel-way";
+import { test } from "./start-data";
 import { resolve } from "node:path";
 import { dropFile, SAMPLES } from "./quote-drop";
 

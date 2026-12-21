@@ -4,10 +4,15 @@
  */
 import { useCallback, useEffect, useState, type DependencyList } from "react";
 import { t } from "../i18n/t";
+import { ValidationError } from "../repositories/errors";
 import { Icon } from "./Icon";
 
 /** Message of a thrown value. */
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** The same for saving: refused values are named without the technical list name in front. */
+export const problemText = (e: unknown) =>
+  e instanceof ValidationError ? e.issues.map((i) => i.message).join(" ") : errorText(e);
 
 export interface Loaded<T> {
   data: T | undefined;

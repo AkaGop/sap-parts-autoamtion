@@ -1,12 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { actAs } from "./act-as";
+import { test } from "./start-data";
 import { en } from "../src/i18n/en";
 import { confirmWith } from "./confirm";
 
 const usersReady = (page: Page) => page.locator("tr[data-user]").first().waitFor({ timeout: 30_000 });
-const userMenu = (page: Page) => page.getByRole("button", { name: new RegExp(en["topbar.userMenu"]) });
 
-test("add a user with a role; it appears in the act-as list", async ({ page }) => {
+test("add a user with a role", async ({ page }) => {
   await page.goto("/#/settings/users");
   await usersReady(page);
   await page.getByRole("button", { name: en["users.add"] }).click();
@@ -16,8 +17,6 @@ test("add a user with a role; it appears in the act-as list", async ({ page }) =
   await dlg.getByRole("checkbox", { name: "Key user" }).check();
   await dlg.getByRole("button", { name: en["common.add"] }).click();
   await expect(page.locator('tr[data-user="eva@example.invalid"]')).toContainText("Key user");
-  await userMenu(page).click();
-  await expect(page.getByRole("menuitemradio", { name: /Eva Engineer/ })).toBeVisible();
 });
 
 test("the last admin cannot remove their own admin role", async ({ page }) => {
@@ -51,9 +50,7 @@ test("rights matrix: give Requester the settings right; acting as Requester can 
   await page.getByRole("checkbox", { name: "Change settings and the SAP profile - Requester" }).check();
   await page.getByRole("button", { name: en["common.save"] }).click();
   await expect(page.getByText("Rights saved for 1 role(s)")).toBeVisible();
-  await userMenu(page).click();
-  await page.getByRole("menuitemradio", { name: /Test Requester/ }).click();
-  await page.keyboard.press("Escape");
+  await actAs(page, "requester@example.invalid");
   await page.goto("/#/settings/workflow");
   await page.locator(".setting-row").first().waitFor();
   await expect(page.getByText(en["common.readOnly"])).toHaveCount(0);

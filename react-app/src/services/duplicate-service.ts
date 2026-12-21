@@ -1,7 +1,6 @@
 /** Materials and settings for the duplicate check (M3.6, decision 58): master list + the other parts. */
 import {
   checkDuplicates,
-  duplicateFlags,
   type DupInput,
   type DupMode,
   type DupModes,
@@ -77,19 +76,4 @@ export function partDuplicates(src: DuplicateSource, partId: string, input: DupI
     src.materials.filter((m) => m.partId !== partId),
     src.modes,
   );
-}
-
-/** Quick list flags: part id -> the other materials with the same part number or description. */
-export function listDuplicateFlags(src: DuplicateSource, parts: readonly RecordOf<"parts">[]) {
-  const items = parts
-    .filter((p) => p.status !== "cancelled")
-    .map((p) => ({ id: p.id, matnr: p.id, partNo: s(p.mfr_part_no), supplier: "", desc: s(p.desc_en) }));
-  const mine = new Map(src.materials.map((m) => [m.matnr, m.partId]));
-  const flags = duplicateFlags(items, src.materials, src.modes);
-  for (const [id, hits] of flags) {
-    const other = hits.filter((h) => mine.get(h) !== id);
-    if (other.length) flags.set(id, other);
-    else flags.delete(id);
-  }
-  return flags;
 }

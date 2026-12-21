@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./start-data";
 import { en } from "../src/i18n/en";
 
 const ready = (page: Page) =>

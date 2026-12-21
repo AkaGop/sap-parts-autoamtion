@@ -488,6 +488,3 @@ export function suggestionIssues(input: Record<string, unknown>): PartIssue[] {
     });
   return out;
 }
-
-/** Errors only (what blocks the text file). */
-export const blocking = (c: PartCheck) => c.issues.filter((i) => i.level === "error");

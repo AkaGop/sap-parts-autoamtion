@@ -1,4 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { actAs } from "./act-as";
+import { test } from "./start-data";
 import { en } from "../src/i18n/en";
 
 const userMenu = (page: import("@playwright/test").Page) =>
@@ -27,11 +29,12 @@ test("first start loads the reference data into the browser", async ({ page }) =
   expect(counts).toEqual({ suppliers: 3552, classes: 289, toolLines: 115 });
 });
 
-test("act as a test user: roles change and survive a reload", async ({ page }) => {
+test("another user has the rights of the own role, also after a reload", async ({ page }) => {
   await page.goto("/");
   await userMenu(page).click();
   await expect(page.getByTestId("user-roles")).toHaveText("Roles: Admin");
-  await page.getByRole("menuitemradio", { name: /Test Requester/ }).click();
+  await actAs(page, "requester@example.invalid");
+  await userMenu(page).click();
   await expect(page.getByTestId("user-roles")).toHaveText("Roles: Requester");
   await page.reload();
   await expect(userMenu(page)).toContainText("Test Requester");

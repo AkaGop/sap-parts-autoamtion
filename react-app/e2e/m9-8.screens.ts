@@ -1,5 +1,5 @@
 /** M9.8 (decisions 92 to 94): from the empty app to the archived quote, every screen on the way. */
-import { test } from "./excel-way";
+import { test } from "./start-data";
 import { resolve } from "node:path";
 import { fillExcel, HIRATA, openParts, pdfToExcel, saveFilled, STEPAN } from "./one-way";
 import { fillResults } from "./sap-results";

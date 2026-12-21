@@ -3,7 +3,7 @@ import { ConflictError, ValidationError } from "../../src/repositories/errors";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import type { DataService } from "../../src/services/data-service";
 import { createLocalDataService } from "../../src/services/service-factory";
-import { getSetting, loadSettings, resetSetting, saveSetting } from "../../src/services/settings-service";
+import { getSetting, loadSettings, saveSetting } from "../../src/services/settings-service";
 
 let ds: DataService;
 beforeEach(async () => {
@@ -70,16 +70,6 @@ describe("settings service", () => {
     );
     await saveSetting(ds, "checks.supplierStrict", false, stale);
     await expect(saveSetting(ds, "texts.moqUse", "PO_TEXT", stale)).rejects.toBeInstanceOf(ConflictError);
-  });
-
-  it("reset: app row removed, profile value back to the default text", async () => {
-    await saveSetting(ds, "workflow.cancelReasonMin", 12, await loadSettings(ds));
-    await saveSetting(ds, "checks.supplierStrict", false, await loadSettings(ds));
-    await resetSetting(ds, "workflow.cancelReasonMin", await loadSettings(ds));
-    await resetSetting(ds, "checks.supplierStrict", await loadSettings(ds));
-    const s = await loadSettings(ds);
-    expect(s.values["workflow.cancelReasonMin"]!.isDefault).toBe(true);
-    expect(s.values["checks.supplierStrict"]!.value).toBe(true);
   });
 
   it("an invalid stored app value falls back to the default and is flagged", async () => {

@@ -192,33 +192,3 @@ export function checkDuplicates(r: DupInput, materials: readonly Material[], mod
   }
   return res;
 }
-
-/**
- * Quick flag for the parts list: same part number (letters + digits) or same description (normalized) as
- * another material. Index-based, so it stays fast for thousands of parts (the full check runs in the form).
- */
-export function duplicateFlags(
-  items: readonly (Material & { id: string })[],
-  materials: readonly Material[],
-  modes: Pick<DupModes, "partNo" | "description">,
-): Map<string, string[]> {
-  const byKey = new Map<string, string[]>();
-  const byDesc = new Map<string, string[]>();
-  const push = (m: Map<string, string[]>, k: string, v: string) => {
-    if (k) m.set(k, [...(m.get(k) ?? []), v]);
-  };
-  for (const m of materials) {
-    if (modes.partNo !== "OFF") push(byKey, alnum(m.partNo), m.matnr);
-    if (modes.description !== "OFF") push(byDesc, norm(m.desc), m.matnr);
-  }
-  const out = new Map<string, string[]>();
-  for (const it of items) {
-    const other = new Set(
-      [...(byKey.get(alnum(it.partNo)) ?? []), ...(byDesc.get(norm(it.desc)) ?? [])].filter(
-        (x) => x !== it.matnr,
-      ),
-    );
-    if (other.size) out.set(it.id, [...other]);
-  }
-  return out;
-}

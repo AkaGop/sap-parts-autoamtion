@@ -3,11 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { RecordOf } from "../../src/domain/types";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import type { DataService } from "../../src/services/data-service";
-import {
-  listDuplicateFlags,
-  loadDuplicateSource,
-  partDuplicates,
-} from "../../src/services/duplicate-service";
+import { loadDuplicateSource, partDuplicates } from "../../src/services/duplicate-service";
 import { createPart } from "../../src/services/parts-service";
 import { createLocalDataService } from "../../src/services/service-factory";
 import { loadSettings, saveSetting } from "../../src/services/settings-service";
@@ -46,9 +42,6 @@ describe("duplicate service", () => {
     expect(r.warn[0]).toBe("40001234 (same Mfr Part Number)");
     expect(r.stop).toEqual([]);
     expect(src.partNames.has(b.id)).toBe(true);
-    const flags = listDuplicateFlags(src, await ds.repo("parts").all());
-    expect(flags.get(a.id)).toEqual(["40001234"]);
-    expect(flags.has(b.id)).toBe(false); // only similar: shown in the form, not flagged in the list
   });
 
   it("a part already in the master list is matched once (by its SAP number), not twice", async () => {

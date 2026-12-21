@@ -7,7 +7,7 @@ import { buildRequestFile, type RequestPart } from "../domain/sap-request";
 import { defaultsOf, defaultsRows, exportProblem } from "../domain/sap-export";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
-import { fromBase64 } from "./attachment-service";
+import { fromBase64, toBase64 } from "./base64";
 import type { DataService } from "./data-service";
 import { nameOf } from "./part-name";
 import { loadSapContext, partScreens } from "./sap-service";
@@ -16,11 +16,6 @@ import { loadSettings } from "./settings-service";
 type Part = RecordOf<"parts">;
 
 export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-function toBase64(bytes: Uint8Array): string {
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
 
 /** Reference data for the sheets (active entries only). */
 export async function sheetReferences(ds: DataService) {

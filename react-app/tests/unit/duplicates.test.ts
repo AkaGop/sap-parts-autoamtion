@@ -4,7 +4,6 @@ import {
   checkDuplicates,
   chunks,
   descPattern,
-  duplicateFlags,
   f4Match,
   norm,
   partPatterns,
@@ -66,17 +65,5 @@ describe("duplicate helpers", () => {
     expect(descPattern("Timing belt HTD", 3)).toBe("*Timing*belt*HTD*");
     expect(descPattern("Timing belt", 3)).toBeNull();
     expect(descPattern("Timing", 1)).toBe("*Timing*");
-  });
-  it("the part itself is not a duplicate; list flags use part number and description", () => {
-    const items = [
-      { id: "P1", matnr: "P1", partNo: "6205 2RSH", supplier: "", desc: "x" },
-      { id: "P2", matnr: "P2", partNo: "", supplier: "", desc: "m12  inductive SENSOR" },
-      { id: "P3", matnr: "P3", partNo: "ZZZ", supplier: "", desc: "nothing" },
-    ];
-    const flags = duplicateFlags(items, [...materials, ...items], { partNo: "WARN", description: "WARN" });
-    expect(flags.get("P1")).toEqual(["40001234"]);
-    expect(flags.get("P2")).toEqual(["40001242"]);
-    expect(flags.has("P3")).toBe(false);
-    expect(duplicateFlags(items, materials, { partNo: "OFF", description: "OFF" }).size).toBe(0);
   });
 });

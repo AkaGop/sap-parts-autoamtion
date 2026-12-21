@@ -4,7 +4,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
-import { test } from "./excel-way";
+import { test } from "./start-data";
 import ExcelJS from "exceljs";
 import { TO_FILL_SHEET } from "../src/domain/to-fill";
 import { colIn, fillExcel, HIRATA, openParts, pdfToExcel, saveFilled, STEPAN } from "./one-way";

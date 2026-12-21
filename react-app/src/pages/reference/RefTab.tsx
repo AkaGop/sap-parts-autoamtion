@@ -13,6 +13,7 @@ import { Empty, Panel } from "../../ui/kit";
 import { downloadBlob } from "../../ui/download";
 import { SpacerRow } from "../../ui/SpacerRow";
 import { useToast } from "../../ui/Toasts";
+import { problemText } from "../../ui/useLoad";
 import { START_ROW_H, useVirtualRows } from "../../ui/useVirtualRows";
 import { cellText, compareCells, matches, type Row } from "./ref-format";
 import { ImportDialog } from "./ImportDialog";
@@ -22,13 +23,6 @@ import { UseForTry } from "./UseForTry";
 
 /** Big lists (suppliers, glossary) draw only the rows in view; starting row height until measured. */
 export const ROW_H = START_ROW_H;
-
-const errText = (e: unknown) =>
-  e instanceof ValidationError
-    ? e.issues.map((i) => i.message).join(" ")
-    : e instanceof Error
-      ? e.message
-      : String(e);
 
 export function RefTab({ entity }: { entity: RefEntity }) {
   const { ds, can } = useApp();
@@ -48,7 +42,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
       downloadBlob(new Blob([out.bytes as BlobPart], { type: out.mime }), out.fileName);
       toast("success", t("ref.exported", { count: out.rows, file: out.fileName }));
     } catch (e) {
-      toast("error", errText(e));
+      toast("error", problemText(e));
     } finally {
       setExporting(false);
     }
@@ -216,7 +210,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
                 await reload();
                 return t("common.conflict");
               }
-              if (e instanceof ValidationError) return errText(e);
+              if (e instanceof ValidationError) return problemText(e);
               throw e;
             }
           }}
@@ -248,7 +242,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
                       await reload();
                       return t("common.conflict");
                     }
-                    return errText(e);
+                    return problemText(e);
                   }
                   toast("success", t("ref.deactivated", { name: title(deleting.row) }));
                   await reload();
@@ -272,7 +266,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
                 await reload();
                 return t("common.conflict");
               }
-              return errText(e);
+              return problemText(e);
             }
             toast("success", t("ref.deleted", { name: title(deleting.row) }));
             await reload();

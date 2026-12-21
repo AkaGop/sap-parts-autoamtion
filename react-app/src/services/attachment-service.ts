@@ -7,6 +7,7 @@ import { ATTACHMENT_KINDS } from "../domain/schema";
 import type { Permission } from "../domain/permissions";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
+import { fromBase64, toBase64 } from "./base64";
 import type { DataService } from "./data-service";
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -58,18 +59,6 @@ export function cleanFileName(name: string): string {
 }
 
 const extOf = (name: string) => (name.includes(".") ? name.split(".").pop()!.toLowerCase() : "");
-
-function toBase64(bytes: Uint8Array): string {
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
-export function fromBase64(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
 
 /** Attachments of a part, newest first, without the file content. */
 export async function listAttachments(ds: DataService, partId: string): Promise<Attachment[]> {

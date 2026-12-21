@@ -4,7 +4,7 @@
  * add up best. Every line is marked "CHECK - new supplier layout". Same rules and notes as Python (parity).
  */
 import { assign, header, rows, type Col } from "./columns";
-import { newDoc, newLine, type QuoteDoc, type QuoteLine } from "./model";
+import { newLine, type QuoteDoc, type QuoteLine } from "./model";
 import {
   deliveryToDays,
   formatDmy,
@@ -572,10 +572,3 @@ export function readGeneric(doc: QuoteDoc, { text, words }: ParseInput): void {
     if (GERMAN.test(ln.description) && !ENGLISH.test(ln.description)) ln.notes.push("description is German");
   if (lines.length) doc.layout = `new layout - read by the general reader (${name})`;
 }
-
-/** Fresh document for tests / callers that only need the general reader. */
-export const genericDoc = (file: string, input: ParseInput) => {
-  const doc = newDoc(file);
-  readGeneric(doc, input);
-  return doc;
-};

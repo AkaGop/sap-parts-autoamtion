@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { actAs } from "./act-as";
+import { test } from "./start-data";
 import { en } from "../src/i18n/en";
 import { SETTING_GROUPS } from "../src/domain/settings-registry";
 
@@ -65,9 +67,7 @@ test("PO text template: placeholder chips and live preview", async ({ page }) =>
 test("without the settings right the page is read-only", async ({ page }) => {
   await page.goto("/#/settings/workflow");
   await ready(page);
-  await page.getByRole("button", { name: new RegExp(en["topbar.userMenu"]) }).click();
-  await page.getByRole("menuitemradio", { name: /Test Requester/ }).click();
-  await page.keyboard.press("Escape");
+  await actAs(page, "requester@example.invalid");
   await expect(page.getByText(en["common.readOnly"])).toBeVisible();
   await expect(page.getByLabel(en["setting.workflow.cancelReasonMin.label"])).toBeDisabled();
 });

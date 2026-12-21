@@ -6,20 +6,14 @@ import { PERMISSION_AREAS, permissionLabel, usersWithRole } from "../../domain/a
 import { ALL_PERMISSIONS, isAdminRole } from "../../domain/permissions";
 import type { Role, User } from "../../domain/types";
 import { t, type TextKey } from "../../i18n/t";
-import { ConflictError, ValidationError } from "../../repositories/errors";
+import { ConflictError } from "../../repositories/errors";
 import { createRole, deleteRole, renameRole, saveRolePermissions } from "../../services/users-service";
 import { Dialog, Field } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { SaveBar } from "../../ui/SaveBar";
 import { useToast } from "../../ui/Toasts";
-
-const errText = (e: unknown) =>
-  e instanceof ValidationError
-    ? e.issues.map((i) => i.message).join(" ")
-    : e instanceof Error
-      ? e.message
-      : String(e);
+import { problemText } from "../../ui/useLoad";
 
 export function RolesTab() {
   const { ds, can, refreshAccess } = useApp();
@@ -69,7 +63,7 @@ export function RolesTab() {
     } catch (e) {
       toast(
         e instanceof ConflictError ? "warning" : "error",
-        e instanceof ConflictError ? t("common.conflict") : errText(e),
+        e instanceof ConflictError ? t("common.conflict") : problemText(e),
       );
       if (e instanceof ConflictError) await reload();
     } finally {
@@ -234,7 +228,7 @@ function AddRoleDialog({
         try {
           await onSave(name, copy || undefined);
         } catch (e) {
-          return errText(e);
+          return problemText(e);
         }
       }}
     >
@@ -278,7 +272,7 @@ function EditRoleDialog({
         try {
           await onRename(name);
         } catch (e) {
-          return errText(e);
+          return problemText(e);
         }
       }}
     >
@@ -295,7 +289,7 @@ function EditRoleDialog({
             await onDelete();
             onClose();
           } catch (e) {
-            setError(errText(e));
+            setError(problemText(e));
           }
         }}
       >

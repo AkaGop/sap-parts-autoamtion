@@ -3,7 +3,7 @@
  * - Power Apps: the user row with the same email (active) gives the roles. Unknown people get no rights.
  * - First-time setup (as ABF): while no active user with "users.manage" has an email, the signed-in
  *   person gets every right, so they can set up users.
- * - Local mode: act as any active user from the Users list (role switcher); default the local admin.
+ * - Local mode: the local admin; the automatic tests can act as another active user.
  */
 import { ALL_PERMISSIONS, permissionsOf, type Permission } from "../domain/permissions";
 import type { Role, User } from "../domain/types";
