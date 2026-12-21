@@ -1,9 +1,9 @@
 /**
- * JSON backup of all data (M1.4). Download works on every backend; restore is local mode only (replaceAll).
+ * JSON backup of all data (M1.4), with the files.
  * A file is checked completely before anything is replaced: format, version, known lists, every row valid,
  * ids unique. Restore replaces everything and then writes one "restore" audit entry.
  */
-import { ENTITY_NAMES, SCHEMA, type EntityName } from "../domain/schema";
+import { ENTITY_NAMES, SCHEMA, type EntityName, type FieldDef } from "../domain/schema";
 import { validateRecord } from "../domain/validate-record";
 import type { DataService } from "./data-service";
 
@@ -22,8 +22,19 @@ export interface Backup {
 
 export async function buildBackup(ds: DataService, by: string, now = new Date()): Promise<Backup> {
   const entities: Backup["entities"] = {};
-  for (const e of ENTITY_NAMES)
-    entities[e] = (await ds.repo(e).all()) as unknown as Record<string, unknown>[];
+  for (const e of ENTITY_NAMES) {
+    let rows = (await ds.repo(e).all()) as unknown as Record<string, unknown>[];
+    // SharePoint gives the content of files only for one record at a time
+    if (Object.values(SCHEMA[e].fields as Record<string, FieldDef>).some((d) => d.file)) {
+      const full: typeof rows = [];
+      for (const r of rows) {
+        const one = await ds.repo(e).get(String(r.id));
+        if (one) full.push(one as unknown as Record<string, unknown>);
+      }
+      rows = full;
+    }
+    entities[e] = rows;
+  }
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -98,7 +109,7 @@ export function parseBackup(text: string): ParseResult {
   return { ok: true, backup: b as Backup };
 }
 
-/** Replace all data with the backup (local mode). Throws when the backend cannot restore. */
+/** Replace all data with the backup. Throws when the backend cannot restore. */
 export async function restoreBackup(ds: DataService, backup: Backup): Promise<number> {
   if (!ds.replaceAll) throw new Error("Restore is only possible in local mode.");
   await ds.replaceAll(backup.entities);

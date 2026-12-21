@@ -104,6 +104,7 @@ export class ClassSuggester {
       desc_en?: string | null;
       class_name?: string | null;
       sap_matnr?: string | null;
+      sap_created_at?: string | null;
     }[] = [],
   ) {
     this.entries = classes
@@ -124,7 +125,11 @@ export class ClassSuggester {
     // newest first, so a corrected class wins over the older one
     const created = parts
       .filter((p) => p.status === "created" && p.class_name && p.desc_en)
-      .sort((a, b) => Number(b.sap_matnr ?? 0) - Number(a.sap_matnr ?? 0));
+      .sort(
+        (a, b) =>
+          (b.sap_created_at ?? "").localeCompare(a.sap_created_at ?? "") ||
+          Number(b.sap_matnr ?? 0) - Number(a.sap_matnr ?? 0),
+      );
     for (const p of created) {
       const class_name = p.class_name!.trim().toUpperCase();
       const all = new Set(words(p.desc_en!));

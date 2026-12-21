@@ -103,7 +103,8 @@ async function setCreated(
   },
 ): Promise<Part> {
   const others = await ds.repo("parts").all({ sap_matnr: v.matnr } as never);
-  const clash = others.find((o) => o.id !== part.id);
+  // C48 and P50 count on their own: a test part never blocks a real one
+  const clash = others.find((o) => o.id !== part.id && o.sap_system === part.sap_system);
   if (clash)
     throw new ValidationError("parts", [
       { field: "sap_matnr", message: `SAP number ${v.matnr} is already used by "${nameOf(clash)}"` },
@@ -230,16 +231,26 @@ export async function applyResults(
         out.unchanged.push(r.part_id);
         continue;
       }
-      if (again) out.unchanged.push(p.id);
-      else if (outcome === "created") {
-        await setCreated(ds, p, {
-          matnr: r.matnr,
-          steps: r.steps,
-          message: r.message,
-          at,
-          user: input.user,
-          via,
-        });
+      if (again) {
+        out.unchanged.push(p.id);
+        // the row is missing when it could not be written the first time; a row that is there stays as it is
+        await addToMasterList(ds, p, { user: input.user, now: new Date(at) });
+      } else if (outcome === "created") {
+        try {
+          await setCreated(ds, p, {
+            matnr: r.matnr,
+            steps: r.steps,
+            message: r.message,
+            at,
+            user: input.user,
+            via,
+          });
+        } catch (e) {
+          // this row is refused; the other parts of the file are still taken
+          if (!(e instanceof ValidationError)) throw e;
+          out.notTaken.push({ name: nameOf(p), note: e.issues.map((i) => i.message).join(" ") });
+          continue;
+        }
         out.created.push(p.id);
       } else {
         await setFailed(ds, p, r.message || r.note, via);

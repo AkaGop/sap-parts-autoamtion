@@ -253,6 +253,39 @@ function guard(can: (p: Permission) => boolean) {
     ]);
 }
 
+/** Saves the lines of a quote, only those `from` on. */
+async function saveLines(ds: DataService, quoteId: string, q: ReadQuote, v: Validated, from = 0) {
+  const { doc, areas } = q;
+  const rows = doc.lines.map((ln, i) => ({
+    quote_id: quoteId,
+    pos: ln.item,
+    supplier_part_no: ln.supplier_part_no,
+    mfr_part_no: ln.manufacturer_part_no,
+    description: ln.description,
+    long_text: ln.long_text || null,
+    qty: ln.qty,
+    unit: ln.unit,
+    unit_price: ln.unit_price,
+    price_per: ln.price_per,
+    line_value: ln.line_value,
+    currency: doc.currency.slice(0, 3) || null,
+    discount_pct: ln.discount_pct ?? (doc.discount_pct || null),
+    net_price_eur: v.lines[i]!.net_price_eur,
+    moq: ln.moq,
+    lead_time_days: ln.delivery_days ?? doc.delivery_days,
+    ats_matnr: ln.customer_material_no || null,
+    check: v.lines[i]!.check,
+    notes: ln.notes,
+    source_area: areas[i] ?? null,
+    part_id: null,
+    issues: v.lines[i]!.issues,
+    category: ln.category || null,
+    country: ln.country || null,
+    hs_code: ln.hs_code || null,
+  }));
+  if (rows.length > from) await ds.repo("quoteLines").bulkCreate(rows.slice(from) as never);
+}
+
 /** Saves the read file: one quote record per quote (with the file) and its lines with their checks. */
 export async function saveQuotes(
   ds: DataService,
@@ -296,40 +329,23 @@ export async function saveQuotes(
       size: read.bytes.length,
       content,
     } as never);
-    if (doc.lines.length)
-      await ds.repo("quoteLines").bulkCreate(
-        doc.lines.map((ln, i) => ({
-          quote_id: quote.id,
-          pos: ln.item,
-          supplier_part_no: ln.supplier_part_no,
-          mfr_part_no: ln.manufacturer_part_no,
-          description: ln.description,
-          long_text: ln.long_text || null,
-          qty: ln.qty,
-          unit: ln.unit,
-          unit_price: ln.unit_price,
-          price_per: ln.price_per,
-          line_value: ln.line_value,
-          currency: doc.currency.slice(0, 3) || null,
-          discount_pct: ln.discount_pct ?? (doc.discount_pct || null),
-          net_price_eur: v.lines[i]!.net_price_eur,
-          moq: ln.moq,
-          lead_time_days: ln.delivery_days ?? doc.delivery_days,
-          ats_matnr: ln.customer_material_no || null,
-          check: v.lines[i]!.check,
-          notes: ln.notes,
-          source_area: q.areas[i] ?? null,
-          part_id: null,
-          issues: v.lines[i]!.issues,
-          category: ln.category || null,
-          country: ln.country || null,
-          hs_code: ln.hs_code || null,
-        })) as never,
-      );
+    await saveLines(ds, quote.id, q, v);
     refs.quotes.push(quote);
     out.push(quote);
   }
   return out;
+}
+
+/** Saving stopped on the way the first time: the lines that are missing are saved now (they are written in order). */
+async function completeLines(ds: DataService, quotes: readonly Quote[], read: ReadFile, today: Date) {
+  for (const [i, quote] of quotes.entries()) {
+    const have = await ds.repo("quoteLines").count({ quote_id: quote.id } as never);
+    const q = read.quotes[i]!;
+    if (have >= q.doc.lines.length) continue;
+    const refs = await loadQuoteRefs(ds);
+    refs.quotes = refs.quotes.filter((x) => x.id !== quote.id);
+    await saveLines(ds, quote.id, q, validateRead(q, refs, today), have);
+  }
 }
 
 /**
@@ -360,7 +376,10 @@ export async function takeQuotes(
           )
           .sort((a, b) => (used.get(b.id) ?? 0) - (used.get(a.id) ?? 0) || a.id.localeCompare(b.id))[0],
     );
-    if (found.length && found.every(Boolean)) return { quotes: found as Quote[], again: true };
+    if (found.length && found.every(Boolean)) {
+      await completeLines(ds, found as Quote[], read, today);
+      return { quotes: found as Quote[], again: true };
+    }
   }
   return { quotes: await saveQuotes(ds, read, can, today), again: false };
 }

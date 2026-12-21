@@ -27,9 +27,13 @@ function createDriverDataService(backend: string, driver: StorageDriver, ctx: Se
     (entity) => new LocalRepository(entity, driver, { ...ctx, newId }),
     ctx,
     async (tables) => {
-      await driver.clear();
+      // first everything of the backup, then what is not in it goes: a stop on the way never leaves empty lists
       for (const [table, rows] of Object.entries(tables))
         if (rows?.length) await driver.putMany(table, rows as Row[]);
+      for (const table of ENTITY_NAMES) {
+        const keep = new Set((tables[table] ?? []).map((r) => r.id));
+        for (const r of await driver.getAll(table)) if (!keep.has(r.id)) await driver.delete(table, r.id);
+      }
     },
   );
 }
