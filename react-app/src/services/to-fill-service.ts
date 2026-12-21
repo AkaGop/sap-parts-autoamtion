@@ -23,6 +23,7 @@ import {
   TO_FILL_SHEET,
   toFillFileName,
   type Conflict,
+  type FillColumn,
   type FilledRow,
 } from "../domain/to-fill";
 import { Translator } from "../domain/translator";
@@ -56,6 +57,192 @@ function colName(n: number): string {
   return s;
 }
 
+/** The sheet "To fill" while it is built. */
+interface FillSheet {
+  ws: ExcelJS.Worksheet;
+  cols: FillColumn[];
+  /** the Excel letter of a column; undefined when the file does not have it */
+  letter: (key: string) => string | undefined;
+  /** the required columns this file has */
+  required: string[];
+  /** the last row with a part */
+  last: number;
+}
+
+/** Class suggestions (decision 98) for the parts without a class. */
+function classTipsOf(
+  todo: readonly Part[],
+  suggester: ClassSuggester,
+  translator: Translator,
+): Map<string, ClassTip[]> {
+  const tips = new Map<string, ClassTip[]>();
+  for (const p of todo)
+    if (!p.class_name)
+      tips.set(p.id, suggester.suggest(p.desc_en ?? "", translator.toEnglish(p.desc_de ?? "").text));
+  return tips;
+}
+/** The class that stands in the cell: only when the app is sure enough. */
+const bestTip = (tips: readonly ClassTip[] = []) => {
+  const best = tips.find((x) => x.sure);
+  return best ? tipText(best) : "";
+};
+
+/** Yellow while the condition is true. */
+function yellowWhen(ws: ExcelJS.Worksheet, ref: string, condition: string) {
+  const fill: ExcelJS.Fill = { type: "pattern", pattern: "solid", bgColor: { argb: YELLOW } } as ExcelJS.Fill;
+  ws.addConditionalFormatting({
+    ref,
+    rules: [{ type: "expression", priority: 1, formulae: [condition], style: { fill } }],
+  });
+}
+
+function addHeader({ ws, cols, required }: FillSheet) {
+  const head = ws.getRow(1);
+  head.height = 48;
+  cols.forEach((c, i) => {
+    const cell = head.getCell(i + 1);
+    cell.value = c.head + (required.includes(c.key) ? " *" : "");
+    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLOR[c.kind]! } };
+    cell.alignment = { wrapText: true, vertical: "middle", horizontal: "center" };
+    if (c.tip) cell.note = c.tip;
+    const column = ws.getColumn(i + 1);
+    column.width = c.width;
+    if (c.kind === "hidden") column.hidden = true;
+  });
+}
+
+/** The values of one part. Only what is still to fill can be typed; the rest is grey and locked. */
+function addPartRow({ ws, cols }: FillSheet, r: number, p: Part, tips: readonly ClassTip[] = []) {
+  const tip = bestTip(tips);
+  const values = fillRow(p as never, tip);
+  const thin = { style: "thin" } as const;
+  cols.forEach((c, i) => {
+    const cell = ws.getCell(r, i + 1);
+    cell.value = values[c.key] ?? null;
+    cell.border = { top: thin, bottom: thin, left: thin, right: thin };
+    cell.alignment = { vertical: "top", wrapText: ["remarks", "missing"].includes(c.key) };
+    const open = openFor(p as never, c, tip);
+    cell.protection = { locked: !open };
+    if (!open && c.kind !== "tool" && c.kind !== "hidden")
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GREY } };
+    if (["manufacturer_no", "material_group", "mfr_part_no"].includes(c.key)) cell.numFmt = "@";
+    if (c.key === "class_name" && !p.class_name) {
+      const others = tips.map(tipText).filter((x) => x !== tip);
+      if (others.length) cell.note = `${tip ? "Other" : "Possible"} classes:\n${others.join("\n")}`;
+    }
+  });
+}
+
+/** "Still missing": the names of the cells that are still open, updated by Excel while typing. */
+function addMissing({ ws, letter, required }: FillSheet, r: number, p: Part, tip: string) {
+  const at = (k: string) => `${letter(k)}${r}`;
+  const names = required.map((k) => `IF(${at(k)}="","${fieldShort(k)}; ","")`);
+  let count = required.map((k) => `(${at(k)}="")`).join("+");
+  const addOpen = (condition: string, okColumn: string) => {
+    names.push(`IF(${condition},"${fieldShort(okColumn)}; ","")`);
+    count += `+IF(${condition},1,0)`;
+  };
+  // a suggested text also needs its Y, or a change of the text
+  for (const [field, ok] of Object.entries(OK_COLUMNS)) {
+    if (!letter(ok) || !isSuggestion(p as never, field)) continue;
+    const text = String((p as never)[field]).replace(/"/g, '""');
+    const open = `AND(TRIM(${at(ok)})="",${at(field)}="${text}")`;
+    addOpen(open, ok);
+    yellowWhen(ws, at(ok), open);
+  }
+  // the suggested class needs its Y, or another class; until then both cells are yellow
+  if (tip) {
+    const open = `AND(TRIM(${at("class_ok")})="",${at("class_name")}=${at("class_tip")})`;
+    addOpen(open, "class_ok");
+    for (const k of ["class_name", "class_ok"]) yellowWhen(ws, at(k), open);
+  }
+  ws.getCell(at("missing")).value = {
+    formula: `IF(${count}=0,"complete",${names.join("&")})`,
+  } as ExcelJS.CellFormulaValue;
+}
+
+/** The sheets the dropdowns read from; per column the range, only when the list has rows. */
+function addListSheets(
+  wb: ExcelJS.Workbook,
+  refs: Awaited<ReturnType<typeof sheetReferences>>,
+  suppliers: readonly RecordOf<"suppliers">[],
+): Record<string, string> {
+  const ranges: Record<string, string> = {};
+  const add = (column: string, name: string, header: string[], rows: (string | null)[][]) => {
+    const s = wb.addWorksheet(name);
+    s.addRow(header).font = { bold: true };
+    for (const r of rows) s.addRow(r);
+    header.forEach((_, i) => (s.getColumn(i + 1).width = i ? 40 : 44));
+    const quoted = name.includes(" ") ? `'${name}'` : name;
+    if (rows.length) ranges[column] = `${quoted}!$A$2:$A$${rows.length + 1}`;
+  };
+  add(
+    "class_name",
+    "Classes",
+    ["Pick list", "Class", "Keyword"],
+    [...refs.classes]
+      .sort((a, b) => a[1].toUpperCase().localeCompare(b[1].toUpperCase()))
+      .map(([code, kw]) => [`${kw}  |  ${code}`, code, kw]),
+  );
+  add(
+    "material_group",
+    "Material groups",
+    ["Pick list", "Material group", "Meaning"],
+    refs.materialGroups.map(([c, m]) => [`${c} - ${m}`, c, m]),
+  );
+  add(
+    "use_for",
+    "Use for list",
+    ["Use for (line or name)", "Meaning"],
+    [...refs.useFor].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
+  );
+  const active = suppliers.filter((s) => s.active !== false).sort((a, b) => a.name.localeCompare(b.name));
+  add(
+    "manufacturer_no",
+    "Suppliers",
+    ["Pick list", "Supplier number", "Name", "Country", "City"],
+    active.map((s) => [`${s.supplier_no} - ${s.name}`, s.supplier_no, s.name, s.country ?? "", s.city ?? ""]),
+  );
+  return ranges;
+}
+
+/** Dropdowns and the 40-character limit of the descriptions. */
+function addInputRules({ ws, letter, last }: FillSheet, ranges: Record<string, string>) {
+  const rules: Record<string, ExcelJS.DataValidation> = {};
+  const list = (key: string, formula: string | undefined, prompt?: string) => {
+    if (!letter(key) || !formula) return;
+    rules[`${letter(key)}2:${letter(key)}${last}`] = {
+      type: "list",
+      allowBlank: true,
+      formulae: [formula],
+      showErrorMessage: false,
+      ...(prompt ? { showInputMessage: true, promptTitle: fieldShort(key), prompt } : {}),
+    };
+  };
+  list("part_category", `"${PART_CATEGORIES.join(",")}"`);
+  for (const ok of ["de_ok", "en_ok", "class_ok"]) list(ok, '"Y"');
+  list("class_name", ranges.class_name);
+  list("material_group", ranges.material_group);
+  list(
+    "use_for",
+    ranges.use_for,
+    "Pick a line or type several: DSM; ECP; FET - or one name - or N/A if nothing fits.",
+  );
+  list("manufacturer_no", ranges.manufacturer_no);
+  for (const k of ["desc_en", "desc_de"].filter(letter))
+    rules[`${letter(k)}2:${letter(k)}${last}`] = {
+      type: "textLength",
+      operator: "lessThanOrEqual",
+      allowBlank: true,
+      formulae: [40],
+      showErrorMessage: true,
+      errorTitle: "Too long",
+      error: "SAP allows at most 40 characters",
+    };
+  (ws as unknown as { dataValidations: { model: typeof rules } }).dataValidations.model = rules;
+}
+
 /** The workbook for the given To fill parts: sheet "To fill" plus the dropdown lists. */
 export async function buildToFillWorkbook(
   ds: DataService,
@@ -75,17 +262,10 @@ export async function buildToFillWorkbook(
     ds.repo("parts").all(),
     ds.repo("glossary").all(),
   ]);
-  // class suggestions (decision 98): the best one stands in the cell, the others in its note
-  const suggester = new ClassSuggester(classes, allParts);
-  const translator = new Translator(glossary);
-  const tips = new Map<string, ClassTip[]>();
-  for (const p of todo)
-    if (!p.class_name)
-      tips.set(p.id, suggester.suggest(p.desc_en ?? "", translator.toEnglish(p.desc_de ?? "").text));
-  const tipOf = (p: Part) => {
-    const best = tips.get(p.id)?.find((x) => x.sure);
-    return best ? tipText(best) : "";
-  };
+  // the best class stands in the cell, the others in its note
+  const tips = classTipsOf(todo, new ClassSuggester(classes, allParts), new Translator(glossary));
+  const tipOf = (p: Part) => bestTip(tips.get(p.id));
+
   const wb = new ExcelJS.Workbook();
   wb.creator = "SAP Parts Automation";
   wb.title = "To fill";
@@ -96,186 +276,21 @@ export async function buildToFillWorkbook(
     todo as never,
     todo.some((p) => tipOf(p)),
   );
-  const at = new Map(cols.map((c, i) => [c.key, i + 1]));
-  const L = (k: string) => colName(at.get(k)!);
-  const required = new Set(requiredKeys(useForRequired).filter((k) => at.has(k)));
-  const last = todo.length + 1;
+  const letters = new Map(cols.map((c, i) => [c.key, colName(i + 1)]));
+  const required = requiredKeys(useForRequired).filter((k) => letters.has(k));
+  const sheet: FillSheet = { ws, cols, required, letter: (k) => letters.get(k), last: todo.length + 1 };
 
-  // header
-  const head = ws.getRow(1);
-  head.height = 48;
-  cols.forEach((c, i) => {
-    const cell = head.getCell(i + 1);
-    cell.value = c.head + (required.has(c.key) ? " *" : "");
-    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLOR[c.kind]! } };
-    cell.alignment = { wrapText: true, vertical: "middle", horizontal: "center" };
-    if (c.tip) cell.note = c.tip;
-    const column = ws.getColumn(i + 1);
-    column.width = c.width;
-    if (c.kind === "hidden") column.hidden = true;
-  });
-
-  // rows
+  addHeader(sheet);
   todo.forEach((p, n) => {
-    const r = n + 2;
-    const tip = tipOf(p);
-    const values = fillRow(p as never, tip);
-    cols.forEach((c, i) => {
-      const cell = ws.getCell(r, i + 1);
-      cell.value = values[c.key] ?? null;
-      cell.border = {
-        top: { style: "thin" },
-        bottom: { style: "thin" },
-        left: { style: "thin" },
-        right: { style: "thin" },
-      };
-      cell.alignment = { vertical: "top", wrapText: ["remarks", "missing"].includes(c.key) };
-      // only what is still to fill can be typed; filled cells are grey and locked (sheet protection, no password)
-      const open = openFor(p as never, c, tip);
-      cell.protection = { locked: !open };
-      if (!open && c.kind !== "tool" && c.kind !== "hidden")
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GREY } };
-      if (["manufacturer_no", "material_group", "mfr_part_no"].includes(c.key)) cell.numFmt = "@";
-      if (c.key === "class_name" && !p.class_name) {
-        const others = (tips.get(p.id) ?? []).map(tipText).filter((x) => x !== tip);
-        if (others.length) cell.note = `${tip ? "Other" : "Possible"} classes:\n${others.join("\n")}`;
-      }
-    });
-    // "Still missing": the names of the required cells that are empty, updated by Excel while typing
-    const parts = [...required].map((k) => `IF(${L(k)}${r}="","${fieldShort(k)}; ","")`);
-    let count = [...required].map((k) => `(${L(k)}${r}="")`).join("+");
-    // a suggested text also needs its Y, or a change of the text
-    for (const [field, ok] of Object.entries(OK_COLUMNS)) {
-      if (!at.has(ok) || !isSuggestion(p as never, field)) continue;
-      const open = `AND(TRIM(${L(ok)}${r})="",${L(field)}${r}="${String((p as never)[field]).replace(/"/g, '""')}")`;
-      parts.push(`IF(${open},"${fieldShort(ok)}; ","")`);
-      count += `+IF(${open},1,0)`;
-      ws.addConditionalFormatting({
-        ref: `${L(ok)}${r}`,
-        rules: [
-          {
-            type: "expression",
-            priority: 1,
-            formulae: [open],
-            style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb: YELLOW } } },
-          },
-        ],
-      });
-    }
-    // the suggested class needs its Y, or another class; until then both cells are yellow
-    if (tip) {
-      const open = `AND(TRIM(${L("class_ok")}${r})="",${L("class_name")}${r}=${L("class_tip")}${r})`;
-      parts.push(`IF(${open},"${fieldShort("class_ok")}; ","")`);
-      count += `+IF(${open},1,0)`;
-      for (const k of ["class_name", "class_ok"])
-        ws.addConditionalFormatting({
-          ref: `${L(k)}${r}`,
-          rules: [
-            {
-              type: "expression",
-              priority: 1,
-              formulae: [open],
-              style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb: YELLOW } } },
-            },
-          ],
-        });
-    }
-    ws.getCell(`${L("missing")}${r}`).value = {
-      formula: `IF(${count}=0,"complete",${parts.join("&")})`,
-    } as ExcelJS.CellFormulaValue;
+    addPartRow(sheet, n + 2, p, tips.get(p.id));
+    addMissing(sheet, n + 2, p, tipOf(p));
   });
-
   // empty required cells are yellow (Excel turns them white when filled)
-  for (const k of required)
-    ws.addConditionalFormatting({
-      ref: `${L(k)}2:${L(k)}${last}`,
-      rules: [
-        {
-          type: "expression",
-          priority: 1,
-          formulae: [`LEN(TRIM(${L(k)}2))=0`],
-          style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb: YELLOW } } },
-        },
-      ],
-    });
-
-  // dropdown sheets
-  const listSheet = (name: string, header: string[], rows: (string | null)[][]) => {
-    const s = wb.addWorksheet(name);
-    s.addRow(header).font = { bold: true };
-    for (const r of rows) s.addRow(r);
-    header.forEach((_, i) => (s.getColumn(i + 1).width = i ? 40 : 44));
-    return rows.length;
-  };
-  const nClasses = listSheet(
-    "Classes",
-    ["Pick list", "Class", "Keyword"],
-    [...refs.classes]
-      .sort((a, b) => a[1].toUpperCase().localeCompare(b[1].toUpperCase()))
-      .map(([code, kw]) => [`${kw}  |  ${code}`, code, kw]),
-  );
-  const nGroups = listSheet(
-    "Material groups",
-    ["Pick list", "Material group", "Meaning"],
-    refs.materialGroups.map(([c, m]) => [`${c} - ${m}`, c, m]),
-  );
-  const nLines = listSheet(
-    "Use for list",
-    ["Use for (line or name)", "Meaning"],
-    [...refs.useFor].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
-  );
-  const active = suppliers.filter((s) => s.active !== false).sort((a, b) => a.name.localeCompare(b.name));
-  const nSup = listSheet(
-    "Suppliers",
-    ["Pick list", "Supplier number", "Name", "Country", "City"],
-    active.map((s) => [`${s.supplier_no} - ${s.name}`, s.supplier_no, s.name, s.country ?? "", s.city ?? ""]),
-  );
-
-  type Rule = [string, ExcelJS.DataValidation];
-  const rules: Rule[] = [];
-  const list = (key: string, formula: string, prompt?: string) => {
-    if (!at.has(key)) return;
-    rules.push([
-      `${L(key)}2:${L(key)}${last}`,
-      {
-        type: "list",
-        allowBlank: true,
-        formulae: [formula],
-        showErrorMessage: false,
-        ...(prompt ? { showInputMessage: true, promptTitle: fieldShort(key), prompt } : {}),
-      },
-    ]);
-  };
-  list("part_category", `"${PART_CATEGORIES.join(",")}"`);
-  list("de_ok", '"Y"');
-  list("en_ok", '"Y"');
-  list("class_ok", '"Y"');
-  if (nClasses) list("class_name", `Classes!$A$2:$A$${nClasses + 1}`);
-  if (nGroups) list("material_group", `'Material groups'!$A$2:$A$${nGroups + 1}`);
-  if (nLines)
-    list(
-      "use_for",
-      `'Use for list'!$A$2:$A$${nLines + 1}`,
-      "Pick a line or type several: DSM; ECP; FET - or one name - or N/A if nothing fits.",
-    );
-  if (nSup) list("manufacturer_no", `Suppliers!$A$2:$A$${nSup + 1}`);
-  for (const k of ["desc_en", "desc_de"].filter((x) => at.has(x)))
-    rules.push([
-      `${L(k)}2:${L(k)}${last}`,
-      {
-        type: "textLength",
-        operator: "lessThanOrEqual",
-        allowBlank: true,
-        formulae: [40],
-        showErrorMessage: true,
-        errorTitle: "Too long",
-        error: "SAP allows at most 40 characters",
-      },
-    ]);
-  (
-    ws as unknown as { dataValidations: { model: Record<string, ExcelJS.DataValidation> } }
-  ).dataValidations.model = Object.fromEntries(rules);
+  for (const k of required) {
+    const col = sheet.letter(k)!;
+    yellowWhen(ws, `${col}2:${col}${sheet.last}`, `LEN(TRIM(${col}2))=0`);
+  }
+  addInputRules(sheet, addListSheets(wb, refs, suppliers));
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
   // filled cells cannot be changed by mistake; no password, so Review > Unprotect Sheet opens it if needed
   await ws.protect("", {
