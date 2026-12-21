@@ -6,15 +6,16 @@ Goal: every rule, parser and screen is covered, and every milestone ends with gr
 
 | Layer | Tool | What | Where |
 |---|---|---|---|
-| Unit (domain) | Vitest | validation rules, status machine, permissions, Use-for, supplier match, translators, normalisers, duplicate scoring, SAP hand-over mapping, master list mapping | `react-app/tests/unit/` |
-| Parity | Vitest + fixtures | TypeScript result = Python result for the same input (validate_row, expand_lines, translator, build_entry, quote_transfer mapping) | `react-app/tests/parity/` + `tests/fixtures/python/` |
-| Golden (quotes) | Vitest | each sample in `samples/quotes/` -> result equals its `*.python.json` (later `*.expected.json` once reviewed) | `react-app/tests/golden/` |
-| Contract (data) | Vitest | one suite every repository adapter must pass (local now, SharePoint later): CRUD, version conflict, paging, audit | `react-app/tests/contract/` |
-| Component | Vitest + Testing Library | forms, tables, dialogs, permission-based visibility | `react-app/tests/components/` |
-| End-to-end | Playwright (Chromium) | real flows in the running app with seed data: navigation, settings, import, part workflow, quote upload, export, results import | `react-app/e2e/` |
-| Accessibility | axe in Playwright | no serious/critical issues on every page | `react-app/e2e/` |
-| Compatibility | Python in CI | exported SP_input_template file passes the Python tool's `--validate` | `react-app/e2e/compat/` |
-| Performance | Vitest / Playwright | supplier table with 5,000 rows renders and filters within budget | `react-app/tests/perf/` |
+| Unit | Vitest | domain rules and components (Testing Library) | `react-app/tests/unit/` |
+| Data | Vitest | services on the in-memory storage, one file per milestone or service | `react-app/tests/data/` |
+| Parity | Vitest + fixtures | TypeScript result = Python result for the same input, also for the sample quotes | `react-app/tests/parity/`, `react-app/tests/fixtures/python/` |
+| Contract | Vitest | one suite both storages must pass: create / change / delete, version conflict, paging, audit | `react-app/tests/contract/` |
+| Style | Vitest | class names and icon names used in the app exist | `react-app/tests/style/` |
+| End-to-end | Playwright (Chromium) | the real flows, accessibility (axe) and the speed test | `react-app/e2e/*.e2e.ts` |
+| Screenshots | Playwright | pictures of the main screens | `react-app/e2e/*.screens.ts` |
+| Smoke | Playwright | the main flow on the production build | `react-app/e2e/main-flow.smoke.ts` |
+
+Not covered by any test: `create_in_sap.vbs` in a real SAP. The tests only read its text; it is tried in C48 by hand.
 
 ## Coverage target
 
@@ -33,7 +34,7 @@ Goal: every rule, parser and screen is covered, and every milestone ends with gr
 
 | Command | Runs |
 |---|---|
-| `npm test` | unit, parity, golden, contract, component |
+| `npm test` | unit, data, parity, contract, style |
 | `npm run e2e` | Playwright end-to-end + accessibility |
 | `npm run screenshots` | screenshot set for the current milestone |
 | `npm run build` | type check + production build |

@@ -33,9 +33,23 @@ describe("help topics", () => {
   });
 });
 
+/** The guide for agents names many files: a file that moved or is gone shows here. */
+it("every file named in CLAUDE.md exists", () => {
+  const text = readFileSync(resolve(repo, "CLAUDE.md"), "utf8").replace(/```[\s\S]*?```/g, "");
+  const names = [
+    ...text.matchAll(/`((?:react-app|src|tests|e2e|public|docs|sharepoint|samples)\/[\w./-]*)`/g),
+  ];
+  expect(names.length).toBeGreaterThan(40);
+  const gone = names
+    .map((m) => m[1]!)
+    .filter((f) => !existsSync(resolve(repo, f)) && !existsSync(resolve(repo, "react-app", f)));
+  expect(gone).toEqual([]);
+});
+
 describe("documentation links", () => {
   const files = [
     "README.md",
+    "CLAUDE.md",
     "react-app/README.md",
     ...readdirSync(resolve(repo, "docs"))
       .filter((f) => f.endsWith(".md"))

@@ -1,0 +1,125 @@
+# SAP Parts Automation: guide for agents
+
+Read this first. It says where things are and which rules hold. Details live in the linked documents.
+
+## What the app does
+
+A Power Apps code app (React 18, TypeScript, webpack) that turns supplier quotes into spare parts in SAP. It replaces
+the Python "SAP Spare Part Creator" (repository `SAP_Projects`), which stays the reference for the ported rules.
+
+There is **one way of working** (decision 92):
+
+```mermaid
+flowchart LR
+  pdf["Supplier quote<br/>PDF or spare part list"] --> lines["Pick lines<br/>(Parts, step 1)"]
+  lines --> excel["Excel to fill"]
+  excel --> filled["Filled Excel, preview<br/>(Parts, step 2)"]
+  filled --> txt["SAP_request_....txt<br/>one per SAP system"]
+  txt --> vbs["create_in_sap.vbs<br/>on the user's PC, SAP GUI"]
+  vbs --> res["SAP_results_....txt<br/>results and log"]
+  res --> mon["SAP Monitor"]
+  mon --> ml["Master list, glossary"]
+```
+
+- SAP systems: **C48 = test**, **P50 = real**. The app never talks to SAP itself; only the script does.
+- Part status: `to_fill` -> `ready_for_sap` -> `in_handover` (shown as "Sent to SAP") -> `created` (locked), or
+  `cancelled`. What SAP refused goes back to `ready_for_sap`. Rules: `react-app/src/domain/workflow.ts`.
+
+## Layers
+
+```mermaid
+flowchart TD
+  pages["pages/ - one folder per screen"] --> services
+  pages --> ui["ui/ - shared building blocks"]
+  shell["App.tsx, app/, shell/, identity/ - start, menu, who is signed in"] --> pages
+  services["services/ - use cases: rights, saving, files"] --> domain["domain/ - pure rules, no React, no storage"]
+  services --> repo["repositories/ - one interface"]
+  repo --> local["local/ - IndexedDB, or memory in tests"]
+  repo --> sp["sharepoint/ - one SAP_* list per entity"]
+  repo --> domain
+```
+
+- `domain/` imports nothing from the other folders.
+- Pages never use a storage directly: they call services or `ds.repo(...)` from `useApp()`.
+- `react-app/src/services/data-service.ts` wraps every repository and writes the audit log.
+- Every update passes the version it is based on. A mismatch is a `ConflictError` (someone else saved).
+- `react-app/src/domain/schema.ts` defines every entity once: types, checks and SharePoint lists come from it.
+
+## Where to change what
+
+Paths are below `react-app/`.
+
+| Topic | Code | Tests |
+|---|---|---|
+| Read a PDF or spare part list | `src/domain/quotes/`, `src/services/quote-service.ts` | `tests/parity/`, `tests/data/m4-4.test.ts` |
+| Quote lines to parts | `src/domain/quotes/transfer.ts` | `tests/data/m4-5.test.ts` |
+| Excel to fill, filled Excel | `src/domain/to-fill.ts`, `src/services/to-fill-service.ts` | `tests/data/m9-1.test.ts`, `e2e/to-fill.e2e.ts` |
+| Class suggestions | `src/domain/class-suggest.ts` | `tests/data/m9-12.test.ts` |
+| Checks of a part | `src/domain/part-checks.ts`, `src/services/part-rules.ts` | `tests/parity/part-checks.parity.test.ts` |
+| Values for MM01 | `src/domain/sap-values.ts`, `src/domain/sap-profile.ts` | `tests/parity/sap-values.parity.test.ts` |
+| Text file for the script | `src/domain/sap-request.ts`, `src/services/sap-export-service.ts` | `tests/data/m8-2.test.ts` |
+| SAP script | `public/sap-script/create_in_sap.vbs` | text checks only, in `tests/data/` (m8-2, m9-*) |
+| Results and log from SAP | `src/domain/sap-results.ts`, `src/domain/sap-log.ts`, `src/services/sap-results-service.ts` | `tests/data/m5-3.test.ts`, `tests/data/m9-9.test.ts` |
+| SAP Monitor | `src/domain/sap-monitor.ts`, `src/pages/monitor/` | `e2e/sap-monitor.e2e.ts` |
+| Duplicates | `src/domain/duplicates.ts`, `src/services/duplicate-service.ts` | `tests/unit/duplicates.test.ts` |
+| Master list | `src/domain/master-list.ts`, `src/services/masterlist-service.ts` | `tests/data/m5-4.test.ts` |
+| Rights and users | `src/domain/permissions.ts`, `src/services/users-service.ts`, `src/identity/access.ts` | `tests/unit/access.test.ts` |
+| Settings | `src/domain/settings-registry.ts`, `src/services/settings-service.ts` | `tests/data/settings-service.test.ts` |
+| SharePoint storage | `src/repositories/sharepoint/` | `tests/contract/`, `tests/data/sharepoint.test.ts` |
+| Backup and restore | `src/services/backup-service.ts` | `tests/data/backup.test.ts` |
+| Screen texts and Help | `src/i18n/en.ts`, `src/i18n/help.en.ts` | `tests/unit/i18n.test.ts`, `tests/unit/help.test.tsx` |
+
+## Commands (in `react-app/`)
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | the app on http://127.0.0.1:5175, local mode without a `.env` |
+| `npm test` | all Vitest tests, about 80 seconds; `npx vitest run <file>` for one |
+| `npm run typecheck`, `npm run lint` | types; ESLint and Prettier |
+| `npx playwright test --project=e2e <file>` | browser tests; uses a running dev server |
+| `npm run check` | everything, the gate before a milestone is done |
+
+Generated, never edit by hand:
+
+| File | Made by |
+|---|---|
+| `docs/HOW_TO_USE.md` | `npm run docs`, from `src/i18n/help.en.ts` |
+| `sharepoint/SAP_LIST_BLUEPRINT.md` | `npm run blueprint`, from the schema |
+| `sharepoint/sap-lists.json` | `npm run lists`, from the schema |
+| `react-app/public/seed/seed.json` | `npm run seed`, from `samples/reference/` |
+
+## Rules
+
+- Every text on screen comes from `src/i18n/en.ts` through `t()`; ESLint refuses text in the markup.
+- Never show internal ids (`SP-...`, `HO-...`, `Q-...`) to the user. Name a part with `nameOf`.
+- Services check the right again (`can(...)`), not only the page.
+- The readers in `src/domain/quotes/` and the other Python ports stay 1:1 with Python, so the parity tests keep their
+  meaning. Tidying happens in the services.
+- Script version: `SCRIPT_VERSION` in `create_in_sap.vbs` and in `src/domain/sap-request.ts` are raised together. The
+  script is plain ASCII with CRLF line endings. No test runs it: a change is only proven by a run in C48.
+- No demo data in the app (decision 94). Sample parts are in `tests/sample/`.
+- A new schema field needs `npm run blueprint` and `npm run lists`, and the column in the SharePoint list.
+- Finished work gets an entry at the top of `docs/PROGRESS.md`; a decision of the user goes to `docs/APP_DECISIONS.md`.
+
+## Known traps
+
+- `repo.all()` on SharePoint returns file fields (`content`) as `null`; only `repo.get(id)` reads the file.
+- SharePoint has no transactions: a write of many rows can stop half way. Make steps repeatable.
+- `src/i18n/en.ts` keys are often built in code (`t(`monitor.find.${key}`)`), so a search for the full key is no
+  proof that a text is unused.
+- Settings are only partly in `SAP_Settings`; some values live in the SAP profile (see `settings-service.ts`).
+- The menu hides pages that still open by link: `#/sap/<part>`, `#/master-list`.
+- Playwright on a small machine: use `--workers=2`, and do not run it together with Vitest.
+
+## Documents
+
+| Document | For |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | data model, quote pipeline, risks |
+| [docs/APP_DECISIONS.md](docs/APP_DECISIONS.md) | every decision with its number |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | what was built, newest first |
+| [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | what is not decided or not checked |
+| [docs/SAP_SCRIPT.md](docs/SAP_SCRIPT.md) | how the SAP script works |
+| [docs/TEST_STRATEGY.md](docs/TEST_STRATEGY.md) | test layers |
+| [docs/GO_LIVE.md](docs/GO_LIVE.md) | SharePoint go-live |
+| [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) | roles, settings, backup |

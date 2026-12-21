@@ -1,6 +1,6 @@
 # Architecture: SAP Spare Part Creator code app
 
-Status: design draft, no code. Decisions: [APP_DECISIONS.md](APP_DECISIONS.md). Phases: [PLAN.md](PLAN.md).
+Status: as built (M9.12). Short overview for changing code: [CLAUDE.md](../CLAUDE.md). Decisions: [APP_DECISIONS.md](APP_DECISIONS.md). Phases: [PLAN.md](PLAN.md).
 Reference for structure and principles: `abf-tracker/react-app`.
 
 ## 1. Principles
@@ -24,13 +24,11 @@ Reference for structure and principles: `abf-tracker/react-app`.
 ```
 pages/ (screens)          React, ABF look; no business rules
    │
-store/ (app state)        loaded data, selection, unsaved changes, undo
-   │
-services/ (use cases)     "create parts from quote lines", "approve", "mark created", "import Excel";
-   │                      checks permissions, applies status rules, writes the audit log
-domain/ (pure TS)         types, validation, status machine, Use-for, supplier match, German suggestion,
-   │                      duplicate scoring, SAP hand-over mapping, quote parsers - no React, no I/O
-repositories/             interface + adapters: local (browser storage + seed JSON), sharepoint (later)
+services/ (use cases)     "create parts from quote lines", "take the filled Excel", "take SAP results";
+   │                      checks rights, applies status rules, writes the audit log
+domain/ (pure TS)         types, checks, status machine, Use-for, supplier match, class and German suggestions,
+   │                      duplicates, values for MM01, quote readers - no React, no I/O
+repositories/             one interface + adapters: local (IndexedDB, memory in tests), sharepoint
 ```
 
 Rule: `domain/` imports nothing from the other layers, so it is unit-tested in Node like ABF's domain tests.
@@ -46,28 +44,31 @@ react-app/src/
   domain/          pure rules, tested in Node
     schema.ts, types.ts          every entity and field (also feeds the SharePoint list definitions)
     part-checks.ts, part-form.ts the part checks (Python validate_row port) and the form fields
-    part-list.ts, part-progress.ts  list tabs / filters / views, progress and next step of a part
+    part-progress.ts, quote-stage.ts  what a part still needs; where a quote stands
     workflow.ts, permissions.ts, access-rules.ts   status changes, roles and rights
     duplicates.ts, supplier-match.ts, use-for.ts, translator.ts   checks and suggestions (Python ports)
-    sap-*.ts                     SAP profile, export rows, template, result reading
+    class-suggest.ts, to-fill.ts  class suggestions; the Excel to fill
+    sap-*.ts                     SAP profile, MM01 values, text file, results, log, SAP Monitor
     master-list.ts, dashboard.ts, reference-*.ts, settings-registry.ts
     quotes/                      PDF / spare part list readers (Python ports - kept 1:1 for parity)
     text.ts, text-case.ts        small text helpers (asText / trimText, Title Case)
   repositories/    storage behind one interface (version check on every save)
     local/                       browser storage (IndexedDB) and the in-memory driver for tests
     sharepoint/                  one SharePoint list per entity, files in SAP_Files
-  services/        one file per job: parts, workflow, quotes, sap-export / sap-results, master list,
+  services/        one file per job: parts, workflow, quotes, to-fill, sap-export / sap-results / sap-monitor, master list,
                    reference data, import / export, backup, users, settings, audit (data-service.ts)
   pages/           one folder per menu entry; big screens are split into small files
-    parts/                       PartsList + PartsToolbar, PartDetail + PartForm + PartFormPanels,
-                                 PartPreview, WorkflowBar, BulkEditDialog, part-format.ts (labels, nav)
+    parts/                       PartsHome (three steps, QuoteBoard, FillPreview), PartDetail + PartForm +
+                                 PartFormPanels, WorkflowBar, part-format.ts (labels, nav)
+    monitor/                     SAP Monitor: one panel per run
+    quotes/, sap/, settings/, reference/, dashboard/, masterlist/, help/
   ui/              shared building blocks: Panel / PageHead, Dialog, Confirm (instead of window.confirm),
                    Toasts, Tabs, SegFilter, Icon, ErrorBoundary, useLoad (load / error / retry),
                    useVirtualRows + SpacerRow (long lists), storage.ts (safe browser storage), themes
   shell/           menu routes, hash router, user menu
   app/, identity/, config/       app context, who is signed in, .env settings
   i18n/            every text on screen (en.ts) and the help topics (help.en.ts -> docs/HOW_TO_USE.md)
-  seed/            demo and start data
+  seed/            start data: reference lists, roles, SAP profile
 e2e/               Playwright: flows (*.e2e.ts), screenshots (*.screens.ts), helpers (confirm.ts ...)
 tests/             Vitest: unit (domain, components), data (services against the local and SharePoint drivers)
 ```
@@ -147,48 +148,43 @@ SAP_Files/
 ## 5. Part status machine
 
 ```
-            ┌─────────────── Cancel (reason) ───────────────┐
-            │                                                ▼
-(Since M9.8 there is no approval: To fill ──submit──> Ready for SAP; see decision 92.)
- [To fill] ──submit──> [Ready for check] ──approve──> [Ready for SAP] ──export──> [In SAP hand-over] ──result──> [Created] (locked)
-     ▲    (complete)        │  (only if approval on)        ▲                         │ failed / partial
-     └──── send back ───────┘                               └─────────── back to queue ┘
+[To fill] ──submit──> [Ready for SAP] ──text file──> [Sent to SAP] ──result──> [Created] (locked)
+   ▲   ▲ (complete)       │        ▲                       │
+   │   └──── send back ───┘        └── failed / already in SAP
+   └── reopen ── [Cancelled] <── cancel (reason), from To fill or Ready for SAP
 ```
 
-- Approval off: To fill -> Ready for SAP directly.
+- One way of working, no approval step (decision 92). Rules: `domain/workflow.ts`.
 - "Complete" = all checks pass (red errors block, orange warnings do not).
 - Created = locked; admin correction only, logged.
 - Every transition: permission check + audit entry.
 
 ## 6. Permissions
 
-Permission keys (assigned to roles in Settings; role names decided later):
-`quotes.upload`, `parts.create`, `parts.edit`, `parts.bulk_edit`, `parts.submit`, `parts.approve`,
-`parts.send_back`, `parts.cancel`, `sap.export`, `sap.import_results`, `sap.enter_number`,
-`parts.admin_correct`, `masterlist.edit`, `ref.edit`, `ref.import`, `settings.edit`, `users.manage`,
-`audit.view`. First-time rule as in ABF: until an admin exists, the signed-in person is admin.
+Permission keys and their labels: `domain/permissions.ts`. Roles get them in Settings > Roles & rights; the role Admin
+always has all of them (decision 99). First-time rule as in ABF: until an admin exists, the signed-in person is admin.
 
 ## 7. Screens
 
 | Menu | Screens |
 |---|---|
-| Dashboard | 6 views (status, per week/month, supplier/line, missing/waiting, lead time, quotes with CHECK) |
-| Quotes | upload (drop zone), quote list, quote detail with lines + check colours, "Create parts" |
-| Parts | tabs per status, table (filter, search, columns, bulk edit), part detail/form with live checks, German suggestion, attachments, remarks, duplicate warning |
-| SAP | Ready-for-SAP queue, copy view in SAP screen order, Export for SAP, hand-overs, import results |
-| Master list | table, filter, Export to Excel (versioned) |
-| Reference data | classes, tool lines, suppliers, aliases, glossary, CharMap, material groups, exchange rates; Import from Excel with preview |
-| Settings | SAP profiles, workflow, checks, texts, master list, export layout, roles & rights, users, audit log, data (JSON backup / restore) |
-| Help | how to use |
+| Dashboard | parts per status, per week / month, suppliers and lines, waiting parts, lead time |
+| Quotes | upload, list, one quote with its lines, checks and the PDF |
+| Parts | three steps: add quote, return the filled Excel, run in SAP; one line per quote; the page of one part |
+| SAP Monitor | drop the results file, get the script; one panel per run |
+| Settings | SAP profile, checks, texts, reference data, roles & rights, users, audit log, data (backup / restore) |
+| Help | the topics of `i18n/help.en.ts` |
 
-## 8. Libraries (planned)
+Not in the menu, open by link: the MM01 copy view (`#/sap/<part>`) and the master list (`#/master-list`).
+
+## 8. Libraries
 
 | Need | Library | Why |
 |---|---|---|
 | Read PDFs | `pdfjs-dist` | text with positions, runs in the browser |
 | Read / write Excel | `exceljs` | keeps colours, dropdowns, comments (needed for SP_input_template-style files); SheetJS community cannot write styles |
-| Big tables | `@tanstack/react-table` + virtualisation | supplier list 3,400+, master list grows |
-| Charts | `chart.js` | same as ABF |
+| Big tables | own `useVirtualRows` | only the rows in view are drawn |
+| Charts | own `ui/charts.tsx` | plain HTML / SVG |
 | Power Apps | `@microsoft/power-apps` | sign-in, connectors |
 
 ## 9. Risks and how we handle them
