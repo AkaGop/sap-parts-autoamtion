@@ -55,10 +55,10 @@ test("ticked quote lines get their Excel; the parts are named, opened and back t
   for (const pos of ["01", "02"]) await page.getByRole("checkbox", { name: `Tick pos. ${pos}` }).check();
   await page.getByRole("button", { name: "Save Excel to fill (2)" }).click();
   const dlg = page.getByRole("dialog");
-  await expect(dlg.getByTestId("create-lines").locator("li")).toHaveCount(2);
+  await expect(dlg.getByTestId("quote-lines-pick").locator("tbody input:checked")).toHaveCount(2);
   await dlg.getByLabel("SAP system").selectOption("C48");
   const download = page.waitForEvent("download");
-  await dlg.getByRole("button", { name: "Save Excel to fill (2 line(s))" }).click();
+  await dlg.getByRole("button", { name: "Save Excel to fill (2)" }).click();
   expect((await download).suggestedFilename()).toMatch(/^To_fill_Hirata.*\.xlsx$/);
   await expect(page.getByRole("checkbox", { name: "Tick pos. 01" })).toBeDisabled();
   await expect(page.getByTestId("quote-stage")).toContainText("2 to fill");

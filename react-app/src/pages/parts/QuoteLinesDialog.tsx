@@ -1,6 +1,6 @@
 /**
- * Excel workflow (M9.2, decision 85): after a supplier PDF / spare part list is dropped on the Parts page, pick all
- * or some of its lines; they become parts in To fill and their To-fill Excel is downloaded at once.
+ * Excel workflow (M9.2, decision 85): pick all or some lines of a quote, after its file is dropped on the Parts page
+ * or from the page of the quote; they become parts in To fill and their To-fill Excel is downloaded at once.
  */
 import { useState } from "react";
 import { useApp } from "../../app/AppContext";
@@ -30,13 +30,16 @@ export function QuoteLinesDialog({
   quote,
   lines,
   parts,
+  start,
   onClose,
   onDone,
 }: {
   quote: Quote;
-  lines: QuoteLineRec[];
+  lines: readonly QuoteLineRec[];
   /** the part each line already has (partsOfLines) */
   parts: ReadonlyMap<string, RecordOf<"parts">>;
+  /** the lines ticked at first; without it all that can be ticked */
+  start?: ReadonlySet<string>;
   onClose: () => void;
   onDone: (r: LinesDone) => void;
 }) {
@@ -48,7 +51,9 @@ export function QuoteLinesDialog({
     return part ? part.status !== "to_fill" : !!l.ats_matnr;
   };
   const open = lines.filter((l) => !blocked(l));
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(open.map((l) => l.id)));
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(
+    () => new Set(open.filter((l) => start?.has(l.id) ?? true).map((l) => l.id)),
+  );
   const allOn = open.length > 0 && open.every((l) => ticked.has(l.id));
   const tick = (id: string, on: boolean) =>
     setTicked((s) => {

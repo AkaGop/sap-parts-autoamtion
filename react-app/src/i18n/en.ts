@@ -392,10 +392,6 @@ export const en = {
   "quotes.tickLine": "Tick pos. {pos}",
   "quotes.excelParts": "Save Excel to fill ({count})",
   "quotes.fillParts": "Fill in ({count})",
-  "quotes.excelTitle": "Excel to fill for {count} line(s)",
-  "quotes.excelSubmit": "Save Excel to fill ({count} line(s))",
-  "quotes.excelHint":
-    "The ticked lines are kept as parts in To fill (so the filled file can be read back) and their To-fill Excel is downloaded, with only the columns that are still missing. Fill the yellow cells, then drop the file on Parts, step 2. Lines already in SAP or already made into a part are skipped.",
   "quotes.createdList": "Made into parts:",
   "quotes.skippedLine": "Pos. {pos} not taken: {reason}",
   "sap.note": "SAP note: {message}",

@@ -1486,22 +1486,6 @@ table.grid td.num {
   width: 34px;
   text-align: center;
 }
-.create-lines {
-  display: grid;
-  gap: 4px;
-  max-height: 260px;
-  overflow: auto;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-}
-.create-lines li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-}
 .create-result {
   margin-bottom: 12px;
   padding: 10px 12px;
