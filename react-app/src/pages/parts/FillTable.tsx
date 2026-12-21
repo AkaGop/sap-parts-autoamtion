@@ -1,6 +1,7 @@
 /**
- * The fill table (M9.14, decision 102): the parts of one quote with only the cells that are still to fill. Nothing is
- * saved before Save or Save and get text file; after that the parts wait in To fill or are ready for SAP.
+ * The fill table (M9.14, decision 102): the parts of a quote one at a time, with only the fields that are still to
+ * fill in two rows: up to the class, and everything else (M9.16). Nothing is saved before Save or Save and get text file;
+ * after that the parts wait in To fill or are ready for SAP.
  */
 import { memo, useCallback, useState } from "react";
 import { useApp } from "../../app/AppContext";
@@ -8,6 +9,7 @@ import { checkForm, fillFields, openFields, SAME_FOR_ALL } from "../../domain/fi
 import type { PartCheck } from "../../domain/part-checks";
 import { changedFields, PART_FIELD_DEFS, setField, toForm, type FormValues } from "../../domain/part-form";
 import { SAP_SYSTEMS } from "../../domain/schema";
+import { FIELD_COLUMNS } from "../../domain/to-fill";
 import type { RecordOf } from "../../domain/types";
 import { t } from "../../i18n/t";
 import { saveFillRows, type FillSource, type FillSources } from "../../services/fill-service";
@@ -25,7 +27,11 @@ import { partLabel, statusLabel } from "./part-format";
 import { PartFieldHelp, PartFieldInput, PartFieldLists } from "./PartFieldInput";
 
 type Part = RecordOf<"parts">;
-const WIDE = new Set(["desc_en", "desc_de", "class_name", "use_for", "manufacturer_no", "material_group"]);
+const WIDE = new Set(["desc_en", "desc_de", "class_name"]);
+const ORDER = FIELD_COLUMNS.map((c) => c.field!);
+const UP_TO_CLASS = new Set(ORDER.slice(0, ORDER.indexOf("class_name") + 1));
+/** Still to do, not wrong: the field is only marked, no message. */
+const TO_DO = new Set(["required", "use_for_empty", "de_suggested", "en_suggested"]);
 
 interface Row {
   src: FillSource;
@@ -56,6 +62,14 @@ function firstRows(sources: readonly FillSource[], lists: PartLists): Row[] {
   });
 }
 
+/** First row: what the part is, up to its class. Second row: everything else. */
+function fieldRows(fields: string[]): string[][] {
+  const last = fields.findLastIndex((f) => UP_TO_CLASS.has(f));
+  return [fields.slice(0, last + 1), fields.slice(last + 1)].filter((r) => r.length);
+}
+
+const cellId = (row: Row, field: string) => `ft-${row.src.key}-${field}`;
+
 function Cell({
   row,
   field,
@@ -70,7 +84,7 @@ function Cell({
   onChange: (key: string, change: (f: FormValues) => FormValues) => void;
 }) {
   const issues = row.check.issues.filter((i) => i.field === field);
-  const id = `ft-${row.src.key}-${field}`;
+  const id = cellId(row, field);
   const props = {
     field,
     id,
@@ -82,10 +96,7 @@ function Cell({
     label: `${fieldShort(field)}: ${partLabel(row.form)}`,
     onChange: (change: (f: FormValues) => FormValues) => onChange(row.src.key, change),
   };
-  // an empty cell is only yellow; words are for what is wrong
-  const messages = issues.filter(
-    (i) => !["required", "use_for_empty", "de_suggested", "en_suggested"].includes(i.code),
-  );
+  const messages = issues.filter((i) => !TO_DO.has(i.code));
   return (
     <>
       <PartFieldInput {...props} />
@@ -108,35 +119,43 @@ function Cell({
   );
 }
 
-const RowView = memo(function RowView({
+const isEmpty = (r: Row, f: string) => r.ticked && r.open.has(f) && !String(r.form[f] ?? "").trim();
+
+const PartCard = memo(function PartCard({
   row,
-  fieldList,
+  emptyList,
   all,
   system,
   lists,
   busy,
   onChange,
   onTick,
+  onSame,
 }: {
   row: Row;
-  /** the columns as one text, so an unchanged row is not drawn again */
-  fieldList: string;
+  /** the fields another part still needs, as one text, so an unchanged card is not drawn again */
+  emptyList: string;
   all: boolean;
   system: string;
   lists: PartLists;
   busy: boolean;
   onChange: (key: string, change: (f: FormValues) => FormValues) => void;
   onTick: (key: string, on: boolean) => void;
+  onSame: (field: string, value: string) => void;
 }) {
-  const fields = fieldList ? fieldList.split(" ") : [];
   const name = partLabel(row.form);
   const todo = todoOf(row);
   const line = row.src.line;
   const doubts = line ? issuesOf(line.issues) : [];
+  const about = [
+    line?.pos ? t("table.pos", { pos: line.pos }) : "",
+    row.form.mfr_part_no,
+    row.part?.sap_system ?? system,
+  ];
   return (
-    <tr className={row.ticked ? undefined : "fill-off"} data-todo={row.ticked ? todo : undefined}>
-      <th scope="row" className="fill-part">
-        <label className="fill-name">
+    <article className={`fill-card${row.ticked ? "" : " fill-off"}`} aria-label={name}>
+      <header className="fill-card-head">
+        <label>
           <input
             type="checkbox"
             aria-label={t("table.tick", { name })}
@@ -144,46 +163,61 @@ const RowView = memo(function RowView({
             disabled={busy}
             onChange={(e) => onTick(row.src.key, e.target.checked)}
           />
-          <span>
-            {name}
-            <span className="hint">
-              {[
-                line?.pos ? t("table.pos", { pos: line.pos }) : "",
-                row.form.mfr_part_no,
-                row.part?.sap_system ?? system,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-          </span>
+          <strong>{name}</strong>
         </label>
-        {doubts.map((i) => (
-          <p key={i.message} className="warn-text">
-            {t("table.doubt", { message: i.message })}
-          </p>
-        ))}
-      </th>
-      <td className="nowrap">
+        <span className="hint">{about.filter(Boolean).join(" · ")}</span>
         {row.ticked ? (
           <span className={`chip ${todo ? "warning" : "ok"}`}>
             {todo ? t("table.todo", { count: todo }) : t("fill.outcome.submit")}
           </span>
         ) : null}
-      </td>
-      {fields.map((f) => {
-        const edit = row.ticked && (all || row.open.has(f));
-        const wrong = edit && errorsOf(row.check).some((i) => i.field === f);
-        return (
-          <td key={f} className={`${WIDE.has(f) ? "fill-wide" : "fill-cell"}${wrong ? " fill-open" : ""}`}>
-            {edit ? (
-              <Cell row={row} field={f} lists={lists} busy={busy} onChange={onChange} />
-            ) : (
-              <span className="fill-known">{String(row.form[f] ?? "") || t("common.dash")}</span>
-            )}
-          </td>
-        );
-      })}
-    </tr>
+      </header>
+      {doubts.map((i) => (
+        <p key={i.message} className="warn-text">
+          {t("table.doubt", { message: i.message })}
+        </p>
+      ))}
+      {row.ticked ? (
+        <>
+          {fieldRows(fillFields([row], all)).map((fields) => (
+            <div key={fields[0]} className="fill-fields">
+              {fields.map((f) => {
+                const codes = errorsOf(row.check).flatMap((i) => (i.field === f ? [i.code] : []));
+                const state = !codes.length ? "" : codes.some((c) => !TO_DO.has(c)) ? " invalid" : " missing";
+                const value = String(row.form[f] ?? "").trim();
+                const same =
+                  SAME_FOR_ALL.has(f) && value && !codes.length && emptyList.split(" ").includes(f);
+                return (
+                  <div
+                    key={f}
+                    className={`pf-field${WIDE.has(f) ? " fill-wide" : ""}${state}`}
+                    data-field={f}
+                  >
+                    <div className="fill-label">
+                      <label htmlFor={cellId(row, f)} title={PART_FIELD_DEFS[f]?.label}>
+                        {fieldShort(f)}
+                      </label>
+                      {same ? (
+                        <button
+                          type="button"
+                          className="link-btn"
+                          title={t("table.sameTitle")}
+                          disabled={busy}
+                          onClick={() => onSame(f, value)}
+                        >
+                          {t("table.same")}
+                        </button>
+                      ) : null}
+                    </div>
+                    <Cell row={row} field={f} lists={lists} busy={busy} onChange={onChange} />
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </>
+      ) : null}
+    </article>
   );
 });
 
@@ -213,6 +247,9 @@ export function FillTable({
   const [rows, setRows] = useState<Row[]>(() => firstRows(sources.rows, lists));
   const [system, setSystem] = useState("P50");
   const [all, setAll] = useState(false);
+  /** the part on the screen: one at a time (decision 105) */
+  const [at, setAt] = useState(0);
+  const shown = rows[at];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const dirty = rows.some((r) => changedFields(r.form, r.saved).length > 0);
@@ -231,19 +268,15 @@ export function FillTable({
 
   const ticked = rows.filter((r) => r.ticked);
   const complete = ticked.filter((r) => !todoOf(r));
-  const fields = fillFields(ticked, all);
   const toP50 = ticked.some((r) => (r.part?.sap_system ?? system) === "P50");
   const canSend = can("sap.create");
 
-  /** the first value of the column, for the cells of it that are still empty */
-  const firstValue = (f: string) =>
-    ticked.find((r) => r.open.has(f) && String(r.form[f] ?? "").trim())?.form[f];
-  const isEmpty = (r: Row, f: string) => r.ticked && r.open.has(f) && !String(r.form[f] ?? "").trim();
-  const copyDown = (f: string) => {
-    const value = firstValue(f);
-    if (value === undefined) return;
-    setRows((rs) => rs.map((r) => (isEmpty(r, f) ? withForm(r, setField(r.form, f, value), lists) : r)));
-  };
+  const emptyList = [...SAME_FOR_ALL].filter((f) => rows.some((r) => isEmpty(r, f))).join(" ");
+  const onSame = useCallback(
+    (f: string, value: string) =>
+      setRows((rs) => rs.map((r) => (isEmpty(r, f) ? withForm(r, setField(r.form, f, value), lists) : r))),
+    [lists],
+  );
 
   /** the saved parts, or null when something could not be saved (the values stay in the table) */
   async function saveAll(): Promise<Part[] | null> {
@@ -340,6 +373,18 @@ export function FillTable({
       {rows.length ? (
         <>
           <div className="fill-options">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={ticked.length === rows.length}
+                disabled={busy}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  setRows((rs) => rs.map((r) => ({ ...r, ticked: on })));
+                }}
+              />
+              {t("table.all")}
+            </label>
             {/* parts from before keep their SAP system */}
             {rows.some((r) => !r.part) ? (
               <label>
@@ -364,66 +409,61 @@ export function FillTable({
             </label>
           </div>
           {canSend && toP50 ? <p className="form-warn">{t("toFill.sapP50")}</p> : null}
-          <div className="table-wrap fill-wrap">
-            <table className="grid ref-grid fill-grid fill-table" data-testid="fill-table">
-              <thead>
-                <tr>
-                  <th scope="col">
-                    <label className="fill-name">
-                      <input
-                        type="checkbox"
-                        aria-label={t("toFill.linesAll")}
-                        checked={ticked.length === rows.length}
-                        disabled={busy}
-                        onChange={(e) => {
-                          const on = e.target.checked;
-                          setRows((rs) => rs.map((r) => ({ ...r, ticked: on })));
-                        }}
-                      />
-                      {t("toFill.colPart")}
-                    </label>
-                  </th>
-                  <th scope="col">{t("toFill.colResult")}</th>
-                  {fields.map((f) => {
-                    const same =
-                      SAME_FOR_ALL.has(f) && firstValue(f) !== undefined && ticked.some((r) => isEmpty(r, f));
-                    return (
-                      <th key={f} scope="col" title={PART_FIELD_DEFS[f]?.label}>
-                        {fieldShort(f)}
-                        {same ? (
-                          <button
-                            type="button"
-                            className="link-btn fill-same"
-                            title={t("table.sameTitle")}
-                            disabled={busy}
-                            onClick={() => copyDown(f)}
-                          >
-                            {t("table.same")}
-                          </button>
-                        ) : null}
-                      </th>
-                    );
-                  })}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <RowView
-                    key={r.src.key}
-                    row={r}
-                    fieldList={fields.join(" ")}
-                    all={all}
-                    system={system}
-                    lists={lists}
-                    busy={busy}
-                    onChange={onChange}
-                    onTick={onTick}
-                  />
-                ))}
-              </tbody>
-            </table>
+          <div className="fill-cards" data-testid="fill-table">
+            {shown ? (
+              <PartCard
+                key={shown.src.key}
+                row={shown}
+                emptyList={emptyList}
+                all={all}
+                system={system}
+                lists={lists}
+                busy={busy}
+                onChange={onChange}
+                onTick={onTick}
+                onSame={onSame}
+              />
+            ) : null}
           </div>
-          <PartFieldLists lists={lists} />
+          {rows.length > 1 ? (
+            <div className="fill-steps" role="group" aria-label={t("table.steps")}>
+              <button type="button" className="btn" disabled={at === 0} onClick={() => setAt(at - 1)}>
+                {t("table.back")}
+              </button>
+              <div className="fill-numbers">
+                {rows.map((r, i) => {
+                  const state = !r.ticked ? "off" : todoOf(r) ? "open" : "done";
+                  const label = t("table.goTo", {
+                    n: i + 1,
+                    name: partLabel(r.form),
+                    state: t(`table.state.${state}`),
+                  });
+                  return (
+                    <button
+                      key={r.src.key}
+                      type="button"
+                      className={`fill-number ${state}`}
+                      aria-label={label}
+                      title={label}
+                      aria-current={i === at ? "step" : undefined}
+                      onClick={() => setAt(i)}
+                    >
+                      {i + 1}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={at === rows.length - 1}
+                onClick={() => setAt(at + 1)}
+              >
+                {t("table.next")}
+              </button>
+            </div>
+          ) : null}
+          <PartFieldLists />
         </>
       ) : null}
       {sources.left.length ? (

@@ -497,38 +497,150 @@ a.step-box {
   display: inline-block;
   width: auto;
 }
-.fill-table td,
-.fill-table tbody th {
-  vertical-align: top;
+.fill-cards {
+  display: grid;
+  gap: 12px;
 }
-.fill-table td.fill-cell {
-  min-width: 130px;
+.fill-card {
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface-2);
 }
-.fill-table td.fill-wide {
-  min-width: 260px;
-}
-.fill-table td .input {
-  width: 100%;
-}
-.fill-table td.fill-open {
-  background: var(--warning-bg);
-}
-.fill-name {
+.fill-steps {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
 }
-.fill-name .hint {
-  display: block;
+.fill-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
 }
-.fill-known,
-.fill-off {
+.fill-number {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.fill-number.open {
+  border-color: var(--warning);
+  color: var(--warning-fg);
+}
+.fill-number.done {
+  border-color: var(--ok-fg);
+  color: var(--ok-fg);
+}
+.fill-number.off {
+  opacity: 0.6;
+}
+.fill-number[aria-current] {
+  background: var(--surface-3);
+  font-weight: 700;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.fill-card.fill-off {
+  padding-block: 10px;
+  background: none;
   color: var(--fg-muted);
 }
-.fill-same {
-  display: block;
+.fill-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.fill-card-head label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.fill-card-head .chip {
+  margin-left: auto;
+}
+/* auto width: the fields of a row share its whole width, long ones get more; a small window wraps them */
+.fill-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  margin-top: 14px;
+}
+.fill-card-head + .fill-fields {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.fill-fields .pf-field {
+  flex: 1 1 130px;
+}
+.fill-fields .fill-wide {
+  flex: 2 1 220px;
+}
+.fill-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--fg-muted);
   font-size: 12px;
-  text-transform: none;
+}
+.fill-label .link-btn {
+  font-size: 12px;
+}
+.fill-fields .pf-msgs:empty {
+  display: none;
+}
+.fill-fields .sug-box {
+  padding: 4px 8px;
+}
+/* the class field: the list under the input */
+.class-picker {
+  position: relative;
+}
+.class-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  width: max(100%, 320px);
+  max-width: 90vw;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+}
+.class-list ul {
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.class-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.class-list li:hover,
+.class-list li.active {
+  background: var(--surface-3);
+}
+.class-list-title {
+  margin: 0;
+  padding: 7px 12px;
+  color: var(--fg-muted);
+  font-size: 12px;
 }
 .quote-stage-line {
   margin-top: 8px;

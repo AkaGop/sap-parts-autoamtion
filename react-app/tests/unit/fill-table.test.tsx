@@ -60,6 +60,7 @@ const cell = (field: string, name: string) => screen.getByLabelText(`${field}: $
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 /** jsdom does not open a <dialog>, so it counts as hidden there */
 const dialog = () => screen.findByRole("dialog", { hidden: true });
+const next = () => fireEvent.click(screen.getByRole("button", { name: t("table.next") }));
 const open = async () => {
   fireEvent.click(await screen.findByRole("button", { name: t("board.fill") }, { timeout: 5000 }));
   return screen.findByTestId("fill-table");
@@ -69,7 +70,7 @@ describe("fill table", () => {
   it("shows only the open cells, saves both parts and puts the complete one into the text file", async () => {
     const { ds } = renderApp(seed());
     const table = await open();
-    expect(within(table).queryByText("Moving price EUR")).toBeNull();
+    expect(within(table).queryByLabelText(/^Moving price EUR/)).toBeNull();
     fireEvent.change(screen.getByLabelText(t("parts.system")), { target: { value: "C48" } });
     const send = screen.getByTestId("fill-table-send") as HTMLButtonElement;
     expect(send.disabled).toBe(true);
@@ -77,7 +78,7 @@ describe("fill table", () => {
     // fill part 1; "Same for all" copies a value to part 2
     const one = "Guide Roller";
     // the glossary suggests the German text: it counts after OK
-    const ok = within(cell("Description DE", one).closest("td")!).getByRole("button", {
+    const ok = within(cell("Description DE", one).closest(".pf-field")!).getByRole("button", {
       name: t("common.ok"),
     });
     fireEvent.click(ok);
@@ -94,10 +95,14 @@ describe("fill table", () => {
       const input = screen.queryByLabelText(`${f}: ${one}`);
       if (input) type(input, v);
     }
-    fireEvent.click(screen.getAllByRole("button", { name: t("table.same") })[0]!);
+    const use = cell("Use for", one).closest<HTMLElement>(".pf-field")!;
+    fireEvent.click(within(use).getByRole("button", { name: t("table.same") }));
     // nothing is left to do for part 1
-    expect(table.querySelector("tbody tr")!.textContent).toContain(t("fill.outcome.submit"));
+    expect(table.querySelector("article")!.textContent).toContain(t("fill.outcome.submit"));
     expect(send.disabled).toBe(false);
+    expect(screen.queryByLabelText("Use for: Pressure Sensor")).toBeNull();
+    next();
+    expect((cell("Use for", "Pressure Sensor") as HTMLInputElement).value).toBe("N/A");
     expect(await ds.repo("parts").all()).toHaveLength(0);
 
     fireEvent.click(send);
@@ -120,7 +125,9 @@ describe("fill table", () => {
   it("a suggested text counts only after OK, and an unticked line gives no part", async () => {
     const { ds } = renderApp(seed());
     await open();
+    next();
     fireEvent.click(screen.getByLabelText(t("table.tick", { name: "Pressure Sensor" })));
+    fireEvent.click(screen.getByRole("button", { name: /^Part 1: Guide Roller/ }));
     fireEvent.click(screen.getByRole("button", { name: t("common.save") }));
     await waitFor(async () => expect(await ds.repo("parts").all()).toHaveLength(1));
     const [part] = await ds.repo("parts").all();
@@ -154,8 +161,28 @@ describe("fill table", () => {
     window.location.hash = "#/parts";
     fireEvent(window, new HashChangeEvent("hashchange"));
     const table = await screen.findByTestId("fill-table", undefined, { timeout: 5000 });
-    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getAllByRole("article")).toHaveLength(1);
     expect(table.textContent).toContain(lines[1]!.description);
+  });
+
+  it("the class list opens with what fits the description, and typing narrows it down", async () => {
+    renderApp(seed());
+    await open();
+    next();
+    const input = cell("Class", "Pressure Sensor") as HTMLInputElement;
+    fireEvent.focus(input);
+    const names = () =>
+      within(screen.getByRole("listbox"))
+        .queryAllByRole("option")
+        .map((o) => o.firstChild!.textContent);
+    expect(names().length).toBeGreaterThan(0);
+    expect(names().length).toBeLessThan(9);
+    type(input, "pressure switch");
+    expect(names()).toEqual(["PRESSURE SWITCH"]);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input.value).toMatch(/^ECL_B_\d{8}$/);
+    expect(screen.queryByRole("listbox")).toBeNull();
   });
 
   it("keeps the Excel way when the setting says so", async () => {

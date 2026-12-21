@@ -2,6 +2,14 @@
 
 Screenshots are kept only for M9.8. The older folders named below were deleted on 2026-12-21; they are in the git history.
 
+## M9.16 Fill table easier to read, class list by description - built, to be checked in the browser (2026-12-21)
+
+- **One part at a time** with Back, Next part and a number per part, instead of one very wide table (user: "very dense"). First row: the fields up to Class. Second row: everything else. The widths follow the window.
+- A field to fill has an orange frame, a wrong one a red frame. "Same for all" stands next to a filled field.
+- **Class:** the list opens with the classes that fit the description (at most 8). Typing a word searches all 289 classes, the fitting ones first. Also on the part page (`pages/parts/ClassPicker.tsx`).
+- The function that builds the Excel to fill was split into small ones; the Excel is the same, byte for byte.
+- Tests: `tests/unit/fill-table.test.tsx`. Browser tests not run.
+
 ## M9.15 Clean-up - done (2026-12-21)
 
 - **Demo users are gone** (user: no demo data), with the menu "Act as (test users)". A new start has only Local Admin; a browser that has the old users keeps them until they are deleted in Settings > Users. The tests get their users from `tests/sample/test-users.ts`.

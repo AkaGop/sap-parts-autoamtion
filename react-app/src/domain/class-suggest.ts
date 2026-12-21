@@ -91,6 +91,8 @@ function headOf(text: string): string {
 const HEAD = 10;
 const NOT_HEAD = 6.5;
 const SURE = 7;
+/** how many classes the class field offers for a description */
+const FITS = 8;
 
 export class ClassSuggester {
   private readonly entries: Entry[];
@@ -142,6 +144,35 @@ export class ClassSuggester {
   suggest(text: string, other = "", max = 3): ClassTip[] {
     const first = this.forText(text, max);
     return first.length || !other.trim() ? first : this.forText(other, max);
+  }
+
+  get size() {
+    return this.entries.length;
+  }
+
+  /**
+   * The list of the class field. Nothing typed, or a class chosen already: the classes that fit the description.
+   * Otherwise the classes with every typed word in the name or code, those that fit the description first.
+   */
+  find(
+    typed: string,
+    text: string,
+    other = "",
+    max = 30,
+  ): { hits: Pick<ClassTip, "class_name" | "keyword">[]; total: number; byDescription: boolean } {
+    const query = typed.trim().toUpperCase();
+    if (!query || this.byCode.has(query)) {
+      const hits = this.suggest(text, other, FITS);
+      return { hits, total: hits.length, byDescription: true };
+    }
+    const asked = query.split(/[\s|,/]+/).filter(Boolean);
+    const rank = new Map(this.suggest(text, other, FITS).map((x, i) => [x.class_name, i]));
+    const rankOf = (e: Entry) => rank.get(e.class_name) ?? FITS;
+    const starts = (e: Entry) => (e.keyword.toUpperCase().startsWith(asked[0]!) ? 0 : 1);
+    const all = this.entries
+      .filter((e) => asked.every((w) => `${e.keyword} ${e.class_name}`.toUpperCase().includes(w)))
+      .sort((a, b) => rankOf(a) - rankOf(b) || starts(a) - starts(b) || a.keyword.localeCompare(b.keyword));
+    return { hits: all.slice(0, max), total: all.length, byDescription: false };
   }
 
   private forText(text: string, max: number): ClassTip[] {

@@ -10,6 +10,7 @@ import { expandLines } from "../../domain/use-for";
 import { t, type TextKey } from "../../i18n/t";
 import type { PartLists } from "../../services/part-rules";
 import { Icon } from "../../ui/Icon";
+import { ClassPicker } from "./ClassPicker";
 
 export interface PartFieldProps {
   field: string;
@@ -82,13 +83,23 @@ export function PartFieldInput({
       </select>
     );
   }
-  const list = k === "base_uom" ? "pf-units" : k === "class_name" ? "pf-classes" : undefined;
+  if (k === "class_name")
+    return (
+      <ClassPicker
+        {...common}
+        value={str(k)}
+        description={str("desc_en")}
+        other={() => lists.translator.toEnglish(str("desc_de")).text}
+        classes={lists.classTips}
+        onPick={(v) => set(k, v)}
+      />
+    );
   return (
     <input
       {...common}
       className="input"
       type="text"
-      list={list}
+      list={k === "base_uom" ? "pf-units" : undefined}
       inputMode={d.type === "number" ? "decimal" : undefined}
       autoComplete="off"
       value={str(k)}
@@ -183,13 +194,15 @@ export function PartFieldHelp({
       ? lists.classTips
           .suggest(str("desc_en"), lists.translator.toEnglish(str("desc_de")).text)
           .map((x) => x.class_name)
+          // the class field itself has the others
+          .slice(0, compact ? 1 : 3)
       : issues.some((i) => i.code === "class")
         ? rules.classes.suggestions(str(k), str("desc_en"))
         : [];
     const label = t(empty ? "parts.classTips" : "parts.didYouMean");
     return tips.length && editable ? (
       <div className="pick-row" role="group" aria-label={label} data-testid="class-tips">
-        <span className="hint">{label}</span>
+        {compact ? null : <span className="hint">{label}</span>}
         {tips.map((c) => (
           <button key={c} type="button" className="btn btn-sm" disabled={disabled} onClick={() => set(k, c)}>
             {ClassIndex.pickText(c, rules.classes!.keyword(c))}
@@ -265,20 +278,13 @@ export function PartFieldHelp({
   return null;
 }
 
-/** The lists the unit and class inputs offer; once per page. */
-export function PartFieldLists({ lists }: { lists: PartLists }) {
+/** The units the unit input offers; once per page. */
+export function PartFieldLists() {
   return (
-    <>
-      <datalist id="pf-units">
-        {UNITS.map((u) => (
-          <option key={u} value={u} />
-        ))}
-      </datalist>
-      <datalist id="pf-classes">
-        {[...(lists.rules.classes?.entries ?? [])].map(([c, kw]) => (
-          <option key={c} value={c} label={kw} />
-        ))}
-      </datalist>
-    </>
+    <datalist id="pf-units">
+      {UNITS.map((u) => (
+        <option key={u} value={u} />
+      ))}
+    </datalist>
   );
 }

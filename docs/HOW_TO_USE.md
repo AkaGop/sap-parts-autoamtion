@@ -65,16 +65,17 @@ _All supplier quotes, in work and archived._
 
 _PDF in, fill what is missing, text file out._
 
-1. Step 1, Add supplier quote: drop the PDF or spare part list. A table opens below the steps with one row per part.
-2. Untick the parts you do not need and choose the SAP system: C48 (test) or P50 (real).
-3. Step 2, Fill the missing cells: only empty, wrong or suggested cells can be typed. Show all cells also opens what was read from the PDF.
-4. Class: click one of the suggested classes, or type a word and pick from the list. The app learns from the parts created in SAP.
-5. Suggested: click OK when the German or English text is right, or correct it.
-6. Same for all puts the first value of a column into its empty cells.
-7. Check in the PDF: the reader was not sure about this line. Compare it with the PDF.
-8. Save and get text file saves the ticked parts. The complete ones go into the text file (SAP_request_..., one per SAP system). The others stay open: click Fill in on the line of the quote.
-9. Save keeps your work without a text file. Before you save, nothing is stored.
-10. Step 3, Run in SAP: drag the text file onto the SAP script, then open SAP Monitor.
+1. Step 1, Add supplier quote: drop the PDF or spare part list. The parts open below the steps, one at a time.
+2. Next part and Back go through the parts, or click a number: green is complete, orange still has something to fill, grey is not taken.
+3. Untick the parts you do not need and choose the SAP system: C48 (test) or P50 (real).
+4. Step 2, Fill the missing cells: only empty, wrong or suggested cells can be typed. Show all fields also opens what was read from the PDF.
+5. Class: click the suggested class, or click into the field: the list shows the classes that fit the description. Type a word to search all classes. The app learns from the parts created in SAP.
+6. Suggested: click OK when the German or English text is right, or correct it.
+7. Same for all, next to a filled field, puts its value into the other parts where the field is still empty.
+8. Check in the PDF: the reader was not sure about this line. Compare it with the PDF.
+9. Save and get text file saves the ticked parts. The complete ones go into the text file (SAP_request_..., one per SAP system). The others stay open: click Fill in on the line of the quote.
+10. Save keeps your work without a text file. Before you save, nothing is stored.
+11. Step 3, Run in SAP: drag the text file onto the SAP script, then open SAP Monitor.
 
 **Good to know**
 

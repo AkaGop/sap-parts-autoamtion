@@ -216,7 +216,7 @@ export function PartForm({
             </div>
           </Panel>
         ))}
-        <PartFieldLists lists={lists} />
+        <PartFieldLists />
       </form>
       {editable || actions ? (
         <div
