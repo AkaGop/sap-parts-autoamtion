@@ -127,6 +127,7 @@ Generated, never edit by hand:
   proof that a text is unused.
 - Settings are only partly in `SAP_Settings`; some values live in the SAP profile (see `settings-service.ts`).
 - The menu hides pages that still open by link: `#/sap/<part>`, `#/master-list`.
+- Types: only `npm run typecheck` checks something. `npx tsc -p .` reads no file and always says OK.
 - Playwright on a small machine: use `--workers=2`, and do not run it together with Vitest.
 
 ## Documents

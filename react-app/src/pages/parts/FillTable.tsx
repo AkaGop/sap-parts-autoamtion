@@ -64,7 +64,7 @@ function firstRows(sources: readonly FillSource[], lists: PartLists): Row[] {
 
 /** First row: what the part is, up to its class. Second row: everything else. */
 function fieldRows(fields: string[]): string[][] {
-  const last = fields.findLastIndex((f) => UP_TO_CLASS.has(f));
+  const last = fields.map((f) => UP_TO_CLASS.has(f)).lastIndexOf(true);
   return [fields.slice(0, last + 1), fields.slice(last + 1)].filter((r) => r.length);
 }
 
