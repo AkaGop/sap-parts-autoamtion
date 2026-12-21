@@ -1,7 +1,7 @@
 /** Save / delete reference rows: normalise, list rules (reference-config.ts), then the audited repository. */
 import { refTable, type RefEntity } from "../domain/reference-config";
 import { SCHEMA } from "../domain/schema";
-import type { RecordOf } from "../domain/types";
+import type { NewRecord, Patch, RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
 
@@ -54,7 +54,9 @@ export async function saveRef<E extends RefEntity>(
   }
   if (issues.length) throw new ValidationError(entity, issues);
   const repo = ds.repo(entity);
-  return existing ? repo.update(existing.id, clean as never, existing.version) : repo.create(clean as never);
+  return existing
+    ? repo.update(existing.id, clean as Patch<E>, existing.version)
+    : repo.create(clean as NewRecord<E>);
 }
 
 /** Field of a part that refers to each list (decision 50). Lists not named here are not used by parts. */

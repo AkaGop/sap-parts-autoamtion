@@ -101,7 +101,7 @@ export function QuoteDetail({ id }: { id: string }) {
     let live = true;
     // the parts only label the "Part" links: if they cannot be read, the links say "Open"
     ds.repo("parts")
-      .all({ quote_id: id } as never)
+      .all({ quote_id: id })
       .then((ps) => live && setParts(new Map(ps.map((p) => [p.id, p]))))
       .catch(() => undefined);
     Promise.all([ds.repo("quotes").get(id), quoteLines(ds, id), getSetting<string>(ds, "workflow.fillIn")])

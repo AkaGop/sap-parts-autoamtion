@@ -152,7 +152,7 @@ export function QuoteLinesDialog({
                       <span className="chip blocked">{t("quotes.check.IN_SAP")}</span>
                     ) : (
                       <span className={`chip ${CHECK_CHIP[l.check] ?? "neutral"}`}>
-                        {t(`quotes.check.${l.check}` as never)}
+                        {t(`quotes.check.${l.check}`)}
                       </span>
                     )}
                   </td>

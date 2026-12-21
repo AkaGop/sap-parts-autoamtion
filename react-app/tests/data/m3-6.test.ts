@@ -4,9 +4,9 @@ import type { RecordOf } from "../../src/domain/types";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import type { DataService } from "../../src/services/data-service";
 import { loadDuplicateSource, partDuplicates } from "../../src/services/duplicate-service";
-import { createPart } from "../../src/services/parts-service";
 import { createLocalDataService } from "../../src/services/service-factory";
 import { loadSettings, saveSetting } from "../../src/services/settings-service";
+import { newPart } from "../sample/new-part";
 
 let ds: DataService;
 beforeEach(async () => {
@@ -17,7 +17,7 @@ beforeEach(async () => {
   await ds.repo("sapProfiles").create({ name: "HTB3 / 0230", plant: "0230", values: {} } as never);
 });
 const part = async (desc_en: string, mfr_part_no: string, status = "to_fill") => {
-  const p = await createPart(ds, { desc_en, sap_system: "P50" });
+  const p = await newPart(ds, { desc_en, sap_system: "P50" });
   return ds.repo("parts").update(p.id, { mfr_part_no, status } as never, p.version);
 };
 const input = (p: RecordOf<"parts">) => ({

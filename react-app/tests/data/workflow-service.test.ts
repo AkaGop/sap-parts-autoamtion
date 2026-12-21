@@ -4,9 +4,10 @@ import { toForm } from "../../src/domain/part-form";
 import type { RecordOf } from "../../src/domain/types";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import type { DataService } from "../../src/services/data-service";
-import { createPart, savePartForm } from "../../src/services/parts-service";
+import { savePartForm } from "../../src/services/parts-service";
 import { createLocalDataService } from "../../src/services/service-factory";
 import { partErrors, runAction, submitMany } from "../../src/services/workflow-service";
+import { newPart } from "../sample/new-part";
 
 let ds: DataService;
 const all = () => true;
@@ -30,12 +31,12 @@ beforeEach(async () => {
   await ds.repo("sapProfiles").create({ name: "HTB3 / 0230", plant: "0230", values: {} } as never);
 });
 async function completePart(): Promise<RecordOf<"parts">> {
-  const p = await createPart(ds, { desc_en: "Sensor", sap_system: "P50" });
+  const p = await newPart(ds, { desc_en: "Sensor", sap_system: "P50" });
   return savePartForm(ds, p, { ...toForm(p as never), ...COMPLETE });
 }
 describe("workflow service", () => {
   it("submit is refused while checks fail, a complete part is Ready for SAP at once", async () => {
-    const p = await createPart(ds, { desc_en: "Sensor", sap_system: "P50" });
+    const p = await newPart(ds, { desc_en: "Sensor", sap_system: "P50" });
     expect(partErrors(p, NO_RULES)).toBeGreaterThan(0);
     await expect(runAction(ds, p, "submit", base)).rejects.toThrow(/check error/);
     const c = await completePart();
@@ -63,7 +64,7 @@ describe("workflow service", () => {
   });
 
   it("cancel with a reason (even with check errors), reopen; Created parts cannot be cancelled", async () => {
-    const p = await createPart(ds, { desc_en: "Sensor", sap_system: "P50" });
+    const p = await newPart(ds, { desc_en: "Sensor", sap_system: "P50" });
     const c = await runAction(ds, p, "cancel", { ...base, reason: "duplicate of SP-2026-00001" });
     expect(c).toMatchObject({
       status: "cancelled",
@@ -109,7 +110,7 @@ describe("submit several parts", () => {
   it("submits the complete parts; incomplete ones stay in To fill with the reason", async () => {
     const a = await completePart();
     const b = await completePart();
-    const half = await createPart(ds, { desc_en: "Valve", sap_system: "P50" });
+    const half = await newPart(ds, { desc_en: "Valve", sap_system: "P50" });
     const r = await submitMany(ds, [a, half, b], base);
     expect(r.submitted.map((p) => [p.id, p.status])).toEqual([
       [a.id, "ready_for_sap"],

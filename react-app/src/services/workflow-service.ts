@@ -64,7 +64,7 @@ export async function runAction(
   if (action === "reopen")
     Object.assign(patch, { cancel_reason: null, cancelled_by: null, cancelled_at: null });
 
-  const saved = await ds.repo("parts").update(part.id, patch as never, part.version);
+  const saved = await ds.repo("parts").update(part.id, patch, part.version);
   await ds.log({
     entity: "parts",
     record_id: part.id,

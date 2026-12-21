@@ -48,7 +48,7 @@ export function PartForm({
   const [askReason, setAskReason] = useState(false);
   const [reason, setReason] = useState("");
   const toast = useToast();
-  const saved = useMemo(() => toForm(part as never), [part]);
+  const saved = useMemo(() => toForm(part), [part]);
   const [form, setForm] = useState<FormValues>(saved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -94,7 +94,7 @@ export function PartForm({
         check.clean,
         admin ? { reason: adminReason ?? "", can } : undefined,
       );
-      setForm(toForm(p as never));
+      setForm(toForm(p));
       lastSaved = p;
       onSaved(p);
       toast("success", t("parts.saved", { name: partLabel(p) }));

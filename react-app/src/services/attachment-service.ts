@@ -3,12 +3,13 @@
  * database; the audit log only gets name and size. Rules (decision 57): allowed file types only, max. 10 MB per
  * file, max. 20 files per part, right parts.edit, not on cancelled parts.
  */
-import { ATTACHMENT_KINDS } from "../domain/schema";
+import { ATTACHMENT_KINDS, type AttachmentKind } from "../domain/schema";
 import type { Permission } from "../domain/permissions";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import { fromBase64, toBase64 } from "./base64";
 import type { DataService } from "./data-service";
+import { extOf } from "./file-name";
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_FILES_PER_PART = 20;
@@ -58,11 +59,9 @@ export function cleanFileName(name: string): string {
   return clean.slice(0, 200 - ext.length) + ext;
 }
 
-const extOf = (name: string) => (name.includes(".") ? name.split(".").pop()!.toLowerCase() : "");
-
 /** Attachments of a part, newest first, without the file content. */
 export async function listAttachments(ds: DataService, partId: string): Promise<Attachment[]> {
-  const rows = await ds.repo("attachments").all({ part_id: partId } as never);
+  const rows = await ds.repo("attachments").all({ part_id: partId });
   return rows
     .map((r) => ({ ...r, content: null }))
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
@@ -92,7 +91,7 @@ export async function addAttachment(
   ds: DataService,
   part: RecordOf<"parts">,
   file: { name: string; bytes: Uint8Array },
-  kind: string,
+  kind: AttachmentKind,
   can: (p: Permission) => boolean,
 ): Promise<Attachment> {
   guard(part, can);
@@ -112,9 +111,8 @@ export async function addAttachment(
       field: "size",
       message: `The file is ${(file.bytes.length / 1048576).toFixed(1)} MB - max. 10 MB`,
     });
-  if (!ATTACHMENT_KINDS.includes(kind as never))
-    issues.push({ field: "kind", message: "Choose what the file is" });
-  const count = await ds.repo("attachments").count({ part_id: part.id } as never);
+  if (!ATTACHMENT_KINDS.includes(kind)) issues.push({ field: "kind", message: "Choose what the file is" });
+  const count = await ds.repo("attachments").count({ part_id: part.id });
   if (count >= MAX_FILES_PER_PART)
     issues.push({ field: "part_id", message: `A part has at most ${MAX_FILES_PER_PART} files` });
   if (issues.length) throw new ValidationError("attachments", issues);
@@ -126,7 +124,7 @@ export async function addAttachment(
     size: file.bytes.length,
     content: toBase64(file.bytes),
     file_ref: null,
-  } as never);
+  });
   return { ...row, content: null };
 }
 

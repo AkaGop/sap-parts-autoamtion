@@ -2,6 +2,7 @@
  * The text file for the SAP script (M8.2, M9.7, decisions 77, 90 and 92): one file per SAP system with the values MM01
  * needs, already checked. The file is kept, so it can be downloaded again and its results are shown per file.
  */
+import type { SapSystem } from "../domain/schema";
 import type { Permission } from "../domain/permissions";
 import { buildRequestFile, type RequestPart } from "../domain/sap-request";
 import { defaultsOf, defaultsRows, exportProblem } from "../domain/sap-export";
@@ -51,7 +52,7 @@ export interface ExportResult {
 export async function exportForSap(
   ds: DataService,
   input: {
-    system: string;
+    system: SapSystem;
     partIds: string[];
     user: string;
     can: (p: Permission) => boolean;
@@ -99,7 +100,7 @@ export async function exportForSap(
     file_name: fileName,
     exported_by: input.user,
     exported_at: input.now.toISOString(),
-  } as never);
+  });
   try {
     const when = input.now.toISOString().slice(0, 16).replace("T", " ");
     const bytes = new TextEncoder().encode(
@@ -118,7 +119,7 @@ export async function exportForSap(
         mime: REQUEST_MIME,
         size: bytes.length,
         content: toBase64(bytes),
-      } as never,
+      },
       handover.version,
     );
     const done: Part[] = [];
@@ -127,7 +128,7 @@ export async function exportForSap(
         done.push(
           await ds
             .repo("parts")
-            .update(p.id, { status: "in_handover", handover_batch_id: handover.id } as never, p.version),
+            .update(p.id, { status: "in_handover", handover_batch_id: handover.id }, p.version),
         );
         await ds.log({
           entity: "parts",
@@ -138,9 +139,7 @@ export async function exportForSap(
       }
     } catch (e) {
       for (const p of done)
-        await ds
-          .repo("parts")
-          .update(p.id, { status: "ready_for_sap", handover_batch_id: null } as never, p.version);
+        await ds.repo("parts").update(p.id, { status: "ready_for_sap", handover_batch_id: null }, p.version);
       throw e;
     }
     return { parts: done, fileName, bytes };
@@ -187,11 +186,11 @@ export async function requestFilesFor(
   input: { user: string; can: (p: Permission) => boolean; now: Date },
 ): Promise<SapFiles> {
   const out: SapFiles = { files: [], failed: [], noRight: false };
-  const bySystem = new Map<string, string[]>();
+  const bySystem = new Map<SapSystem, string[]>();
   for (const id of partIds) {
     const p = await ds.repo("parts").get(id);
     if (p?.status === "ready_for_sap")
-      bySystem.set(p.sap_system ?? "", [...(bySystem.get(p.sap_system ?? "") ?? []), id]);
+      bySystem.set(p.sap_system, [...(bySystem.get(p.sap_system) ?? []), id]);
   }
   if (!bySystem.size) return out;
   if (!input.can("sap.create")) return { ...out, noRight: true };

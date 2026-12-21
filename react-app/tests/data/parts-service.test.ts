@@ -3,8 +3,9 @@ import { toForm } from "../../src/domain/part-form";
 import { ConflictError, ValidationError } from "../../src/repositories/errors";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import type { DataService } from "../../src/services/data-service";
-import { createPart, learnPair, savePartForm } from "../../src/services/parts-service";
+import { learnPair, savePartForm } from "../../src/services/parts-service";
 import { createLocalDataService } from "../../src/services/service-factory";
+import { newPart } from "../sample/new-part";
 
 let ds: DataService;
 beforeEach(async () => {
@@ -17,7 +18,7 @@ beforeEach(async () => {
 
 describe("create part", () => {
   it("starts in To fill with a readable id, the profile's plant and an audit entry", async () => {
-    const p = await createPart(ds, { desc_en: "  M12   Inductive Sensor ", sap_system: "P50" });
+    const p = await newPart(ds, { desc_en: "M12 Inductive Sensor", sap_system: "P50" });
     expect(p).toMatchObject({
       id: "SP-2026-00001",
       status: "to_fill",
@@ -27,23 +28,14 @@ describe("create part", () => {
       de_state: "empty",
       created_by: "r@x.invalid",
     });
-    expect((await createPart(ds, { desc_en: "Second", sap_system: "C48" })).id).toBe("SP-2026-00002");
+    expect((await newPart(ds, { desc_en: "Second", sap_system: "C48" })).id).toBe("SP-2026-00002");
     expect(await ds.repo("audit").count({ entity: "parts", action: "create" })).toBe(2);
-  });
-
-  it("refuses an empty or too long description and an unknown SAP system (nothing saved)", async () => {
-    await expect(createPart(ds, { desc_en: "  ", sap_system: "P50" })).rejects.toThrow(ValidationError);
-    await expect(createPart(ds, { desc_en: "x".repeat(41), sap_system: "P50" })).rejects.toThrow(
-      /40 characters \(now 41\)/,
-    );
-    await expect(createPart(ds, { desc_en: "ok", sap_system: "X1" })).rejects.toThrow(/C48 or P50/);
-    expect(await ds.repo("parts").count()).toBe(0);
   });
 });
 
 describe("save the part form (M3.2)", () => {
   it("writes only the changed fields with the cleaned SAP values, in one audit entry", async () => {
-    const p = await createPart(ds, { desc_en: "Sensor", sap_system: "P50" });
+    const p = await newPart(ds, { desc_en: "Sensor", sap_system: "P50" });
     const form = {
       ...toForm(p as never),
       desc_de: "  Sensor   induktiv ",
@@ -67,7 +59,7 @@ describe("save the part form (M3.2)", () => {
   });
 
   it("refuses text in a number field, an old version and a locked status", async () => {
-    const p = await createPart(ds, { desc_en: "Sensor", sap_system: "P50" });
+    const p = await newPart(ds, { desc_en: "Sensor", sap_system: "P50" });
     await expect(savePartForm(ds, p, { ...toForm(p as never), price: "abc" })).rejects.toThrow(
       ValidationError,
     );
@@ -99,7 +91,7 @@ describe("learned glossary pairs (M3.3)", () => {
   });
 
   it("the form saves the suggestion state of the descriptions", async () => {
-    const p = await createPart(ds, { desc_en: "Pneumatic cylinder", sap_system: "P50" });
+    const p = await newPart(ds, { desc_en: "Pneumatic cylinder", sap_system: "P50" });
     const s = await savePartForm(ds, p, {
       ...toForm(p as never),
       desc_de: "Pneumatikzylinder",

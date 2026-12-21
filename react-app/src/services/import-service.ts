@@ -121,7 +121,7 @@ export function compareImport(
   const seen = new Map<string, number>();
   rows.forEach((row, i) => {
     const line = i + 2;
-    for (const p of validateRecord(entity, row as never)) problems.push({ row: line, ...p });
+    for (const p of validateRecord(entity, row)) problems.push({ row: line, ...p });
     for (const p of refProblems(entity, row, rows)) problems.push({ row: line, ...p });
     const k = rowKey(entity, kf, row);
     if (k && seen.has(k))
@@ -230,12 +230,12 @@ export async function applyImport(
 ): Promise<ImportResult> {
   if (p.problems.length) throw new Error("The file has problems - fix them and import again");
   const repo = ds.repo(p.entity);
-  if (p.added.length) await repo.bulkCreate(p.added as never);
-  for (const c of p.changed) await repo.update(c.before.id, c.after as never, c.before.version);
+  if (p.added.length) await repo.bulkCreate(p.added);
+  for (const c of p.changed) await repo.update(c.before.id, c.after, c.before.version);
   const removed = opts.deleteMissing ? p.removed : [];
   const deactivate = opts.deleteMissing ? p.deactivate : [];
   for (const r of removed) await repo.remove(r.id, r.version);
-  for (const r of deactivate) await repo.update(r.id, { active: false } as never, r.version);
+  for (const r of deactivate) await repo.update(r.id, { active: false }, r.version);
   const result = {
     added: p.added.length,
     changed: p.changed.length,

@@ -11,10 +11,10 @@ import { MemoryDriver } from "../../src/repositories/local/driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
 import type { DataService } from "../../src/services/data-service";
 import { loadPartRules } from "../../src/services/part-rules";
-import { createPart } from "../../src/services/parts-service";
 import { createLocalDataService } from "../../src/services/service-factory";
 import { applyToFill, buildToFillWorkbook, previewToFill } from "../../src/services/to-fill-service";
 import { sampleSeed } from "../sample/sample-db";
+import { newPart } from "../sample/new-part";
 
 const seed = sampleSeed();
 const classes = seed.entities.classes as unknown as { class_name: string; keyword: string }[];
@@ -100,7 +100,7 @@ describe("Excel to fill: suggested class and Class OK? (Y)", () => {
   };
   async function book(...names: string[]) {
     const parts: Part[] = [];
-    for (const desc_en of names) parts.push(await createPart(ds, { desc_en, sap_system: "C48" }));
+    for (const desc_en of names) parts.push(await newPart(ds, { desc_en, sap_system: "C48" }));
     const { bytes } = await buildToFillWorkbook(ds, parts, true, now);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(bytes as unknown as ArrayBuffer);

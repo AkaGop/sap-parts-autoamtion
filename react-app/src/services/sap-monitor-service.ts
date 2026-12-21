@@ -42,7 +42,7 @@ export async function setRunArchived(
     {
       archived_at: archived ? (input.now ?? new Date()).toISOString() : null,
       archived_by: archived ? input.user : null,
-    } as never,
+    },
     h.version,
   );
 }

@@ -21,7 +21,7 @@ import {
   type TransferQuote,
   type TransferResult,
 } from "../domain/quotes/transfer";
-import { SAP_SYSTEMS } from "../domain/schema";
+import { isSapSystem, SAP_SYSTEMS } from "../domain/schema";
 import { Translator, type GlossaryRow } from "../domain/translator";
 import { lineCheck, validateQuote, type QuoteIssue, type Validated } from "../domain/quotes/validate";
 import { nameTokens, SupplierIndex } from "../domain/supplier-match";
@@ -30,6 +30,7 @@ import { ValidationError } from "../repositories/errors";
 import { cleanFileName } from "./attachment-service";
 import { fromBase64, toBase64 } from "./base64";
 import type { DataService } from "./data-service";
+import { extOf } from "./file-name";
 import { loadDuplicateSource } from "./duplicate-service";
 import { readWorkbook } from "./excel-read";
 import { readPdf, type PdfJsLike } from "./pdf-reader";
@@ -67,7 +68,6 @@ export interface ReadFile {
   quotes: ReadQuote[];
 }
 
-const extOf = (name: string) => (name.includes(".") ? name.split(".").pop()!.toLowerCase() : "");
 const fail = (message: string): never => {
   throw new ValidationError("quotes", [{ field: "file_name", message }]);
 };
@@ -209,7 +209,7 @@ export async function loadQuoteRefs(ds: DataService): Promise<QuoteRefs> {
   return {
     rates: new Map(rates.map((r) => [r.currency.toUpperCase(), r.rate_to_eur])),
     aliases,
-    suppliers: suppliers.length ? new SupplierIndex(suppliers as never) : null,
+    suppliers: suppliers.length ? new SupplierIndex(suppliers) : null,
     quotes,
     duplicate: (ln) => {
       const part = ln.manufacturer_part_no || ln.supplier_part_no;
@@ -278,7 +278,7 @@ async function saveLines(ds: DataService, quoteId: string, q: ReadQuote, v: Vali
     country: ln.country || null,
     hs_code: ln.hs_code || null,
   }));
-  if (rows.length > from) await ds.repo("quoteLines").bulkCreate(rows.slice(from) as never);
+  if (rows.length > from) await ds.repo("quoteLines").bulkCreate(rows.slice(from));
 }
 
 /** Saves the read file: one quote record per quote (with the file) and its lines with their checks. */
@@ -323,7 +323,7 @@ export async function saveQuotes(
       mime: read.mime,
       size: read.bytes.length,
       content,
-    } as never);
+    });
     await saveLines(ds, quote.id, q, v);
     refs.quotes.push(quote);
     out.push(quote);
@@ -334,7 +334,7 @@ export async function saveQuotes(
 /** Saving stopped on the way the first time: the lines that are missing are saved now (they are written in order). */
 async function completeLines(ds: DataService, quotes: readonly Quote[], read: ReadFile, today: Date) {
   for (const [i, quote] of quotes.entries()) {
-    const have = await ds.repo("quoteLines").count({ quote_id: quote.id } as never);
+    const have = await ds.repo("quoteLines").count({ quote_id: quote.id });
     const q = read.quotes[i]!;
     if (have >= q.doc.lines.length) continue;
     const refs = await loadQuoteRefs(ds);
@@ -437,7 +437,7 @@ function currentLine(l: QuoteLineRec): QuoteLineRec {
 }
 
 export async function quoteLines(ds: DataService, quoteId: string): Promise<QuoteLineRec[]> {
-  const rows = await ds.repo("quoteLines").all({ quote_id: quoteId } as never);
+  const rows = await ds.repo("quoteLines").all({ quote_id: quoteId });
   const n = (p: string | null) => (p && /^\d+$/.test(p) ? Number(p) : Number.MAX_SAFE_INTEGER);
   return rows.map(currentLine).sort((a, b) => n(a.pos) - n(b.pos) || a.id.localeCompare(b.id));
 }
@@ -458,7 +458,7 @@ export async function deleteQuote(
   can: (p: Permission) => boolean,
 ): Promise<void> {
   guard(can);
-  for (const l of await ds.repo("quoteLines").all({ quote_id: quote.id } as never))
+  for (const l of await ds.repo("quoteLines").all({ quote_id: quote.id }))
     await ds.repo("quoteLines").remove(l.id, l.version);
   await ds.repo("quotes").remove(quote.id, quote.version);
 }
@@ -482,7 +482,7 @@ async function setArchived(
   const cur = await ds.repo("quotes").get(quote.id);
   if (!cur) return fail("This quote was deleted in the meantime.");
   if (isArchived(cur) === !!patch.archived_at) return cur;
-  return ds.repo("quotes").update(cur.id, patch as never, cur.version);
+  return ds.repo("quotes").update(cur.id, patch, cur.version);
 }
 
 export const archiveQuote = (ds: DataService, quote: Quote, input: ArchiveInput) =>
@@ -548,7 +548,7 @@ export async function draftParts(
     throw new ValidationError("parts", [
       { field: "quote_id", message: 'You do not have the right "parts.create"' },
     ]);
-  if (!SAP_SYSTEMS.includes(input.sapSystem as never))
+  if (!isSapSystem(input.sapSystem))
     throw new ValidationError("parts", [
       { field: "sap_system", message: `SAP system: ${SAP_SYSTEMS.join(" or ")}` },
     ]);
@@ -573,7 +573,7 @@ export async function draftParts(
   const results = transferLines(quote as TransferQuote, lines as TransferLine[], {
     rates: new Map(rates.map((r) => [r.currency.toUpperCase(), r.rate_to_eur])),
     aliases: aliases as AliasRow[],
-    suppliers: suppliers.length ? new SupplierIndex(suppliers as never) : null,
+    suppliers: suppliers.length ? new SupplierIndex(suppliers) : null,
     translator: glossary.length ? new Translator(glossary as unknown as GlossaryRow[]) : null,
     knownParts,
   });
@@ -605,7 +605,7 @@ export async function draftParts(
         de_state: r.part.de_state,
         desc_en_suggested: r.part.desc_en_suggested,
         remarks: transferRemarks(quote, r, input.user, day),
-      } as never,
+      },
     });
   }
   return { drafts, skipped };
@@ -618,7 +618,7 @@ export async function createDraft(
   data = draft.data,
 ): Promise<RecordOf<"parts">> {
   const part = await ds.repo("parts").create(data);
-  await ds.repo("quoteLines").update(draft.line.id, { part_id: part.id } as never, draft.line.version);
+  await ds.repo("quoteLines").update(draft.line.id, { part_id: part.id }, draft.line.version);
   return part;
 }
 

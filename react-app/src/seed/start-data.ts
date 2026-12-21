@@ -53,7 +53,7 @@ export async function loadStartData(
   for (const e of entities) {
     onProgress?.(e);
     const rows = seed.entities[e] as NewRecord<EntityName>[];
-    await ds.repo(e).bulkCreate(rows as never);
+    await ds.repo(e).bulkCreate(rows);
     n += rows.length;
   }
   onProgress?.("users");

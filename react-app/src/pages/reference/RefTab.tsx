@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { refTable, type RefEntity } from "../../domain/reference-config";
 import { SCHEMA, type FieldDef } from "../../domain/schema";
+import type { RecordOf } from "../../domain/types";
 import { t } from "../../i18n/t";
 import { ConflictError, ValidationError } from "../../repositories/errors";
 import { exportList } from "../../services/export-service";
@@ -202,7 +203,12 @@ export function RefTab({ entity }: { entity: RefEntity }) {
           onSave={async (data) => {
             const existing = editing === "new" ? undefined : editing;
             try {
-              const saved = (await saveRef(ds, entity, data, existing as never)) as unknown as Row;
+              const saved = (await saveRef(
+                ds,
+                entity,
+                data,
+                existing as RecordOf<RefEntity> | undefined,
+              )) as unknown as Row;
               toast("success", t(existing ? "ref.saved" : "ref.added", { name: title(saved) }));
               await reload();
             } catch (e) {
@@ -236,7 +242,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
               ? undefined
               : async () => {
                   try {
-                    await deactivateRef(ds, entity, deleting.row as never);
+                    await deactivateRef(ds, entity, deleting.row as RecordOf<RefEntity>);
                   } catch (e) {
                     if (e instanceof ConflictError) {
                       await reload();
@@ -260,7 +266,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
           onClose={() => setDeleting(null)}
           onSubmit={async () => {
             try {
-              await deleteRef(ds, entity, deleting.row as never);
+              await deleteRef(ds, entity, deleting.row as RecordOf<RefEntity>);
             } catch (e) {
               if (e instanceof ConflictError) {
                 await reload();

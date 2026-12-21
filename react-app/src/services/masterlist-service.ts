@@ -42,11 +42,11 @@ export async function addToMasterList(
     if (!list.includes(String(part.sap_system ?? "").toUpperCase()))
       return `master list: not written (system ${part.sap_system || "?"} is not in master_list_systems)`;
     const repo = ds.repo("masterList");
-    const have = await repo.all({ sap_matnr: part.sap_matnr } as never);
+    const have = await repo.all({ sap_matnr: part.sap_matnr });
     if (have.length) return `master list: already in the master list (item ${have[0]!.item_no ?? "?"})`;
     const names = snap.values["masterList.machineNames"]?.value;
     const no = String(part.manufacturer_no ?? "").trim();
-    const sup = no ? (await ds.repo("suppliers").all({ supplier_no: no } as never))[0] : undefined;
+    const sup = no ? (await ds.repo("suppliers").all({ supplier_no: no }))[0] : undefined;
     const row = {
       ...partToRow(part as unknown as Record<string, unknown>),
       part_category: part.part_category ?? "",
@@ -72,7 +72,7 @@ export async function addToMasterList(
       item_no: itemNo,
       part_id: part.id,
       sap_system: part.sap_system,
-    } as never);
+    });
     return `master list: added (item ${itemNo})`;
   } catch (e) {
     return `master list: could not write (${e instanceof Error ? e.message : String(e)})`;
@@ -99,7 +99,7 @@ export async function updatePeopleFields(
   const allowed = new Set(Object.values(PEOPLE_FIELDS));
   const clean: Record<string, string | null> = {};
   for (const [k, v] of Object.entries(patch)) if (allowed.has(k)) clean[k] = v.trim() || null;
-  return ds.repo("masterList").update(row.id, clean as never, row.version);
+  return ds.repo("masterList").update(row.id, clean, row.version);
 }
 
 export const MASTER_FILE_STEM = "Spare_Part_Master_List_HTB3";
@@ -148,7 +148,7 @@ export async function exportMasterList(
   now: Date,
 ): Promise<{ fileName: string; bytes: Uint8Array; rows: number }> {
   const rows = await listMaster(ds);
-  const audit = await ds.repo("audit").all({ entity: "masterList" } as never);
+  const audit = await ds.repo("audit").all({ entity: "masterList" });
   const version = audit.filter((a) => a.action === "export").length + 1;
   const fileName = `${MASTER_FILE_STEM}_${localDate(now)}_v${version}.xlsx`;
   const bytes = await buildMasterWorkbook(rows);

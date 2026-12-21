@@ -11,9 +11,9 @@ import {
   validateSetting,
   type SettingValue,
 } from "../domain/settings-registry";
-import type { RecordOf } from "../domain/types";
 import { ConflictError, ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
+import { loadProfile } from "./sap-profile-service";
 
 export type ProfileValues = Record<string, { value: string; note?: string }>;
 
@@ -34,13 +34,8 @@ export interface SettingsSnapshot {
   };
 }
 
-async function activeProfile(ds: DataService): Promise<RecordOf<"sapProfiles"> | null> {
-  const all = await ds.repo("sapProfiles").all();
-  return all.sort((a, b) => a.name.localeCompare(b.name))[0] ?? null;
-}
-
 export async function loadSettings(ds: DataService): Promise<SettingsSnapshot> {
-  const [rows, profile] = await Promise.all([ds.repo("settings").all(), activeProfile(ds)]);
+  const [rows, profile] = await Promise.all([ds.repo("settings").all(), loadProfile(ds)]);
   const byKey = new Map(rows.map((r) => [r.key, r]));
   const pv = (profile?.values ?? {}) as ProfileValues;
   const values: Record<string, SettingState> = {};

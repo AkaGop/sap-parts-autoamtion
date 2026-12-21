@@ -63,7 +63,7 @@ describe("text file for SAP", () => {
 
   it("refuses without the right, a wrong system or a not allowed system; nothing changes", async () => {
     const parts = await readyParts(ds, "P50");
-    const base = { system: "P50", partIds: parts.map((p) => p.id), user: "u", now: today };
+    const base = { system: "P50" as const, partIds: parts.map((p) => p.id), user: "u", now: today };
     await expect(exportForSap(ds, { ...base, can: () => false })).rejects.toThrow(/do not have the right/);
     await expect(exportForSap(ds, { ...base, system: "C48", can: all })).rejects.toThrow(/P50.*C48/);
     await saveSetting(ds, "export.allowedSystems", ["C48"], await loadSettings(ds));

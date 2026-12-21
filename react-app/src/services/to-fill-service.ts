@@ -115,14 +115,14 @@ function addHeader({ ws, cols, required }: FillSheet) {
 /** The values of one part. Only what is still to fill can be typed; the rest is grey and locked. */
 function addPartRow({ ws, cols }: FillSheet, r: number, p: Part, tips: readonly ClassTip[] = []) {
   const tip = bestTip(tips);
-  const values = fillRow(p as never, tip);
+  const values = fillRow(p, tip);
   const thin = { style: "thin" } as const;
   cols.forEach((c, i) => {
     const cell = ws.getCell(r, i + 1);
     cell.value = values[c.key] ?? null;
     cell.border = { top: thin, bottom: thin, left: thin, right: thin };
     cell.alignment = { vertical: "top", wrapText: ["remarks", "missing"].includes(c.key) };
-    const open = openFor(p as never, c, tip);
+    const open = openFor(p, c, tip);
     cell.protection = { locked: !open };
     if (!open && c.kind !== "tool" && c.kind !== "hidden")
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GREY } };
@@ -145,8 +145,8 @@ function addMissing({ ws, letter, required }: FillSheet, r: number, p: Part, tip
   };
   // a suggested text also needs its Y, or a change of the text
   for (const [field, ok] of Object.entries(OK_COLUMNS)) {
-    if (!letter(ok) || !isSuggestion(p as never, field)) continue;
-    const text = String((p as never)[field]).replace(/"/g, '""');
+    if (!letter(ok) || !isSuggestion(p, field)) continue;
+    const text = String(p[field as keyof Part]).replace(/"/g, '""');
     const open = `AND(TRIM(${at(ok)})="",${at(field)}="${text}")`;
     addOpen(open, ok);
     yellowWhen(ws, at(ok), open);
@@ -273,7 +273,7 @@ export async function buildToFillWorkbook(
   const ws = wb.addWorksheet(TO_FILL_SHEET, { views: [{ state: "frozen", ySplit: 1, xSplit: 0 }] });
   // only the columns with something to fill (decision 86)
   const cols = columnsFor(
-    todo as never,
+    todo,
     todo.some((p) => tipOf(p)),
   );
   const letters = new Map(cols.map((c, i) => [c.key, colName(i + 1)]));
@@ -394,7 +394,7 @@ export async function previewToFill(
       return { ...base, outcome: "skipped", detail: ["Part not found (deleted, or the App ID was changed)"] };
     if (part.status !== "to_fill")
       return { ...base, outcome: "skipped", detail: ["Already filled before - nothing is changed"] };
-    const m = mergeRow(part as never, r);
+    const m = mergeRow(part, r);
     const remark = remarkLine(r, user, day, file);
     return { ...base, ...m, remark, ...judge(part, m, lists) };
   });
@@ -461,7 +461,7 @@ export async function applyToFill(
       }
       const fill: Record<string, string> = { ...r.fill };
       for (const c of r.conflicts) if (useExcel.has(`${r.row}:${c.field}`)) fill[c.field] = c.excel;
-      const form = { ...toForm(part as never), ...fill };
+      const form = { ...toForm(part), ...fill };
       // a text typed in the file (or the Excel value picked) counts as checked, like Python
       if (r.confirmDe || useExcel.has(`${r.row}:desc_de`)) form.de_state = "confirmed";
       if (r.confirmEn || useExcel.has(`${r.row}:desc_en`)) form.desc_en_suggested = false;
@@ -472,7 +472,7 @@ export async function applyToFill(
           .repo("parts")
           .update(
             saved.id,
-            { remarks: saved.remarks ? `${saved.remarks}\n${r.remark}` : r.remark } as never,
+            { remarks: saved.remarks ? `${saved.remarks}\n${r.remark}` : r.remark },
             saved.version,
           );
       const res = await submitMany(ds, [saved], {

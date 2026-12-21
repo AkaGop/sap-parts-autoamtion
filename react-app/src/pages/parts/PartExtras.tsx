@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm } from "../../ui/Confirm";
 import { useApp } from "../../app/AppContext";
-import { ATTACHMENT_KINDS } from "../../domain/schema";
+import { ATTACHMENT_KINDS, type AttachmentKind } from "../../domain/schema";
 import type { RecordOf } from "../../domain/types";
 import { t, type TextKey } from "../../i18n/t";
 import { ConflictError, ValidationError } from "../../repositories/errors";
@@ -103,7 +103,7 @@ export function AttachmentsPanel({ part }: { part: Part }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [rows, setRows] = useState<Attachment[] | null>(null);
-  const [kind, setKind] = useState<string>("datasheet");
+  const [kind, setKind] = useState<AttachmentKind>("datasheet");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -191,7 +191,12 @@ export function AttachmentsPanel({ part }: { part: Part }) {
           <label htmlFor="att-kind" className="sr-only">
             {t("att.kindLabel")}
           </label>
-          <select id="att-kind" className="input" value={kind} onChange={(e) => setKind(e.target.value)}>
+          <select
+            id="att-kind"
+            className="input"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as AttachmentKind)}
+          >
             {ATTACHMENT_KINDS.map((k) => (
               <option key={k} value={k}>
                 {t(`att.kind.${k}` as TextKey)}

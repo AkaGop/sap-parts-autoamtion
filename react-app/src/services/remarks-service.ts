@@ -46,5 +46,5 @@ export async function addRemark(
   const line = `${(input.now ?? new Date()).toISOString().slice(0, 10)} ${input.user}: ${clean}`;
   return ds
     .repo("parts")
-    .update(part.id, { remarks: part.remarks ? `${part.remarks}\n${line}` : line } as never, part.version);
+    .update(part.id, { remarks: part.remarks ? `${part.remarks}\n${line}` : line }, part.version);
 }

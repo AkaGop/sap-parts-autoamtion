@@ -60,9 +60,12 @@ export const SYSTEM_FIELDS = {
 
 export const PART_STATUSES = ["to_fill", "ready_for_sap", "in_handover", "created", "cancelled"] as const;
 export const SAP_SYSTEMS = ["C48", "P50"] as const;
+export type SapSystem = (typeof SAP_SYSTEMS)[number];
+export const isSapSystem = (v: string): v is SapSystem => (SAP_SYSTEMS as readonly string[]).includes(v);
 export const PART_CATEGORIES = ["New part", "Consumable"] as const;
 export const DE_STATES = ["empty", "suggested", "confirmed"] as const;
 export const ATTACHMENT_KINDS = ["datasheet", "photo", "drawing", "quote", "other"] as const;
+export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 export const STEP_RESULTS = ["ok", "failed", "skipped"] as const;
 export const QUOTE_KINDS = ["pdf", "spare_part_list"] as const;
 export const LINE_CHECKS = ["OK", "NOTE", "CHECK", "ERROR", "IN_SAP"] as const;

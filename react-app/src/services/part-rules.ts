@@ -56,7 +56,7 @@ export async function loadPartRules(
         lines: off(lines, (l) => l.code.trim().toUpperCase()),
         groups: off(groups, (g) => g.code),
       },
-      suppliers: suppliers.length ? new SupplierIndex(suppliers as never) : null,
+      suppliers: suppliers.length ? new SupplierIndex(suppliers) : null,
       supplierStrict: v("checks.supplierStrict") !== false,
       materialGroups: allowedMaterialGroups(spec, groups, true),
       useForRequired: v("checks.useForRequired") !== false,

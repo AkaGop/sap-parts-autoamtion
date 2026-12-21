@@ -54,7 +54,7 @@ export function PdfView({ bytes, area }: { bytes: Uint8Array; area: SourceArea |
       const ctx = c.getContext("2d");
       if (!ctx) return;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      task = p.render({ canvasContext: ctx, viewport: vp, canvas: c } as never);
+      task = p.render({ canvasContext: ctx, viewport: vp, canvas: c });
       task.promise.then(
         () => live && setScale(s),
         () => undefined,

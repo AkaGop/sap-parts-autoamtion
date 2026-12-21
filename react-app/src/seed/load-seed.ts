@@ -15,7 +15,7 @@ export async function ensureSeeded(
   const seed = await loadSeed();
   if (seed.format !== 1) throw new Error(`Unknown seed format ${String(seed.format)}`);
   for (const [entity, rows] of Object.entries(seed.entities) as [EntityName, NewRecord<EntityName>[]][])
-    if (rows?.length) await ds.repo(entity).bulkCreate(rows as never);
+    if (rows?.length) await ds.repo(entity).bulkCreate(rows);
   await ds
     .repo("settings")
     .create({ key: SEEDED_KEY, value: { at: new Date().toISOString(), source: seed.source } });

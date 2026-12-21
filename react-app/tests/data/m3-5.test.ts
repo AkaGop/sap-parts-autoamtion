@@ -11,9 +11,9 @@ import {
   removeAttachment,
 } from "../../src/services/attachment-service";
 import type { DataService } from "../../src/services/data-service";
-import { createPart } from "../../src/services/parts-service";
 import { addRemark, canRemark, parseRemarks } from "../../src/services/remarks-service";
 import { createLocalDataService } from "../../src/services/service-factory";
+import { newPart as samplePart } from "../sample/new-part";
 
 let ds: DataService;
 const all = () => true;
@@ -22,7 +22,7 @@ beforeEach(async () => {
   ds = createLocalDataService(new MemoryDriver(), { now: () => NOW, user: () => "kelly@x.invalid" });
   await ds.repo("sapProfiles").create({ name: "HTB3 / 0230", plant: "0230", values: {} } as never);
 });
-const newPart = (d = "Sensor") => createPart(ds, { desc_en: d, sap_system: "P50" });
+const newPart = (d = "Sensor") => samplePart(ds, { desc_en: d, sap_system: "P50" });
 const setStatus = async (p: RecordOf<"parts">, status: string) =>
   ds.repo("parts").update(p.id, { status } as never, p.version);
 
@@ -89,7 +89,7 @@ describe("attachments", () => {
     await expect(
       addAttachment(ds, p, { name: "x.pdf", bytes: new Uint8Array(10 * 1024 * 1024 + 1) }, "other", all),
     ).rejects.toThrow(/max\. 10 MB/);
-    await expect(addAttachment(ds, p, pdf(), "nonsense", all)).rejects.toThrow(/Choose/);
+    await expect(addAttachment(ds, p, pdf(), "nonsense" as never, all)).rejects.toThrow(/Choose/);
     await expect(addAttachment(ds, p, pdf(), "photo", () => false)).rejects.toThrow(/parts\.edit/);
     for (let i = 0; i < MAX_FILES_PER_PART; i++) await addAttachment(ds, p, pdf(1), "photo", all);
     await expect(addAttachment(ds, p, pdf(1), "photo", all)).rejects.toThrow(/at most 20/);

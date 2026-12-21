@@ -29,8 +29,8 @@ export interface ResultPreview {
 /** The parts a results file can belong to: sent to SAP, plus created ones (a file read twice says "already done"). */
 async function resultParts(ds: DataService): Promise<Part[]> {
   const [waiting, created] = await Promise.all([
-    ds.repo("parts").all({ status: "in_handover" } as never),
-    ds.repo("parts").all({ status: "created" } as never),
+    ds.repo("parts").all({ status: "in_handover" }),
+    ds.repo("parts").all({ status: "created" }),
   ]);
   return [...waiting, ...created];
 }
@@ -84,7 +84,7 @@ async function setCreated(
     via: string;
   },
 ): Promise<Part> {
-  const others = await ds.repo("parts").all({ sap_matnr: v.matnr } as never);
+  const others = await ds.repo("parts").all({ sap_matnr: v.matnr });
   // C48 and P50 count on their own: a test part never blocks a real one
   const clash = others.find((o) => o.id !== part.id && o.sap_system === part.sap_system);
   if (clash)
@@ -103,7 +103,7 @@ async function setCreated(
       sap_message: v.message || null,
       sap_created_by: v.user,
       sap_created_at: v.at,
-    } as never,
+    },
     part.version,
   );
   await learnPair(ds, saved.desc_en ?? "", saved.desc_de ?? "", v.matnr);
@@ -120,7 +120,7 @@ async function setCreated(
 async function setFailed(ds: DataService, part: Part, message: string, via: string): Promise<Part> {
   const saved = await ds
     .repo("parts")
-    .update(part.id, { status: "ready_for_sap", sap_message: message || null } as never, part.version);
+    .update(part.id, { status: "ready_for_sap", sap_message: message || null }, part.version);
   await ds.log({
     entity: "parts",
     record_id: part.id,
@@ -173,7 +173,7 @@ async function keepResults(
         // something new happened to an archived run: show it again
         archived_at: null,
         archived_by: null,
-      } as never,
+      },
       h.version,
     );
   }
@@ -313,7 +313,7 @@ async function applyLog(ds: DataService, text: string, runs: readonly string[]):
   });
   await ds
     .repo("handovers")
-    .update(run.id, { log_info: info, ...(rows.length ? { result_rows: rows } : {}) } as never, run.version);
+    .update(run.id, { log_info: info, ...(rows.length ? { result_rows: rows } : {}) }, run.version);
   return run.id;
 }
 

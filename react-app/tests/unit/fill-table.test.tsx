@@ -66,6 +66,9 @@ const open = async () => {
   return screen.findByTestId("fill-table");
 };
 
+// whole pages with all reference lists: slow on a small machine, like reference-big.test.tsx
+vi.setConfig({ testTimeout: 30_000 });
+
 describe("fill table", () => {
   it("shows only the open cells, saves both parts and puts the complete one into the text file", async () => {
     const { ds } = renderApp(seed());

@@ -72,7 +72,7 @@ export async function fillSources(
     else out.left.push({ pos, reason: skipped.find((s) => s.line_id === line.id)?.reason });
   }
   if (!only) {
-    const own = await ds.repo("parts").all({ quote_id: quote.id, status: "to_fill" } as never);
+    const own = await ds.repo("parts").all({ quote_id: quote.id, status: "to_fill" });
     for (const part of own)
       if (!seen.has(part.id)) out.rows.push({ key: part.id, line: null, part, values: part });
   }
