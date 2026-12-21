@@ -3,7 +3,13 @@
  * Every function reads the current lists first, so the lockout guard sees what is really stored.
  */
 import { lockoutProblem, roleNameProblem, userProblems, usersWithRole } from "../domain/access-rules";
-import { isPermission, RETIRED_PERMISSIONS } from "../domain/permissions";
+import {
+  ADMIN_ROLE,
+  ALL_PERMISSIONS,
+  isAdminRole,
+  isPermission,
+  RETIRED_PERMISSIONS,
+} from "../domain/permissions";
 import type { Role, User } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
@@ -56,7 +62,9 @@ export async function createRole(ds: DataService, name: string, copyFrom?: strin
   const source = roles.find((r) => r.name === copyFrom);
   return ds.repo("roles").create({
     name: name.trim(),
-    permissions: (source?.permissions ?? []).filter((p) => !RETIRED_PERMISSIONS.has(p)),
+    permissions: (source && isAdminRole(source.name) ? ALL_PERMISSIONS : (source?.permissions ?? [])).filter(
+      (p) => !RETIRED_PERMISSIONS.has(p),
+    ),
     field_groups: [],
   });
 }
@@ -69,7 +77,9 @@ export async function saveRolePermissions(
   // rights from before M9.8 that no longer exist are dropped when a role is saved
   changes = changes.map((c) => ({
     ...c,
-    permissions: c.permissions.filter((p) => !RETIRED_PERMISSIONS.has(p)),
+    permissions: (isAdminRole(c.role.name) ? ALL_PERMISSIONS : c.permissions).filter(
+      (p) => !RETIRED_PERMISSIONS.has(p),
+    ),
   }));
   const before = await lists(ds);
   const bad = changes.flatMap((c) => c.permissions.filter((p) => !isPermission(p)));
@@ -86,8 +96,16 @@ export async function saveRolePermissions(
     await ds.repo("roles").update(c.role.id, { permissions: c.permissions }, c.role.version);
 }
 
+function keepAdmin(role: Role) {
+  if (isAdminRole(role.name))
+    throw new ValidationError("roles", [
+      { field: "name", message: `The role “${ADMIN_ROLE}” always stays, with all rights.` },
+    ]);
+}
+
 /** Rename a role and every user that has it (roles are stored by name). */
 export async function renameRole(ds: DataService, role: Role, newName: string): Promise<void> {
+  keepAdmin(role);
   const { users, roles } = await lists(ds);
   const p = roleNameProblem(
     newName,
@@ -105,6 +123,7 @@ export async function renameRole(ds: DataService, role: Role, newName: string): 
 }
 
 export async function deleteRole(ds: DataService, role: Role): Promise<void> {
+  keepAdmin(role);
   const { users } = await lists(ds);
   const holders = usersWithRole(users, role.name);
   if (holders.length)

@@ -80,10 +80,10 @@ export function SapProfileEditor() {
     validateProfileValue(k, normaliseProfileValue(k, draft[k]?.value ?? "")) ?? (serverErrors[k] || null);
   const anyError = allKeys.some((k) => errorOf(k));
   const canSave = editable && changedKeys.length > 0 && !anyError && !busy;
-  const toCheck = allKeys.filter((k) => needsCheck(draft[k]?.note));
+  const toCheck = allKeys.filter((k) => needsCheck(k, draft[k]));
   const q = search.trim().toLowerCase();
   const visible = (k: string) => {
-    if (onlyCheck && !needsCheck(draft[k]?.note)) return false;
+    if (onlyCheck && !needsCheck(k, draft[k])) return false;
     if (!q) return true;
     const d = draft[k];
     return [k, d?.value, d?.note].some((x) => (x ?? "").toLowerCase().includes(q));
@@ -242,7 +242,7 @@ function ProfileRow({
       />
     );
   }
-  const check = needsCheck(d.note);
+  const check = needsCheck(k, d);
   return (
     <tr className={`${changed ? "is-selected" : ""}${error ? " row-invalid" : ""}`} data-key={k}>
       <th scope="row" className="profile-key">

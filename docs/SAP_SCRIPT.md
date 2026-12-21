@@ -29,18 +29,18 @@ file, which you drop on **SAP Monitor**.
    - **Start it once.** Only one copy runs at a time on a PC. A second start (a double click, another request
      file) says "already running" and ends. If a copy crashed, the block ends by itself 15 minutes later.
 4. The script opens the SAP system of the file and, for every part:
-   1. **Duplicate check in MM03.** It searches by manufacturer part number, then by description. If the same
+   1. **Duplicate check in MM03.** It searches by manufacturer part number, then by description. One wide
+      search finds every way to write the number; only if it finds something, exact searches follow. If the same
       part is already in SAP, nothing is created and the result is "Already in SAP: <number>".
    2. **MM01:**
       - views and org. levels (plant 0230, storage location 023E, warehouse 200, storage type E23)
       - all screens
       - descriptions DE / KO
       - class and characteristics
-      - PO text, first language
       - save; the SAP number is read from the status bar
    3. **Valuation types NEW and UNV** (Accounting 1).
-   4. **PO texts in MM02, checked in MM03.** The script reads the list "Langs maintained", adds the language that is
-      missing and corrects a text that is wrong, so each part has English **and** German. Then it compares both
+   4. **PO texts in MM02, checked in MM03.** The script reads the list "Langs maintained", adds or
+      corrects German, then English, so each part has both. Then it compares both
       texts in MM03. If one is still missing or wrong, the part shows "Created, please check".
 5. At the end a message shows how many parts were created. The script writes **one results file** next to the
    request file: `SAP_results_<date>_<time>_<system>.txt`, with the result per part and the whole log.
@@ -49,7 +49,8 @@ file, which you drop on **SAP Monitor**.
      already finished are skipped. Parts with an error are tried again.
 6. In the app, open **SAP Monitor** and drop the results file. It is saved at once.
    - **Created:** the part gets its SAP number and goes to the master list.
-   - **Created, please check:** it has an SAP number, but class values are missing, or a PO text (English
+   - **Created, please check:** it has an SAP number, but class values are missing (not counting Material, Material Group and
+     Material Number, which stay empty for all parts), or a PO text (English
      or German) is missing or wrong. Click the part to see what, and correct it in MM02.
    - **Already in SAP / Failed:** click the part to see SAP's message. Correct it and click **New text file**.
    - A results file of a script before 2026-12-15 has no log in it: drop it together with `SAP_log_....txt`.

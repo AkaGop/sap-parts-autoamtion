@@ -43,6 +43,8 @@ function Value({ r, field, useExcel }: { r: PreviewRow; field: string; useExcel:
         {fresh}
       </span>
     );
+  if (field === "class_name" && r.filled.classOpen && r.missing.includes(field))
+    return <span className="fill-missing">{t("fill.classOpen", { v: r.filled.classOpen })}</span>;
   if (r.missing.includes(field)) return <span className="fill-missing">{t("fill.missing")}</span>;
   const v = (r.part as Record<string, unknown> | null)?.[field];
   return <>{v === null || v === undefined || v === "" ? t("common.dash") : String(v)}</>;

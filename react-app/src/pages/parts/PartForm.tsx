@@ -265,11 +265,18 @@ export function PartForm({
       );
     }
     if (k === "class_name" && rules.classes) {
-      const tips = byField(k).some((i) => i.code === "class")
-        ? rules.classes.suggestions(str(k), str("desc_en"))
-        : [];
+      const empty = !str(k).trim();
+      const tips = empty
+        ? lists.classTips
+            .suggest(str("desc_en"), lists.translator.toEnglish(str("desc_de")).text)
+            .map((x) => x.class_name)
+        : byField(k).some((i) => i.code === "class")
+          ? rules.classes.suggestions(str(k), str("desc_en"))
+          : [];
+      const label = t(empty ? "parts.classTips" : "parts.didYouMean");
       return tips.length && editable ? (
-        <div className="pick-row" role="group" aria-label={t("parts.didYouMean")}>
+        <div className="pick-row" role="group" aria-label={label} data-testid="class-tips">
+          <span className="hint">{label}</span>
           {tips.map((c) => (
             <button key={c} type="button" className="btn btn-sm" onClick={() => set(k, c)}>
               {ClassIndex.pickText(c, rules.classes!.keyword(c))}

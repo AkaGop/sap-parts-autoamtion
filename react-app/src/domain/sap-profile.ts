@@ -242,7 +242,14 @@ export function unknownKeys(values: ProfileValues): string[] {
 }
 
 /** Notes from the Defaults sheet that say "check!" = value not confirmed yet. */
-export const needsCheck = (note: string | undefined) => /check!/i.test(note ?? "");
+export const needsCheck = (key: string, item: { value: string; note?: string } | undefined) =>
+  /check!/i.test(item?.note ?? "") && !(CONFIRMED[key] && CONFIRMED[key] === item?.value);
+/** Proven in SAP: every C48 run until 2026-12-15 used E23 and SAP took it (decision 100). */
+const CONFIRMED: Record<string, string> = {
+  storage_type: "E23",
+  stock_removal: "E23",
+  stock_placement: "E23",
+};
 
 /** null = OK; otherwise a message. Values are compared as typed (the editor upper-cases codes). */
 export function validateProfileValue(key: string, raw: string): string | null {

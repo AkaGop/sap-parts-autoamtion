@@ -1,7 +1,7 @@
 /**
  * Quote lines -> prefilled parts (M4.5): port of Python quote_transfer.export_to_fill (decision 62). The ticked
  * lines become parts in To fill with everything the quote gives; class, material group, Use for, reorder point
- * stay for a person (the class is only a hint, as in Python).
+ * stay for a person (the class is suggested in the Excel to fill: domain/class-suggest.ts).
  */
 import { norm } from "../duplicates";
 import { nameTokens, type SupplierIndex } from "../supplier-match";
@@ -61,62 +61,6 @@ export interface AliasRow {
   manufacturer_name: string | null;
 }
 
-// ---------------------------------------------------------------- class hints (Python quote_extractor.ClassHints)
-const HINT_STOP = new Set([
-  "FOR",
-  "AND",
-  "WITH",
-  "THE",
-  "AT&S",
-  "PARTS",
-  "OTHER",
-  "ACCESSORIES",
-  "ELECTR",
-  "PARTS)",
-]);
-export function hintWords(s: string): Set<string> {
-  const ws = new Set(
-    (s.toUpperCase().match(/[A-Z]{3,}/g) ?? []).map((w) => (w.length > 4 ? w.replace(/S+$/, "") : w)),
-  );
-  return new Set([...ws].filter((w) => !HINT_STOP.has(w)));
-}
-export class ClassHints {
-  readonly entries: [string, string, Set<string>][];
-  readonly byCode = new Map<string, string>();
-  constructor(rows: readonly { class_name: string; keyword: string }[]) {
-    this.entries = rows
-      .filter((r) => r.class_name && r.keyword)
-      .map((r) => [r.class_name.trim(), r.keyword.toUpperCase(), hintWords(r.keyword.toUpperCase())]);
-    for (const r of rows) if (r.class_name) this.byCode.set(r.class_name.trim(), r.keyword);
-  }
-  /** -> [best class, "class (keyword) / ..." top 3] */
-  suggest(description: string): [string, string] {
-    const d = hintWords(description);
-    if (!d.size) return ["", ""];
-    const best: [number, number, string, string][] = [];
-    for (const [c, k, ws] of this.entries) {
-      const n = [...d].filter((w) => ws.has(w)).length;
-      if (n) best.push([n / ws.size, n, c, k]);
-    }
-    if (!best.length) return ["", ""];
-    const cmp = (a: string | number, b: string | number) => (a < b ? -1 : a > b ? 1 : 0);
-    best.sort((a, b) => cmp(b[0], a[0]) || cmp(b[1], a[1]) || cmp(b[2], a[2]) || cmp(b[3], a[3]));
-    return [
-      best[0]![2],
-      best
-        .slice(0, 3)
-        .map(([, , c, k]) => `${c} (${k})`)
-        .join(" / "),
-    ];
-  }
-  /** "KEYWORD  |  ECL_B_..." like the Python class dropdown, or the hint itself */
-  pickText(code: string): string {
-    const kw = this.byCode.get(code);
-    return kw !== undefined ? `${kw}  |  ${code}` : code;
-  }
-}
-const codeOf = (text: string) => /ECL_B_\w+/i.exec(text)?.[0].toUpperCase() ?? "";
-
 // ---------------------------------------------------------------- helpers
 export const fmtPrice = (v: number) => (v >= 1 ? pyRound(v, 2) : pyRound(v, 4));
 const s = (v: string | null | undefined) => (v ?? "").trim();
@@ -151,7 +95,6 @@ export interface TransferRefs {
   aliases: readonly AliasRow[];
   suppliers: SupplierIndex | null;
   translator: Translator | null;
-  classes: ClassHints | null;
   /** normalised manufacturer part number -> part id of the parts already there */
   knownParts: ReadonlyMap<string, string>;
 }
@@ -183,8 +126,6 @@ export interface TransferResult {
   /** why the line was not taken over ("" = taken) */
   skip: string;
   part: PartDraft | null;
-  class_hint: string;
-  class_other: string;
   /** the Python "Remarks" column of the To-fill file */
   notes: string[];
 }
@@ -236,7 +177,7 @@ export function transferLines(
   const batch = new Map<string, string>();
   return lines.map((ln): TransferResult => {
     const pos = s(ln.pos);
-    const base = { line_id: ln.id, pos, part: null, class_hint: "", class_other: "", notes: [] };
+    const base = { line_id: ln.id, pos, part: null, notes: [] };
     const supPart = s(ln.supplier_part_no);
     const mfrPart = s(ln.mfr_part_no);
     const partNo = supPart || mfrPart;
@@ -263,19 +204,6 @@ export function transferLines(
     if (eur === null && price !== null) notes.push(`no exchange rate for ${cur} - enter the EUR price`);
     if (sup.note) notes.push(sup.note);
 
-    let hint = "";
-    let alts = "";
-    if (refs.classes) {
-      const [cls, top] = refs.classes.suggest(
-        germanOnly || lineNotes.some((n) => n.includes("German")) ? "" : desc,
-      );
-      hint = cls ? refs.classes.pickText(cls) : "";
-      const hc = codeOf(hint);
-      alts = top
-        .split(" / ")
-        .filter((a) => a && !(hc && a.includes(hc)))
-        .join(" / ");
-    }
     let deSug = "";
     if (refs.translator && desc && !germanOnly) {
       const t = refs.translator.translate(desc);
@@ -312,8 +240,6 @@ export function transferLines(
     return {
       ...base,
       skip: "",
-      class_hint: hint,
-      class_other: alts,
       notes,
       part: {
         desc_en: enShort,

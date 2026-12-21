@@ -69,11 +69,12 @@ describe("SAP profile", () => {
     expect(normaliseProfileValue("industry_sector", " Electronics industry ")).toBe("Electronics industry");
   });
 
-  it("finds the 4 values the sheet marks with check!", () => {
+  it("finds the value the sheet marks with check!; E23 is proven in C48, another value is not", () => {
     const flagged = Object.entries(values)
-      .filter(([, v]) => needsCheck(v.note))
+      .filter(([k, v]) => needsCheck(k, v as never))
       .map(([k]) => k)
       .sort();
-    expect(flagged).toEqual(["stock_placement", "stock_removal", "storage_type", "unv_price_control"]);
+    expect(flagged).toEqual(["unv_price_control"]);
+    expect(needsCheck("storage_type", { value: "E20", note: "check!" })).toBe(true);
   });
 });

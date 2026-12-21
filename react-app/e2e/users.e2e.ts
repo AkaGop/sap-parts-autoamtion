@@ -30,6 +30,19 @@ test("the last admin cannot remove their own admin role", async ({ page }) => {
   await expect(dlg.getByRole("alert")).toContainText("nobody who can manage users");
 });
 
+test("the role Admin has all rights, fixed", async ({ page }) => {
+  await page.goto("/#/settings/roles");
+  await page.locator("table.rights-grid").waitFor({ timeout: 30_000 });
+  const boxes = page.getByRole("checkbox", { name: / - Admin$/ });
+  expect(await boxes.count()).toBeGreaterThan(10);
+  for (const box of await boxes.all()) {
+    await expect(box).toBeChecked();
+    await expect(box).toBeDisabled();
+  }
+  await expect(page.getByRole("columnheader", { name: /Admin/ })).toContainText("always all rights");
+  await expect(page.getByRole("button", { name: "Edit Admin" })).toHaveCount(0);
+});
+
 test("rights matrix: give Requester the settings right; acting as Requester can now edit settings", async ({
   page,
 }) => {

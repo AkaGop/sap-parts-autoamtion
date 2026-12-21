@@ -99,6 +99,26 @@ test("a part not filled yet is kept, named and gets its Excel again; a different
   expect((await readSheet((await (await again).path())!)).ws.rowCount).toBe(2);
 });
 
+test("a suggested class without its Y is not taken: the preview says so, the part page offers the classes", async ({
+  page,
+}) => {
+  const excel = await pdfToExcel(page, HIRATA, { system: "C48" });
+  const filled = await fillExcel(excel.path, { leave: { 1: ["class_ok"] } });
+  const { ws } = await readSheet(filled);
+  expect(String(ws.getCell(2, colIn(ws, "class_name")).value)).toContain("COVER FRAME");
+  await page.locator("#to-fill-file").setInputFiles(filled);
+  const preview = page.getByTestId("to-fill-preview");
+  await expect(preview).toContainText("1 missing", { timeout: 30_000 });
+  await expect(preview).toContainText("Suggested, not checked: COVER FRAME");
+  await page.getByTestId("to-fill-save").click();
+  await page.getByTestId("to-fill-result").getByRole("link").first().click();
+  const tips = page.getByTestId("class-tips");
+  await expect(tips.getByRole("button").first()).toContainText("COVER FRAME");
+  await tips.getByRole("button").first().click();
+  await expect(page.getByLabel("Class *")).toHaveValue(/^ECL_B_\d{8}$/);
+  await expect(tips).toHaveCount(0);
+});
+
 test("the same PDF dropped again: the Excel for the parts not filled yet, no second quote", async ({
   page,
 }) => {
@@ -141,11 +161,7 @@ for (const theme of ["dark", "light", "hc"])
   });
 
 test("without the rights the steps say so, and no text file is made", async ({ page }) => {
-  await page.goto("/#/settings/roles");
-  await page.locator("table.rights-grid").waitFor({ timeout: 30_000 });
-  await page.getByRole("checkbox", { name: "Get the text file for the SAP script - Admin" }).uncheck();
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Rights saved for 1 role(s)")).toBeVisible();
+  await page.addInitScript(() => sessionStorage.setItem("sap.actAs", "requester@example.invalid"));
   const excel = await pdfToExcel(page, STEPAN);
   await page.locator("#to-fill-file").setInputFiles(await fillExcel(excel.path));
   await page.getByTestId("to-fill-save").click({ timeout: 30_000 });

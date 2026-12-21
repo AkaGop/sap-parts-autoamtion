@@ -63,6 +63,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     steps: [
       "Step 1, Add supplier quote: drop the PDF or spare part list. All lines are ticked; untick what you do not need and choose the SAP system. The Excel is named after supplier and quote number.",
       "The Excel has only the columns with something missing, plus the description and part number. Filled cells are grey and locked, empty ones are yellow. Class, material group, Use for and supplier have lists to pick from. Still missing in column A says what is open.",
+      "Class: the app puts its best guess into the cell. Put Y in Class OK? when it is right, or pick another class from the list. Other possible classes are in the note of the cell. Without a guess the cell is empty. The app learns from the parts created in SAP: a class you corrected is suggested the next time.",
       "Put Y in German OK? when the suggested German text is right, or correct the text. English OK? is there only when the app translated the English text.",
       "Step 2, Return filled Excel: drop it. The preview shows the whole file: new values are green, missing ones are marked. Nothing is saved yet.",
       "If the app has another value than the Excel, both are shown and you choose.",

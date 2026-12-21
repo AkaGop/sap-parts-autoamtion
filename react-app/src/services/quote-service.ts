@@ -14,7 +14,6 @@ import { fullText, type PageText, type Word } from "../domain/quotes/pdf-words";
 import { isSpareList, parseSpareList } from "../domain/quotes/spare-list";
 import {
   aliasFor,
-  ClassHints,
   transferLines,
   UNIT_MAP,
   type AliasRow,
@@ -489,7 +488,7 @@ export interface CreatedFromQuote {
   skipped: { line_id: string; pos: string; reason: string }[];
 }
 
-/** The remark lines a new part gets: where it comes from, the class hint, the notes (Python "Remarks"). */
+/** The remark lines a new part gets: where it comes from, the notes (Python "Remarks"). */
 export function transferRemarks(quote: Quote, r: TransferResult, user: string, day: string): string {
   const head = [
     `From quote ${quote.id}`,
@@ -499,8 +498,6 @@ export function transferRemarks(quote: Quote, r: TransferResult, user: string, d
     .filter(Boolean)
     .join(", ");
   const texts = [head];
-  if (r.class_hint)
-    texts.push(`Class hint: ${r.class_hint}${r.class_other ? ` - other possible: ${r.class_other}` : ""}`);
   texts.push(...r.notes);
   return texts
     .map(
@@ -535,12 +532,11 @@ export async function createPartsFromQuote(
     throw new ValidationError("parts", [{ field: "quote_id", message: `Quote ${quoteId} not found` }]);
   const want = new Set(lineIds);
   const lines = (await quoteLines(ds, quoteId)).filter((l) => want.has(l.id));
-  const [rates, aliases, suppliers, glossary, classes, parts, profiles] = await Promise.all([
+  const [rates, aliases, suppliers, glossary, parts, profiles] = await Promise.all([
     ds.repo("exchangeRates").all(),
     ds.repo("supplierAliases").all(),
     ds.repo("suppliers").all(),
     ds.repo("glossary").all(),
-    ds.repo("classes").all(),
     ds.repo("parts").all(),
     ds.repo("sapProfiles").all(),
   ]);
@@ -552,7 +548,6 @@ export async function createPartsFromQuote(
     aliases: aliases as AliasRow[],
     suppliers: suppliers.length ? new SupplierIndex(suppliers as never) : null,
     translator: glossary.length ? new Translator(glossary as unknown as GlossaryRow[]) : null,
-    classes: classes.length ? new ClassHints(classes.filter((c) => c.active !== false)) : null,
     knownParts,
   });
   const [profile] = profiles.sort((a, b) => a.name.localeCompare(b.name));

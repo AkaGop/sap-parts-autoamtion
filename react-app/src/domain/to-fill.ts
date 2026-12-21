@@ -10,6 +10,7 @@
  *  - a partly filled row is saved (the part stays in To fill and shows what is missing);
  *  - a complete and correct row is submitted;
  *  - "German OK? = Y" or a German text typed in the file confirms the German description (like Python);
+ *  - the class suggested by the app is only taken with "Class OK? = Y"; another class typed or picked is taken as it is;
  *  - "Filled by" and "Remarks" are optional and added to the part's remarks.
  *
  * Pure functions only; reading and writing the .xlsx is in services/to-fill-service.ts.
@@ -106,7 +107,14 @@ export const FILL_COLUMNS: readonly FillColumn[] = [
     head: "Class (pick from list)",
     width: 40,
     kind: "fill",
-    tip: "Pick from the dropdown (sheet 'Classes'), or type the ECL_B_ code.",
+    tip: "Suggested by the app where it can. Put Y in 'Class OK?', or pick another one from the dropdown (sheet 'Classes'), or type the ECL_B_ code.",
+  },
+  {
+    key: "class_ok",
+    head: "Class OK? (Y)",
+    width: 9,
+    kind: "opt",
+    tip: "Y = the suggested class is right. Choosing another class also counts as checked.",
   },
   {
     key: "use_for",
@@ -148,6 +156,7 @@ export const FILL_COLUMNS: readonly FillColumn[] = [
     kind: "opt",
     tip: "Optional: a note - added to the part's remarks.",
   },
+  { key: "class_tip", head: "Suggested class (do not change)", width: 22, kind: "hidden" },
   { key: "id", head: "App ID (do not change)", width: 22, kind: "hidden" },
 ];
 
@@ -176,20 +185,23 @@ export function needsFill(part: Record<string, unknown>, field: string): boolean
 
 /**
  * The columns of one To-fill file (M9.3, decision 86): only the fields that are missing for at least one of the
- * parts, plus the ones in ALWAYS. "German OK?" and "English OK?" only while such a text is not confirmed.
+ * parts, plus the ones in ALWAYS. "German OK?" and "English OK?" only while such a text is not confirmed, "Class OK?"
+ * only when the app suggests a class.
  */
-export function columnsFor(parts: readonly Record<string, unknown>[]): FillColumn[] {
+export function columnsFor(parts: readonly Record<string, unknown>[], classTips = false): FillColumn[] {
   const need = (f: string) => parts.some((p) => needsFill(p, f));
   return FILL_COLUMNS.filter((c) => {
     if (ALWAYS.has(c.key)) return true;
     if (c.key === "de_ok") return need("desc_de");
     if (c.key === "en_ok") return parts.some((p) => isSuggestion(p, "desc_en"));
+    if (c.key === "class_ok" || c.key === "class_tip") return classTips;
     return !!c.field && need(c.field);
   });
 }
 
 /** Can the cell of this column be typed in for the part (the rest is locked)? */
-export function openFor(part: Record<string, unknown>, c: FillColumn): boolean {
+export function openFor(part: Record<string, unknown>, c: FillColumn, classTip = ""): boolean {
+  if (c.key === "class_ok") return !!classTip;
   if (c.key === "de_ok") return needsFill(part, "desc_de");
   if (c.key === "en_ok") return isSuggestion(part, "desc_en");
   if (c.kind === "opt") return true;
@@ -218,8 +230,8 @@ export function cellOf(part: Record<string, unknown>, field: string): Cell {
   return String(v);
 }
 
-/** One row of the file for a part. */
-export function fillRow(part: Record<string, unknown>): Record<string, Cell> {
+/** One row of the file for a part; `classTip`: the suggested class as in the dropdown, for a part without one. */
+export function fillRow(part: Record<string, unknown>, classTip = ""): Record<string, Cell> {
   const row: Record<string, Cell> = {};
   for (const c of FILL_COLUMNS) {
     if (c.field) row[c.key] = cellOf(part, c.field);
@@ -227,6 +239,7 @@ export function fillRow(part: Record<string, unknown>): Record<string, Cell> {
   }
   row.de_ok = part.de_state === "confirmed" ? "Y" : null;
   row.en_ok = null;
+  if (classTip) row.class_name = row.class_tip = classTip;
   row.id = String(part.id);
   return row;
 }
@@ -291,6 +304,8 @@ export interface FilledRow {
   values: Record<string, string>;
   deOk: boolean;
   enOk: boolean;
+  /** the suggested class still stands there without a Y: not taken ("" = nothing open) */
+  classOpen?: string;
   filledBy: string;
   remarks: string;
 }
@@ -339,12 +354,24 @@ export function readFillFile(wb: Workbook): FillFileRead {
       const v = get(c.key);
       if (v) values[c.field!] = v;
     }
+    const tip = get("class_tip");
+    let classOpen = "";
+    if (
+      tip &&
+      values.class_name &&
+      sameValue("class_name", values.class_name, tip) &&
+      !YES.test(get("class_ok"))
+    ) {
+      classOpen = values.class_name;
+      delete values.class_name;
+    }
     out.push({
       row: r + 1,
       id,
       values,
       deOk: YES.test(get("de_ok")),
       enOk: YES.test(get("en_ok")),
+      ...(classOpen ? { classOpen } : {}),
       filledBy: get("filled_by"),
       remarks: get("remarks"),
     });

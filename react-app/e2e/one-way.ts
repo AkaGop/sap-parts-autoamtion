@@ -62,6 +62,7 @@ export async function fillExcel(
     manufacturer_no: first("Suppliers"),
     de_ok: "Y",
     en_ok: "Y",
+    class_ok: "Y",
     desc_de: "Ersatzteil",
     reorder_point: 2,
     price: 10,

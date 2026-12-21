@@ -3,6 +3,7 @@
  * rates of the seed (made from the Python tool's Excel files) - without the demo parts and the test users. The
  * person loading it becomes the first admin, which ends the first-time setup.
  */
+import { ADMIN_ROLE } from "../domain/permissions";
 import type { EntityName } from "../domain/schema";
 import type { NewRecord } from "../domain/types";
 import type { DataService } from "../services/data-service";
@@ -14,7 +15,6 @@ const SKIP: EntityName[] = ["parts", "users"];
 const ORDER: EntityName[] = ["roles"];
 /** Lists that must be empty: start data is only for a new site; otherwise restore a backup. */
 const MUST_BE_EMPTY: EntityName[] = ["roles", "users", "parts", "classes", "suppliers", "sapProfiles"];
-export const ADMIN_ROLE = "Admin";
 
 /** What would be loaded: entity -> number of rows. */
 export function startDataPlan(seed: SeedFile): Partial<Record<EntityName, number>> {

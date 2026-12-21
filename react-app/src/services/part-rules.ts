@@ -1,4 +1,5 @@
 /** Build the live-check rules for the part form from the reference lists and the settings (M3.2). */
+import { ClassSuggester } from "../domain/class-suggest";
 import { allowedMaterialGroups, ClassIndex, type PartRules } from "../domain/part-checks";
 import { SupplierIndex } from "../domain/supplier-match";
 import { Translator } from "../domain/translator";
@@ -16,6 +17,8 @@ export interface PartLists {
   lineCodes: { code: string; meaning: string; kind: string }[];
   /** EN -> DE and DE -> EN suggestions from the glossary (M3.3) */
   translator: Translator;
+  /** classes for a description, from earlier parts and the class names (M9.12) */
+  classTips: ClassSuggester;
   /** master list + other parts for the duplicate warning (M3.6) */
   duplicates: DuplicateSource;
 }
@@ -25,6 +28,7 @@ export async function loadPartRules(
   ds: DataService,
   parts?: readonly RecordOf<"parts">[],
 ): Promise<PartLists> {
+  const known = parts ?? (await ds.repo("parts").all());
   const [classes, lines, suppliers, groups, glossary, snap, duplicates] = await Promise.all([
     ds.repo("classes").all(),
     ds.repo("toolLines").all(),
@@ -32,7 +36,7 @@ export async function loadPartRules(
     ds.repo("materialGroups").all(),
     ds.repo("glossary").all(),
     loadSettings(ds),
-    loadDuplicateSource(ds, parts),
+    loadDuplicateSource(ds, known),
   ]);
   const v = (k: string) => snap.values[k]!.value;
   const spec = String(v("checks.allowedMaterialGroups") ?? "");
@@ -60,6 +64,7 @@ export async function loadPartRules(
     },
     materialGroups,
     translator: new Translator(glossary),
+    classTips: new ClassSuggester(classes, known),
     duplicates,
     lineCodes: lines
       .filter((l) => l.active !== false)

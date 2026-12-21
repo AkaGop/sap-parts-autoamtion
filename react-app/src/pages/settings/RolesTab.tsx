@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useConfirm } from "../../ui/Confirm";
 import { useApp } from "../../app/AppContext";
 import { PERMISSION_AREAS, permissionLabel, usersWithRole } from "../../domain/access-rules";
+import { ALL_PERMISSIONS, isAdminRole } from "../../domain/permissions";
 import type { Role, User } from "../../domain/types";
 import { t, type TextKey } from "../../i18n/t";
 import { ConflictError, ValidationError } from "../../repositories/errors";
@@ -35,7 +36,11 @@ export function RolesTab() {
     r.sort((a, b) => b.permissions.length - a.permissions.length || a.name.localeCompare(b.name));
     setRoles(r);
     setUsers(u);
-    setDraft(Object.fromEntries(r.map((x) => [x.id, new Set(x.permissions)])));
+    setDraft(
+      Object.fromEntries(
+        r.map((x) => [x.id, new Set<string>(isAdminRole(x.name) ? ALL_PERMISSIONS : x.permissions)]),
+      ),
+    );
   }, [ds]);
   useEffect(() => {
     void reload();
@@ -45,7 +50,9 @@ export function RolesTab() {
 
   const changed = roles.filter((r) => {
     const d = draft[r.id];
-    return d && (d.size !== r.permissions.length || r.permissions.some((p) => !d.has(p)));
+    return (
+      d && !isAdminRole(r.name) && (d.size !== r.permissions.length || r.permissions.some((p) => !d.has(p)))
+    );
   });
 
   async function save() {
@@ -111,7 +118,9 @@ export function RolesTab() {
                       <span className="hint">
                         {t("roles.users", { count: usersWithRole(users, r.name).length })}
                       </span>
-                      {editable ? (
+                      {isAdminRole(r.name) ? (
+                        <span className="hint">{t("roles.adminAll")}</span>
+                      ) : editable ? (
                         <button
                           type="button"
                           className="btn-ghost btn-sm"
@@ -140,14 +149,15 @@ export function RolesTab() {
                       </th>
                       {roles.map((r) => {
                         const on = draft[r.id]?.has(p) ?? false;
-                        const was = r.permissions.includes(p);
+                        const fixed = isAdminRole(r.name);
+                        const was = fixed || r.permissions.includes(p);
                         return (
                           <td key={r.id} className={`cell-check${on !== was ? " cell-changed" : ""}`}>
                             <label className="check">
                               <input
                                 type="checkbox"
                                 checked={on}
-                                disabled={!editable || busy}
+                                disabled={!editable || busy || fixed}
                                 aria-label={t("roles.cell", { right: permissionLabel(p), role: r.name })}
                                 onChange={(e) => toggle(r, p, e.target.checked)}
                               />

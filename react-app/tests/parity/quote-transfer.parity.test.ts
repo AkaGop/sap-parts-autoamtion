@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { QuoteDoc } from "../../src/domain/quotes/model";
 import { dmyToIso } from "../../src/domain/quotes/normalise";
-import { ClassHints, transferLines, type TransferResult } from "../../src/domain/quotes/transfer";
+import { transferLines, type TransferResult } from "../../src/domain/quotes/transfer";
 import { SupplierIndex } from "../../src/domain/supplier-match";
 import { Translator, type GlossaryRow } from "../../src/domain/translator";
 import type { SeedFile } from "../../src/seed/seed-format";
@@ -20,7 +20,6 @@ const refs = {
   aliases: e.supplierAliases as never,
   suppliers: new SupplierIndex(e.suppliers as never),
   translator: new Translator(e.glossary as unknown as GlossaryRow[]),
-  classes: new ClassHints(e.classes as never),
   knownParts: new Map<string, string>(),
 };
 
@@ -98,8 +97,6 @@ describe("quote lines -> parts = Python export_to_fill", () => {
         : { desc_de: p.desc_de }),
       base_uom: p.base_uom,
       price: p.price,
-      class_hint: r.class_hint,
-      class_other: r.class_other,
       moq: p.moq,
       manufacturer_no: p.manufacturer_no,
       planned_deliv_time: p.planned_deliv_time,
@@ -120,8 +117,6 @@ describe("quote lines -> parts = Python export_to_fill", () => {
         : { desc_de: blank(row.desc_de) }),
       base_uom: row.base_uom,
       price: row.price,
-      class_hint: blank(row.class_hint),
-      class_other: blank(row.class_other),
       moq: row.moq,
       manufacturer_no: blank(row.manufacturer_no),
       planned_deliv_time: row.planned_deliv_time,

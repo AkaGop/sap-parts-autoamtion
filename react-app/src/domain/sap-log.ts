@@ -21,11 +21,25 @@ export const CHECK_KEYS = [
   "popup",
   "other",
 ] as const;
-export const NOTE_KEYS = ["cut", "deNotRead", "price", "valueKey", "thereNew", "thereUnv"] as const;
+export const NOTE_KEYS = [
+  "classEmpty",
+  "cut",
+  "deNotRead",
+  "price",
+  "valueKey",
+  "thereNew",
+  "thereUnv",
+] as const;
 export type FindingKey = (typeof CHECK_KEYS)[number] | (typeof NOTE_KEYS)[number];
 
 /** Something the user should look at in SAP (the rest is only said). */
 export const isCheck = (f: Finding) => (CHECK_KEYS as readonly string[]).includes(f.k);
+
+/**
+ * Class fields nobody fills: SAP shows them as mandatory, but they are empty in every part made so far, also in the
+ * Python tool ("left empty, agreed" in its Defaults sheet). Decision 101.
+ */
+const LEFT_EMPTY = new Set(["Material", "Material Group", "Material Number"]);
 
 /** Longest text kept per finding: a run of many parts has to fit into one SharePoint field. */
 const MAX_TEXT = 160;
@@ -41,13 +55,19 @@ export function explain(message: string | null | undefined): Finding[] {
     const f: Finding = v === undefined ? { k } : { k, v: short(v) };
     if (!out.some((o) => o.k === f.k && o.v === f.v)) out.push(f);
   };
+  const addClass = (names: string[]) => {
+    const missing = names.filter((n) => !LEFT_EMPTY.has(n));
+    if (missing.length) add("classMissing", missing.join(", "));
+    const agreed = names.filter((n) => LEFT_EMPTY.has(n));
+    if (agreed.length) add("classEmpty", agreed.join(", "));
+  };
   let rest = message ?? "";
   // "class status 3 (mandatory empty: Material*; Material Group*; )"
   rest = rest.replace(
     /class status \S+ \(mandatory empty: (.*?)(?:; ?)?\)(?= \| |$)/g,
     (_, names: string) => {
       const list = names.split(";").map((n) => n.replace(/\*\s*$/, "").trim());
-      add("classMissing", list.filter(Boolean).join(", "));
+      addClass(list.filter(Boolean));
       return "";
     },
   );
@@ -56,7 +76,7 @@ export function explain(message: string | null | undefined): Finding[] {
     /class status \S+:\s*(.*?)(?= \| (?:Check the data|With price|\(German PO|PO TEXT|PO text|German PO|CHECK IN|NEW was|UNV was|popup:)|$)/g,
     (_, said: string) => {
       const names = [...said.matchAll(/Required attribute "(?:ECL_\S+\s+)?([^"]+)"/g)].map((m) => m[1]!);
-      if (names.length) add("classMissing", names.join(", "));
+      if (names.length) addClass(names);
       else add("classStatus", said);
       return "";
     },

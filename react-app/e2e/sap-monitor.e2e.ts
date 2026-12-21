@@ -29,7 +29,8 @@ test("one file with results and log: saved at once, details per part, then archi
         status: "OK",
         seconds: "40.0",
         german: true,
-        message: "class status 3 (mandatory empty: Material*; ) | NEW was already in SAP, not changed",
+        message:
+          "class status 3 (mandatory empty: Connection type*; Material*; ) | NEW was already in SAP, not changed",
       },
       3: { status: "ERROR", message: "[SP09] Vendor 1234567 is blocked", seconds: "20.0" },
     },
@@ -49,7 +50,8 @@ test("one file with results and log: saved at once, details per part, then archi
   await expect(created).toContainText("Created, please check");
   await created.click();
   const detail = page.getByTestId("monitor-detail");
-  await expect(detail).toContainText("Class values are missing: Material");
+  await expect(detail).toContainText("Class values are missing: Connection type");
+  await expect(detail).toContainText("Empty in SAP, as for all parts: Material");
   await expect(detail).toContainText("shows the German text, not the English one");
   await expect(detail.getByTestId("monitor-searches").locator("li")).toHaveCount(2);
   await expect(detail).toContainText("main record 20.0 s");

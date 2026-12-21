@@ -1,5 +1,19 @@
 # Progress
 
+## M9.12 Class suggestions, faster SAP script, Admin has all rights - built, script to be tried in C48 (2026-12-18)
+
+- **Class in the Excel to fill:** the best guess stands in the cell. New column **Class OK? (Y)**: Y takes it, another class from the list counts as checked. Without one of the two the part stays open, and the preview says "Suggested, not checked". Other possible classes are in the note of the cell. No guess: empty cell, normal list.
+- **Where the guess comes from** (`domain/class-suggest.ts`): first the parts created in SAP with the app (same or nearly the same description, newest first, so a corrected class is suggested the next time), then the words of the description ("Bush" finds SLEEVE, BUSHING; a gear motor finds GEAR MOTOR before GEAR). A part SAP refused teaches nothing.
+- **Part page:** up to three classes as buttons while the field is empty.
+- The old "Class hint" line in the remarks is gone.
+- **SAP script 2026-12-18:** (1) one wide search by part number first, the exact ones only if it finds something: 3 searches instead of 6 for a new part; every spelling is still found. (2) No PO text in MM01, SAP did not keep it; German first, then English in MM02. (3) The class of each part is in the log. Estimate for the part of the last C48 run: about 105 s instead of 130 s.
+- **Not tried in SAP yet.** The tests only read the script text. First run in C48.
+- **Material, Material Group, Material Number** (class fields): empty in all C48 runs and "left empty (agreed)" in the Python tool. They no longer make a part "please check"; other missing class values still do.
+- **E23** is confirmed: all C48 runs used it and SAP took it. The "check!" flag is gone for the three E23 values; `unv_price_control` keeps it.
+- **Admin** always has every right, also new ones; fixed on the page Roles & rights, no rename or delete.
+- `open-app.bat` is in the repository: starts the app on a Windows PC.
+- Tests: `tests/data/m9-12.test.ts`, browser tests and screenshots `docs/screenshots/M9.12/`.
+
 ## M9.11 SAP script: PO text in English and German, one file after a run - built, to be tried in C48 (2026-12-15)
 
 - **Cause** (user's screenshot of 6020438 in MM03): only German was there, English was missing. The script added German while the new material was not saved yet, and SAP kept only one language. The old check read the German text and called it English.
@@ -17,7 +31,7 @@
 - A part that was stopped by the rule: drop the same filled Excel again, or Save and get text file on its page.
 - **Duplicate check, app and SAP script:** these characters now count like letters. Before, C-185-B and its antistatic version counted as the same part number and the script would not have created the second one. Now it is only a "similar" note.
 - SAP script version **2026-12-16** (download again; the app asks for it).
-- **Tried by the user in C48** (2026-12-15, script 2026-12-16): both parts created with NEW and UNV; SAP gives the Japanese characters back in the PO text. The manufacturer part number in MM03 is still to be looked at.
+- **Tried by the user in C48** (2026-12-15, script 2026-12-16): both parts created with NEW and UNV; SAP gives the Japanese characters back in the PO text. The manufacturer part number in MM03 is correct too (user, 2026-12-18).
 - Seen in that run, not corrected yet: SAP says the German PO text is empty ("Blank texts exist: German"), and the script does not report it; the separate `SAP_log_....txt` is still written although the results file has the log.
 - Check: unit 1585, browser tests of the pages concerned 37, smoke 7 passed.
 - Tests: `tests/data/m9-10.test.ts`.

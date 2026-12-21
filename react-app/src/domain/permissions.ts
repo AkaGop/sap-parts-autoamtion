@@ -35,6 +35,10 @@ export function isPermission(key: string): key is Permission {
   return key in PERMISSIONS;
 }
 
+/** The role Admin always has every right, also the ones added later (user, 2026-12-18, decision 99). */
+export const ADMIN_ROLE = "Admin";
+export const isAdminRole = (name: string) => name.trim().toLowerCase() === ADMIN_ROLE.toLowerCase();
+
 /** The union of the permissions of the given roles. Unknown keys are ignored. */
 export function permissionsOf(
   roles: { name: string; permissions: string[] }[],
@@ -43,13 +47,14 @@ export function permissionsOf(
   const wanted = new Set(names.map((n) => n.toLowerCase()));
   const out = new Set<Permission>();
   for (const r of roles)
-    if (wanted.has(r.name.toLowerCase())) for (const p of r.permissions) if (isPermission(p)) out.add(p);
+    if (wanted.has(r.name.toLowerCase()))
+      for (const p of isAdminRole(r.name) ? ALL_PERMISSIONS : r.permissions) if (isPermission(p)) out.add(p);
   return out;
 }
 
 /** Starting roles (open question: final names and rights). */
 export const SEED_ROLES: { name: string; permissions: Permission[] }[] = [
-  { name: "Admin", permissions: ALL_PERMISSIONS },
+  { name: ADMIN_ROLE, permissions: ALL_PERMISSIONS },
   {
     name: "Key user",
     permissions: [

@@ -35,7 +35,7 @@
 Option Explicit
 
 Const FORMAT_VERSION = "1"
-Const SCRIPT_VERSION = "2026-12-17"   ' the app writes the version it needs into each request file (line "script")
+Const SCRIPT_VERSION = "2026-12-18"   ' the app writes the version it needs into each request file (line "script")
 Const RUN_LOCK_MINUTES = 15          ' a run lock older than this (no sign of life) belongs to a crashed copy
 Const REQUEST_MAGIC = "SAP-PARTS-REQUEST"
 Const RESULTS_MAGIC = "SAP-PARTS-RESULTS"
@@ -233,6 +233,7 @@ Function ProcessPart(p, known)
     started = Timer
     LogLine ""
     LogLine "Part: " & p("name") & "  (" & Info(p, "mfr_part_no") & ")"
+    LogLine "  class: " & p("class")
     If known <> "" Then
         LogLine "  created earlier as " & known & " - now NEW, UNV and the PO texts"
         matnr = known: stepMain = "OK"
@@ -2500,18 +2501,6 @@ Sub ConfirmPoScreen()
     CloseNote "confirming the PO text"
 End Sub
 
-' MM01 writes one language only. The second one is added after saving (EnsurePoTexts): while the material is new,
-' SAP does not hold the first text yet, and adding German then lost one of the two (C48, 2026-12-15).
-Sub FirstPoText(p)
-    Dim ed
-    currentStep = "Purchase order text"
-    If Not p("po").Exists("EN") Then Exit Sub
-    Set ed = Editor()
-    If ed Is Nothing Then LogLine "  PO text editor not found in MM01 - the text is added in MM02": Exit Sub
-    WriteEditor ed, p("po")("EN"), "EN"
-    ConfirmPoScreen
-End Sub
-
 ' ---------------------------------------------------------------- main record
 Function CreateMain(p)
     Dim views, org, state, last, same, n, txt, tab, idx, basic1, mt, tx, cur, before, m
@@ -2523,7 +2512,7 @@ Function CreateMain(p)
     StartMm01 p, ""
     OpenViews views, org
     Set state = CreateObject("Scripting.Dictionary")
-    state("desc") = False: state("class") = 0: state("po") = False: state("statusSet") = False
+    state("desc") = False: state("class") = 0: state("statusSet") = False
     last = "": same = 0
     For n = 1 To 80
         If HasPopup(1) Then
@@ -2564,10 +2553,8 @@ Function CreateMain(p)
                     MaintainDescriptions p
                     state("desc") = True
                 Else
-                    If (tab = "SP11" Or Not Editor() Is Nothing) And Not state("po") Then
-                        FirstPoText p
-                        state("po") = True
-                    End If
+                    ' no PO text here: SAP does not keep it while the material is new. EnsurePoTexts writes both languages
+                    ' in MM02 after saving (C48, 2026-12-15).
                     PressEnter 0
                     GetStatus mt, tx
                     If mt = "E" Or mt = "A" Then RowError "[" & tab & "] " & tx
@@ -2683,10 +2670,11 @@ End Sub
 Sub EnsurePoTexts(p, matnr)
     Dim want, lab, round, changed, problems
     Set want = CreateObject("Scripting.Dictionary")
-    want("EN") = p("po")("EN")
+    ' German first: SAP lists English from the start but did not take its text before German was there (C48, 2026-12-15)
     want("DE") = ""
     If p("po").Exists("DE") Then want("DE") = p("po")("DE")
-    If want("DE") = "" Then want("DE") = want("EN")
+    If want("DE") = "" Then want("DE") = p("po")("EN")
+    want("EN") = p("po")("EN")
     Set problems = CreateObject("Scripting.Dictionary")
     For round = 1 To 2
         currentStep = "PO texts in MM02"
@@ -2992,6 +2980,17 @@ Function StarEach(s)
     StarEach = out
 End Function
 
+' Has a cell the blocks of the part number in this order (6005, ZZ -> 6005-2ZZ)?
+Function CellsLike(cells, ch)
+    Dim re, c
+    CellsLike = False
+    Set re = New RegExp
+    re.Pattern = JoinChunks(ch, ".*"): re.IgnoreCase = True
+    For c = 0 To cells.Count - 1
+        If re.Test(cells(c) & "") Then CellsLike = True: Exit Function
+    Next
+End Function
+
 Function DescPattern(desc)
     Dim re, ms, out, n, m
     Set re = New RegExp
@@ -3216,7 +3215,7 @@ End Function
 
 Function DuplicateCheck(p)
     Dim stopList, seen, modePart, modeDesc, modeSim, supplier, part, partKey, hits, h, i, pat, pats, found, sameSup
-    Dim ch, desc, words, w, c, similar, txtCell, cells, sameDesc
+    Dim ch, desc, words, w, c, similar, txtCell, cells, sameDesc, wide, wideHits, nothingThere
     Dim TAB_MFR, TAB_DESC, FIELD_MFR, FIELD_DESC
     TAB_MFR = Array("manufacturer part", "mfr part", "mfr. part", "herstellerteil", "manufacturer parts")
     TAB_DESC = Array("by description", "material description", "materialkurztext", "bezeichnung", "description")
@@ -3234,13 +3233,28 @@ Function DuplicateCheck(p)
     part = Trim(Info(p, "mfr_part_no"))
     partKey = Alnum(part)
 
-    ' 1) manufacturer part number: exact, then separator-tolerant (320*A247*M01*108)
+    ' 1) manufacturer part number. First one wide search (*3*2*0*A*2*4*7*): it finds every way to write the number, also
+    '    inside a longer one. Nothing found: no more searches by part number. Something found: the exact searches tell
+    '    the same number from a similar one. A number too long for the search field: the exact searches at once.
     If modePart <> "OFF" And part <> "" Then
         Set ch = Chunks(part)
         Set pats = CreateObject("Scripting.Dictionary")
         pats(part) = True
         If ch.Count > 1 Then pats(JoinChunks(ch, "*")) = True
         found = False
+        wide = ""
+        If Len(partKey) >= 8 Then
+            If Len(partKey) <= 19 Then wide = "*" & StarEach(partKey) & "*"
+        ElseIf Len(partKey) >= 4 Then
+            wide = "*" & JoinChunks(ch, "*") & "*"
+        End If
+        Set wideHits = Nothing
+        nothingThere = False
+        If wide <> "" Then
+            Set wideHits = DupSearch(TAB_MFR, FIELD_MFR, wide)
+            nothingThere = (wideHits.Count = 0)
+        End If
+        If nothingThere Then pats.RemoveAll
         For Each pat In pats.Keys
             Set hits = DupSearch(TAB_MFR, FIELD_MFR, pat)
             For i = 0 To hits.Count - 1
@@ -3265,7 +3279,7 @@ Function DuplicateCheck(p)
             If hits.Count > 0 Then found = True: Exit For
         Next
         ' 1a) separators unknown inside the runs (320A272M04101 vs 320-A272-M04-101)
-        If Not found And Len(partKey) >= 8 Then
+        If Not found And Not nothingThere And Len(partKey) >= 8 Then
             Set hits = DupSearch(TAB_MFR, FIELD_MFR, StarEach(partKey))
             For i = 0 To hits.Count - 1
                 h = hits(i)
@@ -3276,11 +3290,11 @@ Function DuplicateCheck(p)
             Next
         End If
         ' 1b) part number as part of a longer one (6005ZZ -> 6005ZZ-C3): similar, warning only
-        If Not found And Len(partKey) >= 4 Then
-            Set hits = DupSearch(TAB_MFR, FIELD_MFR, "*" & JoinChunks(ch, "*") & "*")
-            For i = 0 To hits.Count - 1
-                h = hits(i)
-                DupAdd "WARN", h(0) & " similar Mfr Part Number: " & Left(h(1), 80), h(0)
+        If Not found And Not nothingThere And Len(partKey) >= 4 Then
+            If wideHits Is Nothing Then Set wideHits = DupSearch(TAB_MFR, FIELD_MFR, "*" & JoinChunks(ch, "*") & "*")
+            For i = 0 To wideHits.Count - 1
+                h = wideHits(i)
+                If h(2) = 1 Or CellsLike(h(3), ch) Then DupAdd "WARN", h(0) & " similar Mfr Part Number: " & Left(h(1), 80), h(0)
             Next
         End If
         ' 1c) older parts often have the part number only in the description

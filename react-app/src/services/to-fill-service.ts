@@ -3,6 +3,7 @@
  * parts. The rules are in domain/to-fill.ts; this file reads/writes the workbook and saves/submits the parts.
  */
 import ExcelJS from "exceljs";
+import { ClassSuggester, tipText, type ClassTip } from "../domain/class-suggest";
 import { checkPart } from "../domain/part-checks";
 import { partProgress } from "../domain/part-progress";
 import { toForm } from "../domain/part-form";
@@ -24,6 +25,7 @@ import {
   type Conflict,
   type FilledRow,
 } from "../domain/to-fill";
+import { Translator } from "../domain/translator";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
@@ -65,18 +67,35 @@ export async function buildToFillWorkbook(
   const todo = parts.filter((p) => p.status === "to_fill");
   if (!todo.length)
     throw new ValidationError("parts", [{ field: "status", message: "No part is waiting to be filled" }]);
-  const [refs, suppliers, quotes] = await Promise.all([
+  const [refs, suppliers, quotes, classes, allParts, glossary] = await Promise.all([
     sheetReferences(ds),
     ds.repo("suppliers").all(),
     ds.repo("quotes").all(),
+    ds.repo("classes").all(),
+    ds.repo("parts").all(),
+    ds.repo("glossary").all(),
   ]);
+  // class suggestions (decision 98): the best one stands in the cell, the others in its note
+  const suggester = new ClassSuggester(classes, allParts);
+  const translator = new Translator(glossary);
+  const tips = new Map<string, ClassTip[]>();
+  for (const p of todo)
+    if (!p.class_name)
+      tips.set(p.id, suggester.suggest(p.desc_en ?? "", translator.toEnglish(p.desc_de ?? "").text));
+  const tipOf = (p: Part) => {
+    const best = tips.get(p.id)?.find((x) => x.sure);
+    return best ? tipText(best) : "";
+  };
   const wb = new ExcelJS.Workbook();
   wb.creator = "SAP Parts Automation";
   wb.title = "To fill";
   wb.calcProperties.fullCalcOnLoad = true;
   const ws = wb.addWorksheet(TO_FILL_SHEET, { views: [{ state: "frozen", ySplit: 1, xSplit: 0 }] });
   // only the columns with something to fill (decision 86)
-  const cols = columnsFor(todo as never);
+  const cols = columnsFor(
+    todo as never,
+    todo.some((p) => tipOf(p)),
+  );
   const at = new Map(cols.map((c, i) => [c.key, i + 1]));
   const L = (k: string) => colName(at.get(k)!);
   const required = new Set(requiredKeys(useForRequired).filter((k) => at.has(k)));
@@ -100,7 +119,8 @@ export async function buildToFillWorkbook(
   // rows
   todo.forEach((p, n) => {
     const r = n + 2;
-    const values = fillRow(p as never);
+    const tip = tipOf(p);
+    const values = fillRow(p as never, tip);
     cols.forEach((c, i) => {
       const cell = ws.getCell(r, i + 1);
       cell.value = values[c.key] ?? null;
@@ -112,11 +132,15 @@ export async function buildToFillWorkbook(
       };
       cell.alignment = { vertical: "top", wrapText: ["remarks", "missing"].includes(c.key) };
       // only what is still to fill can be typed; filled cells are grey and locked (sheet protection, no password)
-      const open = openFor(p as never, c);
+      const open = openFor(p as never, c, tip);
       cell.protection = { locked: !open };
       if (!open && c.kind !== "tool" && c.kind !== "hidden")
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GREY } };
       if (["manufacturer_no", "material_group", "mfr_part_no"].includes(c.key)) cell.numFmt = "@";
+      if (c.key === "class_name" && !p.class_name) {
+        const others = (tips.get(p.id) ?? []).map(tipText).filter((x) => x !== tip);
+        if (others.length) cell.note = `${tip ? "Other" : "Possible"} classes:\n${others.join("\n")}`;
+      }
     });
     // "Still missing": the names of the required cells that are empty, updated by Excel while typing
     const parts = [...required].map((k) => `IF(${L(k)}${r}="","${fieldShort(k)}; ","")`);
@@ -138,6 +162,24 @@ export async function buildToFillWorkbook(
           },
         ],
       });
+    }
+    // the suggested class needs its Y, or another class; until then both cells are yellow
+    if (tip) {
+      const open = `AND(TRIM(${L("class_ok")}${r})="",${L("class_name")}${r}=${L("class_tip")}${r})`;
+      parts.push(`IF(${open},"${fieldShort("class_ok")}; ","")`);
+      count += `+IF(${open},1,0)`;
+      for (const k of ["class_name", "class_ok"])
+        ws.addConditionalFormatting({
+          ref: `${L(k)}${r}`,
+          rules: [
+            {
+              type: "expression",
+              priority: 1,
+              formulae: [open],
+              style: { fill: { type: "pattern", pattern: "solid", bgColor: { argb: YELLOW } } },
+            },
+          ],
+        });
     }
     ws.getCell(`${L("missing")}${r}`).value = {
       formula: `IF(${count}=0,"complete",${parts.join("&")})`,
@@ -208,6 +250,7 @@ export async function buildToFillWorkbook(
   list("part_category", `"${PART_CATEGORIES.join(",")}"`);
   list("de_ok", '"Y"');
   list("en_ok", '"Y"');
+  list("class_ok", '"Y"');
   if (nClasses) list("class_name", `Classes!$A$2:$A$${nClasses + 1}`);
   if (nGroups) list("material_group", `'Material groups'!$A$2:$A$${nGroups + 1}`);
   if (nLines)

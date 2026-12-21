@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { alnum, checkDuplicates, chunks, duplicateFlags, type DupModes } from "../../src/domain/duplicates";
 import { checkPart } from "../../src/domain/part-checks";
-import type { RecordOf } from "../../src/domain/schema";
+import type { RecordOf } from "../../src/domain/types";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
 import type { DataService } from "../../src/services/data-service";
@@ -30,7 +30,7 @@ describe("part numbers in other scripts", () => {
   it.each([GROMMET, MAGNET, "부품-123", "零件-456"])("%s: no error and no warning", async (no) => {
     const part = (await ds.repo("parts").all({ status: "ready_for_sap" } as never))[0]!;
     const rules = await loadPartRules(ds);
-    const res = checkPart({ ...part, mfr_part_no: no } as never, rules);
+    const res = checkPart({ ...part, mfr_part_no: no } as never, rules.rules);
     expect(res.issues.filter((i) => i.field === "mfr_part_no")).toEqual([]);
   });
 

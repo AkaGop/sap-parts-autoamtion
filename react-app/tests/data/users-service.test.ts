@@ -52,13 +52,13 @@ describe("users service", () => {
     expect((await user("a@x.invalid")).active).toBe(false);
   });
 
-  it("refuses to take users.manage away from the only role that has it", async () => {
+  it("the role Admin keeps every right: none can be taken away, no rename, no delete", async () => {
     const admin = await role("Admin");
-    await expect(
-      saveRolePermissions(ds, [
-        { role: admin, permissions: admin.permissions.filter((p) => p !== "users.manage") },
-      ]),
-    ).rejects.toThrow(/nobody/);
+    await saveRolePermissions(ds, [{ role: admin, permissions: ["audit.view"] }]);
+    const after = await role("Admin");
+    expect(after.permissions).toEqual(expect.arrayContaining(["users.manage", "sap.create"]));
+    await expect(renameRole(ds, after, "Boss")).rejects.toThrow(/always stays/);
+    await expect(deleteRole(ds, after)).rejects.toThrow(/always stays/);
   });
 
   it("saves rights for several roles; stale versions conflict", async () => {

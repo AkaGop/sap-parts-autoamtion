@@ -14,7 +14,7 @@ test("edit an SAP value, save, and it survives a reload", async ({ page }) => {
   await page.reload();
   await ready(page);
   await expect(page.getByLabel("storage_type", { exact: true })).toHaveValue("E20");
-  await expect(page.getByRole("checkbox", { name: /Only values to check \(3\)/ })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Only values to check \(1\)/ })).toBeVisible();
 });
 
 test("a required SAP value cannot be emptied", async ({ page }) => {
@@ -29,7 +29,7 @@ test("search and the check! filter narrow the list", async ({ page }) => {
   await page.goto("/#/settings/sapProfile");
   await ready(page);
   await page.getByRole("checkbox", { name: /Only values to check/ }).check();
-  await expect(page.locator("tr[data-key]")).toHaveCount(4);
+  await expect(page.locator("tr[data-key]")).toHaveCount(1);
   await page.getByRole("checkbox", { name: /Only values to check/ }).uncheck();
   await page.getByRole("searchbox").fill("valuation");
   await expect(page.locator('tr[data-key="valuation_category"]')).toBeVisible();

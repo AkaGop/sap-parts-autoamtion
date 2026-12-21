@@ -42,10 +42,15 @@ describe("access rules", () => {
     expect(lockoutProblem(before, { users: [{ ...admin, roles: ["Requester"] }, req], roles })).toMatch(
       /nobody/,
     );
-    const noManage = roles.map((r) =>
-      r.name === "Admin" ? { ...r, permissions: r.permissions.filter((p) => p !== "users.manage") } : r,
-    );
-    expect(lockoutProblem(before, { users: [admin, req], roles: noManage })).toMatch(/nobody/);
+    // another role than Admin gives the right: it cannot be taken away either
+    const boss = { name: "Boss", permissions: ["users.manage"] };
+    const bossUser = { ...admin, roles: ["Boss"] };
+    expect(
+      lockoutProblem(
+        { users: [bossUser], roles: [...roles, boss] },
+        { users: [bossUser], roles: [...roles, { ...boss, permissions: [] }] },
+      ),
+    ).toMatch(/nobody/);
     expect(lockoutProblem(before, { users: [admin, { ...req, roles: ["Admin"] }], roles })).toBeNull();
   });
 

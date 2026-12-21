@@ -13,8 +13,10 @@ const body = (head: string) => {
 };
 
 describe("PO text in English and German", () => {
-  it("MM01 writes one language; the rest is done in MM02 after NEW and UNV", () => {
-    expect(body("Sub FirstPoText(")).not.toContain('"DE"');
+  it("MM01 writes no PO text; both are written in MM02 after NEW and UNV, German first (M9.12)", () => {
+    expect(body("Function CreateMain(")).not.toContain("WriteEditor");
+    const want = body("Sub EnsurePoTexts(");
+    expect(want.indexOf('want("DE")')).toBeLessThan(want.indexOf('want("EN")'));
     const part = body("Function ProcessPart(");
     expect(part.indexOf("EnsurePoTexts p, matnr")).toBeGreaterThan(part.indexOf('matnr, "UNV"'));
     const all = body("Sub EnsurePoTexts(");

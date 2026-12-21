@@ -119,8 +119,9 @@ describe("the message in simple words", () => {
     expect(of(0)).toEqual([
       {
         k: "classMissing",
-        v: "Construction of connection, Connection type, Thread Ident. Letter / Type, Material, Material Group, Material Number",
+        v: "Construction of connection, Connection type, Thread Ident. Letter / Type",
       },
+      { k: "classEmpty", v: "Material, Material Group, Material Number" },
       { k: "valueKey" },
       { k: "price" },
       { k: "deNotRead" },
@@ -146,19 +147,21 @@ describe("the message in simple words", () => {
 });
 
 describe("files dropped on SAP Monitor", () => {
-  it("one file with results and log: saved at once, four parts to check, searches and seconds kept", async () => {
+  it("one file with results and log: saved at once, three parts to check, searches and seconds kept", async () => {
     const r = await takeSapFiles(ds, [file(RESULTS, oneFile())], user);
     expect(r).toMatchObject({ failed: [], unchanged: [], notTaken: [], problems: [] });
     expect(r.created).toEqual(ids);
     const h = await run();
-    expect(h).toMatchObject({ created: 5, waiting: 0, seconds: 562.2, toCheck: 5 });
+    expect(h).toMatchObject({ created: 5, waiting: 0, seconds: 562.2, toCheck: 3 });
     expect(
-      h.rows.map((x) => x.findings.map((f) => f.k).filter((k) => k !== "price" && k !== "valueKey")),
+      h.rows.map((x) =>
+        x.findings.map((f) => f.k).filter((k) => k !== "price" && k !== "valueKey" && k !== "classEmpty"),
+      ),
     ).toEqual([
       ["poGerman", "classMissing", "deNotRead"],
-      ["classMissing", "deNotRead"],
+      ["deNotRead"],
       ["poGerman", "classMissing", "deNotRead"],
-      ["classMissing", "deNotRead"],
+      ["deNotRead"],
       ["poGerman", "cut", "deNotRead"],
     ]);
     expect(h.info!.parts[ids[0]!]!.searches[0]).toEqual(["320-A272-M04-122", 0]);
@@ -167,16 +170,16 @@ describe("files dropped on SAP Monitor", () => {
 
   it("the two files of an older script together, in any order, say the same", async () => {
     await takeSapFiles(ds, [file(LOG, utf16(logText)), file(RESULTS, utf8(results()))], user);
-    expect(await run()).toMatchObject({ created: 5, seconds: 562.2, toCheck: 5 });
+    expect(await run()).toMatchObject({ created: 5, seconds: 562.2, toCheck: 3 });
   });
 
   it("results first, the log later, the results once more: nothing counts twice, nothing is lost", async () => {
     await takeSapFiles(ds, [file(RESULTS, utf8(results()))], user);
-    expect((await run()).rows.filter(needsCheck)).toHaveLength(4);
+    expect((await run()).rows.filter(needsCheck)).toHaveLength(2);
     const r = await takeSapFiles(ds, [file(LOG, utf16(logText))], user);
     expect(r).toMatchObject({ created: [], problems: [], logs: [expect.any(String)] });
     await takeSapFiles(ds, [file(RESULTS, utf8(results()))], user);
-    expect(await run()).toMatchObject({ created: 5, seconds: 562.2, toCheck: 5 });
+    expect(await run()).toMatchObject({ created: 5, seconds: 562.2, toCheck: 3 });
   });
 
   it("a wrong file and a log of another run say why", async () => {

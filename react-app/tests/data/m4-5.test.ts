@@ -105,7 +105,7 @@ describe("lines -> parts", () => {
       country_origin: "JP",
       base_uom: "PCS",
     });
-    expect(first.remarks).toContain("Class hint: COVER FRAME  |  ECL_B_27144001");
+    expect(first.remarks).not.toContain("Class hint");
   });
 
   it("skips lines already in SAP and part numbers already in parts", async () => {
