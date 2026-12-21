@@ -83,6 +83,22 @@ describe("backup and restore", () => {
     expect(text).toMatch(/row 5: not a record/);
   });
 
+  it("a backup from before a field was taken out is restored, and its records can be saved again", async () => {
+    const quote = await ds.repo("quotes").create({ file_name: "old.pdf", kind: "pdf" } as never);
+    const backup = JSON.parse(JSON.stringify(await buildBackup(ds, "a@x.invalid"))) as {
+      entities: Record<string, Record<string, unknown>[]>;
+    };
+    backup.entities.quotes![0]!.file_ref = null;
+    backup.entities.quotes![0]!.contact_person = "Somebody";
+    backup.entities.roles![0]!.field_groups = [];
+    const parsed = parseBackup(JSON.stringify(backup));
+    expect(parsed).toMatchObject({ ok: true });
+    await restoreBackup(ds, (parsed as Extract<typeof parsed, { ok: true }>).backup);
+    const back = (await ds.repo("quotes").get(quote.id))!;
+    expect(back).not.toHaveProperty("contact_person");
+    expect((await ds.repo("quotes").update(back.id, { quote_no: "A-1" }, back.version)).quote_no).toBe("A-1");
+  });
+
   it("a failed check changes nothing", async () => {
     const before = await buildBackup(ds, "a@x.invalid");
     expect(parseBackup("{}").ok).toBe(false);

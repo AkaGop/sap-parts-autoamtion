@@ -18,7 +18,7 @@ const user = async (email: string) => (await ds.repo("users").all({ email }))[0]
 
 beforeEach(async () => {
   ds = createLocalDataService(new MemoryDriver(), { now: () => new Date(), user: () => "a@x.invalid" });
-  await ds.repo("roles").bulkCreate(SEED_ROLES.map((r) => ({ ...r, field_groups: [] })));
+  await ds.repo("roles").bulkCreate(SEED_ROLES);
   await ds.repo("users").bulkCreate([
     { email: "a@x.invalid", name: "Admin A", roles: ["Admin"], active: true },
     { email: "r@x.invalid", name: "Req R", roles: ["Requester"], active: true },

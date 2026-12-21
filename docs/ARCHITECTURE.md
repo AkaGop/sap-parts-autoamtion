@@ -89,10 +89,10 @@ All records share: `id` (stable app ID, not the SharePoint item ID), `created_at
 | Purchasing / MRP | `price` (EUR), `moq`, `planned_deliv_time`, `reorder_point`, `mrp_controller`, `purchasing_group`, `consignment` |
 | Texts / classification | `po_text_en`, `po_text_de` (empty = template), `use_for` (lines), `extra_chars` (list of name=value) |
 | Source | `quote_id`, `quote_line_id`, `src_desc`, `src_mfr_part`, `src_qty`, `src_ref`, `mnt_engineer` |
-| Workflow | `remarks`, `create_anyway` (duplicate override), `approved_by/at`, `cancel_reason`, `cancelled_by/at`, `submitted_by/at` |
+| Workflow | `remarks`, `create_anyway` (duplicate override), `cancel_reason`, `cancelled_by/at`, `submitted_by/at` |
 | SAP result | `sap_matnr`, `sap_main` / `sap_new` / `sap_unv` (ok/failed), `sap_message`, `sap_created_by/at`, `handover_batch_id` |
 
-**Quote** (`SAP_Quotes`): `id`, `file_ref`, `file_name`, `kind` (PDF / SPL Excel), `layout` (SCHMID / Stepan / Hirata /
+**Quote** (`SAP_Quotes`): `id`, `file_name`, `kind` (PDF / SPL Excel), `layout` (SCHMID / Stepan / Hirata /
 general / SPL), `supplier_name`, `supplier_no`, `quote_no`, `quote_date`, `currency`, `valid_until`, `line_count`,
 `check_count`, `uploaded_by/at`.
 
@@ -100,7 +100,7 @@ general / SPL), `supplier_name`, `supplier_no`, `quote_no`, `quote_date`, `curre
 `list_price`, `currency`, `discount`, `net_price_eur`, `moq`, `lead_time`, `ats_matnr` (already in SAP), `check`
 (OK / NOTE / CHECK / IN_SAP), `check_message`, `part_id` (once taken).
 
-**Hand-over batch** (`SAP_Handovers`, new): one export to SAP: `id`, `system`, `part_ids`, `file_ref`,
+**Hand-over batch** (`SAP_Handovers`, new): one export to SAP: `id`, `system`, `part_ids`, `file_name`,
 `exported_by/at`, `imported_at`, `result_summary`. Lets us see which parts went out in which file and
 read the results back safely.
 

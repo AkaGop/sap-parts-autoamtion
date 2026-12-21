@@ -143,8 +143,6 @@ export const SCHEMA = {
       create_anyway: bool("Create even if a duplicate is found"),
       submitted_by: text("Submitted by"),
       submitted_at: { type: "datetime", label: "Submitted at" },
-      approved_by: text("Approved by"),
-      approved_at: { type: "datetime", label: "Approved at" },
       cancel_reason: text("Cancel reason"),
       cancelled_by: text("Cancelled by"),
       cancelled_at: { type: "datetime", label: "Cancelled at" },
@@ -166,7 +164,6 @@ export const SCHEMA = {
     description: "One uploaded supplier quote (PDF) or AT&S spare part list (Excel).",
     fields: {
       file_name: text("File name", { required: true }),
-      file_ref: text("File in library"),
       kind: choice("Kind", QUOTE_KINDS, { required: true }),
       layout: text("Layout / template"),
       supplier_name: text("Supplier name", { indexed: true }),
@@ -180,7 +177,6 @@ export const SCHEMA = {
       min_order_amount: num("Minimum order amount"),
       payment_terms: text("Payment terms"),
       incoterms: text("Incoterms"),
-      contact_person: text("Contact person"),
       line_count: num("Lines"),
       check_count: num("Lines with CHECK"),
       notes: { type: "list", label: "Document notes" },
@@ -245,10 +241,8 @@ export const SCHEMA = {
       sap_system: choice("SAP system", SAP_SYSTEMS, { required: true }),
       part_ids: { type: "list", label: "Parts", required: true },
       file_name: text("File name", { required: true }),
-      file_ref: text("File in library"),
       exported_by: text("Exported by", { required: true }),
       exported_at: { type: "datetime", label: "Exported at", required: true },
-      result_file_ref: text("Returned file"),
       imported_at: { type: "datetime", label: "Results imported at" },
       result_summary: text("Result summary"),
       result_rows: {
@@ -453,7 +447,6 @@ export const SCHEMA = {
     fields: {
       name: text("Name", { required: true, unique: true }),
       permissions: { type: "list", label: "Permissions", required: true },
-      field_groups: { type: "list", label: "Field groups this role may edit (empty = all)" },
     },
   },
   attachments: {
@@ -475,7 +468,6 @@ export const SCHEMA = {
         file: true,
         help: "SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened",
       },
-      file_ref: text("File in library"),
     },
   },
   audit: {
@@ -497,3 +489,22 @@ export const SCHEMA = {
 
 export type EntityName = keyof typeof SCHEMA;
 export const ENTITY_NAMES = Object.keys(SCHEMA) as EntityName[];
+
+/**
+ * Fields taken out of SCHEMA (they were never filled): records and backups saved before 2026-12-21 still have them.
+ * They are dropped when read, otherwise such a record could not be saved again ("Unknown field").
+ */
+const RETIRED_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
+  parts: ["approved_by", "approved_at"],
+  quotes: ["file_ref", "contact_person"],
+  handovers: ["file_ref", "result_file_ref"],
+  roles: ["field_groups"],
+  attachments: ["file_ref"],
+};
+
+/** The record without retired fields. */
+export function withoutRetired<T extends object>(entity: EntityName, row: T): T {
+  const old = (RETIRED_FIELDS[entity] ?? []).filter((f) => f in row);
+  if (!old.length) return row;
+  return Object.fromEntries(Object.entries(row).filter(([k]) => !old.includes(k))) as T;
+}

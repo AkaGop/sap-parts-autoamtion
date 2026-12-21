@@ -18,7 +18,7 @@ export const SMALL_SEED: SeedFile = {
   format: 1,
   source: "test",
   entities: {
-    roles: SEED_ROLES.map((r) => ({ name: r.name, permissions: [...r.permissions], field_groups: null })),
+    roles: SEED_ROLES.map((r) => ({ name: r.name, permissions: [...r.permissions] })),
     users: [
       { email: "local.admin@example.invalid", name: "Local Admin", roles: ["Admin"], active: true },
       { email: "requester@example.invalid", name: "Test Requester", roles: ["Requester"], active: true },

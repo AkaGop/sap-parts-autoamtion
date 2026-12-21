@@ -7,7 +7,6 @@ import { MemoryDriver } from "./repositories/local/driver";
 import type { DataService } from "./services/data-service";
 import { createAppDataService, createLocalDataService } from "./services/service-factory";
 import "./styles/abf.css";
-import "./styles/abf-screens.css";
 import "./styles/app.css";
 
 const config = loadAppConfig();

@@ -65,7 +65,6 @@ export async function createRole(ds: DataService, name: string, copyFrom?: strin
     permissions: (source && isAdminRole(source.name) ? ALL_PERMISSIONS : (source?.permissions ?? [])).filter(
       (p) => !RETIRED_PERMISSIONS.has(p),
     ),
-    field_groups: [],
   });
 }
 

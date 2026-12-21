@@ -8,7 +8,6 @@ const roles: Role[] = SEED_ROLES.map((r, i) => ({
   id: `r${i}`,
   name: r.name,
   permissions: [...r.permissions],
-  field_groups: null,
 }));
 const user = (email: string, r: string[], active = true): User => ({
   ...meta,
@@ -23,7 +22,7 @@ const users = [user("admin@x", ["Admin"]), user("req@x", ["Requester"]), user("o
 describe("permissions", () => {
   it("unions role permissions, case-insensitive role names, ignores unknown keys", () => {
     const p = permissionsOf(
-      [...roles, { ...meta, name: "Odd", permissions: ["nope", "audit.view"], field_groups: null }],
+      [...roles, { ...meta, name: "Odd", permissions: ["nope", "audit.view"] }],
       ["requester", "odd"],
     );
     expect([...p].sort()).toEqual([

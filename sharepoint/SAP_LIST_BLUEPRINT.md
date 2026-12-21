@@ -28,10 +28,10 @@ A test fails when this file is out of date.
 
 | # | List | What | Columns |
 |---|---|---|---|
-| 1 | [SAP_Parts](#sap_parts) | One spare part from first idea (or quote line) to SAP number. | 53 |
-| 2 | [SAP_Quotes](#sap_quotes) | One uploaded supplier quote (PDF) or AT&S spare part list (Excel). | 29 |
+| 1 | [SAP_Parts](#sap_parts) | One spare part from first idea (or quote line) to SAP number. | 51 |
+| 2 | [SAP_Quotes](#sap_quotes) | One uploaded supplier quote (PDF) or AT&S spare part list (Excel). | 27 |
 | 3 | [SAP_QuoteLines](#sap_quotelines) | One line read from a quote, with its check result. | 25 |
-| 4 | [SAP_Handovers](#sap_handovers) | One text file for the SAP script and the results read back (SAP Monitor). | 16 |
+| 4 | [SAP_Handovers](#sap_handovers) | One text file for the SAP script and the results read back (SAP Monitor). | 14 |
 | 5 | [SAP_MasterList](#sap_masterlist) | The master spare part list (replaces Spare_Part_Master_List_HTB3.xlsx). | 26 |
 | 6 | [SAP_Classes](#sap_classes) | Allowed classification classes (Material_Code.xlsx). | 5 |
 | 7 | [SAP_ToolLines](#sap_toollines) | Allowed 'Use for' entries: lines, names for several lines, groups, N/A (Tool_lines.xlsx). | 5 |
@@ -44,8 +44,8 @@ A test fails when this file is out of date.
 | 14 | [SAP_Profiles](#sap_profiles) | The SAP default values for one plant (Defaults sheet). One profile: HTB3 / 0230. | 3 |
 | 15 | [SAP_Settings](#sap_settings) | One app setting per row (described in config/settings-registry.ts). | 2 |
 | 16 | [SAP_Users](#sap_users) | People who use the app and their roles (matched to the Microsoft sign-in by email). | 4 |
-| 17 | [SAP_Roles](#sap_roles) | Roles and their permission keys (role names decided later). | 3 |
-| 18 | [SAP_Attachments](#sap_attachments) | Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: list SAP_Files, read only when the file is opened (decision 71). | 7 |
+| 17 | [SAP_Roles](#sap_roles) | Roles and their permission keys (role names decided later). | 2 |
+| 18 | [SAP_Attachments](#sap_attachments) | Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: list SAP_Files, read only when the file is opened (decision 71). | 6 |
 | 19 | [SAP_AuditLog](#sap_auditlog) | Who changed what and when. Written by the app on every save; never edited. | 7 |
 
 ## SAP_Parts
@@ -94,8 +94,6 @@ One spare part from first idea (or quote line) to SAP number. App entity `parts`
 | `create_anyway` | Create even if a duplicate is found | Yes/No |  |  |  |
 | `submitted_by` | Submitted by | Single line of text |  |  |  |
 | `submitted_at` | Submitted at | Date and time |  |  |  |
-| `approved_by` | Approved by | Single line of text |  |  |  |
-| `approved_at` | Approved at | Date and time |  |  |  |
 | `cancel_reason` | Cancel reason | Single line of text |  |  |  |
 | `cancelled_by` | Cancelled by | Single line of text |  |  |  |
 | `cancelled_at` | Cancelled at | Date and time |  |  |  |
@@ -115,7 +113,6 @@ One uploaded supplier quote (PDF) or AT&S spare part list (Excel). App entity `q
 | Column | Label | SharePoint type | Required | Indexed | Notes |
 |---|---|---|---|---|---|
 | `file_name` | File name | Single line of text | yes |  |  |
-| `file_ref` | File in library | Single line of text |  |  |  |
 | `kind` | Kind | Choice | yes |  | choices: pdf, spare_part_list |
 | `layout` | Layout / template | Single line of text |  |  |  |
 | `supplier_name` | Supplier name | Single line of text |  | yes |  |
@@ -129,7 +126,6 @@ One uploaded supplier quote (PDF) or AT&S spare part list (Excel). App entity `q
 | `min_order_amount` | Minimum order amount | Number |  |  |  |
 | `payment_terms` | Payment terms | Single line of text |  |  |  |
 | `incoterms` | Incoterms | Single line of text |  |  |  |
-| `contact_person` | Contact person | Single line of text |  |  |  |
 | `line_count` | Lines | Number |  |  |  |
 | `check_count` | Lines with CHECK | Number |  |  |  |
 | `notes` | Document notes | Multiple lines of text (JSON list) |  |  |  |
@@ -185,10 +181,8 @@ One text file for the SAP script and the results read back (SAP Monitor). App en
 | `sap_system` | SAP system | Choice | yes |  | choices: C48, P50 |
 | `part_ids` | Parts | Multiple lines of text (JSON list) | yes |  |  |
 | `file_name` | File name | Single line of text | yes |  |  |
-| `file_ref` | File in library | Single line of text |  |  |  |
 | `exported_by` | Exported by | Single line of text | yes |  |  |
 | `exported_at` | Exported at | Date and time | yes |  |  |
-| `result_file_ref` | Returned file | Single line of text |  |  |  |
 | `imported_at` | Results imported at | Date and time |  |  |  |
 | `result_summary` | Result summary | Single line of text |  |  |  |
 | `result_rows` | Results per part | Multiple lines of text (JSON) |  |  | What SAP said per part: result, SAP number, steps, message, findings, time, seconds (SAP Monitor) |
@@ -362,7 +356,6 @@ Roles and their permission keys (role names decided later). App entity `roles`; 
 |---|---|---|---|---|---|
 | `name` | Name | Single line of text | yes |  | unique |
 | `permissions` | Permissions | Multiple lines of text (JSON list) | yes |  |  |
-| `field_groups` | Field groups this role may edit (empty = all) | Multiple lines of text (JSON list) |  |  |  |
 
 ## SAP_Attachments
 
@@ -376,7 +369,6 @@ Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the
 | `mime` | File type | Single line of text |  |  |  |
 | `size` | Size (bytes) | Number | yes |  |  |
 | `content` | File content (base64) | Multiple lines of text (plain) |  |  | file: kept in SAP_Files; SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened |
-| `file_ref` | File in library | Single line of text |  |  |  |
 
 ## SAP_AuditLog
 

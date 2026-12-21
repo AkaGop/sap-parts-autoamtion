@@ -133,10 +133,6 @@
   color: var(--warning-fg);
   font-size: 12px;
 }
-.ok-text {
-  color: var(--ok-fg);
-  font-size: 12px;
-}
 /* Excel workflow (M9.5): one panel, four equal steps; title, hint and box line up over all steps (subgrid) */
 .excel-steps {
   margin-bottom: 20px;

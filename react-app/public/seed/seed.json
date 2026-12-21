@@ -41113,8 +41113,7 @@
      "settings.edit",
      "users.manage",
      "audit.view"
-    ],
-    "field_groups": null
+    ]
    },
    {
     "name": "Key user",
@@ -41131,8 +41130,7 @@
      "masterlist.edit",
      "ref.edit",
      "audit.view"
-    ],
-    "field_groups": null
+    ]
    },
    {
     "name": "Manager",
@@ -41140,8 +41138,7 @@
      "parts.send_back",
      "parts.cancel",
      "audit.view"
-    ],
-    "field_groups": null
+    ]
    },
    {
     "name": "Requester",
@@ -41150,8 +41147,7 @@
      "parts.create",
      "parts.edit",
      "parts.submit"
-    ],
-    "field_groups": null
+    ]
    }
   ],
   "users": [

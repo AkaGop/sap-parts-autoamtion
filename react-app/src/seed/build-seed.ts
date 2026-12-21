@@ -44,7 +44,7 @@ export async function buildSeed(
       charMap: parseCharMap(template),
       sapProfiles: [parseSapProfile(template)],
       exchangeRates: parseExchangeRates(text("exchange_rates.txt")),
-      roles: SEED_ROLES.map((r) => ({ name: r.name, permissions: [...r.permissions], field_groups: null })),
+      roles: SEED_ROLES.map((r) => ({ name: r.name, permissions: [...r.permissions] })),
       users: [{ email: LOCAL_ADMIN_EMAIL, name: "Local Admin", roles: ["Admin"], active: true }],
     },
   };

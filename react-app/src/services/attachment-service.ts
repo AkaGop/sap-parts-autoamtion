@@ -123,7 +123,6 @@ export async function addAttachment(
     mime: ALLOWED_TYPES[ext],
     size: file.bytes.length,
     content: toBase64(file.bytes),
-    file_ref: null,
   });
   return { ...row, content: null };
 }

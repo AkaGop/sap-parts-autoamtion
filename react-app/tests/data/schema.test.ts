@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 import { buildBlueprint } from "../../src/domain/blueprint";
 import { ENTITY_NAMES, SCHEMA, type FieldDef } from "../../src/domain/schema";
 import { checkField, validateRecord } from "../../src/domain/validate-record";
+import { MemoryDriver } from "../../src/repositories/local/driver";
+import { createLocalDataService } from "../../src/services/service-factory";
 
 describe("schema", () => {
   it("has unique SharePoint list names starting with SAP_", () => {
@@ -69,5 +71,19 @@ describe("field checks", () => {
     expect(validateRecord("charMap", { characteristic: "a", part_field: "b", extra: 1 })).toEqual([
       { field: "extra", message: "Unknown field extra" },
     ]);
+  });
+});
+
+describe("fields taken out of the model", () => {
+  it("a stored record that still has one can be read and saved again", async () => {
+    const driver = new MemoryDriver();
+    const ds = createLocalDataService(driver, { now: () => new Date(), user: () => "a@x.invalid" });
+    const role = await ds.repo("roles").create({ name: "Old role", permissions: [] });
+    await driver.put("roles", { ...role, field_groups: [] });
+    expect(await ds.repo("roles").get(role.id)).not.toHaveProperty("field_groups");
+    expect((await ds.repo("roles").all())[0]).not.toHaveProperty("field_groups");
+    const saved = await ds.repo("roles").update(role.id, { name: "Renamed" }, role.version);
+    expect(saved.name).toBe("Renamed");
+    expect(await driver.get("roles", role.id)).not.toHaveProperty("field_groups");
   });
 });

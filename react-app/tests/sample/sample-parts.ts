@@ -115,8 +115,6 @@ const rows: P[] = [
     use_for: "AOI",
     submitted_by: KELLY,
     submitted_at: "2026-11-18T10:00:00Z",
-    approved_by: MANAGER,
-    approved_at: "2026-11-19T16:20:00Z",
   },
   {
     status: "ready_for_sap",
@@ -134,8 +132,6 @@ const rows: P[] = [
     use_for: "DSM",
     submitted_by: KELLY,
     submitted_at: "2026-11-20T09:00:00Z",
-    approved_by: MANAGER,
-    approved_at: "2026-11-21T11:45:00Z",
     sap_system: "C48",
   },
   {
@@ -154,8 +150,6 @@ const rows: P[] = [
     use_for: "DSM, ELP, ENY",
     submitted_by: KELLY,
     submitted_at: "2026-11-21T13:10:00Z",
-    approved_by: MANAGER,
-    approved_at: "2026-11-22T08:30:00Z",
   },
   // In hand-over
   {
@@ -175,8 +169,6 @@ const rows: P[] = [
     use_for: "ECP, ELP",
     submitted_by: KELLY,
     submitted_at: "2026-11-12T09:00:00Z",
-    approved_by: MANAGER,
-    approved_at: "2026-11-13T10:00:00Z",
     handover_batch_id: "HB-2026-0007",
   },
   // Created
@@ -197,8 +189,6 @@ const rows: P[] = [
     use_for: "DSM",
     submitted_by: KELLY,
     submitted_at: "2026-11-02T09:00:00Z",
-    approved_by: MANAGER,
-    approved_at: "2026-11-03T09:00:00Z",
     handover_batch_id: "HB-2026-0005",
     sap_matnr: "6022811",
     sap_main: "ok",
@@ -223,8 +213,6 @@ const rows: P[] = [
     use_for: "N/A",
     submitted_by: KELLY,
     submitted_at: "2026-11-03T09:00:00Z",
-    approved_by: MANAGER,
-    approved_at: "2026-11-04T09:00:00Z",
     handover_batch_id: "HB-2026-0005",
     sap_matnr: "6022812",
     sap_main: "ok",
@@ -250,8 +238,6 @@ const rows: P[] = [
     use_for: "HIRATA MAG",
     submitted_by: KELLY,
     submitted_at: "2026-10-20T09:00:00Z",
-    approved_by: MANAGER,
-    approved_at: "2026-10-21T09:00:00Z",
     handover_batch_id: "HB-2026-0004",
     sap_matnr: "6022790",
     sap_main: "ok",

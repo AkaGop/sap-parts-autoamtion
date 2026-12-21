@@ -49,8 +49,6 @@
    "<Field Name='create_anyway' StaticName='create_anyway' DisplayName='create_anyway' Type='Boolean'><Default>0</Default></Field>",
    "<Field Name='submitted_by' StaticName='submitted_by' DisplayName='submitted_by' Type='Text' MaxLength='255' />",
    "<Field Name='submitted_at' StaticName='submitted_at' DisplayName='submitted_at' Type='DateTime' Format='DateTime' />",
-   "<Field Name='approved_by' StaticName='approved_by' DisplayName='approved_by' Type='Text' MaxLength='255' />",
-   "<Field Name='approved_at' StaticName='approved_at' DisplayName='approved_at' Type='DateTime' Format='DateTime' />",
    "<Field Name='cancel_reason' StaticName='cancel_reason' DisplayName='cancel_reason' Type='Text' MaxLength='255' />",
    "<Field Name='cancelled_by' StaticName='cancelled_by' DisplayName='cancelled_by' Type='Text' MaxLength='255' />",
    "<Field Name='cancelled_at' StaticName='cancelled_at' DisplayName='cancelled_at' Type='DateTime' Format='DateTime' />",
@@ -76,7 +74,6 @@
    "<Field Name='modified_by' StaticName='modified_by' DisplayName='modified_by' Type='Text' MaxLength='255' />",
    "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' />",
    "<Field Name='file_name' StaticName='file_name' DisplayName='file_name' Type='Text' MaxLength='255' />",
-   "<Field Name='file_ref' StaticName='file_ref' DisplayName='file_ref' Type='Text' MaxLength='255' />",
    "<Field Name='kind' StaticName='kind' DisplayName='kind' Type='Choice' FillInChoice='TRUE'><CHOICES><CHOICE>pdf</CHOICE><CHOICE>spare_part_list</CHOICE></CHOICES></Field>",
    "<Field Name='layout' StaticName='layout' DisplayName='layout' Type='Text' MaxLength='255' />",
    "<Field Name='supplier_name' StaticName='supplier_name' DisplayName='supplier_name' Type='Text' MaxLength='255' Indexed='TRUE' />",
@@ -90,7 +87,6 @@
    "<Field Name='min_order_amount' StaticName='min_order_amount' DisplayName='min_order_amount' Type='Number' />",
    "<Field Name='payment_terms' StaticName='payment_terms' DisplayName='payment_terms' Type='Text' MaxLength='255' />",
    "<Field Name='incoterms' StaticName='incoterms' DisplayName='incoterms' Type='Text' MaxLength='255' />",
-   "<Field Name='contact_person' StaticName='contact_person' DisplayName='contact_person' Type='Text' MaxLength='255' />",
    "<Field Name='line_count' StaticName='line_count' DisplayName='line_count' Type='Number' />",
    "<Field Name='check_count' StaticName='check_count' DisplayName='check_count' Type='Number' />",
    "<Field Name='notes' StaticName='notes' DisplayName='notes' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
@@ -157,10 +153,8 @@
    "<Field Name='sap_system' StaticName='sap_system' DisplayName='sap_system' Type='Choice' FillInChoice='TRUE'><CHOICES><CHOICE>C48</CHOICE><CHOICE>P50</CHOICE></CHOICES></Field>",
    "<Field Name='part_ids' StaticName='part_ids' DisplayName='part_ids' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
    "<Field Name='file_name' StaticName='file_name' DisplayName='file_name' Type='Text' MaxLength='255' />",
-   "<Field Name='file_ref' StaticName='file_ref' DisplayName='file_ref' Type='Text' MaxLength='255' />",
    "<Field Name='exported_by' StaticName='exported_by' DisplayName='exported_by' Type='Text' MaxLength='255' />",
    "<Field Name='exported_at' StaticName='exported_at' DisplayName='exported_at' Type='DateTime' Format='DateTime' />",
-   "<Field Name='result_file_ref' StaticName='result_file_ref' DisplayName='result_file_ref' Type='Text' MaxLength='255' />",
    "<Field Name='imported_at' StaticName='imported_at' DisplayName='imported_at' Type='DateTime' Format='DateTime' />",
    "<Field Name='result_summary' StaticName='result_summary' DisplayName='result_summary' Type='Text' MaxLength='255' />",
    "<Field Name='result_rows' StaticName='result_rows' DisplayName='result_rows' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
@@ -411,7 +405,6 @@
    "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' />",
    "<Field Name='name' StaticName='name' DisplayName='name' Type='Text' MaxLength='255' />",
    "<Field Name='permissions' StaticName='permissions' DisplayName='permissions' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
-   "<Field Name='field_groups' StaticName='field_groups' DisplayName='field_groups' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
    "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },
@@ -430,7 +423,6 @@
    "<Field Name='kind' StaticName='kind' DisplayName='kind' Type='Choice' FillInChoice='TRUE'><CHOICES><CHOICE>datasheet</CHOICE><CHOICE>photo</CHOICE><CHOICE>drawing</CHOICE><CHOICE>quote</CHOICE><CHOICE>other</CHOICE></CHOICES></Field>",
    "<Field Name='mime' StaticName='mime' DisplayName='mime' Type='Text' MaxLength='255' />",
    "<Field Name='size' StaticName='size' DisplayName='size' Type='Number' />",
-   "<Field Name='file_ref' StaticName='file_ref' DisplayName='file_ref' Type='Text' MaxLength='255' />",
    "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
   ]
  },

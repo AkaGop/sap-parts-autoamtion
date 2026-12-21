@@ -3,7 +3,7 @@
  * A file is checked completely before anything is replaced: format, version, known lists, every row valid,
  * ids unique. Restore replaces everything and then writes one "restore" audit entry.
  */
-import { ENTITY_NAMES, SCHEMA, type EntityName, type FieldDef } from "../domain/schema";
+import { ENTITY_NAMES, SCHEMA, withoutRetired, type EntityName, type FieldDef } from "../domain/schema";
 import { validateRecord } from "../domain/validate-record";
 import type { DataService } from "./data-service";
 
@@ -90,7 +90,10 @@ export function parseBackup(text: string): ParseResult {
       continue;
     }
     const ids = new Set<string>();
-    rows.forEach((row: unknown, i) => {
+    // a backup from before a field was taken out can still be restored
+    const current = rows.map((r) => (r && typeof r === "object" ? withoutRetired(entity, r) : r));
+    b.entities![entity] = current;
+    current.forEach((row: unknown, i) => {
       const where = `${label} row ${i + 1}`;
       if (!row || typeof row !== "object") return add(`${where}: not a record.`);
       const r = row as Record<string, unknown>;

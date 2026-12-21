@@ -1,5 +1,5 @@
 /** Repository on top of a StorageDriver: validation, unique checks, versions, paging. */
-import { SCHEMA, type EntityName, type FieldDef } from "../../domain/schema";
+import { SCHEMA, withoutRetired, type EntityName, type FieldDef } from "../../domain/schema";
 import type { DataFields, NewRecord, Patch, RecordOf } from "../../domain/types";
 import { validateRecord } from "../../domain/validate-record";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
@@ -51,7 +51,8 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
   }
 
   private async rows(): Promise<RecordOf<E>[]> {
-    return (await this.driver.getAll(this.entity)) as unknown as RecordOf<E>[];
+    const rows = await this.driver.getAll(this.entity);
+    return rows.map((r) => withoutRetired(this.entity, r)) as unknown as RecordOf<E>[];
   }
 
   async list(query: ListQuery<E> = {}): Promise<Page<RecordOf<E>>> {
@@ -87,7 +88,8 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
   }
 
   async get(id: string) {
-    return (await this.driver.get(this.entity, id)) as RecordOf<E> | null;
+    const row = await this.driver.get(this.entity, id);
+    return (row && withoutRetired(this.entity, row)) as RecordOf<E> | null;
   }
 
   async count(where?: Where<E>) {

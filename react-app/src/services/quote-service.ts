@@ -297,7 +297,6 @@ export async function saveQuotes(
     const v = validateRead(q, refs, today);
     const quote = await ds.repo("quotes").create({
       file_name: read.name,
-      file_ref: null,
       kind: read.kind,
       layout: doc.layout,
       supplier_name: doc.supplier,
@@ -311,7 +310,6 @@ export async function saveQuotes(
       min_order_amount: head.min_order_amount,
       payment_terms: head.payment_terms || null,
       incoterms: head.incoterms || null,
-      contact_person: null,
       line_count: doc.lines.length,
       check_count: v.lines.filter((l) => l.check === "CHECK" || l.check === "ERROR").length,
       notes: doc.notes,
