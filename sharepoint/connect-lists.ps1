@@ -8,9 +8,12 @@
 #   pac (default):  needs `pac auth create` and `pac code init` done once (docs/GO_LIVE.md)
 #   pa:             add -Tool pa; needs `npm run pa -- auth login` and `npm run pa -- app init` done once
 #                   (npm run pa uses the project's @microsoft/power-apps-cli; `npx pa` may fetch an unrelated package)
+#                   -ConnectionId <id>: the SharePoint connection for every list, so pa asks nothing
+#                   (the id is shown when pa asks "Select a connection", or by `npm run pa -- connection list`)
 param(
   [Parameter(Mandatory = $true)] [string]$Site,
-  [ValidateSet("pac", "pa")] [string]$Tool = "pac"
+  [ValidateSet("pac", "pa")] [string]$Tool = "pac",
+  [string]$ConnectionId = ""
 )
 $ErrorActionPreference = "Stop"
 
@@ -22,7 +25,11 @@ $failed = @()
 foreach ($list in $lists) {
   Write-Host "Connecting $list ..." -ForegroundColor Cyan
   if ($Tool -eq "pa") {
-    npm run -s pa -- app add data-source --connector shared_sharepointonline --dataset $Site --table $list --as table
+    if ($ConnectionId) {
+      npm run -s pa -- app add data-source --non-interactive --connector shared_sharepointonline --connection-id $ConnectionId --dataset $Site --table $list --as table
+    } else {
+      npm run -s pa -- app add data-source --connector shared_sharepointonline --dataset $Site --table $list --as table
+    }
   } else {
     pac code add-data-source -a sharepointonline -t $list -d $Site
   }
