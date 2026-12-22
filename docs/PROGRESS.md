@@ -3,6 +3,12 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M9.21 Excel spare part lists with drop-downs over whole columns - fixed (2026-12-22)
+
+- The AT&S spare part list SPL-DPM was not taken in step 1: it has drop-downs from row 6 down to the last Excel row. The Excel library worked through a million cells per column and never finished.
+- Drop-down rules are now taken out before an Excel is read (`services/excel-read.ts`); the values stay the same. The list is read in under a second.
+- Test: `tests/data/excel-read.test.ts` (without the fix it does not finish). Browser tests not run.
+
 ## M9.20 MOQ is required - built, to be checked in the browser (2026-12-22)
 
 - A part needs an MOQ before it goes to SAP (user). The fill table shows the MOQ cell when it is empty, the part page marks it with *, the Excel to fill marks the column as required (decision 112).

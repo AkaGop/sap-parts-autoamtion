@@ -36,9 +36,18 @@ function relative(base: string[], part: string): string {
 }
 
 /**
+ * Drop-down rules (data validations) are not needed to read values. A rule over whole columns
+ * ("X6:X1048576", as in AT&S spare part lists) makes exceljs work through a million cells per column: reading never
+ * ends (user, 2026-12-22, SPL-DPM). They are taken out before loading.
+ */
+const VALIDATIONS =
+  /<dataValidations\b[\s\S]*?<\/dataValidations>|<x14:dataValidations\b[\s\S]*?<\/x14:dataValidations>/g;
+
+/**
  * openpyxl (the Python tool) writes absolute targets ("/xl/comments/comment1.xml") and its own part names for
  * cell notes, which exceljs cannot follow (it expects xl/commentsN.xml and xl/drawings/vmlDrawingN.vml).
- * Rewrite the links relative and rename those parts before loading; other files are returned as they are.
+ * Rewrite the links relative and rename those parts before loading. Drop-down rules are taken out (VALIDATIONS).
+ * Other files are returned as they are.
  */
 export async function normalizeXlsx(data: ArrayBuffer | Uint8Array): Promise<Uint8Array> {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
@@ -73,6 +82,11 @@ export async function normalizeXlsx(data: ArrayBuffer | Uint8Array): Promise<Uin
       return tag.replace(/Target="[^"]+"/, `Target="${relative(base, part)}"`);
     });
     if (fixed !== xml) out.set(name, fixed);
+  }
+  for (const name of Object.keys(zip.files).filter((f) => /^xl\/worksheets\/[^/]+\.xml$/.test(f))) {
+    const xml = await zip.file(name)!.async("string");
+    const plain = xml.replace(VALIDATIONS, "");
+    if (plain !== xml) out.set(name, plain);
   }
   if (!out.size) return bytes;
   for (const [name, xml] of out) zip.file(name, xml);
