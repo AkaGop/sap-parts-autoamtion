@@ -5,7 +5,7 @@ import globals from "globals";
 import react from "eslint-plugin-react";
 
 export default tseslint.config(
-  { ignores: ["dist", "node_modules", "test-results", "playwright-report"] },
+  { ignores: ["dist", "node_modules", "test-results", "playwright-report", ".power", "src/generated"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

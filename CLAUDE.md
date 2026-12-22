@@ -100,12 +100,13 @@ What the tests are (all below `react-app/`):
 
 Generated, never edit by hand:
 
-| File                               | Made by                                    |
-| ---------------------------------- | ------------------------------------------ |
-| `docs/HOW_TO_USE.md`               | `npm run docs`, from `src/i18n/help.en.ts` |
-| `sharepoint/SAP_LIST_BLUEPRINT.md` | `npm run blueprint`, from the schema       |
-| `sharepoint/sap-lists.json`        | `npm run lists`, from the schema           |
-| `react-app/public/seed/seed.json`  | `npm run seed`, from `samples/reference/`  |
+| File                                                                           | Made by                                                                           |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `docs/HOW_TO_USE.md`                                                           | `npm run docs`, from `src/i18n/help.en.ts`                                        |
+| `sharepoint/SAP_LIST_BLUEPRINT.md`                                             | `npm run blueprint`, from the schema                                              |
+| `sharepoint/sap-lists.json`                                                    | `npm run lists`, from the schema                                                  |
+| `react-app/public/seed/seed.json`                                              | `npm run seed`, from `samples/reference/`                                         |
+| `react-app/power.config.json`, `react-app/.power/`, `react-app/src/generated/` | Power Apps CLI: `npm run pa -- app init`, `sharepoint/connect-lists.ps1 -Tool pa` |
 
 ## Rules
 
