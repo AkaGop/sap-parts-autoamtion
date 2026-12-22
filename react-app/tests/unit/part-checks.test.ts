@@ -59,6 +59,13 @@ describe("checkPart", () => {
       "supplier 100001 = ACME GMBH (DE)",
     ]);
   });
+  it("MOQ is required only with the setting; the Python rules do not ask for it", () => {
+    const noMoq = { ...GOOD, moq: "" };
+    expect(codes(noMoq)).not.toContain("moq_empty");
+    expect(codes(noMoq, { ...rules, moqRequired: true })).toContain("moq_empty");
+    expect(codes({ ...GOOD, moq: "1" }, { ...rules, moqRequired: true })).not.toContain("moq_empty");
+  });
+
   it("deactivated class, line, group and supplier are warnings, not errors", () => {
     const c = checkPart(
       {

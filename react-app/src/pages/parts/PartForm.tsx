@@ -182,7 +182,11 @@ export function PartForm({
               {g.fields.map((k) => {
                 const d = PART_FIELD_DEFS[k]!;
                 const label =
-                  REQUIRED.has(k) || (k === "use_for" && rules.useForRequired) ? `${d.label} *` : d.label;
+                  REQUIRED.has(k) ||
+                  (k === "use_for" && rules.useForRequired) ||
+                  (k === "moq" && rules.moqRequired)
+                    ? `${d.label} *`
+                    : d.label;
                 const issues = byField(k);
                 const cls = issues.some((i) => i.level === "error" && i.code !== "required")
                   ? " invalid"

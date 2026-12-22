@@ -208,9 +208,13 @@ export function openFor(part: Record<string, unknown>, c: FillColumn, classTip =
   return !!c.field && needsFill(part, c.field);
 }
 
-/** The required part fields that have a column (use_for only while the setting makes it required). */
-export function requiredKeys(useForRequired: boolean): string[] {
-  const req = new Set<string>([...PART_REQUIRED, ...(useForRequired ? ["use_for"] : [])]);
+/** The required part fields that have a column (use_for and moq only while their setting makes them required). */
+export function requiredKeys(useForRequired: boolean, moqRequired = false): string[] {
+  const req = new Set<string>([
+    ...PART_REQUIRED,
+    ...(useForRequired ? ["use_for"] : []),
+    ...(moqRequired ? ["moq"] : []),
+  ]);
   return FIELD_COLUMNS.filter((c) => req.has(c.field!)).map((c) => c.key);
 }
 

@@ -60,6 +60,7 @@ export async function loadPartRules(
       supplierStrict: v("checks.supplierStrict") !== false,
       materialGroups: allowedMaterialGroups(spec, groups, true),
       useForRequired: v("checks.useForRequired") !== false,
+      moqRequired: v("checks.moqRequired") !== false,
       useForMax: typeof max === "number" ? max : 0,
     },
     materialGroups,

@@ -277,7 +277,8 @@ export async function buildToFillWorkbook(
     todo.some((p) => tipOf(p)),
   );
   const letters = new Map(cols.map((c, i) => [c.key, colName(i + 1)]));
-  const required = requiredKeys(useForRequired).filter((k) => letters.has(k));
+  const moqRequired = (await getSetting<boolean>(ds, "checks.moqRequired")) !== false;
+  const required = requiredKeys(useForRequired, moqRequired).filter((k) => letters.has(k));
   const sheet: FillSheet = { ws, cols, required, letter: (k) => letters.get(k), last: todo.length + 1 };
 
   addHeader(sheet);

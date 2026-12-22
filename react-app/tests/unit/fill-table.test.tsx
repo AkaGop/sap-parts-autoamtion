@@ -86,6 +86,8 @@ describe("fill table", () => {
     });
     fireEvent.click(ok);
     type(cell("Use for", one), "N/A");
+    // the PDF has no MOQ: the table asks for it (setting "MOQ is required", on by default)
+    type(cell("MOQ", one), "1");
     type(cell("Material group", one), "3602");
     const cls = (await ds.repo("classes").all())[0]!.class_name;
     type(cell("Class", one), cls);

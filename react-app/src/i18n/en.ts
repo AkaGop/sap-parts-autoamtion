@@ -113,6 +113,9 @@ export const en = {
   "setting.checks.useForRequired.label": "“Use for” is required",
   "setting.checks.useForRequired.help":
     "Every part needs a “Use for” entry: a line, a name like HIRATA, or N/A if nothing fits.",
+  "setting.checks.moqRequired.label": "MOQ is required",
+  "setting.checks.moqRequired.help":
+    "Every part needs a minimum order quantity before it goes to SAP. Enter 1 if the supplier has none.",
   "setting.checks.useForMaxLength.label": "“Use for” - maximum length in SAP",
   "setting.checks.useForMaxLength.help":
     "Machine + lines must fit into this many characters. Empty = unknown (then SAP itself stops the part).",

@@ -146,6 +146,13 @@ export const SETTINGS: readonly SettingDef[] = [
     check: checkMaterialGroupSpec,
   },
   {
+    key: "checks.moqRequired",
+    group: "checks",
+    store: "app",
+    kind: "bool",
+    default: true,
+  },
+  {
     key: "checks.duplicatePartNo",
     group: "checks",
     store: "app",

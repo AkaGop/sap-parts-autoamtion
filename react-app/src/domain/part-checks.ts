@@ -201,6 +201,8 @@ export interface PartRules {
   supplierStrict: boolean;
   materialGroups: ReadonlyMap<string, string> | null;
   useForRequired: boolean;
+  /** MOQ must be filled (app setting, user 2026-12-22; not in the Python tool, so off by default) */
+  moqRequired?: boolean;
   /** 0 = no limit */
   useForMax: number;
 }
@@ -304,6 +306,8 @@ export function checkPart(input: Record<string, unknown>, rules: PartRules): Par
       "use_for_empty",
       "'Use for' is empty - enter the line(s), e.g. DSM; ECP - or N/A if nothing fits",
     );
+  if (rules.moqRequired && isEmpty(input.moq))
+    err("moq", "moq_empty", "'MOQ' is empty - enter the minimum order quantity (1 if the supplier has none)");
   const items = expandLines(lines, rules.toolLines);
   if (items.includes(USE_FOR_NA) && items.length > 1)
     err(

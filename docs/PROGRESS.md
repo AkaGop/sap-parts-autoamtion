@@ -3,6 +3,12 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M9.20 MOQ is required - built, to be checked in the browser (2026-12-22)
+
+- A part needs an MOQ before it goes to SAP (user). The fill table shows the MOQ cell when it is empty, the part page marks it with *, the Excel to fill marks the column as required (decision 112).
+- Setting "MOQ is required" (Settings > Checks), on by default. Enter 1 if the supplier has none. The Python rules stay unchanged: the rule is off there.
+- Tests: `tests/unit/part-checks.test.ts`, `tests/unit/fill-table.test.tsx`. Browser tests not run.
+
 ## M9.19 Delete a quote, clean up, honest counts - built, to be checked in the browser (2026-12-22)
 
 - **Delete** stands on every quote in "Quotes in work" (Parts page) and in the Quotes list, in work and archived (decisions 109 to 111).
