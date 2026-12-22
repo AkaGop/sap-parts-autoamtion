@@ -3,6 +3,12 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M9.22 SSQ is the MOQ in AT&S spare part lists - built, to be checked in the browser (2026-12-22)
+
+- In an AT&S spare part list the MOQ is in the column SSQ (user, decision 113). Where the MOQ cell is empty, the app takes the SSQ of the row; a filled MOQ stays. Without a MOQ column the SSQ is used.
+- Done in `services/quote-service.ts` (`ssqAsMoq`) before the list is read; the reader stays the Python tool's.
+- SPL-DPM: all 81 lines get their MOQ. Tests: `tests/data/excel-read.test.ts`. Browser tests not run.
+
 ## M9.21 Excel spare part lists with drop-downs over whole columns - fixed (2026-12-22)
 
 - The AT&S spare part list SPL-DPM was not taken in step 1: it has drop-downs from row 6 down to the last Excel row. The Excel library worked through a million cells per column and never finished.

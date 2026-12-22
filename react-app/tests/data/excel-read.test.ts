@@ -7,7 +7,8 @@ import { resolve } from "node:path";
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { readWorkbook } from "../../src/services/excel-read";
-import { readQuoteFile } from "../../src/services/quote-service";
+import { parseSpareList, SPL_SHEET } from "../../src/domain/quotes/spare-list";
+import { readQuoteFile, ssqAsMoq } from "../../src/services/quote-service";
 
 const SAMPLE = resolve(
   import.meta.dirname,
@@ -45,4 +46,40 @@ describe("reading an Excel with drop-downs over whole columns", () => {
     expect(a.quotes.map((q) => q.doc)).toEqual(b.quotes.map((q) => q.doc));
     expect(Date.now() - t0).toBeLessThan(10_000);
   }, 60_000);
+});
+
+describe("SSQ is the MOQ in AT&S spare part lists (decision 113)", () => {
+  const wb = (head: string[], ...rows: (string | number | null)[][]) => ({ [SPL_SHEET]: [head, ...rows] });
+
+  it("an empty MOQ takes the SSQ of the row; a filled MOQ stays", () => {
+    const out = ssqAsMoq(wb(["#", "MOQ", "SSQ"], [1, null, 4], [2, 10, 8], [3, "", null]))[SPL_SHEET]!;
+    expect(out.slice(1).map((r) => r[1])).toEqual([4, 10, ""]);
+  });
+
+  it("without a MOQ column the SSQ becomes the MOQ; without SSQ nothing changes", () => {
+    const out = ssqAsMoq(wb(["#", "SSQ"], [1, 4]))[SPL_SHEET]!;
+    expect(out[0]).toEqual(["#", "SSQ", "MOQ"]);
+    expect(out[1]).toEqual([1, 4, 4]);
+    const same = wb(["#", "MOQ"], [1, null]);
+    expect(ssqAsMoq(same)).toBe(same);
+  });
+
+  it("the lines read from a list get the SSQ as MOQ", () => {
+    const list = wb(
+      [
+        "#",
+        "Spare part description",
+        "Spare part Supplier",
+        "Supplier spare part no.",
+        "Price",
+        "Currency",
+        "MOQ",
+        "SSQ",
+      ],
+      [1, "Bellow", "Stephan GmbH", "DFR-CP-01", 390, "$", null, 1],
+      [2, "ICP Electrode", "Stephan GmbH", "DFR-CP-02", 2040, "$", 2, 4],
+    );
+    const [doc] = parseSpareList("SPL.xlsx", ssqAsMoq(list), new Date("2026-12-22T00:00:00Z"));
+    expect(doc!.lines.map((l) => l.moq)).toEqual([1, 2]);
+  });
 });

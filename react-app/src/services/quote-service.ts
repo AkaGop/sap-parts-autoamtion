@@ -11,7 +11,7 @@ import { readGeneric } from "../domain/quotes/generic";
 import { readHeader, type QuoteHeader } from "../domain/quotes/header";
 import type { QuoteDoc, QuoteLine } from "../domain/quotes/model";
 import { fullText, type PageText, type Word } from "../domain/quotes/pdf-words";
-import { isSpareList, parseSpareList } from "../domain/quotes/spare-list";
+import { isSpareList, parseSpareList, SPL_SHEET } from "../domain/quotes/spare-list";
 import {
   aliasFor,
   transferLines,
@@ -33,6 +33,7 @@ import { fromBase64, toBase64 } from "./base64";
 import type { DataService } from "./data-service";
 import { extOf } from "./file-name";
 import { loadDuplicateSource } from "./duplicate-service";
+import type { Workbook } from "../domain/reference-parsers";
 import { readWorkbook } from "./excel-read";
 import { readPdf, type PdfJsLike } from "./pdf-reader";
 import { removeParts } from "./work-data-service";
@@ -138,6 +139,39 @@ export function tidyDoc<D extends { lines: { description: string; unit: string; 
   };
 }
 
+/**
+ * AT&S spare part lists have the MOQ in the column SSQ (user, 2026-12-22, decision 113). Where the MOQ cell is
+ * empty, the SSQ of the row is taken. The reader itself stays as the Python tool's.
+ */
+export function ssqAsMoq(wb: Workbook): Workbook {
+  const rows = wb[SPL_SHEET];
+  if (!rows?.length) return wb;
+  const head = (rows[0] ?? []).map((c) =>
+    String(c ?? "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase(),
+  );
+  const ssq = head.indexOf("ssq");
+  if (ssq < 0) return wb;
+  let moq = head.indexOf("moq");
+  const first = [...(rows[0] ?? [])];
+  if (moq < 0) {
+    // no MOQ column: one is added at the end
+    moq = first.length;
+    first[moq] = "MOQ";
+  }
+  const empty = (v: unknown) => v === null || v === undefined || String(v).trim() === "";
+  const out = rows.map((r, i) => {
+    if (i === 0) return first;
+    if (!r || !empty(r[moq]) || empty(r[ssq])) return r;
+    const copy = [...r];
+    copy[moq] = r[ssq]!;
+    return copy;
+  });
+  return { ...wb, [SPL_SHEET]: out };
+}
+
 /** Reads the file into quotes (a PDF is one quote, a spare part list one per supplier). Nothing is saved. */
 export async function readQuoteFile(
   file: { name: string; bytes: Uint8Array },
@@ -176,7 +210,7 @@ export async function readQuoteFile(
     return fail("The Excel file cannot be opened.");
   }
   if (!isSpareList(wb)) fail('This Excel file is not an AT&S spare part list (no sheet "Spare Parts List").');
-  const docs = parseSpareList(name, wb, deps.today);
+  const docs = parseSpareList(name, ssqAsMoq(wb), deps.today);
   if (!docs.length) fail("The spare part list has no lines.");
   return {
     name,
