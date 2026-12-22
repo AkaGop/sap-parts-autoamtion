@@ -449,16 +449,37 @@ export async function quoteFile(
   return { name: q.file_name, mime: q.mime ?? "application/octet-stream", bytes: fromBase64(q.content) };
 }
 
-/** Deletes the quote and its lines; parts already created from it stay. */
+/** Parts of a quote that never went to SAP: deleted with the quote (user, 2026-12-22). */
+const UNFINISHED: ReadonlySet<string> = new Set(["to_fill", "ready_for_sap"]);
+
+export async function unfinishedParts(ds: DataService, quoteId: string) {
+  return (await ds.repo("parts").all({ quote_id: quoteId })).filter((p) => UNFINISHED.has(p.status));
+}
+
+/**
+ * Deletes the quote, its lines and its parts that never went to SAP (with their attachments). Parts sent to SAP,
+ * created or cancelled stay. Parts first, the quote last: a stop on the way can be repeated.
+ */
 export async function deleteQuote(
   ds: DataService,
   quote: Quote,
   can: (p: Permission) => boolean,
-): Promise<void> {
+): Promise<{ parts: number }> {
   guard(can);
+  const parts = await unfinishedParts(ds, quote.id);
+  if (parts.length && !can("parts.cancel"))
+    throw new ValidationError("parts", [
+      { field: "status", message: 'Deleting its parts needs the right "parts.cancel"' },
+    ]);
+  for (const p of parts) {
+    for (const a of await ds.repo("attachments").all({ part_id: p.id }))
+      await ds.repo("attachments").remove(a.id, a.version);
+    await ds.repo("parts").remove(p.id, p.version);
+  }
   for (const l of await ds.repo("quoteLines").all({ quote_id: quote.id }))
     await ds.repo("quoteLines").remove(l.id, l.version);
   await ds.repo("quotes").remove(quote.id, quote.version);
+  return { parts: parts.length };
 }
 
 /** Archived (M9.8, decision 93): done with it, out of the way; its PDF, lines and parts stay. */

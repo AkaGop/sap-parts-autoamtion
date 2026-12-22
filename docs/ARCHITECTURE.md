@@ -11,8 +11,8 @@ Reference for structure and principles: `abf-tracker/react-app`.
 2. **Configuration over code**: everything that today lives in the Defaults sheet, CharMap, Material_Code,
    Tool_lines, Suppliers, Glossary or the master list "Columns (tool)" sheet is data the admin edits in the app.
 3. **One source of truth per thing**: a part is one record from quote line to SAP number; no copies in files.
-4. **SAP is behind one boundary**: the app only produces an *SAP hand-over* (export file / "Ready for SAP"
-   records) and accepts *SAP results* (number, status, message). Manual, Python, PowerShell, PAD or the SAP
+4. **SAP is behind one boundary**: the app only produces an _SAP hand-over_ (export file / "Ready for SAP"
+   records) and accepts _SAP results_ (number, status, message). Manual, Python, PowerShell, PAD or the SAP
    connector can each sit behind that boundary without changing screens.
 5. **Behaviour parity with the Python tool**: checks and parsers are ported with tests that compare
    against the Python results (golden files).
@@ -81,16 +81,17 @@ All records share: `id` (stable app ID, not the SharePoint item ID), `created_at
 ### 4.1 Work data
 
 **Part** (`SAP_Parts`) - one spare part from first idea to SAP number
-| Group | Fields |
-|---|---|
-| Identity / state | `id` (e.g. `SP-2026-00042`), `status`, `sap_system` (C48/P50), `sap_profile_id`, `approval_required` (copied at submit) |
-| Basic data | `desc_en` (40), `desc_de` (40), `de_state` (suggested / confirmed), `base_uom`, `material_group`, `class_name`, `part_category` (New part / Consumable) |
-| Manufacturer / supplier | `manufacturer_name`, `mfr_part_no`, `manufacturer_no` (SAP supplier no.), `country_origin`, `comm_code`, `military` |
-| Purchasing / MRP | `price` (EUR), `moq`, `planned_deliv_time`, `reorder_point`, `mrp_controller`, `purchasing_group`, `consignment` |
-| Texts / classification | `po_text_en`, `po_text_de` (empty = template), `use_for` (lines), `extra_chars` (list of name=value) |
-| Source | `quote_id`, `quote_line_id`, `src_desc`, `src_mfr_part`, `src_qty`, `src_ref`, `mnt_engineer` |
-| Workflow | `remarks`, `create_anyway` (duplicate override), `cancel_reason`, `cancelled_by/at`, `submitted_by/at` |
-| SAP result | `sap_matnr`, `sap_main` / `sap_new` / `sap_unv` (ok/failed), `sap_message`, `sap_created_by/at`, `handover_batch_id` |
+
+| Group                   | Fields                                                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity / state        | `id` (e.g. `SP-2026-00042`), `status`, `sap_system` (C48/P50), `sap_profile_id`, `approval_required` (copied at submit)                                 |
+| Basic data              | `desc_en` (40), `desc_de` (40), `de_state` (suggested / confirmed), `base_uom`, `material_group`, `class_name`, `part_category` (New part / Consumable) |
+| Manufacturer / supplier | `manufacturer_name`, `mfr_part_no`, `manufacturer_no` (SAP supplier no.), `country_origin`, `comm_code`, `military`                                     |
+| Purchasing / MRP        | `price` (EUR), `moq`, `planned_deliv_time`, `reorder_point`, `mrp_controller`, `purchasing_group`, `consignment`                                        |
+| Texts / classification  | `po_text_en`, `po_text_de` (empty = template), `use_for` (lines), `extra_chars` (list of name=value)                                                    |
+| Source                  | `quote_id`, `quote_line_id`, `src_desc`, `src_mfr_part`, `src_qty`, `src_ref`, `mnt_engineer`                                                           |
+| Workflow                | `remarks`, `create_anyway` (duplicate override), `cancel_reason`, `cancelled_by/at`, `submitted_by/at`                                                  |
+| SAP result              | `sap_matnr`, `sap_main` / `sap_new` / `sap_unv` (ok/failed), `sap_message`, `sap_created_by/at`, `handover_batch_id`                                    |
 
 **Quote** (`SAP_Quotes`): `id`, `file_name`, `kind` (PDF / SPL Excel), `layout` (SCHMID / Stepan / Hirata /
 general / SPL), `supplier_name`, `supplier_no`, `quote_no`, `quote_date`, `currency`, `valid_until`, `line_count`,
@@ -110,16 +111,16 @@ machine manufacturer, MNT engineer, comments, transfer flag) + `part_id`, `sap_s
 
 ### 4.2 Reference data (imported from Excel, editable)
 
-| Entity | Fields | Source today | Size today |
-|---|---|---|---|
-| Class | `class`, `keyword`, `language`, `type`, `active` | Material_Code.xlsx | ~290 |
-| Tool line | `code`, `meaning`, `kind` (line / name / group / N/A), `members` (for groups) | Tool_lines.xlsx | ~120 |
-| Supplier | `supplier_no`, `name`, `search_term`, `country`, `postal_code`, `city`, `por` | Supplier_Master_List.xlsx | ~3,400 |
-| Supplier alias | `quote_name`, `supplier_no`, `country`, `manufacturer_name`, `note` (learned) | Suppliers.xlsx | few |
-| Glossary term | `en`, `de`, `note`, `source` (seed / learned), `sap_matnr` | Glossary_EN_DE.xlsx | ~270 |
-| CharMap entry | `characteristic`, `part_field` | CharMap sheet | ~17 |
-| Material group | `code`, `meaning`, `active` | Defaults / sheet | 8 |
-| Exchange rate | `currency`, `rate_to_eur`, `valid_from` | exchange_rates.txt | few |
+| Entity         | Fields                                                                        | Source today              | Size today |
+| -------------- | ----------------------------------------------------------------------------- | ------------------------- | ---------- |
+| Class          | `class`, `keyword`, `language`, `type`, `active`                              | Material_Code.xlsx        | ~290       |
+| Tool line      | `code`, `meaning`, `kind` (line / name / group / N/A), `members` (for groups) | Tool_lines.xlsx           | ~120       |
+| Supplier       | `supplier_no`, `name`, `search_term`, `country`, `postal_code`, `city`, `por` | Supplier_Master_List.xlsx | ~3,400     |
+| Supplier alias | `quote_name`, `supplier_no`, `country`, `manufacturer_name`, `note` (learned) | Suppliers.xlsx            | few        |
+| Glossary term  | `en`, `de`, `note`, `source` (seed / learned), `sap_matnr`                    | Glossary_EN_DE.xlsx       | ~270       |
+| CharMap entry  | `characteristic`, `part_field`                                                | CharMap sheet             | ~17        |
+| Material group | `code`, `meaning`, `active`                                                   | Defaults / sheet          | 8          |
+| Exchange rate  | `currency`, `rate_to_eur`, `valid_from`                                       | exchange_rates.txt        | few        |
 
 ### 4.3 Configuration and people
 
@@ -166,37 +167,37 @@ always has all of them (decision 99). First-time rule as in ABF: until an admin 
 
 ## 7. Screens
 
-| Menu | Screens |
-|---|---|
-| Dashboard | parts per status, per week / month, suppliers and lines, waiting parts, lead time |
-| Quotes | upload, list, one quote with its lines, checks and the PDF |
-| Parts | three steps: add quote, return the filled Excel, run in SAP; one line per quote; the page of one part |
-| SAP Monitor | drop the results file, get the script; one panel per run |
-| Settings | SAP profile, checks, texts, reference data, roles & rights, users, audit log, data (backup / restore) |
-| Help | the topics of `i18n/help.en.ts` |
+| Menu        | Screens                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| Dashboard   | parts per status, per week / month, suppliers and lines, waiting parts, lead time                     |
+| Quotes      | upload, list, one quote with its lines, checks and the PDF                                            |
+| Parts       | three steps: add quote, return the filled Excel, run in SAP; one line per quote; the page of one part |
+| SAP Monitor | drop the results file, get the script; one panel per run                                              |
+| Settings    | SAP profile, checks, texts, reference data, roles & rights, users, audit log, data (backup / restore) |
+| Help        | the topics of `i18n/help.en.ts`                                                                       |
 
 Not in the menu, open by link: the MM01 copy view (`#/sap/<part>`) and the master list (`#/master-list`).
 
 ## 8. Libraries
 
-| Need | Library | Why |
-|---|---|---|
-| Read PDFs | `pdfjs-dist` | text with positions, runs in the browser |
-| Read / write Excel | `exceljs` | keeps colours, dropdowns, comments (needed for SP_input_template-style files); SheetJS community cannot write styles |
-| Big tables | own `useVirtualRows` | only the rows in view are drawn |
-| Charts | own `ui/charts.tsx` | plain HTML / SVG |
-| Power Apps | `@microsoft/power-apps` | sign-in, connectors |
+| Need               | Library                 | Why                                                                                                                  |
+| ------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Read PDFs          | `pdfjs-dist`            | text with positions, runs in the browser                                                                             |
+| Read / write Excel | `exceljs`               | keeps colours, dropdowns, comments (needed for SP_input_template-style files); SheetJS community cannot write styles |
+| Big tables         | own `useVirtualRows`    | only the rows in view are drawn                                                                                      |
+| Charts             | own `ui/charts.tsx`     | plain HTML / SVG                                                                                                     |
+| Power Apps         | `@microsoft/power-apps` | sign-in, connectors                                                                                                  |
 
 ## 9. Risks and how we handle them
 
-| Risk | Handling |
-|---|---|
+| Risk                                                                                    | Handling                                                                                          |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | pdf.js gives text differently from pdfplumber, so the ported parsers behave differently | build a small pdfplumber-like word/line layer first; golden tests on sample PDFs vs Python output |
-| pdf.js worker / big bundle inside Power Apps hosting | spike in Phase 0: load a PDF inside `pa app run` before porting parsers |
-| SharePoint 5,000-item view limit (suppliers 3,400, master list growing) | indexed columns, paged reads, filter on server; designed now |
-| Two people editing the same part | `version` check on save; reload + redo message (as ABF) |
-| Deleting reference rows on import (decision 19) | parts keep values as text; preview before delete; versioned copy of each imported file |
-| German suggestion without the local AI | glossary + learned terms only; AI option stays open |
+| pdf.js worker / big bundle inside Power Apps hosting                                    | spike in Phase 0: load a PDF inside `pa app run` before porting parsers                           |
+| SharePoint 5,000-item view limit (suppliers 3,400, master list growing)                 | indexed columns, paged reads, filter on server; designed now                                      |
+| Two people editing the same part                                                        | `version` check on save; reload + redo message (as ABF)                                           |
+| Deleting reference rows on import (decision 19)                                         | parts keep values as text; preview before delete; versioned copy of each imported file            |
+| German suggestion without the local AI                                                  | glossary + learned terms only; AI option stays open                                               |
 
 ## 10. Quote reading and validation (industry-standard pipeline)
 
@@ -204,14 +205,14 @@ Checked against the real sample `Stepan offer 16621-1.pdf` (SAP_Projects `main`;
 flattened text with one regex per layout. The app uses a staged pipeline instead, the usual pattern in
 document-capture tools (extract -> classify -> parse -> normalise -> validate -> human review):
 
-| Stage | What it does | Stepan example |
-|---|---|---|
-| 1 Extract | pdf.js text **with positions** (page, x, y, font) -> words -> lines -> columns | header row `Item Art.No. Description Quantity EUR Amount` found with its column x-ranges |
-| 2 Classify | supplier fingerprint (name, VAT no., header row); unknown -> general reader | `Stepan GmbH` + `Art.No.` + VAT `ATU14736507` -> Stepan |
-| 3 Parse | **declarative template per supplier** (anchors, column ranges, line patterns, continuation rules) - new suppliers = new template, not new code | item 1, Art.No. 10018994, continuation lines, mfr part `KQG2L12-02S` |
-| 4 Normalise | numbers by locale (`1.155,48` -> 1155.48), units to SAP/ISO (`pcs.` -> PCE/PC), currency ISO 4217, dates ISO 8601, validity "30 Days" -> date | 10 PC x 96.29 EUR, valid until 2026-10-30 |
-| 5 Validate | schema check per field (types, required) + business rules, each with severity ERROR / CHECK / NOTE | see below |
-| 6 Review | lines shown with colour, reason and **where it came from** (page + highlighted area in the PDF); user corrects before "Create parts" | user sees "description German, 42 chars" and fixes it |
+| Stage       | What it does                                                                                                                                   | Stepan example                                                                           |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 1 Extract   | pdf.js text **with positions** (page, x, y, font) -> words -> lines -> columns                                                                 | header row `Item Art.No. Description Quantity EUR Amount` found with its column x-ranges |
+| 2 Classify  | supplier fingerprint (name, VAT no., header row); unknown -> general reader                                                                    | `Stepan GmbH` + `Art.No.` + VAT `ATU14736507` -> Stepan                                  |
+| 3 Parse     | **declarative template per supplier** (anchors, column ranges, line patterns, continuation rules) - new suppliers = new template, not new code | item 1, Art.No. 10018994, continuation lines, mfr part `KQG2L12-02S`                     |
+| 4 Normalise | numbers by locale (`1.155,48` -> 1155.48), units to SAP/ISO (`pcs.` -> PCE/PC), currency ISO 4217, dates ISO 8601, validity "30 Days" -> date  | 10 PC x 96.29 EUR, valid until 2026-10-30                                                |
+| 5 Validate  | schema check per field (types, required) + business rules, each with severity ERROR / CHECK / NOTE                                             | see below                                                                                |
+| 6 Review    | lines shown with colour, reason and **where it came from** (page + highlighted area in the PDF); user corrects before "Create parts"           | user sees "description German, 42 chars" and fixes it                                    |
 
 **Business rules (document level)**: qty x unit price = line value (tolerance 0.01); sum of lines = net;
 net + VAT = offer amount; VAT rate plausible; validity date passed -> CHECK; currency known with an exchange
@@ -231,4 +232,5 @@ notes: description German, 42 chars > 40; document: total OK, CHECK validity exp
 
 **Tests**: every sample PDF gets a golden JSON (expected result). The test suite runs all samples on every
 change, so a fix for one supplier can never silently break another (regression corpus).
+
 - Audit log size (Phase 7): the viewer loads all entries in local mode; with SharePoint it must filter on the indexed `at`, `by`, `entity` columns server-side and page.

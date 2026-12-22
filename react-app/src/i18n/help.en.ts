@@ -47,6 +47,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Open a quote to see its parts next to the PDF. The Result column says OK, Note, Check (numbers do not add up), Error or In SAP. Click a part to see it highlighted in the PDF.",
       "Need more parts of the quote? Tick them and click Save Excel to fill. Parts already taken into an Excel show where they stand; click one to open it.",
       "Archive puts the quote away with its PDF, lines and parts. If parts are still open, the app says so first. Bring back returns it to In work.",
+      "Delete removes a quote you do not need: its PDF, its lines and its parts not sent to SAP yet. Parts already sent to SAP or created stay. It cannot be undone.",
     ],
     tips: [
       "The same PDF dropped again opens the quote you have already; an archived one can be brought back.",

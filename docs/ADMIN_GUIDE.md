@@ -5,10 +5,10 @@ Why things are the way they are: [APP_DECISIONS.md](APP_DECISIONS.md).
 
 ## 1. Where the data lives
 
-| Mode | Where | When |
-|---|---|---|
-| **Local (test data)** | IndexedDB of the browser. It starts empty (no test data). | now: development, demo, user test |
-| **SharePoint** | SharePoint lists `SAP_*` (see [SAP_LIST_BLUEPRINT.md](../sharepoint/SAP_LIST_BLUEPRINT.md)), file content in the list `SAP_Files` | after go-live, see [GO_LIVE.md](GO_LIVE.md) |
+| Mode                  | Where                                                                                                                             | When                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| **Local (test data)** | IndexedDB of the browser. It starts empty (no test data).                                                                         | now: development, demo, user test           |
+| **SharePoint**        | SharePoint lists `SAP_*` (see [SAP_LIST_BLUEPRINT.md](../sharepoint/SAP_LIST_BLUEPRINT.md)), file content in the list `SAP_Files` | after go-live, see [GO_LIVE.md](GO_LIVE.md) |
 
 In local mode every browser has its own data. Move data between browsers or PCs with a backup (section 6).
 
@@ -24,28 +24,28 @@ On SharePoint, first follow [GO_LIVE.md](GO_LIVE.md) (lists, connect, publish, *
 
 ## 3. Roles and rights
 
-| Role | Can |
-|---|---|
-| Requester | upload quotes, create and edit parts, submit |
-| Manager | send back, cancel; read the audit log |
-| Key user | everything a requester and a manager can, plus bulk edit, SAP export / results / SAP numbers, master list, reference data |
-| Admin | everything, including settings, roles and users |
+| Role      | Can                                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Requester | upload quotes, create and edit parts, submit                                                                              |
+| Manager   | send back, cancel; read the audit log                                                                                     |
+| Key user  | everything a requester and a manager can, plus bulk edit, SAP export / results / SAP numbers, master list, reference data |
+| Admin     | everything, including settings, roles and users                                                                           |
 
 Settings -> **Roles** changes the rights of a role or adds a new role. A user with several roles has the rights of all of them.
 Settings -> **Users**: deactivate people who leave instead of deleting them - their name stays on the records they touched.
 
 ## 4. Reference data
 
-| Tab | Import from (Excel file) |
-|---|---|
-| Classes | `Material_Code.xlsx` (Keyword, Language, Ty., Class) |
-| Tool lines (Use for) | `Tool_lines.xlsx` |
-| Material groups | `SP_input_template.xlsx`, sheet Material groups |
-| CharMap (SAP characteristics) | `SP_input_template.xlsx`, sheet CharMap |
-| Suppliers | `Supplier_Master_List.xlsx`, sheet Supplier_Master_Clean |
-| Supplier aliases (names in quotes) | `Suppliers.xlsx`, sheet Suppliers |
-| Glossary EN-DE | `Glossary_EN_DE.xlsx`, sheets Glossary and Learned |
-| Exchange rates | `exchange_rates.txt` |
+| Tab                                | Import from (Excel file)                                 |
+| ---------------------------------- | -------------------------------------------------------- |
+| Classes                            | `Material_Code.xlsx` (Keyword, Language, Ty., Class)     |
+| Tool lines (Use for)               | `Tool_lines.xlsx`                                        |
+| Material groups                    | `SP_input_template.xlsx`, sheet Material groups          |
+| CharMap (SAP characteristics)      | `SP_input_template.xlsx`, sheet CharMap                  |
+| Suppliers                          | `Supplier_Master_List.xlsx`, sheet Supplier_Master_Clean |
+| Supplier aliases (names in quotes) | `Suppliers.xlsx`, sheet Suppliers                        |
+| Glossary EN-DE                     | `Glossary_EN_DE.xlsx`, sheets Glossary and Learned       |
+| Exchange rates                     | `exchange_rates.txt`                                     |
 
 Import always shows a preview (new / changed / unchanged / problems) before anything is saved.
 **Export** writes the same layout back.
@@ -53,13 +53,13 @@ Rows that parts use are deactivated instead of deleted. German texts confirmed i
 
 ## 5. Settings
 
-| Group | What it controls |
-|---|---|
-| Workflow | minimum length of a cancel reason |
-| Checks | duplicate part number / description: stop, warn or off; similar words; Use for required and max. length; supplier must be in the supplier master; allowed material groups |
-| Texts | German suggestion on / off; purchase order texts; extra languages; MOQ use |
-| Master list | SAP systems for the master list; "Use for" name -> machine manufacturer |
-| Text file for SAP | allowed SAP systems |
+| Group             | What it controls                                                                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workflow          | minimum length of a cancel reason                                                                                                                                         |
+| Checks            | duplicate part number / description: stop, warn or off; similar words; Use for required and max. length; supplier must be in the supplier master; allowed material groups |
+| Texts             | German suggestion on / off; purchase order texts; extra languages; MOQ use                                                                                                |
+| Master list       | SAP systems for the master list; "Use for" name -> machine manufacturer                                                                                                   |
+| Text file for SAP | allowed SAP systems                                                                                                                                                       |
 
 Every change is in the audit log with old and new value.
 
@@ -94,11 +94,11 @@ How to run the script and what it checks: [SAP_SCRIPT.md](SAP_SCRIPT.md).
 
 ## 10. Trouble
 
-| Message | What to do |
-|---|---|
-| The data could not be loaded | network / SharePoint did not answer. Try again; check the connection; check the user still has access to the SharePoint site. |
-| These SharePoint lists are not connected to the app yet | a list is missing in the app: [GO_LIVE.md](GO_LIVE.md) step 3, then publish again. |
-| A quote or attachment shows no file | its content in `SAP_Files` is incomplete (a save stopped half way) - upload the file again. |
-| Someone else saved in the meantime | two people edited the same record. The newest values are loaded - check and save again. |
-| ... cannot be restored | the backup file is not complete or not from this app - the list says what is wrong. |
-| Used by n part(s) - deactivate it instead | a reference row is still used; deactivate it. |
+| Message                                                 | What to do                                                                                                                    |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| The data could not be loaded                            | network / SharePoint did not answer. Try again; check the connection; check the user still has access to the SharePoint site. |
+| These SharePoint lists are not connected to the app yet | a list is missing in the app: [GO_LIVE.md](GO_LIVE.md) step 3, then publish again.                                            |
+| A quote or attachment shows no file                     | its content in `SAP_Files` is incomplete (a save stopped half way) - upload the file again.                                   |
+| Someone else saved in the meantime                      | two people edited the same record. The newest values are loaded - check and save again.                                       |
+| ... cannot be restored                                  | the backup file is not complete or not from this app - the list says what is wrong.                                           |
+| Used by n part(s) - deactivate it instead               | a reference row is still used; deactivate it.                                                                                 |

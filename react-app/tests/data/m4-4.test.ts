@@ -15,7 +15,10 @@ import {
   readQuoteFile,
   saveQuotes,
   supplierNoFor,
+  unfinishedParts,
 } from "../../src/services/quote-service";
+import { addAttachment } from "../../src/services/attachment-service";
+import { newPart } from "../sample/new-part";
 import { createLocalDataService } from "../../src/services/service-factory";
 
 const today = new Date("2026-12-02T00:00:00Z");
@@ -117,6 +120,46 @@ describe("quote service", () => {
     await deleteQuote(ds, q!, all);
     expect(await listQuotes(ds)).toEqual([]);
     expect(await ds.repo("quoteLines").count()).toBe(0);
+  });
+
+  it("deletes the parts that never went to SAP with the quote; the others stay", async () => {
+    const [q] = await saveQuotes(ds, await readQuoteFile(file("Stepan offer 16621-1.pdf"), deps), all, today);
+    const part = async (status: string) => {
+      const p = await newPart(ds, { desc_en: status, sap_system: "C48" });
+      return ds.repo("parts").update(p.id, { quote_id: q!.id, status } as never, p.version);
+    };
+    const toFill = await part("to_fill");
+    await part("ready_for_sap");
+    const kept = await Promise.all(["in_handover", "created", "cancelled"].map(part));
+    const other = await newPart(ds, { desc_en: "other quote", sap_system: "C48" });
+    await addAttachment(
+      ds,
+      toFill,
+      { name: "sheet.pdf", bytes: new Uint8Array([37, 80, 68, 70]) },
+      "datasheet",
+      all,
+    );
+    expect((await unfinishedParts(ds, q!.id)).map((p) => p.status).sort()).toEqual([
+      "ready_for_sap",
+      "to_fill",
+    ]);
+
+    const noCancel = (r: string) => r !== "parts.cancel";
+    await expect(deleteQuote(ds, q!, noCancel)).rejects.toThrow(/parts.cancel/);
+    expect(await ds.repo("parts").count()).toBe(6);
+
+    expect(await deleteQuote(ds, q!, all)).toEqual({ parts: 2 });
+    expect(await listQuotes(ds)).toEqual([]);
+    expect(await ds.repo("quoteLines").count()).toBe(0);
+    expect(await ds.repo("attachments").count()).toBe(0);
+    expect((await ds.repo("parts").all()).map((p) => p.id).sort()).toEqual(
+      [...kept.map((p) => p.id), other.id].sort(),
+    );
+  });
+
+  it("a quote without unfinished parts needs only quotes.upload", async () => {
+    const [q] = await saveQuotes(ds, await readQuoteFile(file("Stepan offer 16621-1.pdf"), deps), all, today);
+    expect(await deleteQuote(ds, q!, (r) => r === "quotes.upload")).toEqual({ parts: 0 });
   });
 
   it("matches supplier names", () => {

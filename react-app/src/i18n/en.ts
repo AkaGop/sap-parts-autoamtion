@@ -356,7 +356,9 @@ export const en = {
   "quotes.notFound": "This quote was not found",
   "quotes.unknownSupplier": "Unknown supplier",
   "quotes.download": "Download file",
-  "quotes.deleteConfirm": "Delete {name} and the lines read from it? Parts already made from it stay.",
+  "quotes.deleteConfirm": "Delete {name} and the lines read from it? Parts already sent to SAP stay.",
+  "quotes.deleteConfirmParts":
+    "Delete {name}, the lines read from it and {count} part(s) not sent to SAP yet? Parts already sent to SAP stay.",
   "quotes.deleted": "{name} deleted",
   "quotes.headTitle": "Quote",
   "quotes.f.supplier": "Supplier",

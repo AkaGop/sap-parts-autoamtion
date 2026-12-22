@@ -8,12 +8,12 @@ How the data is kept in the lists and why: [APP_DECISIONS.md](APP_DECISIONS.md),
 
 ## 0. Before you start
 
-| What | Who | How to check |
-|---|---|---|
-| Code apps switched on in the environment | IT | make.powerapps.com shows the app after `pac code push` (step 4) |
-| Power Apps Premium licence for every user | IT | portal.office.com > My account > Subscriptions |
-| You own the SharePoint site | you | Site > Settings > Site contents > + New > List is available |
-| On your PC: Node.js 20+, git, pac CLI | you | `node -v`, `git --version`, `pac --version` |
+| What                                      | Who | How to check                                                    |
+| ----------------------------------------- | --- | --------------------------------------------------------------- |
+| Code apps switched on in the environment  | IT  | make.powerapps.com shows the app after `pac code push` (step 4) |
+| Power Apps Premium licence for every user | IT  | portal.office.com > My account > Subscriptions                  |
+| You own the SharePoint site               | you | Site > Settings > Site contents > + New > List is available     |
+| On your PC: Node.js 20+, git, pac CLI     | you | `node -v`, `git --version`, `pac --version`                     |
 
 What to send IT: [IT_REQUIREMENTS.md](IT_REQUIREMENTS.md).
 
@@ -117,14 +117,14 @@ the named lists, then step 4.
 
 ## If something goes wrong
 
-| Message | What to do |
-|---|---|
-| "These SharePoint lists are not connected to the app yet: ..." | Step 3 for the named lists, then step 4. |
-| "The data could not be loaded" with Try again | SharePoint did not answer (network, throttling). Try again; check the person can open the site. |
-| "Someone else saved in the meantime" | Two people edited the same record. The newest values are shown - check and save again. |
-| A quote or attachment shows no file | Its file content in `SAP_Files` is incomplete (a save stopped half way). Upload the file again. |
-| "Start data is only for an empty site" | The site already has data. Use Restore a backup, or import reference data in Reference data. |
-| Someone has no rights | An admin adds them in Settings > Users with the e-mail they sign in with. |
+| Message                                                        | What to do                                                                                      |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| "These SharePoint lists are not connected to the app yet: ..." | Step 3 for the named lists, then step 4.                                                        |
+| "The data could not be loaded" with Try again                  | SharePoint did not answer (network, throttling). Try again; check the person can open the site. |
+| "Someone else saved in the meantime"                           | Two people edited the same record. The newest values are shown - check and save again.          |
+| A quote or attachment shows no file                            | Its file content in `SAP_Files` is incomplete (a save stopped half way). Upload the file again. |
+| "Start data is only for an empty site"                         | The site already has data. Use Restore a backup, or import reference data in Reference data.    |
+| Someone has no rights                                          | An admin adds them in Settings > Users with the e-mail they sign in with.                       |
 
 **Do not edit the `SAP_*` lists by hand** in SharePoint: the app keeps the whole record in the column
 `data_json` and the other columns only mirror it for views and filters. Change data in the app.

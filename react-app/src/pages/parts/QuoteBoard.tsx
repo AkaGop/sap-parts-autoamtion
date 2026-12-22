@@ -18,6 +18,7 @@ import { Empty, Panel } from "../../ui/kit";
 import { errorText } from "../../ui/useLoad";
 import { useToast } from "../../ui/Toasts";
 import { quoteTitle } from "../quotes/quote-format";
+import { useDeleteQuote } from "../quotes/use-delete-quote";
 import { saveSapFile } from "./sap-file";
 
 type Part = RecordOf<"parts">;
@@ -71,6 +72,7 @@ export function QuoteBoard({
   const { ds, can, access } = useApp();
   const toast = useToast();
   const confirm = useConfirm();
+  const deleteQuote = useDeleteQuote();
   const [busy, setBusy] = useState(false);
   const run = (work: () => Promise<void>) => async () => {
     setBusy(true);
@@ -111,6 +113,11 @@ export function QuoteBoard({
       await archiveQuote(ds, q, { can, user: access.email || "local", now: new Date() });
       toast("success", t("quotes.archived", { name: quoteTitle(q) }));
       onChanged();
+    });
+
+  const remove = (q: Quote) =>
+    run(async () => {
+      if (await deleteQuote(q)) onChanged();
     });
 
   const button = (label: string, icon: string, onClick: () => void, title?: string) => (
@@ -185,7 +192,12 @@ export function QuoteBoard({
                   <td>
                     <StageChips stage={stages.get(q.id)} />
                   </td>
-                  <td className="row-actions">{actions(q)}</td>
+                  <td className="row-actions">
+                    {actions(q)}
+                    {can("quotes.upload")
+                      ? button(t("common.delete"), "trash", () => void remove(q)())
+                      : null}
+                  </td>
                 </tr>
               ))}
             </tbody>

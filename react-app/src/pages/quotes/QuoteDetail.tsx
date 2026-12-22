@@ -10,7 +10,6 @@ import { t } from "../../i18n/t";
 import {
   archiveQuote,
   type CreatedFromQuote,
-  deleteQuote,
   isArchived,
   quoteFile,
   quoteLines,
@@ -28,6 +27,7 @@ import { Empty, PageHead, Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
 import { errorText, LoadFailed } from "../../ui/useLoad";
 import { writeNav } from "../parts/part-format";
+import { useDeleteQuote } from "./use-delete-quote";
 import { StageChips } from "../parts/QuoteBoard";
 import { PdfView } from "./PdfView";
 import { quoteTitle } from "./quote-format";
@@ -92,6 +92,7 @@ export function QuoteDetail({ id }: { id: string }) {
   const { ds, can, access } = useApp();
   const toast = useToast();
   const confirm = useConfirm();
+  const deleteQuote = useDeleteQuote();
   const { quote, setQuote, lines, parts, file, inApp, error, retry, addParts } = useQuote(id);
   const [busy, setBusy] = useState(false);
   /** the line shown in the file; the first one until another is clicked */
@@ -118,16 +119,7 @@ export function QuoteDetail({ id }: { id: string }) {
     }
   };
   const remove = async (q: Quote) => {
-    const name = quoteTitle(q);
-    const message = t("quotes.deleteConfirm", { name });
-    if (!(await confirm({ message, action: t("common.delete"), danger: true }))) return;
-    try {
-      await deleteQuote(ds, q, can);
-      toast("success", t("quotes.deleted", { name }));
-      window.location.hash = hrefFor("quotes");
-    } catch (e) {
-      toast("error", errorText(e));
-    }
+    if (await deleteQuote(q)) window.location.hash = hrefFor("quotes");
   };
 
   const back = (

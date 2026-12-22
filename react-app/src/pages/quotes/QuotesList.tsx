@@ -28,11 +28,13 @@ import { SegFilter } from "../../ui/SegFilter";
 import { useToast } from "../../ui/Toasts";
 import { StageChips } from "../parts/QuoteBoard";
 import { LEVEL_CHIP, money, quoteTitle } from "./quote-format";
+import { useDeleteQuote } from "./use-delete-quote";
 
 export function QuotesList() {
   const { ds, can, access } = useApp();
   const toast = useToast();
   const confirm = useConfirm();
+  const deleteQuote = useDeleteQuote();
   const [rows, setRows] = useState<Quote[] | null>(null);
   const [index, setIndex] = useState<Map<string, { created: number; toCheck: number; text: string }>>(
     new Map(),
@@ -89,6 +91,10 @@ export function QuotesList() {
     } catch (e) {
       toast("error", errorText(e));
     }
+  }
+
+  async function remove(q: Quote) {
+    if (await deleteQuote(q)) await reload();
   }
 
   async function upload(files: File[]) {
@@ -248,6 +254,10 @@ export function QuotesList() {
                               >
                                 <Icon name={isArchived(q) ? "restore" : "archive"} size={14} />
                                 {t(isArchived(q) ? "quotes.restore" : "quotes.archive")}
+                              </button>
+                              <button type="button" className="btn btn-sm" onClick={() => void remove(q)}>
+                                <Icon name="trash" size={14} />
+                                {t("common.delete")}
                               </button>
                             </td>
                           ) : null}

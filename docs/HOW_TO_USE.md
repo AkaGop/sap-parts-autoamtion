@@ -51,6 +51,7 @@ _All supplier quotes, in work and archived._
 2. Open a quote to see its parts next to the PDF. The Result column says OK, Note, Check (numbers do not add up), Error or In SAP. Click a part to see it highlighted in the PDF.
 3. Need more parts of the quote? Tick them and click Save Excel to fill. Parts already taken into an Excel show where they stand; click one to open it.
 4. Archive puts the quote away with its PDF, lines and parts. If parts are still open, the app says so first. Bring back returns it to In work.
+5. Delete removes a quote you do not need: its PDF, its lines and its parts not sent to SAP yet. Parts already sent to SAP or created stay. It cannot be undone.
 
 **Good to know**
 
