@@ -1,2 +1,7 @@
-# Windows scripts keep CRLF line endings (Windows Script Host)
+# Text files are LF on every PC (Prettier and the tests expect LF; Windows git would otherwise switch to CRLF)
+* text=auto eol=lf
+# Windows scripts keep CRLF line endings (Windows Script Host, cmd)
 *.vbs text eol=crlf
+*.bat text eol=crlf
+# Text files from SAP and the reference data stay byte for byte as they came
+*.txt -text
