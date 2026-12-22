@@ -15,7 +15,7 @@ import {
   readQuoteFile,
   saveQuotes,
   supplierNoFor,
-  unfinishedParts,
+  partsToDelete,
 } from "../../src/services/quote-service";
 import { addAttachment } from "../../src/services/attachment-service";
 import { newPart } from "../sample/new-part";
@@ -122,16 +122,29 @@ describe("quote service", () => {
     expect(await ds.repo("quoteLines").count()).toBe(0);
   });
 
-  it("deletes the parts that never went to SAP with the quote; the others stay", async () => {
+  it("deletes every part of the quote that is not created in SAP; created parts stay", async () => {
     const [q] = await saveQuotes(ds, await readQuoteFile(file("Stepan offer 16621-1.pdf"), deps), all, today);
-    const part = async (status: string) => {
+    const part = async (status: string, more: Record<string, unknown> = {}) => {
       const p = await newPart(ds, { desc_en: status, sap_system: "C48" });
-      return ds.repo("parts").update(p.id, { quote_id: q!.id, status } as never, p.version);
+      return ds.repo("parts").update(p.id, { quote_id: q!.id, status, ...more } as never, p.version);
     };
     const toFill = await part("to_fill");
     await part("ready_for_sap");
-    const kept = await Promise.all(["in_handover", "created", "cancelled"].map(part));
+    await part("cancelled");
+    const waiting = await part("in_handover");
+    const created = await part("created", { sap_matnr: "6025001" });
     const other = await newPart(ds, { desc_en: "other quote", sap_system: "C48" });
+    const run = (ids: string[]) =>
+      ds.repo("handovers").create({
+        sap_system: "C48",
+        part_ids: ids,
+        file_name: "SAP_request.txt",
+        exported_by: "kelly@x.invalid",
+        exported_at: today.toISOString(),
+        result_rows: ids.map((part_id) => ({ part_id })),
+      } as never);
+    const onlyThis = await run([waiting.id]);
+    const mixed = await run([waiting.id, created.id, other.id]);
     await addAttachment(
       ds,
       toFill,
@@ -139,7 +152,9 @@ describe("quote service", () => {
       "datasheet",
       all,
     );
-    expect((await unfinishedParts(ds, q!.id)).map((p) => p.status).sort()).toEqual([
+    expect((await partsToDelete(ds, q!.id)).map((p) => p.status).sort()).toEqual([
+      "cancelled",
+      "in_handover",
       "ready_for_sap",
       "to_fill",
     ]);
@@ -148,18 +163,20 @@ describe("quote service", () => {
     await expect(deleteQuote(ds, q!, noCancel)).rejects.toThrow(/parts.cancel/);
     expect(await ds.repo("parts").count()).toBe(6);
 
-    expect(await deleteQuote(ds, q!, all)).toEqual({ parts: 2 });
+    expect(await deleteQuote(ds, q!, all)).toEqual({ parts: 4, kept: 1 });
     expect(await listQuotes(ds)).toEqual([]);
     expect(await ds.repo("quoteLines").count()).toBe(0);
     expect(await ds.repo("attachments").count()).toBe(0);
-    expect((await ds.repo("parts").all()).map((p) => p.id).sort()).toEqual(
-      [...kept.map((p) => p.id), other.id].sort(),
-    );
+    expect((await ds.repo("parts").all()).map((p) => p.id).sort()).toEqual([created.id, other.id].sort());
+    expect(await ds.repo("handovers").get(onlyThis.id)).toBeNull();
+    const left = (await ds.repo("handovers").get(mixed.id))!;
+    expect(left.part_ids).toEqual([created.id, other.id]);
+    expect(left.result_rows).toEqual([{ part_id: created.id }, { part_id: other.id }]);
   });
 
-  it("a quote without unfinished parts needs only quotes.upload", async () => {
+  it("a quote without parts to delete needs only quotes.upload", async () => {
     const [q] = await saveQuotes(ds, await readQuoteFile(file("Stepan offer 16621-1.pdf"), deps), all, today);
-    expect(await deleteQuote(ds, q!, (r) => r === "quotes.upload")).toEqual({ parts: 0 });
+    expect(await deleteQuote(ds, q!, (r) => r === "quotes.upload")).toEqual({ parts: 0, kept: 0 });
   });
 
   it("matches supplier names", () => {

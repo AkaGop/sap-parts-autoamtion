@@ -26,6 +26,7 @@ import { Translator, type GlossaryRow } from "../domain/translator";
 import { lineCheck, validateQuote, type QuoteIssue, type Validated } from "../domain/quotes/validate";
 import { nameTokens, SupplierIndex } from "../domain/supplier-match";
 import type { NewRecord, RecordOf } from "../domain/types";
+import { LOCKED_STATUSES } from "../domain/workflow";
 import { ValidationError } from "../repositories/errors";
 import { cleanFileName } from "./attachment-service";
 import { fromBase64, toBase64 } from "./base64";
@@ -449,28 +450,51 @@ export async function quoteFile(
   return { name: q.file_name, mime: q.mime ?? "application/octet-stream", bytes: fromBase64(q.content) };
 }
 
-/** Parts of a quote that never went to SAP: deleted with the quote (user, 2026-12-22). */
-const UNFINISHED: ReadonlySet<string> = new Set(["to_fill", "ready_for_sap"]);
+/**
+ * Parts of a quote that are deleted with it: every part that is not created in SAP (user, 2026-12-22, decision
+ * 110). Created parts stay: SAP has them, the master list names them.
+ */
+export async function partsToDelete(ds: DataService, quoteId: string) {
+  return (await ds.repo("parts").all({ quote_id: quoteId })).filter((p) => !LOCKED_STATUSES.has(p.status));
+}
 
-export async function unfinishedParts(ds: DataService, quoteId: string) {
-  return (await ds.repo("parts").all({ quote_id: quoteId })).filter((p) => UNFINISHED.has(p.status));
+/** Takes deleted parts out of their SAP runs; a run left without parts is deleted. */
+async function dropFromRuns(ds: DataService, partIds: ReadonlySet<string>) {
+  for (const run of await ds.repo("handovers").all()) {
+    const ids = (run.part_ids ?? []).filter((id) => !partIds.has(id));
+    if (ids.length === (run.part_ids ?? []).length) continue;
+    if (!ids.length) {
+      await ds.repo("handovers").remove(run.id, run.version);
+      continue;
+    }
+    const rows = Array.isArray(run.result_rows) ? (run.result_rows as { part_id?: string | null }[]) : null;
+    await ds.repo("handovers").update(
+      run.id,
+      {
+        part_ids: ids,
+        ...(rows ? { result_rows: rows.filter((r) => !r.part_id || !partIds.has(r.part_id)) } : {}),
+      },
+      run.version,
+    );
+  }
 }
 
 /**
- * Deletes the quote, its lines and its parts that never went to SAP (with their attachments). Parts sent to SAP,
- * created or cancelled stay. Parts first, the quote last: a stop on the way can be repeated.
+ * Deletes the quote, its lines and every part made from it that is not created in SAP: with their attachments
+ * and their place in SAP runs. Parts first, the quote last: a stop on the way can be repeated.
  */
 export async function deleteQuote(
   ds: DataService,
   quote: Quote,
   can: (p: Permission) => boolean,
-): Promise<{ parts: number }> {
+): Promise<{ parts: number; kept: number }> {
   guard(can);
-  const parts = await unfinishedParts(ds, quote.id);
+  const parts = await partsToDelete(ds, quote.id);
   if (parts.length && !can("parts.cancel"))
     throw new ValidationError("parts", [
       { field: "status", message: 'Deleting its parts needs the right "parts.cancel"' },
     ]);
+  await dropFromRuns(ds, new Set(parts.map((p) => p.id)));
   for (const p of parts) {
     for (const a of await ds.repo("attachments").all({ part_id: p.id }))
       await ds.repo("attachments").remove(a.id, a.version);
@@ -479,7 +503,8 @@ export async function deleteQuote(
   for (const l of await ds.repo("quoteLines").all({ quote_id: quote.id }))
     await ds.repo("quoteLines").remove(l.id, l.version);
   await ds.repo("quotes").remove(quote.id, quote.version);
-  return { parts: parts.length };
+  const kept = await ds.repo("parts").count({ quote_id: quote.id });
+  return { parts: parts.length, kept };
 }
 
 /** Archived (M9.8, decision 93): done with it, out of the way; its PDF, lines and parts stay. */

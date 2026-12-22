@@ -5,8 +5,8 @@ the git history.
 
 ## M9.19 Delete a quote from the lists - built, to be checked in the browser (2026-12-22)
 
-- **Delete** stands on every quote in "Quotes in work" (Parts page) and in the Quotes list, in work and archived (decision 109).
-- It deletes the PDF, its lines and its parts that never went to SAP (to fill, ready for SAP), with their attachments. Parts sent to SAP, created or cancelled stay. The question before says how many parts go.
+- **Delete** stands on every quote in "Quotes in work" (Parts page) and in the Quotes list, in work and archived (decisions 109, 110).
+- It deletes the PDF, its lines and **every part made from it that is not created in SAP** (to fill, ready for SAP, waiting in an SAP run, cancelled), with their attachments. They are taken out of their SAP runs; a run left without parts is deleted. Parts created in SAP stay, with their master list row. The question before says how many parts go.
 - Rights: "quotes.upload"; with parts to delete also "parts.cancel". The quote page uses the same delete.
 - Tests: `tests/data/m4-4.test.ts`. Browser tests not run.
 

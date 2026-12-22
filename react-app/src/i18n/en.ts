@@ -356,10 +356,11 @@ export const en = {
   "quotes.notFound": "This quote was not found",
   "quotes.unknownSupplier": "Unknown supplier",
   "quotes.download": "Download file",
-  "quotes.deleteConfirm": "Delete {name} and the lines read from it? Parts already sent to SAP stay.",
+  "quotes.deleteConfirm": "Delete {name} and the lines read from it? Parts created in SAP stay.",
   "quotes.deleteConfirmParts":
-    "Delete {name}, the lines read from it and {count} part(s) not sent to SAP yet? Parts already sent to SAP stay.",
+    "Delete {name}, the lines read from it and {count} part(s) not created in SAP, with their attachments and their place in SAP runs? Parts created in SAP stay.",
   "quotes.deleted": "{name} deleted",
+  "quotes.deletedKept": "{name} deleted; {count} part(s) created in SAP stay (master list)",
   "quotes.headTitle": "Quote",
   "quotes.f.supplier": "Supplier",
   "quotes.f.quoteNo": "Quote no.",
