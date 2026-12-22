@@ -36,9 +36,11 @@ in C48).
 4. **Register the PC.** In Power Automate for desktop: the gear (Settings) at the top, then **Open machine settings**.
    It shows your PC's name and "Connected to <environment>". If it says not registered, click **Register**. Write
    down the **machine name**: you need it in part C.
-5. **Make the folders.** In Windows Explorer make `C:\SAP_Robot` and in it `C:\SAP_Robot\work`.
+5. **Make the folders.** In Windows Explorer make a folder `SAP_Robot` with a folder `work` in it. In your user
+   folder is fine, e.g. `C:\Users\<you>\SAP_Robot\work` (`C:\` itself often needs admin rights). This guide calls
+   it the robot folder; write its full path down.
 6. **Put the script there.** In the app: SAP Monitor, tile "SAP script", download it. Move `create_in_sap.vbs` into
-   `C:\SAP_Robot`. When the app later asks for a newer script, replace this copy.
+   the robot folder (not into `work`). When the app later asks for a newer script, replace this copy.
 
 ## B. The desktop flow "SAP Robot desktop"
 
@@ -64,35 +66,38 @@ It gets the text of the run, writes it into a file, runs the script and hands ba
 On the left is the **Actions** list with a search box. Search for each action by its name and drag it into the
 middle, in this order. Text in `%...%` is a variable: type it as shown.
 
-1. **Set variable**: Variable `WorkFile`, Value `C:\SAP_Robot\work\%FileName%`.
-2. **If** (search "If"): First operand `%RequestText%`, Operator **Is not empty**. Inside the If:
+1. **Set variable**: Variable `RobotFolder`, Value: the full path of your robot folder, e.g.
+   `C:\Users\<you>\SAP_Robot` (no `\` at the end). Every other step uses it, so a new folder means changing only
+   this.
+2. **Set variable**: Variable `WorkFile`, Value `%RobotFolder%\work\%FileName%`.
+3. **If** (search "If"): First operand `%RequestText%`, Operator **Is not empty**. Inside the If:
    - **Write text to file**: File path `%WorkFile%`, Text to write `%RequestText%`, If file exists **Overwrite
      existing content**, Encoding **UTF-8**.
 
    (For the test in B3 RequestText is empty: then the flow uses the file you put into the work folder yourself.)
 
-3. **Set variable**: Variable `P50Switch`, Value: leave it empty (type `%''%`).
-4. **If**: First operand `%SapSystem%`, Operator **Equal to (=)**, Second operand `P50`. Inside:
+4. **Set variable**: Variable `P50Switch`, Value: leave it empty (type `%''%`).
+5. **If**: First operand `%SapSystem%`, Operator **Equal to (=)**, Second operand `P50`. Inside:
    - **Set variable**: Variable `P50Switch`, Value `/confirm-p50`.
-5. **Run DOS command**: DOS command or application:
+6. **Run DOS command**: DOS command or application:
 
    ```
-   cscript //nologo "C:\SAP_Robot\create_in_sap.vbs" "%WorkFile%" /quiet %P50Switch%
+   cscript //nologo "%RobotFolder%\create_in_sap.vbs" "%WorkFile%" /quiet %P50Switch%
    ```
 
-   Working folder `C:\SAP_Robot`. It waits until the script is done. Its outputs are `CommandOutput`,
+   Working folder `%RobotFolder%`. It waits until the script is done. Its outputs are `CommandOutput`,
    `CommandErrorOutput` and `CommandExitCode`: leave the names.
 
-6. **Replace text**: Text to find in `%FileName%`, Text to find `SAP_request_`, Replace with `SAP_results_`. Rename
+7. **Replace text**: Text to find in `%FileName%`, Text to find `SAP_request_`, Replace with `SAP_results_`. Rename
    the output variable (click on `Replaced`) to `ResultsName`.
-7. **If file exists**: File path `C:\SAP_Robot\work\%ResultsName%`, If file **Exists**. Inside:
-   - **Read text from file**: File path `C:\SAP_Robot\work\%ResultsName%`, Store content as **Single text value**,
+8. **If file exists**: File path `%RobotFolder%\work\%ResultsName%`, If file **Exists**. Inside:
+   - **Read text from file**: File path `%RobotFolder%\work\%ResultsName%`, Store content as **Single text value**,
      Encoding **UTF-8**. Rename its output (`FileContents`) to `ResultText`.
    - **Set variable**: Variable `RobotMessage`, Value: empty (`%''%`).
-8. Right after it (still in the If file exists block) add **Else**, and inside the Else:
+9. Right after it (still in the If file exists block) add **Else**, and inside the Else:
    - **Set variable**: Variable `ResultText`, Value `%''%`.
    - **Set variable**: Variable `RobotMessage`, Value `The script wrote no results file: %CommandErrorOutput%`.
-9. Click **Save** (top).
+10. Click **Save** (top).
 
 Exit code 1 of the script only means "some parts failed": the results file is still there, and the app shows what
 failed.
@@ -100,7 +105,7 @@ failed.
 ### B3. Test the desktop flow alone (C48)
 
 1. In the app (local is fine), make a text file for **one** part in **C48** and download it.
-2. Copy that file into `C:\SAP_Robot\work`.
+2. Copy that file into the `work` folder.
 3. In the flow, set the default value of `FileName` to its exact name (B1, step 2).
 4. Click **Run** (the play button at the top). SAP opens and the script works without message boxes. Don't touch the
    SAP window while it runs.
