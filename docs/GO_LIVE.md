@@ -56,9 +56,10 @@ After `pac code init`, open `power.config.json` and check `buildPath` is `./dist
 puts the app) and the display name is "SAP Parts Automation".
 The script connects every list in `sharepoint/sap-lists.json` and must end with "All 21 lists connected."
 
-**With the `pa` CLI instead of `pac`:** `npm install -D @microsoft/power-apps-cli`, `npx pa auth login`,
-`npx pa app init ...`, then `..\sharepoint\connect-lists.ps1 -Site <url> -Tool pa` and `npx pa app push`.
-Both tools write the same `power.config.json` and `.power` folder; pick one and stay with it.
+**With the `pa` CLI instead of `pac`** (it comes with `npm install`): `npm run pa -- auth login`,
+`npm run pa -- app init ...`, then `..\sharepoint\connect-lists.ps1 -Site <url> -Tool pa` and
+`npm run pa -- app push`. Use `npm run pa --`, not `npx pa`: without the project's package `npx` fetches an unrelated
+package called "pa". Both tools write the same `power.config.json` and `.power` folder; pick one and stay with it.
 
 ---
 

@@ -6,7 +6,8 @@
 #
 # Works with either Power Apps CLI (they write the same power.config.json and .power folder):
 #   pac (default):  needs `pac auth create` and `pac code init` done once (docs/GO_LIVE.md)
-#   pa:             add -Tool pa; needs `npx pa auth login` and `npx pa app init` done once
+#   pa:             add -Tool pa; needs `npm run pa -- auth login` and `npm run pa -- app init` done once
+#                   (npm run pa uses the project's @microsoft/power-apps-cli; `npx pa` may fetch an unrelated package)
 param(
   [Parameter(Mandatory = $true)] [string]$Site,
   [ValidateSet("pac", "pa")] [string]$Tool = "pac"
@@ -21,7 +22,7 @@ $failed = @()
 foreach ($list in $lists) {
   Write-Host "Connecting $list ..." -ForegroundColor Cyan
   if ($Tool -eq "pa") {
-    npx pa app add data-source --connector shared_sharepointonline --dataset $Site --table $list --as table
+    npm run -s pa -- app add data-source --connector shared_sharepointonline --dataset $Site --table $list --as table
   } else {
     pac code add-data-source -a sharepointonline -t $list -d $Site
   }
@@ -35,4 +36,4 @@ if ($failed.Count) {
   exit 1
 }
 Write-Host "All $($lists.Count) lists connected." -ForegroundColor Green
-Write-Host "Next: set APP_DATA_BACKEND=sharepoint in .env, npm run build, then pac code push (docs/GO_LIVE.md)."
+Write-Host "Next: set APP_DATA_BACKEND=sharepoint in .env, npm run build, then push (pac code push or npm run pa -- app push, docs/GO_LIVE.md)."
