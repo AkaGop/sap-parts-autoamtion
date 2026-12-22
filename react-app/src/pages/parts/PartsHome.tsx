@@ -94,6 +94,11 @@ export function PartsHome() {
 
   const stages = useMemo(() => quoteStages(parts ?? []), [parts]);
   const byId = useMemo(() => new Map((parts ?? []).map((p) => [p.id, p])), [parts]);
+  // the steps count only the parts of the quotes listed below (archived quotes, left-overs: not)
+  const inWork = useMemo(() => {
+    const ids = new Set(quotes.map((q) => q.id));
+    return (parts ?? []).filter((p) => p.quote_id && ids.has(p.quote_id));
+  }, [parts, quotes]);
   const table = result ? undefined : filling[0];
   const preview = result || table ? undefined : previews[0];
   // the preview and the result open below the steps: bring them into view
@@ -221,8 +226,8 @@ export function PartsHome() {
       {head}
       <ExcelSteps
         inApp={inApp}
-        toFill={parts.filter((p) => p.status === "to_fill").length}
-        waiting={parts.filter((p) => p.status === "in_handover").length}
+        toFill={inWork.filter((p) => p.status === "to_fill").length}
+        waiting={inWork.filter((p) => p.status === "in_handover").length}
         reading={reading}
         onFiles={readDropped}
       />

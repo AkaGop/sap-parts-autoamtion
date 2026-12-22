@@ -3,12 +3,15 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
-## M9.19 Delete a quote from the lists - built, to be checked in the browser (2026-12-22)
+## M9.19 Delete a quote, clean up, honest counts - built, to be checked in the browser (2026-12-22)
 
-- **Delete** stands on every quote in "Quotes in work" (Parts page) and in the Quotes list, in work and archived (decisions 109, 110).
-- It deletes the PDF, its lines and **every part made from it that is not created in SAP** (to fill, ready for SAP, waiting in an SAP run, cancelled), with their attachments. They are taken out of their SAP runs; a run left without parts is deleted. Parts created in SAP stay, with their master list row. The question before says how many parts go.
-- Rights: "quotes.upload"; with parts to delete also "parts.cancel". The quote page uses the same delete.
-- Tests: `tests/data/m4-4.test.ts`. Browser tests not run.
+- **Delete** stands on every quote in "Quotes in work" (Parts page) and in the Quotes list, in work and archived (decisions 109 to 111).
+- It deletes every part made from the quote that is **not created in SAP** (to fill, ready for SAP, waiting in an SAP run, cancelled), with attachments. They are taken out of their SAP runs; a run left without parts is deleted.
+- Without parts created in SAP the PDF and the lines go too. **With parts created in SAP the quote stays, archived**, so those parts keep their PDF; lines of deleted parts are free again.
+- **Steps 2 and 3 on the Parts page count only the parts of the quotes in work**, so the numbers match the list below.
+- **Settings > Data > Clean up**: deletes parts without a quote (left from earlier deletes). Parts created in SAP stay. Right "settings.edit".
+- Rights for Delete: "quotes.upload"; with parts to delete also "parts.cancel".
+- Tests: `tests/data/m4-4.test.ts`, `tests/data/clean-up.test.ts`, `tests/unit/parts-home-delete.test.tsx`. Browser tests not run.
 
 ## M9.18 Simpler code, faster loading on SharePoint - built, screens to be checked in the browser (2026-12-21)
 

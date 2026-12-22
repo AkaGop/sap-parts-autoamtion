@@ -117,7 +117,7 @@ describe("quote service", () => {
     const read = await readQuoteFile(file("Stepan offer 16621-1.pdf"), deps);
     await expect(saveQuotes(ds, read, () => false, today)).rejects.toThrow(/quotes.upload/);
     const [q] = await saveQuotes(ds, read, all, today);
-    await deleteQuote(ds, q!, all);
+    await deleteQuote(ds, q!, { can: all, user: "kelly@x.invalid" });
     expect(await listQuotes(ds)).toEqual([]);
     expect(await ds.repo("quoteLines").count()).toBe(0);
   });
@@ -160,12 +160,17 @@ describe("quote service", () => {
     ]);
 
     const noCancel = (r: string) => r !== "parts.cancel";
-    await expect(deleteQuote(ds, q!, noCancel)).rejects.toThrow(/parts.cancel/);
+    await expect(deleteQuote(ds, q!, { can: noCancel, user: "kelly@x.invalid" })).rejects.toThrow(
+      /parts.cancel/,
+    );
     expect(await ds.repo("parts").count()).toBe(6);
 
-    expect(await deleteQuote(ds, q!, all)).toEqual({ parts: 4, kept: 1 });
-    expect(await listQuotes(ds)).toEqual([]);
-    expect(await ds.repo("quoteLines").count()).toBe(0);
+    expect(await deleteQuote(ds, q!, { can: all, user: "kelly@x.invalid" })).toEqual({ parts: 4, kept: 1 });
+    // a part is created in SAP: the quote and its lines stay, archived, so the part keeps its PDF
+    const [still] = await listQuotes(ds);
+    expect(still!.id).toBe(q!.id);
+    expect(still!.archived_at).toBeTruthy();
+    expect(await ds.repo("quoteLines").count()).toBe(still!.line_count);
     expect(await ds.repo("attachments").count()).toBe(0);
     expect((await ds.repo("parts").all()).map((p) => p.id).sort()).toEqual([created.id, other.id].sort());
     expect(await ds.repo("handovers").get(onlyThis.id)).toBeNull();
@@ -174,9 +179,25 @@ describe("quote service", () => {
     expect(left.result_rows).toEqual([{ part_id: created.id }, { part_id: other.id }]);
   });
 
+  it("lines of deleted parts are free again when the quote stays", async () => {
+    const [q] = await saveQuotes(ds, await readQuoteFile(file("Stepan offer 16621-1.pdf"), deps), all, today);
+    const [line] = await ds.repo("quoteLines").all({ quote_id: q!.id });
+    const p = await newPart(ds, { desc_en: "to fill", sap_system: "C48" });
+    await ds.repo("parts").update(p.id, { quote_id: q!.id } as never, p.version);
+    await ds.repo("quoteLines").update(line!.id, { part_id: p.id }, line!.version);
+    const c = await newPart(ds, { desc_en: "created", sap_system: "C48" });
+    await ds
+      .repo("parts")
+      .update(c.id, { quote_id: q!.id, status: "created", sap_matnr: "6025002" } as never, c.version);
+    expect(await deleteQuote(ds, q!, { can: all, user: "kelly@x.invalid" })).toEqual({ parts: 1, kept: 1 });
+    expect((await ds.repo("quoteLines").get(line!.id))!.part_id).toBeNull();
+  });
+
   it("a quote without parts to delete needs only quotes.upload", async () => {
     const [q] = await saveQuotes(ds, await readQuoteFile(file("Stepan offer 16621-1.pdf"), deps), all, today);
-    expect(await deleteQuote(ds, q!, (r) => r === "quotes.upload")).toEqual({ parts: 0, kept: 0 });
+    expect(await deleteQuote(ds, q!, { can: (r) => r === "quotes.upload", user: "kelly@x.invalid" })).toEqual(
+      { parts: 0, kept: 0 },
+    );
   });
 
   it("matches supplier names", () => {

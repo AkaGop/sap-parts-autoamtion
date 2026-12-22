@@ -16,6 +16,7 @@ import { downloadBlob } from "../../ui/download";
 import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
+import { CleanUpPanel } from "./CleanUpPanel";
 import { StartDataPanel } from "./StartDataPanel";
 
 export function DataTab() {
@@ -89,6 +90,7 @@ export function DataTab() {
         </button>
         {!editable ? <p className="notice">{t("common.readOnly")}</p> : null}
       </Panel>
+      <CleanUpPanel />
       <Panel title={t("data.restoreTitle")} icon="restore">
         <p className="hint group-sub">{ds.replaceAll ? t("data.restoreSub") : t("data.restoreLocalOnly")}</p>
         {ds.replaceAll && editable ? (

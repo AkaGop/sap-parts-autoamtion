@@ -71,6 +71,7 @@ Paths are below `react-app/`.
 | Rights and users                | `src/domain/permissions.ts`, `src/services/users-service.ts`, `src/identity/access.ts`      | `tests/unit/access.test.ts`                                  |
 | Settings                        | `src/domain/settings-registry.ts`, `src/services/settings-service.ts`                       | `tests/data/settings-service.test.ts`                        |
 | SharePoint storage              | `src/repositories/sharepoint/`                                                              | `tests/contract/`, `tests/data/sharepoint.test.ts`           |
+| Delete a quote, clean up        | `src/services/quote-service.ts` (`deleteQuote`), `src/services/work-data-service.ts`        | `tests/data/m4-4.test.ts`, `tests/data/clean-up.test.ts`     |
 | Backup and restore              | `src/services/backup-service.ts`                                                            | `tests/data/backup.test.ts`                                  |
 | Screen texts and Help           | `src/i18n/en.ts`, `src/i18n/help.en.ts`                                                     | `tests/unit/i18n.test.ts`, `tests/unit/help.test.tsx`        |
 

@@ -356,11 +356,15 @@ export const en = {
   "quotes.notFound": "This quote was not found",
   "quotes.unknownSupplier": "Unknown supplier",
   "quotes.download": "Download file",
-  "quotes.deleteConfirm": "Delete {name} and the lines read from it? Parts created in SAP stay.",
+  "quotes.deleteConfirm": "Delete {name} and the lines read from it?",
   "quotes.deleteConfirmParts":
-    "Delete {name}, the lines read from it and {count} part(s) not created in SAP, with their attachments and their place in SAP runs? Parts created in SAP stay.",
+    "Delete {name}, the lines read from it and its {count} part(s), with their attachments and their place in SAP runs?",
+  "quotes.deleteConfirmKept":
+    "{name} has {kept} part(s) created in SAP. They stay, and the quote stays archived with its PDF, so they keep it. Delete its other {count} part(s), with their attachments and their place in SAP runs?",
+  "quotes.deleteNothing":
+    "Nothing to delete: every part of {name} is created in SAP. The quote stays archived.",
   "quotes.deleted": "{name} deleted",
-  "quotes.deletedKept": "{name} deleted; {count} part(s) created in SAP stay (master list)",
+  "quotes.deletedKept": "{count} part(s) deleted. {name} is archived: {kept} part(s) are created in SAP",
   "quotes.headTitle": "Quote",
   "quotes.f.supplier": "Supplier",
   "quotes.f.quoteNo": "Quote no.",
@@ -919,6 +923,15 @@ export const en = {
   "data.restoreConfirm":
     "Replace ALL data with the backup? This cannot be undone (download a backup first if unsure).",
   "data.restored": "Backup restored ({count} records)",
+  "data.cleanTitle": "Clean up parts without a quote",
+  "data.cleanSub":
+    "Parts whose quote was deleted, or that have no quote. Parts created in SAP are never deleted here. The Parts page does not count them.",
+  "data.cleanCount": "{count} part(s) without a quote",
+  "data.cleanNone": "Nothing to clean up.",
+  "data.clean": "Delete these parts",
+  "data.cleanConfirm":
+    "Delete {count} part(s) without a quote, with their attachments and their place in SAP runs? This cannot be undone.",
+  "data.cleaned": "{count} part(s) deleted",
 } as const;
 
 export type TextKey = keyof typeof en;

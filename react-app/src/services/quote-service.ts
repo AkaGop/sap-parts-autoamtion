@@ -35,6 +35,7 @@ import { extOf } from "./file-name";
 import { loadDuplicateSource } from "./duplicate-service";
 import { readWorkbook } from "./excel-read";
 import { readPdf, type PdfJsLike } from "./pdf-reader";
+import { removeParts } from "./work-data-service";
 import { MAX_REMARK } from "./remarks-service";
 
 export type Quote = RecordOf<"quotes">;
@@ -458,59 +459,38 @@ export async function partsToDelete(ds: DataService, quoteId: string) {
   return (await ds.repo("parts").all({ quote_id: quoteId })).filter((p) => !LOCKED_STATUSES.has(p.status));
 }
 
-/** Takes deleted parts out of their SAP runs; a run left without parts is deleted. */
-async function dropFromRuns(ds: DataService, partIds: ReadonlySet<string>) {
-  for (const run of await ds.repo("handovers").all()) {
-    const ids = (run.part_ids ?? []).filter((id) => !partIds.has(id));
-    if (ids.length === (run.part_ids ?? []).length) continue;
-    if (!ids.length) {
-      await ds.repo("handovers").remove(run.id, run.version);
-      continue;
-    }
-    const rows = Array.isArray(run.result_rows) ? (run.result_rows as { part_id?: string | null }[]) : null;
-    await ds.repo("handovers").update(
-      run.id,
-      {
-        part_ids: ids,
-        ...(rows ? { result_rows: rows.filter((r) => !r.part_id || !partIds.has(r.part_id)) } : {}),
-      },
-      run.version,
-    );
-  }
-}
-
 /**
- * Deletes the quote, its lines and every part made from it that is not created in SAP: with their attachments
- * and their place in SAP runs. Parts first, the quote last: a stop on the way can be repeated.
+ * Deletes every part made from the quote that is not created in SAP, with attachments and their place in SAP runs.
+ * Without created parts the lines and the quote go too. With created parts the quote and its lines stay, archived,
+ * so those parts keep their PDF (user, 2026-12-22). Parts first: a stop on the way can be repeated.
  */
 export async function deleteQuote(
   ds: DataService,
   quote: Quote,
-  can: (p: Permission) => boolean,
+  input: ArchiveInput,
 ): Promise<{ parts: number; kept: number }> {
-  guard(can);
+  guard(input.can);
   const parts = await partsToDelete(ds, quote.id);
-  if (parts.length && !can("parts.cancel"))
+  if (parts.length && !input.can("parts.cancel"))
     throw new ValidationError("parts", [
       { field: "status", message: 'Deleting its parts needs the right "parts.cancel"' },
     ]);
-  await dropFromRuns(ds, new Set(parts.map((p) => p.id)));
-  for (const p of parts) {
-    for (const a of await ds.repo("attachments").all({ part_id: p.id }))
-      await ds.repo("attachments").remove(a.id, a.version);
-    await ds.repo("parts").remove(p.id, p.version);
-  }
-  for (const l of await ds.repo("quoteLines").all({ quote_id: quote.id }))
-    await ds.repo("quoteLines").remove(l.id, l.version);
-  await ds.repo("quotes").remove(quote.id, quote.version);
+  await removeParts(ds, parts);
   const kept = await ds.repo("parts").count({ quote_id: quote.id });
+  const gone = new Set(parts.map((p) => p.id));
+  for (const l of await ds.repo("quoteLines").all({ quote_id: quote.id }))
+    if (!kept) await ds.repo("quoteLines").remove(l.id, l.version);
+    else if (l.part_id && gone.has(l.part_id))
+      await ds.repo("quoteLines").update(l.id, { part_id: null }, l.version);
+  if (!kept) await ds.repo("quotes").remove(quote.id, quote.version);
+  else await archiveQuote(ds, quote, input);
   return { parts: parts.length, kept };
 }
 
 /** Archived (M9.8, decision 93): done with it, out of the way; its PDF, lines and parts stay. */
 export const isArchived = (q: Pick<Quote, "archived_at">) => !!q.archived_at;
 
-interface ArchiveInput {
+export interface ArchiveInput {
   can: (p: Permission) => boolean;
   user: string;
   now?: Date;

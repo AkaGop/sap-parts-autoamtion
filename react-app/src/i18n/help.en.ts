@@ -35,6 +35,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     tips: [
       "The list below the three steps on Parts has one line per quote: where it stands and what to do next.",
       "To start with an empty app: user menu, Delete all parts and quotes. Classes, suppliers, settings and users stay. It cannot be undone.",
+      "Parts left without a quote (from older deletes) are not counted on the Parts page. Settings > Data > Clean up deletes them; parts created in SAP stay.",
     ],
   },
   {
@@ -47,7 +48,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Open a quote to see its parts next to the PDF. The Result column says OK, Note, Check (numbers do not add up), Error or In SAP. Click a part to see it highlighted in the PDF.",
       "Need more parts of the quote? Tick them and click Save Excel to fill. Parts already taken into an Excel show where they stand; click one to open it.",
       "Archive puts the quote away with its PDF, lines and parts. If parts are still open, the app says so first. Bring back returns it to In work.",
-      "Delete removes a quote you do not need: its PDF, its lines and every part made from it that is not created in SAP, also parts waiting in an SAP run. Parts created in SAP stay. It cannot be undone.",
+      "Delete removes a quote you do not need: its PDF, its lines and every part made from it that is not created in SAP, also parts waiting in an SAP run. If parts are created in SAP, they stay and the quote stays archived with its PDF. It cannot be undone.",
     ],
     tips: [
       "The same PDF dropped again opens the quote you have already; an archived one can be brought back.",
