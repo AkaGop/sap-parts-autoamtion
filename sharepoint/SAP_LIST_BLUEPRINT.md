@@ -31,7 +31,7 @@ A test fails when this file is out of date.
 | 1 | [SAP_Parts](#sap_parts) | One spare part from first idea (or quote line) to SAP number. | 51 |
 | 2 | [SAP_Quotes](#sap_quotes) | One uploaded supplier quote (PDF) or AT&S spare part list (Excel). | 27 |
 | 3 | [SAP_QuoteLines](#sap_quotelines) | One line read from a quote, with its check result. | 25 |
-| 4 | [SAP_Handovers](#sap_handovers) | One text file for the SAP script and the results read back (SAP Monitor). | 14 |
+| 4 | [SAP_Handovers](#sap_handovers) | One text file for the SAP script and the results read back (SAP Monitor). | 18 |
 | 5 | [SAP_MasterList](#sap_masterlist) | The master spare part list (replaces Spare_Part_Master_List_HTB3.xlsx). | 26 |
 | 6 | [SAP_Classes](#sap_classes) | Allowed classification classes (Material_Code.xlsx). | 5 |
 | 7 | [SAP_ToolLines](#sap_toollines) | Allowed 'Use for' entries: lines, names for several lines, groups, N/A (Tool_lines.xlsx). | 5 |
@@ -189,6 +189,10 @@ One text file for the SAP script and the results read back (SAP Monitor). App en
 | `log_info` | From the log of the script | Multiple lines of text (JSON) |  |  | Seconds of the run, where it stopped, per part the duplicate search and the seconds per step |
 | `archived_at` | Archived at | Date and time |  |  | Empty = in work (M9.9) |
 | `archived_by` | Archived by | Single line of text |  |  |  |
+| `robot_state` | SAP robot | Choice |  |  | choices: waiting, running, done, failed; Set by the SAP robot flow: waiting, running, done, failed. Empty = the script was started by hand |
+| `robot_started_at` | Robot started at | Date and time |  |  |  |
+| `robot_finished_at` | Robot finished at | Date and time |  |  |  |
+| `robot_result` | Robot results | Multiple lines of text (plain) |  |  | The results text the robot hands back, the same as the script's results file; the app reads it |
 | `mime` | File type | Single line of text |  |  |  |
 | `size` | Size (bytes) | Number |  |  |  |
 | `content` | File content (base64) | Multiple lines of text (plain) |  |  | file: kept in SAP_Files; SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened |

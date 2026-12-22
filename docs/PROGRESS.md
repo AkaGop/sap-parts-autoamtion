@@ -3,6 +3,12 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M9.23 Robot columns prepared, before the SharePoint lists are created (2026-12-22)
+
+- SAP_Handovers gets four columns for the coming SAP robot (cloud flow + Power Automate Desktop): robot status (waiting, running, done, failed), start, end, results text (decision 114). Nothing uses them yet; empty = the script was started by hand.
+- `sharepoint/sap-lists.json` and the blueprint are regenerated: the lists can now be created once on https://ats.sharepoint.com/sites/SAP_PARTS.
+- Results are seen in the app only (no Teams message). Analytics (stock, prices) later.
+
 ## M9.22 SSQ is the MOQ in AT&S spare part lists - built, to be checked in the browser (2026-12-22)
 
 - In an AT&S spare part list the MOQ is in the column SSQ (user, decision 113). Where the MOQ cell is empty, the app takes the SSQ of the row; a filled MOQ stays. Without a MOQ column the SSQ is used.

@@ -68,6 +68,8 @@ export const ATTACHMENT_KINDS = ["datasheet", "photo", "drawing", "quote", "othe
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 export const STEP_RESULTS = ["ok", "failed", "skipped"] as const;
 export const QUOTE_KINDS = ["pdf", "spare_part_list"] as const;
+/** The SAP robot (cloud flow + Power Automate Desktop) per SAP run; empty = the script was started by hand. */
+export const ROBOT_STATES = ["waiting", "running", "done", "failed"] as const;
 export const LINE_CHECKS = ["OK", "NOTE", "CHECK", "ERROR", "IN_SAP"] as const;
 export const TOOL_LINE_KINDS = ["line", "name", "group", "na"] as const;
 export const GLOSSARY_SOURCES = ["seed", "learned"] as const;
@@ -259,6 +261,17 @@ export const SCHEMA = {
       },
       archived_at: { type: "datetime", label: "Archived at", help: "Empty = in work (M9.9)" },
       archived_by: text("Archived by"),
+      robot_state: choice("SAP robot", ROBOT_STATES, {
+        help: "Set by the SAP robot flow: waiting, running, done, failed. Empty = the script was started by hand",
+      }),
+      robot_started_at: { type: "datetime", label: "Robot started at" },
+      robot_finished_at: { type: "datetime", label: "Robot finished at" },
+      robot_result: {
+        type: "note",
+        label: "Robot results",
+        noAudit: true,
+        help: "The results text the robot hands back, the same as the script's results file; the app reads it",
+      },
       mime: text("File type"),
       size: num("Size (bytes)"),
       content: {

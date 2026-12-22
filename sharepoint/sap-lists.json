@@ -161,6 +161,10 @@
    "<Field Name='log_info' StaticName='log_info' DisplayName='log_info' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
    "<Field Name='archived_at' StaticName='archived_at' DisplayName='archived_at' Type='DateTime' Format='DateTime' />",
    "<Field Name='archived_by' StaticName='archived_by' DisplayName='archived_by' Type='Text' MaxLength='255' />",
+   "<Field Name='robot_state' StaticName='robot_state' DisplayName='robot_state' Type='Choice' FillInChoice='TRUE'><CHOICES><CHOICE>waiting</CHOICE><CHOICE>running</CHOICE><CHOICE>done</CHOICE><CHOICE>failed</CHOICE></CHOICES></Field>",
+   "<Field Name='robot_started_at' StaticName='robot_started_at' DisplayName='robot_started_at' Type='DateTime' Format='DateTime' />",
+   "<Field Name='robot_finished_at' StaticName='robot_finished_at' DisplayName='robot_finished_at' Type='DateTime' Format='DateTime' />",
+   "<Field Name='robot_result' StaticName='robot_result' DisplayName='robot_result' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
    "<Field Name='mime' StaticName='mime' DisplayName='mime' Type='Text' MaxLength='255' />",
    "<Field Name='size' StaticName='size' DisplayName='size' Type='Number' />",
    "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
