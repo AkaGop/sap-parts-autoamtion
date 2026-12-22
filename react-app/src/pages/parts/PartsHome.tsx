@@ -24,6 +24,7 @@ import {
   type QuoteLineRec,
 } from "../../services/quote-service";
 import { requestFilesFor, type SapFiles } from "../../services/sap-export-service";
+import { startRobotFor } from "../../services/sap-robot-service";
 import { getSetting } from "../../services/settings-service";
 import {
   applyToFill,
@@ -74,20 +75,24 @@ export function PartsHome() {
   const [filling, setFilling] = useState<Filling[]>([]);
   /** setting "After the PDF" */
   const [inApp, setInApp] = useState(true);
+  /** setting "SAP robot" */
+  const [robotOn, setRobotOn] = useState(false);
   const work = useRef<HTMLDivElement>(null);
 
   const reload = useCallback(async () => {
     const p = await ds.repo("parts").all();
-    const [q, l, fillIn] = await Promise.all([
+    const [q, l, fillIn, robot] = await Promise.all([
       listQuotes(ds),
       loadPartRules(ds, p),
       getSetting<string>(ds, "workflow.fillIn"),
+      getSetting<boolean>(ds, "workflow.robot"),
     ]);
     setError(null);
     setParts(p);
     setQuotes(q.filter((x) => !isArchived(x)));
     setLists(l);
     setInApp(fillIn !== "EXCEL");
+    setRobotOn(robot === true);
   }, [ds]);
   const refresh = useCallback(() => void reload().catch((e: unknown) => setError(errorText(e))), [reload]);
   useEffect(refresh, [refresh]);
@@ -155,15 +160,26 @@ export function PartsHome() {
     setPicking((x) => [...x, pick]);
   }
 
+  /** The new text files: saved on the PC, or handed to the SAP robot (a file it cannot take is saved on the PC). */
+  async function deliver(sap: SapFiles, robot: boolean): Promise<SapFiles> {
+    if (!robot || !sap.files.length) {
+      sap.files.forEach(saveSapFile);
+      return sap;
+    }
+    const r = await startRobotFor(ds, sap.files, { user: access.email || "local", can, now: new Date() });
+    const failed = new Set(r.failed.map((f) => f.file));
+    sap.files.filter((f) => failed.has(f.fileName)).forEach(saveSapFile);
+    return { ...sap, robot: r };
+  }
+
   /** The saved parts of a table: the complete ones become ready for SAP and go into the text file. */
-  async function send(saved: Part[]) {
+  async function send(saved: Part[], robot = false) {
     const user = access.email || "local";
     const { submitted, kept } = await submitMany(ds, saved, { can, user: access.email, rules: rules.rules });
     let sap: SapFiles = { files: [], failed: [], noRight: false };
     try {
       const ids = submitted.map((p) => p.id);
-      sap = await requestFilesFor(ds, ids, { user, can, now: new Date() });
-      sap.files.forEach(saveSapFile);
+      sap = await deliver(await requestFilesFor(ds, ids, { user, can, now: new Date() }), robot);
     } catch (e) {
       // the parts are ready; "Get text file" on the line of the quote tries it again
       toast("error", errorText(e));
@@ -243,6 +259,7 @@ export function PartsHome() {
             more={filling.length - 1}
             onSaved={refresh}
             onSend={send}
+            robotOn={robotOn}
             onClose={() => setFilling((x) => x.slice(1))}
           />
         ) : preview ? (
@@ -250,20 +267,23 @@ export function PartsHome() {
             key={open}
             preview={preview}
             more={previews.length - 1}
+            robotOn={robotOn}
             onClose={() => setPreviews((x) => x.slice(1))}
-            onApply={async (useExcel) => {
+            onApply={async (useExcel, robot) => {
               const user = access.email || "local";
               const saved = await applyToFill(ds, preview, useExcel, {
                 can,
                 user: access.email,
                 lists: rules,
               });
-              const sap = await requestFilesFor(
-                ds,
-                saved.submitted.map((p) => p.id),
-                { user, can, now: new Date() },
+              const sap = await deliver(
+                await requestFilesFor(
+                  ds,
+                  saved.submitted.map((p) => p.id),
+                  { user, can, now: new Date() },
+                ),
+                robot,
               );
-              sap.files.forEach(saveSapFile);
               setPreviews((x) => x.slice(1));
               setResult({ saved, sap });
               refresh();

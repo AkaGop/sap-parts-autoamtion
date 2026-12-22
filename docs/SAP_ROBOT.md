@@ -1,6 +1,7 @@
 # SAP robot: set it up step by step
 
-The SAP robot runs the SAP script for you. You press **Start SAP robot** on a run in SAP Monitor. A Power Automate
+The SAP robot runs the SAP script for you. On the Parts page you press **Save and start SAP robot** (next to "Save
+and get text file"), or **Start SAP robot** on a run in SAP Monitor. A Power Automate
 cloud flow sees it, starts Power Automate Desktop (PAD) on your PC, and PAD runs `create_in_sap.vbs` with the text
 file of the run. When the script is done, the results go back to SharePoint and the app saves them by itself.
 
@@ -196,13 +197,13 @@ Click **Save**.
 ## D. Switch it on and test in C48
 
 1. In the app: **Settings > Workflow > SAP robot: On**. Only now SAP Monitor shows the button.
-2. Make a text file for **one** part in **C48**.
-3. SAP Monitor: on the run, click **Start SAP robot**. The run shows "Robot: waiting".
-4. Keep your PC on, signed in and unlocked. Within about a minute the cloud flow starts PAD; the run shows "Robot:
+2. Fill **one** part for **C48** and click **Save and start SAP robot** (or make the text file as usual and click
+   **Start SAP robot** on the run in SAP Monitor). In SAP Monitor the run shows "Robot: waiting".
+3. Keep your PC on, signed in and unlocked. Within about a minute the cloud flow starts PAD; the run shows "Robot:
    working since ...". SAP opens by itself.
-5. When it is done, the run shows "Robot: done" and the results appear by themselves (SAP Monitor looks every 20
+4. When it is done, the run shows "Robot: done" and the results appear by themselves (SAP Monitor looks every 20
    seconds while the robot works). The app says "SAP robot results saved".
-6. If it shows **Robot: failed**: open the run; it says why. Correct it, then click **Start SAP robot again**. Parts
+5. If it shows **Robot: failed**: open the run; it says why. Correct it, then click **Start SAP robot again**. Parts
    already created are skipped by the script.
 
 For **P50** the app asks first, and the cloud flow passes `/confirm-p50` to the script. Use P50 only when C48 runs

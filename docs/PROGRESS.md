@@ -3,6 +3,11 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M9.26 Save and start SAP robot on the Parts page (2026-12-22)
+
+- With the SAP robot switched on, the fill table and the filled Excel get **Save and start SAP robot** next to "Save and get text file" (user): it saves, makes the run and hands it to the robot, nothing is downloaded. A run the robot cannot take is saved on the PC instead and the result says why. P50 asks first.
+- `startRobotFor` in `services/sap-robot-service.ts`. Tests: `tests/data/sap-robot.test.ts`, `tests/unit/fill-table.test.tsx`. Browser tests not run.
+
 ## M9.25 SAP robot in the app - built, the flows are set up by the user (2026-12-22)
 
 - SAP Monitor: **Start SAP robot** on a run (Settings > Workflow > SAP robot, off by default), Cancel while it waits; the run shows waiting, working since, done or failed with the reason. P50 asks first. Archive is hidden while the robot works (the service refuses it too).

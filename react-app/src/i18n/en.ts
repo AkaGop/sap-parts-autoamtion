@@ -556,6 +556,11 @@ export const en = {
   "toFill.sapP50":
     "P50 is the real SAP system. Nothing is created until you run the SAP script with the file.",
   "toFill.sapSaved": "Text file for the SAP script saved on your PC:",
+  "toFill.robotStarted": "Handed to the SAP robot (nothing to download):",
+  "toFill.robotNext":
+    "Keep your PC on and unlocked. SAP Monitor shows when the robot is done and saves the results by itself.",
+  "toFill.robotFailed":
+    "The SAP robot could not take {file}: {reason} The text file was saved on your PC instead.",
   "toFill.sapParts": "({count} part(s))",
   "toFill.sapAgain": "Download again",
   "toFill.sapNext":
@@ -589,6 +594,7 @@ export const en = {
   "fill.more": "{count} more file(s) after this one.",
   "fill.cancel": "Close without saving",
   "fill.saveSap": "Save and get text file",
+  "fill.saveRobot": "Save and start SAP robot",
   "fill.save": "Save {count} part(s)",
   "fill.fromExcel": "New, from the Excel",
   "fill.missing": "missing",
@@ -628,6 +634,7 @@ export const en = {
   "table.same": "Same for all",
   "table.sameTitle": "Puts this value into the other parts where the field is still empty",
   "table.send": "Save and get text file ({count})",
+  "table.sendRobot": "Save and start SAP robot ({count})",
   "table.ready": "Save, {count} ready for SAP",
   "table.sendNone": "No part is complete yet",
   "table.saved": "{count} part(s) saved. You find them again on the line of the quote.",

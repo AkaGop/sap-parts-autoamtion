@@ -16,6 +16,7 @@ import {
   type ToFillPreview,
 } from "../../services/to-fill-service";
 import { hrefFor } from "../../shell/routes";
+import { useConfirm } from "../../ui/Confirm";
 import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { errorText } from "../../ui/useLoad";
@@ -55,15 +56,19 @@ export function FillPreview({
   more,
   onClose,
   onApply,
+  robotOn = false,
 }: {
   preview: ToFillPreview;
   /** files waiting after this one */
   more: number;
   onClose: () => void;
-  /** returns a message when it could not be saved */
-  onApply: (useExcel: ReadonlySet<string>) => Promise<string | void>;
+  /** returns a message when it could not be saved; `robot`: the text files go to the SAP robot */
+  onApply: (useExcel: ReadonlySet<string>, robot: boolean) => Promise<string | void>;
+  /** setting workflow.robot */
+  robotOn?: boolean;
 }) {
   const { can } = useApp();
+  const confirm = useConfirm();
   const [useExcel, setUseExcel] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -87,11 +92,17 @@ export function FillPreview({
       else n.delete(key);
       return n;
     });
-  const save = async () => {
+  const save = async (robot = false) => {
+    if (
+      robot &&
+      systems.includes("P50") &&
+      !(await confirm({ message: t("monitor.robotP50"), action: t("monitor.robotStart") }))
+    )
+      return;
     setBusy(true);
     setError("");
     try {
-      const msg = await onApply(useExcel);
+      const msg = await onApply(useExcel, robot);
       if (msg) setError(msg);
     } catch (e) {
       setError(errorText(e));
@@ -125,6 +136,19 @@ export function FillPreview({
             >
               <Icon name={sapFile ? "download" : "check"} size={14} />
               {t(sapFile ? "fill.saveSap" : "fill.save", { count: toSave })}
+            </button>
+          ) : null}
+          {toSave && sapFile && robotOn ? (
+            <button
+              type="button"
+              className="btn btn-primary"
+              data-testid="to-fill-robot"
+              disabled={busy}
+              title={t("monitor.robotStartHint")}
+              onClick={() => void save(true)}
+            >
+              <Icon name="activity" size={14} />
+              {t("fill.saveRobot")}
             </button>
           ) : null}
         </div>
@@ -212,13 +236,40 @@ export function FillPreview({
 
 /** After saving: the text file, and what is still open. Also used by the part page (Save and get text file). */
 export function SapFilesInfo({ sap }: { sap: SapFiles }) {
+  const robot = new Set(sap.robot?.started ?? []);
+  const onPc = sap.files.filter((f) => !robot.has(f.fileName));
+  const toRobot = sap.files.filter((f) => robot.has(f.fileName));
   return (
     <div data-testid="sap-files">
-      {sap.files.length ? (
+      {toRobot.length ? (
+        <>
+          <p>{t("toFill.robotStarted")}</p>
+          <ul className="issue-list" data-testid="sap-robot-files">
+            {toRobot.map((f) => (
+              <li key={f.fileName}>
+                <strong>{f.fileName}</strong> {t("toFill.sapParts", { count: f.parts.length })}
+              </li>
+            ))}
+          </ul>
+          <p className="hint">{t("toFill.robotNext")}</p>
+        </>
+      ) : null}
+      {sap.robot?.failed.map((f) => (
+        <p key={f.file} className="warn-text">
+          {t("toFill.robotFailed", f)}
+        </p>
+      ))}
+      {toRobot.length && !onPc.length ? (
+        <a className="script-link" href={hrefFor("sap-monitor")}>
+          <Icon name="activity" size={14} />
+          {t("excel.openMonitor")}
+        </a>
+      ) : null}
+      {onPc.length ? (
         <>
           <p>{t("toFill.sapSaved")}</p>
           <ul className="issue-list">
-            {sap.files.map((f) => (
+            {onPc.map((f) => (
               <li key={f.fileName}>
                 <strong>{f.fileName}</strong> {t("toFill.sapParts", { count: f.parts.length })}{" "}
                 <button type="button" className="link-btn" onClick={() => saveSapFile(f)}>

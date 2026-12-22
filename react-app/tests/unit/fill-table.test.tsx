@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../src/i18n/t";
 import { askToFill } from "../../src/pages/parts/fill-request";
 import type { SeedFile } from "../../src/seed/seed-format";
+import type { DataService } from "../../src/services/data-service";
 import { renderApp } from "../helpers/render-app";
 import { startData } from "../sample/sample-db";
 
@@ -69,6 +70,31 @@ const open = async () => {
 // whole pages with all reference lists: slow on a small machine, like reference-big.test.tsx
 vi.setConfig({ testTimeout: 30_000 });
 
+/** Everything part 1 (Guide Roller) needs before SAP. */
+async function fillGuideRoller(ds: DataService) {
+  const one = "Guide Roller";
+  // the glossary suggests the German text: it counts after OK
+  const ok = within(cell("Description DE", one).closest(".pf-field")!).getByRole("button", {
+    name: t("common.ok"),
+  });
+  fireEvent.click(ok);
+  type(cell("Use for", one), "N/A");
+  // the PDF has no MOQ: the table asks for it (setting "MOQ is required", on by default)
+  type(cell("MOQ", one), "1");
+  type(cell("Material group", one), "3602");
+  const cls = (await ds.repo("classes").all())[0]!.class_name;
+  type(cell("Class", one), cls);
+  for (const [f, v] of [
+    ["SAP supplier no.", (await ds.repo("suppliers").all())[0]!.supplier_no],
+    ["Reorder point", "0"],
+    ["Lead time", "30"],
+    ["Country of origin", "DE"],
+  ] as const) {
+    const input = screen.queryByLabelText(`${f}: ${one}`);
+    if (input) type(input, v);
+  }
+}
+
 describe("fill table", () => {
   it("shows only the open cells, saves both parts and puts the complete one into the text file", async () => {
     const { ds } = renderApp(seed());
@@ -80,26 +106,8 @@ describe("fill table", () => {
 
     // fill part 1; "Same for all" copies a value to part 2
     const one = "Guide Roller";
-    // the glossary suggests the German text: it counts after OK
-    const ok = within(cell("Description DE", one).closest(".pf-field")!).getByRole("button", {
-      name: t("common.ok"),
-    });
-    fireEvent.click(ok);
-    type(cell("Use for", one), "N/A");
-    // the PDF has no MOQ: the table asks for it (setting "MOQ is required", on by default)
-    type(cell("MOQ", one), "1");
-    type(cell("Material group", one), "3602");
-    const cls = (await ds.repo("classes").all())[0]!.class_name;
-    type(cell("Class", one), cls);
-    for (const [f, v] of [
-      ["SAP supplier no.", (await ds.repo("suppliers").all())[0]!.supplier_no],
-      ["Reorder point", "0"],
-      ["Lead time", "30"],
-      ["Country of origin", "DE"],
-    ] as const) {
-      const input = screen.queryByLabelText(`${f}: ${one}`);
-      if (input) type(input, v);
-    }
+    expect(screen.queryByTestId("fill-table-robot")).toBeNull(); // the SAP robot is off
+    await fillGuideRoller(ds);
     const use = cell("Use for", one).closest<HTMLElement>(".pf-field")!;
     fireEvent.click(within(use).getByRole("button", { name: t("table.same") }));
     // nothing is left to do for part 1
@@ -125,6 +133,21 @@ describe("fill table", () => {
     await open();
     expect(screen.queryByLabelText(t("table.tick", { name: "Guide Roller" }))).toBeNull();
     expect(screen.getByTestId("fill-table-left").textContent).toContain("1 (Sent to SAP)");
+  });
+
+  it("with the SAP robot on, Save and start SAP robot hands the run to the robot: nothing is downloaded", async () => {
+    const { ds } = renderApp(seed([{ key: "workflow.robot", value: true }]));
+    await open();
+    fireEvent.change(screen.getByLabelText(t("parts.system")), { target: { value: "C48" } });
+    await fillGuideRoller(ds);
+    const robot = (await screen.findByTestId("fill-table-robot")) as HTMLButtonElement;
+    expect(robot.disabled).toBe(false);
+    fireEvent.click(robot);
+    await screen.findByTestId("sap-robot-files", undefined, { timeout: 5000 });
+    expect(files).toEqual([]);
+    const [run] = await ds.repo("handovers").all();
+    expect(run).toMatchObject({ sap_system: "C48", robot_state: "waiting" });
+    expect(screen.getByTestId("to-fill-result").textContent).toContain(t("toFill.robotNext"));
   });
 
   it("a suggested text counts only after OK, and an unticked line gives no part", async () => {

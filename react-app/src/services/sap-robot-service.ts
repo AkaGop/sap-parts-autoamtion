@@ -125,3 +125,35 @@ export async function takeRobotResults(ds: DataService, input: Input): Promise<R
   }
   return out;
 }
+
+export interface RobotStarts {
+  /** text files the robot will run */
+  started: string[];
+  /** text files the robot could not take, with the reason (the page saves them on the PC instead) */
+  failed: { file: string; reason: string }[];
+}
+
+/** "Save and start SAP robot" on the Parts page: the new text files go to the robot instead of the PC. */
+export async function startRobotFor(
+  ds: DataService,
+  files: readonly { fileName: string; parts: readonly { handover_batch_id?: string | null }[] }[],
+  input: Input,
+): Promise<RobotStarts> {
+  const out: RobotStarts = { started: [], failed: [] };
+  for (const f of files)
+    try {
+      const runId = f.parts[0]?.handover_batch_id;
+      if (!runId) refuse("The run of this text file was not found");
+      await startRobot(ds, runId!, input);
+      out.started.push(f.fileName);
+    } catch (e) {
+      const reason =
+        e instanceof ValidationError
+          ? e.issues.map((i) => i.message).join(" ")
+          : e instanceof Error
+            ? e.message
+            : String(e);
+      out.failed.push({ file: f.fileName, reason });
+    }
+  return out;
+}

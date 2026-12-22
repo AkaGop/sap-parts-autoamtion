@@ -18,6 +18,7 @@ import {
   cancelRobot,
   resultsFileName,
   startRobot,
+  startRobotFor,
   takeRobotResults,
 } from "../../src/services/sap-robot-service";
 import { createLocalDataService, createSharePointDataService } from "../../src/services/service-factory";
@@ -144,6 +145,23 @@ describe("SAP robot in the app (storage in memory)", () => {
     const noImport = { ...user, can: (p: string) => p !== "sap.import_results", now: later(11) };
     expect((await takeRobotResults(ds, noImport as never)).read).toEqual([]);
     expect((await ds.repo("parts").get(ids[0]!))!.status).toBe("in_handover");
+  });
+
+  it("Save and start SAP robot: the new text files go to the robot; one it cannot take is reported", async () => {
+    const run = (await ds.repo("handovers").get(runId))!;
+    const r = await startRobotFor(
+      ds,
+      [
+        { fileName: run.file_name, parts: [{ handover_batch_id: runId }] },
+        { fileName: "SAP_request_lost.txt", parts: [{ handover_batch_id: "HO-missing" }] },
+      ],
+      user,
+    );
+    expect(r.started).toEqual([run.file_name]);
+    expect(r.failed).toEqual([
+      { file: "SAP_request_lost.txt", reason: expect.stringContaining("not found") },
+    ]);
+    expect((await ds.repo("handovers").get(runId))!.robot_state).toBe("waiting");
   });
 
   it("names the results file as the script does", () => {

@@ -228,6 +228,7 @@ export function FillTable({
   more,
   onSaved,
   onSend,
+  robotOn = false,
   onClose,
 }: {
   quote: Quote;
@@ -237,8 +238,10 @@ export function FillTable({
   more: number;
   /** something was saved */
   onSaved: () => void;
-  /** the saved parts: the complete ones go into the text file */
-  onSend: (parts: Part[]) => Promise<void>;
+  /** the saved parts: the complete ones go into the text file; `robot`: it goes to the SAP robot, not to the PC */
+  onSend: (parts: Part[], robot: boolean) => Promise<void>;
+  /** setting workflow.robot */
+  robotOn?: boolean;
   onClose: () => void;
 }) {
   const { ds, can, access } = useApp();
@@ -304,20 +307,28 @@ export function FillTable({
     return [...r.saved.values()];
   }
 
-  const run = (send: boolean) => async () => {
-    setBusy(true);
-    setError("");
-    try {
-      const parts = await saveAll();
-      if (!parts) return;
-      if (send) await onSend(parts);
-      else toast("success", t("table.saved", { count: parts.length }));
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const run =
+    (send: boolean, robot = false) =>
+    async () => {
+      if (
+        robot &&
+        toP50 &&
+        !(await confirm({ message: t("monitor.robotP50"), action: t("monitor.robotStart") }))
+      )
+        return;
+      setBusy(true);
+      setError("");
+      try {
+        const parts = await saveAll();
+        if (!parts) return;
+        if (send) await onSend(parts, robot);
+        else toast("success", t("table.saved", { count: parts.length }));
+      } catch (e) {
+        setError(problemText(e));
+      } finally {
+        setBusy(false);
+      }
+    };
   const close = async () => {
     if (dirty && !(await confirm({ message: t("table.leave"), action: t("table.leaveYes"), danger: true })))
       return;
@@ -361,6 +372,19 @@ export function FillTable({
                   count: complete.length,
                 })}
               </button>
+              {canSend && robotOn ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  data-testid="fill-table-robot"
+                  disabled={busy || !complete.length}
+                  title={complete.length ? t("monitor.robotStartHint") : t("table.sendNone")}
+                  onClick={() => void run(true, true)()}
+                >
+                  <Icon name="activity" size={14} />
+                  {t("table.sendRobot", { count: complete.length })}
+                </button>
+              ) : null}
             </>
           ) : null}
         </div>

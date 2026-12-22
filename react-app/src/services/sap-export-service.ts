@@ -177,6 +177,8 @@ export interface SapFiles {
   failed: { system: string; reason: string }[];
   /** the right for the text file is missing: no file at all */
   noRight: boolean;
+  /** "Save and start SAP robot": what the robot took (those files are not saved on the PC) */
+  robot?: { started: string[]; failed: { file: string; reason: string }[] };
 }
 
 /** Excel workflow (M9.7): the request files for these parts, one per SAP system. */
