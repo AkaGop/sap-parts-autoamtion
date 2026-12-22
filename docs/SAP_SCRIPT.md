@@ -39,8 +39,9 @@ file, which you drop on **SAP Monitor**.
       - class and characteristics
       - save; the SAP number is read from the status bar
    3. **Valuation types NEW and UNV** (Accounting 1).
-   4. **PO texts in MM02, checked in MM03.** The script reads the list "Langs maintained", adds or
-      corrects German, then English, so each part has both. Then it compares both
+   4. **PO texts in MM02, checked in MM03.** The script reads the list "Langs maintained" and writes English
+      first. Then it adds German, copied from English, and writes the German text, as the user did it by hand
+      (recording of 2026-12-22). The log says whether the copy had the English text. Then it compares both
       texts in MM03. If one is still missing or wrong, the part shows "Created, please check".
 5. At the end a message shows how many parts were created. The script writes **one results file** next to the
    request file: `SAP_results_<date>_<time>_<system>.txt`, with the result per part and the whole log.

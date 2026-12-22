@@ -3,6 +3,13 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M9.24 SAP script 2026-12-22: PO texts English first - to be tried in C48 (2026-12-22)
+
+- First run in C48 (part 6020450): main record, NEW and UNV were created, but both PO texts were lost. SAP said "Blank Texts Exist" and "No changes made".
+- Changed as the user's recording in MM02: English is written first, then German is added copied from English and gets its German text. After writing, the script no longer switches to the other language and back (that did not keep the text); SAP takes it with the next button or Save.
+- The log now says whether the German copy had the English text, so the next run shows where it stops.
+- Script version 2026-12-22: the script must be downloaded again from SAP Monitor. Proven only by a run in C48.
+
 ## M9.23 Robot columns prepared, before the SharePoint lists are created (2026-12-22)
 
 - SAP_Handovers gets four columns for the coming SAP robot (cloud flow + Power Automate Desktop): robot status (waiting, running, done, failed), start, end, results text (decision 114). Nothing uses them yet; empty = the script was started by hand.

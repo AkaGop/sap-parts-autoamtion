@@ -35,7 +35,7 @@
 Option Explicit
 
 Const FORMAT_VERSION = "1"
-Const SCRIPT_VERSION = "2026-12-18"   ' the app writes the version it needs into each request file (line "script")
+Const SCRIPT_VERSION = "2026-12-22"   ' the app writes the version it needs into each request file (line "script")
 Const RUN_LOCK_MINUTES = 15          ' a run lock older than this (no sign of life) belongs to a crashed copy
 Const REQUEST_MAGIC = "SAP-PARTS-REQUEST"
 Const RESULTS_MAGIC = "SAP-PARTS-RESULTS"
@@ -2485,22 +2485,6 @@ Function WriteEditor(ed, text, what)
     WriteEditor = (shown <> "")
 End Function
 
-' Round trip on the PO text view so SAP takes the text ("Check Screen Data", else Enter and back to the tab).
-Sub ConfirmPoScreen()
-    Dim btn, t, tab
-    Set btn = FindButton(0, Array("Check Screen Data", "Bildschirmdaten pr" & ChrW(252) & "fen", "Bildschirmdaten pruefen", _
-                                  "Check screen", "Pr" & ChrW(252) & "fen"), Array("tbar[1]"))
-    If Not btn Is Nothing Then
-        PressEl btn
-    Else
-        t = TabId(): If t = "" Then t = "SP11"
-        PressEnter 0
-        Set tab = Find("wnd[0]/usr/tabsTABSPR1/tabp" & t)
-        If Not tab Is Nothing Then tab.Select: Settle
-    End If
-    CloseNote "confirming the PO text"
-End Sub
-
 ' ---------------------------------------------------------------- main record
 Function CreateMain(p)
     Dim views, org, state, last, same, n, txt, tab, idx, basic1, mt, tx, cur, before, m
@@ -2664,17 +2648,19 @@ Sub CreateValuationType(p, matnr, which)
 End Sub
 
 ' ---------------------------------------------------------------- PO text in English and German
-' As the user's recording in MM02 (C48, 2026-12-15): the list "Langs maintained" has one button per language
-' (btnSELE[0,row]) that shows its text; btnTEAN adds a language, copied from the one SAP already has.
+' As the user's recordings in MM02 (C48, 2026-12-15 and 2026-12-22): the list "Langs maintained" has one button per
+' language (btnSELE[0,row]) that shows its text; btnTEAN adds a language, copied from the one SAP already has.
 ' Every text is compared as a whole, so a German text in the English place is found and corrected.
 Sub EnsurePoTexts(p, matnr)
     Dim want, lab, round, changed, problems
     Set want = CreateObject("Scripting.Dictionary")
-    ' German first: SAP lists English from the start but did not take its text before German was there (C48, 2026-12-15)
+    ' English first, as the user did it by hand (recording C48, 2026-12-22): SAP lists English from the start, its text
+    ' is written there, then German is added copied from English and gets its own text. German first lost both texts
+    ' (run C48, 2026-12-22: "Blank Texts Exist", "No changes made").
+    want("EN") = p("po")("EN")
     want("DE") = ""
     If p("po").Exists("DE") Then want("DE") = p("po")("DE")
     If want("DE") = "" Then want("DE") = p("po")("EN")
-    want("EN") = p("po")("EN")
     Set problems = CreateObject("Scripting.Dictionary")
     For round = 1 To 2
         currentStep = "PO texts in MM02"
@@ -2885,19 +2871,25 @@ Function AddPoLang(lab)
         CloseNote "adding a language"
         Exit Function
     End If
+    ' The copy shows whether SAP took the text written before: the log says it for the next run in C48.
+    If PoLangRow(other) >= 0 Then
+        If Trim(Replace(Replace(PoShown(), vbCr, ""), vbLf, "")) = "" Then
+            LogLine "  PO text " & lab & " added, the copy of " & other & " is empty (SAP did not take the " & other & " text)"
+        Else
+            LogLine "  PO text " & lab & " added, copied from " & other & ": " & Left(Replace(PoShown(), vbCr, " / "), 60)
+        End If
+    End If
     AddPoLang = True
 End Function
 
-' Writes the text of the language on the screen. SAP takes it when another language is shown (as in the recording).
+' Writes the text of the language on the screen and leaves the box, as the recording of 2026-12-22. SAP takes it with
+' the next button: adding German (as in the recording), showing another language, or Save. Showing the other language
+' at once and back did not keep the text (run C48, 2026-12-22), so the script no longer does it.
 Sub WritePoLang(lab, text)
-    Dim ed, other
-    If lab = "EN" Then other = "DE" Else other = "EN"
+    Dim ed
     Set ed = Editor()
-    If ed Is Nothing Then Exit Sub
+    If ed Is Nothing Then LogLine "  PO text " & lab & ": text box not found": Exit Sub
     WriteEditor ed, text, lab
-    If Not SelectPoLang(other) Then ConfirmPoScreen
-    SelectPoLang lab
-    If Not SameText(PoShown(), text) Then LogLine "  PO text " & lab & ": SAP did not take it yet"
 End Sub
 
 Sub SavePoTexts()

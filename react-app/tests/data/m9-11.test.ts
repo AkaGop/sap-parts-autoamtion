@@ -13,10 +13,10 @@ const body = (head: string) => {
 };
 
 describe("PO text in English and German", () => {
-  it("MM01 writes no PO text; both are written in MM02 after NEW and UNV, German first (M9.12)", () => {
+  it("MM01 writes no PO text; both are written in MM02 after NEW and UNV, English first (recording 2026-12-22)", () => {
     expect(body("Function CreateMain(")).not.toContain("WriteEditor");
     const want = body("Sub EnsurePoTexts(");
-    expect(want.indexOf('want("DE")')).toBeLessThan(want.indexOf('want("EN")'));
+    expect(want.indexOf('want("EN")')).toBeLessThan(want.indexOf('want("DE")'));
     const part = body("Function ProcessPart(");
     expect(part.indexOf("EnsurePoTexts p, matnr")).toBeGreaterThan(part.indexOf('matnr, "UNV"'));
     const all = body("Sub EnsurePoTexts(");
@@ -29,6 +29,18 @@ describe("PO text in English and German", () => {
     expect(body("Function AddPoLang(")).toContain("/btnTEAN");
     expect(body("Function AddPoLang(")).toContain("cmbDESC_LANGU_NEW_VORLAGE");
     expect(body("Sub SavePoTexts(")).toContain("wnd[0]/tbar[0]/btn[11]");
+  });
+
+  it("German is copied from English when SAP has it, and the log says whether the copy had the text", () => {
+    const add = body("Function AddPoLang(");
+    expect(add).toMatch(/If PoLangRow\(other\) >= 0 Then PickCombo copyFrom, PoLangNames\(other\)/);
+    expect(add).toContain("the copy of");
+  });
+
+  it("writing a text does not switch to the other language and back (lost the text in C48, 2026-12-22)", () => {
+    const write = body("Sub WritePoLang(");
+    expect(write).toContain("WriteEditor ed, text, lab");
+    expect(write).not.toContain("SelectPoLang");
   });
 
   it("never writes into another language: only after the language is shown or was added", () => {
