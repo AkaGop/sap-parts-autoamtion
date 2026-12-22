@@ -96,6 +96,13 @@ export const SETTINGS: readonly SettingDef[] = [
     default: "APP",
   },
   {
+    key: "workflow.robot",
+    group: "workflow",
+    store: "app",
+    kind: "bool",
+    default: false,
+  },
+  {
     key: "workflow.cancelReasonMin",
     group: "workflow",
     store: "app",

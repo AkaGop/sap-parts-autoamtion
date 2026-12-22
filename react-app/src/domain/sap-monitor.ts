@@ -4,6 +4,8 @@
  * out from the parts (no seconds). A part sent twice has one row per run; `last` marks the one that counts.
  */
 import { explain, isCheck, type Finding, type LogInfo } from "./sap-log";
+import { ROBOT_STATES } from "./schema";
+import { isResultsText } from "./sap-request";
 
 export type MonitorOutcome = "waiting" | "created" | "duplicate" | "failed";
 export const MONITOR_OUTCOMES: MonitorOutcome[] = ["waiting", "created", "duplicate", "failed"];
@@ -41,7 +43,35 @@ export interface MonitorRun {
   result_rows?: unknown;
   log_info?: unknown;
   archived_at?: string | null;
+  robot_state?: string | null;
+  robot_started_at?: string | null;
+  robot_finished_at?: string | null;
+  robot_result?: string | null;
 }
+
+/** What the SAP robot did with a run; null = never started (the script by hand). */
+export interface RobotInfo {
+  state: (typeof ROBOT_STATES)[number];
+  started: string;
+  finished: string;
+  /** the flow's message when it failed without a results file */
+  message: string;
+}
+
+const isRobotState = (s: unknown): s is RobotInfo["state"] => ROBOT_STATES.includes(s as RobotInfo["state"]);
+
+const robotOf = (h: MonitorRun): RobotInfo | null =>
+  isRobotState(h.robot_state)
+    ? {
+        state: h.robot_state,
+        started: h.robot_started_at ?? "",
+        finished: h.robot_finished_at ?? "",
+        message:
+          h.robot_state === "failed" && h.robot_result && !isResultsText(h.robot_result)
+            ? h.robot_result.trim().slice(0, 500)
+            : "",
+      }
+    : null;
 
 export interface MonitorPart {
   id: string;
@@ -178,6 +208,7 @@ export interface RunSummary extends Record<MonitorOutcome, number> {
   seconds: number | null;
   archived: boolean;
   info: LogInfo | null;
+  robot: RobotInfo | null;
   rows: MonitorRow[];
 }
 
@@ -200,6 +231,7 @@ export function runSummaries(runs: readonly MonitorRun[], rows: readonly Monitor
         seconds: info?.seconds ?? (secs.length ? secs.reduce((a, b) => a + b, 0) : null),
         archived: !!h.archived_at,
         info,
+        robot: robotOf(h),
         rows: own,
         ...countOutcomes(own),
       };

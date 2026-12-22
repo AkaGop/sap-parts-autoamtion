@@ -1,5 +1,8 @@
-/** What SAP Monitor does: take results files, make a new text file, archive runs and finished quotes. */
-import { useState } from "react";
+/**
+ * What SAP Monitor does: take results files, make a new text file, start the SAP robot and take its results, archive
+ * runs and finished quotes.
+ */
+import { useEffect, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { quoteStages } from "../../domain/quote-stage";
 import type { RunSummary } from "../../domain/sap-monitor";
@@ -7,7 +10,9 @@ import { t } from "../../i18n/t";
 import { archiveQuote, isArchived, type Quote } from "../../services/quote-service";
 import { requestFilesFor, sentFile } from "../../services/sap-export-service";
 import { loadMonitor, setRunArchived } from "../../services/sap-monitor-service";
-import { takeSapFiles } from "../../services/sap-results-service";
+import { takeSapFiles, type TakenFiles } from "../../services/sap-results-service";
+import { cancelRobot, robotBusy, startRobot, takeRobotResults } from "../../services/sap-robot-service";
+import { getSetting } from "../../services/settings-service";
 import { useConfirm } from "../../ui/Confirm";
 import { downloadBlob } from "../../ui/download";
 import { useToast } from "../../ui/Toasts";
@@ -16,11 +21,15 @@ import { saveSapFile } from "../parts/sap-file";
 import { quoteTitle } from "../quotes/quote-format";
 import { when } from "./RunPanel";
 
+/** How often SAP Monitor looks at the robot while it works on a run. */
+export const ROBOT_POLL_MS = 20_000;
+
 export function useSapRuns() {
   const { ds, can, access } = useApp();
   const toast = useToast();
   const confirm = useConfirm();
   const load = useLoad(() => loadMonitor(ds), [ds]);
+  const robot = useLoad(() => getSetting<boolean>(ds, "workflow.robot"), [ds]);
   const [busy, setBusy] = useState(false);
   /** what the dropped files held that was not taken, with the reason */
   const [notSaved, setNotSaved] = useState<string[]>([]);
@@ -50,6 +59,12 @@ export function useSapRuns() {
     setFinished(found.filter((q): q is Quote => !!q && !isArchived(q)));
   }
 
+  const showNotSaved = (r: TakenFiles) =>
+    setNotSaved([
+      ...r.problems.map((p) => t("monitor.fileProblem", p)),
+      ...r.notTaken.map((p) => t("monitor.fileProblem", { name: p.name, problem: p.note })),
+    ]);
+
   /** Results files are saved at once. `onRuns`: the runs they belong to. */
   const takeFiles = (files: File[], onRuns: (runIds: string[]) => void) =>
     guarded(async () => {
@@ -57,10 +72,7 @@ export function useSapRuns() {
         files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
       );
       const r = await takeSapFiles(ds, dropped, { user, can, now: new Date() });
-      setNotSaved([
-        ...r.problems.map((p) => t("monitor.fileProblem", p)),
-        ...r.notTaken.map((p) => t("monitor.fileProblem", { name: p.name, problem: p.note })),
-      ]);
+      showNotSaved(r);
       if (r.created.length || r.failed.length)
         toast("success", t("monitor.saved", { created: r.created.length, failed: r.failed.length }));
       else if (r.logs.length) toast("success", t("monitor.logSaved"));
@@ -81,6 +93,54 @@ export function useSapRuns() {
       if (r.files.length)
         toast("success", t("board.textSaved", { file: r.files.map((f) => f.fileName).join(", ") }));
       for (const f of r.failed) toast("error", t("toFill.sapFailed", f));
+      load.retry();
+    });
+
+  /** What the robot handed back is saved at once, like a dropped results file. `refresh`: load the runs anyway. */
+  async function robotResults(refresh: boolean) {
+    try {
+      const r = await takeRobotResults(ds, { user, can, now: new Date() });
+      if (r.read.length) {
+        showNotSaved(r);
+        toast("success", t("monitor.robotSaved", { created: r.created.length, failed: r.failed.length }));
+        await findFinished([...r.created, ...r.failed]);
+      }
+      if (r.read.length || refresh) load.retry();
+    } catch (e) {
+      toast("error", errorText(e));
+    }
+  }
+
+  const robotWorking = !!load.data?.runs.some((r) => r.robot && robotBusy({ robot_state: r.robot.state }));
+  // on opening the page and when the robot stops: results that came meanwhile
+  useEffect(() => {
+    void robotResults(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ds, robotWorking]);
+  // while the robot works: look again every 20 seconds
+  useEffect(() => {
+    if (!robotWorking) return;
+    const timer = setInterval(() => void robotResults(true), ROBOT_POLL_MS);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ds, robotWorking]);
+
+  const startRobotRun = (r: RunSummary) =>
+    guarded(async () => {
+      if (
+        r.system === "P50" &&
+        !(await confirm({ message: t("monitor.robotP50"), action: t("monitor.robotStart") }))
+      )
+        return;
+      await startRobot(ds, r.id, { user, can, now: new Date() });
+      toast("success", t("monitor.robotStarted"));
+      load.retry();
+    });
+
+  const cancelRobotRun = (r: RunSummary) =>
+    guarded(async () => {
+      await cancelRobot(ds, r.id, { user, can, now: new Date() });
+      toast("success", t("monitor.robotCancelled"));
       load.retry();
     });
 
@@ -117,6 +177,9 @@ export function useSapRuns() {
   return {
     load,
     busy,
+    robotOn: robot.data === true,
+    startRobotRun,
+    cancelRobotRun,
     notSaved,
     closeNotSaved: () => setNotSaved([]),
     finished,

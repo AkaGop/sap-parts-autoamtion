@@ -6,6 +6,7 @@ import { t } from "../../src/i18n/t";
 import type { SeedFile } from "../../src/seed/seed-format";
 import type { DataService } from "../../src/services/data-service";
 import { exportForSap } from "../../src/services/sap-export-service";
+import { loadSettings, saveSetting } from "../../src/services/settings-service";
 import { renderApp } from "../helpers/render-app";
 import { resultLine, resultsFile } from "../sample/results-file";
 import { readyParts, sampleSeed, startData } from "../sample/sample-db";
@@ -167,10 +168,11 @@ describe("the page of one quote", () => {
 describe("SAP Monitor", () => {
   const user = { user: "local.admin@example.invalid", can: () => true, now: new Date(2026, 11, 7, 9, 30) };
   /** Two parts sent in one text file, then the page. */
-  const openMonitor = async () => {
+  const openMonitor = async (robot = false) => {
     window.location.hash = "#/help";
     const { ds } = renderApp(sampleSeed());
     await screen.findByRole("heading", { level: 1 }, slow);
+    if (robot) await saveSetting(ds, "workflow.robot", true, await loadSettings(ds));
     const parts = await readyParts(ds, "P50");
     const sent = await exportForSap(ds, { system: "P50", partIds: parts.map((p) => p.id), ...user });
     await go("#/sap-monitor");
@@ -238,6 +240,33 @@ describe("SAP Monitor", () => {
     click(t("monitor.restore"), run());
     await waitFor(() => expect(screen.queryByLabelText(t("monitor.view"))).toBeNull(), slow);
     expect(within(run()).getByTestId("run-waiting")).toBeTruthy();
+  });
+
+  it("the SAP robot: no button until it is switched on in Settings", async () => {
+    const off = await openMonitor();
+    expect(within(run()).queryByTestId("robot-start")).toBeNull();
+    expect(off.parts).toHaveLength(2);
+  });
+
+  it("the SAP robot switched on: start (P50 asks first), waiting, cancel", async () => {
+    const { ds } = await openMonitor(true);
+    fireEvent.click(await within(run()).findByTestId("robot-start", undefined, slow));
+    const ask = await screen.findByRole("dialog", { hidden: true });
+    expect(ask.textContent).toContain(t("monitor.robotP50"));
+    fireEvent.submit(ask.querySelector("form")!);
+    await waitFor(
+      () =>
+        expect(within(run()).getByTestId("run-robot").textContent).toBe(
+          t("monitor.robot.waiting", { at: "" }),
+        ),
+      slow,
+    );
+    expect(within(run()).queryByTestId("robot-start")).toBeNull();
+    expect(within(run()).queryByRole("button", { name: t("monitor.archive") })).toBeNull();
+    expect((await ds.repo("handovers").all())[0]!.robot_state).toBe("waiting");
+    fireEvent.click(within(run()).getByTestId("robot-cancel"));
+    await waitFor(() => expect(within(run()).queryByTestId("run-robot")).toBeNull(), slow);
+    expect((await ds.repo("handovers").all())[0]!.robot_state).toBeNull();
   });
 
   it("a waiting part is finished by hand: SAP number, or not created with a reason", async () => {

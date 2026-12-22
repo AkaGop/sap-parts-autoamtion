@@ -9,6 +9,8 @@
  *   written (ConflictError, "someone else saved in the meantime").
  * - Files (quotes, hand-overs, attachments): in SAP_Files, parts of 60,000 characters; a new revision is written
  *   completely before the old one is removed, unchanged content is not written again.
+ * - Fields of the SAP robot flow (FieldDef.flow): read from their columns. A long text comes in pieces in SAP_Files
+ *   (key handovers/<id>/robot_result, part_no 1..part_count); `get` joins them.
  * - Readable ids: claims in SAP_Counters - every client adds its claim, the lowest SharePoint ID wins, the others
  *   take the next value. Safe with several people creating parts at the same time.
  */
@@ -20,6 +22,7 @@ import {
   COUNTERS_LIST,
   FILES_LIST,
   fileFields,
+  flowNotes,
   fromItem,
   hashText,
   indexFilter,
@@ -27,6 +30,7 @@ import {
   markerOf,
   PART_CHARS,
   toItem,
+  withFlow,
   type FileMarker,
 } from "./mapping";
 
@@ -86,10 +90,12 @@ export class SharePointDriver implements StorageDriver {
     this.client.ensureLists(SharePointDriver.lists());
   }
 
-  /** Record without file content (markers -> null). */
+  /** Record without file content (markers -> null) and without a flow's text from pieces. */
   private plain(table: string, stored: Record<string, unknown>): Row {
     const row = { ...stored } as Row;
     for (const f of fileFields(table)) row[f] = null;
+    for (const f of flowNotes(table))
+      if (typeof row[f] === "string" && (row[f] as string).length > PART_CHARS) row[f] = null;
     return row;
   }
 
@@ -122,7 +128,8 @@ export class SharePointDriver implements StorageDriver {
     const rows: Rows = new Map();
     for (const it of await this.client.read(listOf(table), filter)) {
       const r = fromItem(it);
-      if (r) rows.set(String(r.id), { itemId: String(it.ID), row: this.plain(table, r) });
+      if (r)
+        rows.set(String(r.id), { itemId: String(it.ID), row: this.plain(table, withFlow(table, r, it)) });
     }
     return rows;
   }
@@ -154,7 +161,7 @@ export class SharePointDriver implements StorageDriver {
     const items = await this.client.read(listOf(table), { app_id: id });
     for (const it of items) {
       const r = fromItem(it);
-      if (r && r.id === id) return { itemId: String(it.ID), stored: r };
+      if (r && r.id === id) return { itemId: String(it.ID), stored: withFlow(table, r, it) };
     }
     return null;
   }
@@ -171,8 +178,24 @@ export class SharePointDriver implements StorageDriver {
       const m = markerOf(row[f]);
       row[f] = m ? await this.readFile(fileKey(table, id, f), m) : null;
     }
+    for (const f of flowNotes(table)) {
+      const text = await this.readPieces(fileKey(table, id, f));
+      if (text !== null) row[f] = text;
+    }
     if (this.writesOf(table) === writes) this.remember(table, found.itemId, row);
     return row;
+  }
+
+  /** A text a flow wrote in pieces (part_no 1..part_count), or null when there is none or it is not complete. */
+  private async readPieces(key: string): Promise<string | null> {
+    const parts = (await this.client.read(FILES_LIST, { file_key: key })).sort(
+      (a, b) => Number(a.part_no) - Number(b.part_no),
+    );
+    if (!parts.length) return null;
+    const complete = parts.every(
+      (p, i) => Number(p.part_no) === i + 1 && Number(p.part_count) === parts.length,
+    );
+    return complete ? parts.map((p) => String(p.content ?? "")).join("") : null;
   }
 
   private async readFile(key: string, m: FileMarker): Promise<string | null> {
@@ -266,7 +289,9 @@ export class SharePointDriver implements StorageDriver {
       await this.client.remove(listOf(table), String(it.ID));
     this.written(table);
     this.cache.get(table)?.rows.delete(id);
-    await this.removeFiles(fileFields(table).map((f) => ({ key: fileKey(table, id, f), keepRev: -1 })));
+    await this.removeFiles(
+      [...fileFields(table), ...flowNotes(table)].map((f) => ({ key: fileKey(table, id, f), keepRev: -1 })),
+    );
   }
 
   async clear(table?: string): Promise<void> {
@@ -275,7 +300,7 @@ export class SharePointDriver implements StorageDriver {
       for (const it of await this.client.read(list)) await this.client.remove(list, String(it.ID));
     for (const t of table ? [table] : ENTITY_NAMES) this.written(t);
     if (table) {
-      for (const f of fileFields(table))
+      for (const f of [...fileFields(table), ...flowNotes(table)])
         for (const p of await this.client.read(FILES_LIST))
           if (String(p.file_key).startsWith(`${table}/`) && String(p.file_key).endsWith(`/${f}`))
             await this.client.remove(FILES_LIST, String(p.ID));

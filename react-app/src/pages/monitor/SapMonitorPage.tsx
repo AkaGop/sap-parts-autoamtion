@@ -170,9 +170,12 @@ export function SapMonitorPage({ sub }: { sub?: string }) {
           run={r}
           open={isOpen(r)}
           busy={busy}
+          robotOn={sap.robotOn}
           onToggle={() => setToggled((x) => ({ ...x, [r.id]: !isOpen(r) }))}
           onNewFile={(ids) => void sap.newFile(ids)}
           onDownload={() => void sap.download(r.id)}
+          onRobotStart={() => void sap.startRobotRun(r)}
+          onRobotCancel={() => void sap.cancelRobotRun(r)}
           onArchive={() => void archive(r)}
           {...byHand}
         />

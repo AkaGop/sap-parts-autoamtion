@@ -3,6 +3,13 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M9.25 SAP robot in the app - built, the flows are set up by the user (2026-12-22)
+
+- SAP Monitor: **Start SAP robot** on a run (Settings > Workflow > SAP robot, off by default), Cancel while it waits; the run shows waiting, working since, done or failed with the reason. P50 asks first. Archive is hidden while the robot works (the service refuses it too).
+- While SAP Monitor is open it looks every 20 seconds; done results are saved like a dropped results file, once (`services/sap-robot-service.ts`). A failed run with a results file (script stopped half way) is taken too.
+- SharePoint: fields marked `flow` in the schema are read from their columns, not from `data_json`; a long results text comes in pieces in SAP_Files and is joined by `get` (decision 115). No new list or column.
+- Guide for the PC, the desktop flow and the cloud flow: `docs/SAP_ROBOT.md`. Tests: `tests/data/sap-robot.test.ts`, SAP Monitor screen tests. Browser tests not run.
+
 ## M9.24 SAP script 2026-12-22: PO texts English first - to be tried in C48 (2026-12-22)
 
 - First run in C48 (part 6020450): main record, NEW and UNV were created, but both PO texts were lost. SAP said "Blank Texts Exist" and "No changes made".

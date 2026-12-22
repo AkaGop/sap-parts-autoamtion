@@ -5,6 +5,7 @@ import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import type { DataService } from "./data-service";
 import { nameOf } from "./part-name";
+import { robotBusy } from "./sap-robot-service";
 
 export interface MonitorData {
   runs: RunSummary[];
@@ -37,6 +38,10 @@ export async function setRunArchived(
     ]);
   const h = await ds.repo("handovers").get(runId);
   if (!h) throw new ValidationError("handovers", [{ field: "id", message: "This run was not found" }]);
+  if (archived && robotBusy(h))
+    throw new ValidationError("handovers", [
+      { field: "archived_at", message: "The SAP robot works on this run - wait for its results" },
+    ]);
   await ds.repo("handovers").update(
     h.id,
     {

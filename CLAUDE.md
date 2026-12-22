@@ -65,6 +65,7 @@ Paths are below `react-app/`.
 | SAP script                      | `public/sap-script/create_in_sap.vbs`                                                       | text checks only, in `tests/data/` (m8-2, m9-*)              |
 | Results and log from SAP        | `src/domain/sap-results.ts`, `src/domain/sap-log.ts`, `src/services/sap-results-service.ts` | `tests/data/m5-3.test.ts`, `tests/data/m9-9.test.ts`         |
 | SAP Monitor                     | `src/domain/sap-monitor.ts`, `src/pages/monitor/`                                           | `e2e/sap-monitor.e2e.ts`                                     |
+| SAP robot (Power Automate)      | `src/services/sap-robot-service.ts`, flow fields in `src/repositories/sharepoint/`          | `tests/data/sap-robot.test.ts`                               |
 | Quote page and SAP Monitor page | `src/pages/quotes/QuoteDetail.tsx`, `src/pages/monitor/SapMonitorPage.tsx`                  | `tests/unit/quote-and-monitor-pages.test.tsx`                |
 | Duplicates                      | `src/domain/duplicates.ts`, `src/services/duplicate-service.ts`                             | `tests/unit/duplicates.test.ts`                              |
 | Master list                     | `src/domain/master-list.ts`, `src/services/masterlist-service.ts`                           | `tests/data/m5-4.test.ts`                                    |
@@ -126,6 +127,8 @@ Generated, never edit by hand:
 - `repo.all()` on SharePoint returns file fields (`content`) as `null`; only `repo.get(id)` reads the file.
 - SharePoint lists are kept 10 seconds, reference lists 5 minutes (`REFERENCE` in `sharepoint-driver.ts`). Code that
   decides about a write reads with `{ fresh: true }` or `repo.get(id)`.
+- Fields marked `flow` (robot columns of SAP_Handovers) are written by a Power Automate flow: SharePoint reads them
+  from the column, not from `data_json`; `robot_result` may come in pieces in SAP_Files (`docs/SAP_ROBOT.md`).
 - Removed fields stay in old records and backups: list them in `RETIRED_FIELDS` (`schema.ts`), or saving fails.
 - SharePoint has no transactions: a write of many rows can stop half way. Make steps repeatable.
 - `src/i18n/en.ts` keys are often built in code (`t(`monitor.find.${key}`)`), so a search for the full key is no
@@ -144,5 +147,6 @@ Generated, never edit by hand:
 | [docs/PROGRESS.md](docs/PROGRESS.md)             | what was built, newest first       |
 | [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | what is not decided or not checked |
 | [docs/SAP_SCRIPT.md](docs/SAP_SCRIPT.md)         | how the SAP script works           |
+| [docs/SAP_ROBOT.md](docs/SAP_ROBOT.md)           | SAP robot: PAD and the cloud flow  |
 | [docs/GO_LIVE.md](docs/GO_LIVE.md)               | SharePoint go-live                 |
 | [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md)       | roles, settings, backup            |

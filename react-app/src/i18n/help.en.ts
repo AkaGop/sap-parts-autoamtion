@@ -126,6 +126,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Created, please check: the part has an SAP number, but something is missing or looks wrong, for example empty class values or a German purchase order text in the place of the English one. Correct it in MM02.",
       "Failed: correct what SAP complains about, then click New text file on the run. To change a part, click Open the part, then Change this part.",
       "Waiting for SAP: run the script. Without it, click the part, then Values for SAP, Enter SAP number or Not created.",
+      "SAP robot (when it is switched on in Settings): click Start SAP robot on the run. Keep your PC on and unlocked. The run shows waiting, working, then done, and the results are saved by themselves. Failed: the run says why; correct it and start the robot again.",
       "Archive takes a run off the page. You find it under Archived and can bring it back. The parts do not change.",
       "When the last part of a quote is in SAP, the app says so and offers to archive the quote too.",
     ],

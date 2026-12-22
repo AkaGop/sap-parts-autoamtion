@@ -45,6 +45,38 @@ export const fileFields = (table: string) =>
     .filter(([, d]) => d.file)
     .map(([n]) => n);
 
+/** Fields a Power Automate flow writes into their column (FieldDef.flow): the column wins over data_json. */
+export const flowFields = (table: string): Column[] =>
+  Object.entries(defOf(table).fields)
+    .filter(([, d]) => d.flow)
+    .map(([n, d]) => ({ name: n, def: d }));
+
+/** Notes a flow may also hand over in pieces in SAP_Files (too long for one column). */
+export const flowNotes = (table: string) =>
+  flowFields(table)
+    .filter((c) => c.def.type === "note")
+    .map((c) => c.name);
+
+/** A column's value as the app keeps it (a choice comes as { Value }), null = empty. */
+export function fromColumn(def: FieldDef, v: unknown): unknown {
+  if (v === undefined || v === null || v === "") return null;
+  if (def.type === "choice") {
+    const x = typeof v === "object" ? (v as { Value?: unknown }).Value : v;
+    return x === undefined || x === null || x === "" ? null : String(x);
+  }
+  if (def.type === "datetime") {
+    const d = new Date(String(v));
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  return typeof v === "string" ? v : JSON.stringify(v);
+}
+
+/** The record with what the flow wrote into its columns (a column the list does not have leaves the record's value). */
+export function withFlow(table: string, row: Record<string, unknown>, item: Record<string, unknown>) {
+  for (const c of flowFields(table)) if (c.name in item) row[c.name] = fromColumn(c.def, item[c.name]);
+  return row;
+}
+
 /** The mirror columns of a list: app_id + system fields + the entity's fields without file content. */
 export function columnsOf(table: string): Column[] {
   const sys = Object.entries(SYSTEM_FIELDS).map(([n, d]) => ({
@@ -124,8 +156,15 @@ export function toItem(
   const stored: Record<string, unknown> = { ...row };
   for (const f of fileFields(table)) stored[f] = markers[f] ? { $file: markers[f] } : null;
   const item: Record<string, unknown> = { Title: String(row.id).slice(0, 255) };
-  for (const c of columnsOf(table))
-    item[c.name] = columnValue(c.def, c.name === "app_id" ? row.id : row[c.name]);
+  for (const c of columnsOf(table)) {
+    const v = c.name === "app_id" ? row.id : row[c.name];
+    if (c.def.flow && c.def.type === "note") {
+      // the flow's text lives in its column (or in pieces): never in data_json, and pieces are never written back
+      stored[c.name] = null;
+      if (typeof v === "string" && v.length > PART_CHARS) continue;
+    }
+    item[c.name] = columnValue(c.def, v);
+  }
   item.data_json = JSON.stringify(stored);
   return item;
 }

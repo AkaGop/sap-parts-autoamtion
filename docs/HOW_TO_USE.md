@@ -130,8 +130,9 @@ _The results of the SAP script: SAP numbers, NEW, UNV, time and what to check._
 4. Created, please check: the part has an SAP number, but something is missing or looks wrong, for example empty class values or a German purchase order text in the place of the English one. Correct it in MM02.
 5. Failed: correct what SAP complains about, then click New text file on the run. To change a part, click Open the part, then Change this part.
 6. Waiting for SAP: run the script. Without it, click the part, then Values for SAP, Enter SAP number or Not created.
-7. Archive takes a run off the page. You find it under Archived and can bring it back. The parts do not change.
-8. When the last part of a quote is in SAP, the app says so and offers to archive the quote too.
+7. SAP robot (when it is switched on in Settings): click Start SAP robot on the run. Keep your PC on and unlocked. The run shows waiting, working, then done, and the results are saved by themselves. Failed: the run says why; correct it and start the robot again.
+8. Archive takes a run off the page. You find it under Archived and can bring it back. The parts do not change.
+9. When the last part of a quote is in SAP, the app says so and offers to archive the quote too.
 
 **Good to know**
 

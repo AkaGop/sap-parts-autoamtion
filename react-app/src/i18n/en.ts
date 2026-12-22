@@ -107,6 +107,9 @@ export const en = {
   "setting.workflow.fillIn.label": "After the PDF",
   "setting.workflow.fillIn.help":
     "Fill in the app: a table on the Parts page shows only the cells that are missing. Fill in Excel: the Excel to fill is saved on the PC and dropped back when it is filled.",
+  "setting.workflow.robot.label": "SAP robot",
+  "setting.workflow.robot.help":
+    "On: each SAP run in SAP Monitor gets the button “Start SAP robot”. A Power Automate flow then runs the SAP script on your PC and the results come back by themselves. Switch it on only when the robot flow is set up (docs/SAP_ROBOT.md). Downloading the text file stays.",
   "setting.workflow.cancelReasonMin.label": "Cancel reason - minimum length",
   "setting.workflow.cancelReasonMin.help":
     "How long the reason must be when a part is cancelled. 0 = a reason is optional.",
@@ -725,6 +728,23 @@ export const en = {
   "monitor.stoppedAt": "The script stopped at {part}: {reason}",
   "monitor.stoppedUnknown": "its log ends there without a reason",
   "monitor.file": "Text file",
+  "monitor.robotStart": "Start SAP robot",
+  "monitor.robotStartHint":
+    "The robot runs the SAP script on your PC. Keep the PC on and unlocked until it is done.",
+  "monitor.robotP50": "The SAP robot will create these parts in P50 - the REAL SAP system. Start it?",
+  "monitor.robotStarted": "The SAP robot will start this run soon",
+  "monitor.robotCancel": "Cancel robot",
+  "monitor.robotCancelled": "The SAP robot will not run this file",
+  "monitor.robotAgain": "Start SAP robot again",
+  "monitor.robot.waiting": "Robot: waiting",
+  "monitor.robot.running": "Robot: working since {at}",
+  "monitor.robot.done": "Robot: done {at}",
+  "monitor.robot.failed": "Robot: failed {at}",
+  "monitor.robotWaitingHint":
+    "Waiting for the robot flow. It starts when your PC is on, signed in and Power Automate Desktop is running.",
+  "monitor.robotFailed": "The SAP robot stopped: {message}",
+  "monitor.robotFailedUnknown": "The SAP robot stopped without a message. Look at the run in Power Automate.",
+  "monitor.robotSaved": "SAP robot results saved: {created} part(s) created, {failed} not created",
   "monitor.fileAgain": "Download the text file again",
   "monitor.archive": "Archive",
   "monitor.archiveQuote": "Archive the quote",

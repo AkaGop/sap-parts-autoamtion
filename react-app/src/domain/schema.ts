@@ -31,6 +31,11 @@ export interface FieldDef {
   noAudit?: boolean;
   /** File content (base64). SharePoint keeps it in the list SAP_Files (parts of 60,000 characters), not in a column. */
   file?: boolean;
+  /**
+   * Written by a Power Automate flow straight into its SharePoint column (the SAP robot, decision 115): the app reads
+   * the column, not its own copy. A note can come in pieces in SAP_Files (key list/id/field), read by `get` only.
+   */
+  flow?: boolean;
 }
 
 export interface EntityDef {
@@ -263,13 +268,15 @@ export const SCHEMA = {
       archived_by: text("Archived by"),
       robot_state: choice("SAP robot", ROBOT_STATES, {
         help: "Set by the SAP robot flow: waiting, running, done, failed. Empty = the script was started by hand",
+        flow: true,
       }),
-      robot_started_at: { type: "datetime", label: "Robot started at" },
-      robot_finished_at: { type: "datetime", label: "Robot finished at" },
+      robot_started_at: { type: "datetime", label: "Robot started at", flow: true },
+      robot_finished_at: { type: "datetime", label: "Robot finished at", flow: true },
       robot_result: {
         type: "note",
         label: "Robot results",
         noAudit: true,
+        flow: true,
         help: "The results text the robot hands back, the same as the script's results file; the app reads it",
       },
       mime: text("File type"),

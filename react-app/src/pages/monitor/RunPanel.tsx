@@ -16,6 +16,13 @@ export function when(iso: string): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+const ROBOT_CHIP: Record<string, string> = {
+  waiting: "neutral",
+  running: "info",
+  done: "ok",
+  failed: "critical",
+};
+
 const CHIP: Record<MonitorOutcome, string> = {
   created: "ok",
   duplicate: "warning",
@@ -28,9 +35,12 @@ export function RunPanel({
   parts,
   open,
   busy,
+  robotOn,
   onToggle,
   onNewFile,
   onDownload,
+  onRobotStart,
+  onRobotCancel,
   onArchive,
   onEnter,
   onNotCreated,
@@ -39,11 +49,16 @@ export function RunPanel({
   parts: ReadonlyMap<string, Part>;
   open: boolean;
   busy: boolean;
+  /** setting workflow.robot: the robot flow is set up */
+  robotOn: boolean;
   onToggle: () => void;
   /** a new text file for the parts SAP refused */
   onNewFile: (partIds: string[]) => void;
   /** the text file of the run again */
   onDownload: () => void;
+  /** hand the run to the SAP robot, or take it back while it waits */
+  onRobotStart: () => void;
+  onRobotCancel: () => void;
   /** archive the run or bring it back */
   onArchive: () => void;
   onEnter: (p: Part) => void;
@@ -56,6 +71,10 @@ export function RunPanel({
     .filter((x) => x.last && x.outcome === "failed" && parts.get(x.part_id)?.status === "ready_for_sap")
     .map((x) => x.part_id);
   const reason = r.info?.stopped === "?" ? t("monitor.stoppedUnknown") : (r.info?.stopped ?? "");
+  const robot = r.robot;
+  const robotWorking = robot?.state === "waiting" || robot?.state === "running";
+  const robotAt = robot?.state === "running" ? robot.started : (robot?.finished ?? "");
+  const canStart = robotOn && can("sap.create") && !r.archived && r.waiting > 0 && !robotWorking;
   return (
     <section
       className={`panel monitor-run${open ? "" : " closed"}`}
@@ -87,6 +106,11 @@ export function RunPanel({
             {t("monitor.n.toCheck", { count: r.toCheck })}
           </span>
         ) : null}
+        {robot ? (
+          <span className={`chip ${ROBOT_CHIP[robot.state] ?? "neutral"}`} data-testid="run-robot">
+            {t(`monitor.robot.${robot.state}`, { at: robotAt ? when(robotAt) : "" })}
+          </span>
+        ) : null}
         {r.seconds ? (
           <span className="hint">
             {t("monitor.minutes", { minutes: Math.max(0.1, r.seconds / 60).toFixed(1) })}
@@ -105,6 +129,31 @@ export function RunPanel({
               {t("monitor.newFile", { count: again.length })}
             </button>
           ) : null}
+          {canStart ? (
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              disabled={busy}
+              title={t("monitor.robotStartHint")}
+              data-testid="robot-start"
+              onClick={() => onRobotStart()}
+            >
+              <Icon name="activity" size={14} />
+              {t(robot ? "monitor.robotAgain" : "monitor.robotStart")}
+            </button>
+          ) : null}
+          {robot?.state === "waiting" && can("sap.create") ? (
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={busy}
+              data-testid="robot-cancel"
+              onClick={() => onRobotCancel()}
+            >
+              <Icon name="close" size={14} />
+              {t("monitor.robotCancel")}
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn btn-sm"
@@ -115,7 +164,7 @@ export function RunPanel({
             <Icon name="download" size={14} />
             {t("monitor.file")}
           </button>
-          {can("sap.import_results") ? (
+          {can("sap.import_results") && !robotWorking ? (
             <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onArchive()}>
               <Icon name="archive" size={14} />
               {t(r.archived ? "monitor.restore" : "monitor.archive")}
@@ -125,6 +174,18 @@ export function RunPanel({
       </div>
       {open ? (
         <div className="panel-body">
+          {robot?.state === "waiting" ? (
+            <p className="hint" role="note">
+              {t("monitor.robotWaitingHint")}
+            </p>
+          ) : null}
+          {robot?.state === "failed" && r.waiting > 0 ? (
+            <p className="monitor-stopped" role="note" data-testid="robot-failed">
+              {robot.message
+                ? t("monitor.robotFailed", { message: robot.message })
+                : t("monitor.robotFailedUnknown")}
+            </p>
+          ) : null}
           {reason ? (
             <p className="monitor-stopped" role="note">
               {r.info?.stoppedAt
