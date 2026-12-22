@@ -17,7 +17,8 @@
     "lists": "tsx tools/build-lists.ts",
     "seed": "tsx tools/build-seed.ts",
     "smoke": "npm run build && npm run smoke:dist",
-    "smoke:dist": "playwright test -c playwright.smoke.config.ts --trace off"
+    "smoke:dist": "playwright test -c playwright.smoke.config.ts --trace off",
+    "pa": "pa"
   },
   "dependencies": {
     "@microsoft/power-apps": "^1.6.0",
@@ -34,6 +35,7 @@
     "@babel/preset-react": "^8.0.1",
     "@babel/preset-typescript": "^8.0.7",
     "@eslint/js": "^9.39.5",
+    "@microsoft/power-apps-cli": "1.4.2",
     "@playwright/test": "1.63.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
