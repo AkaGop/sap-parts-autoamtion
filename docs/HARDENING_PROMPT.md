@@ -32,7 +32,7 @@ meet, so don't add process for its own sake.
 | -------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Branch                     | Commit directly to `power-app-migration`. No pull requests. Push when a group of fixes is green.      |
 | CI                         | **No CI.** `npm run check`, run locally, is the gate. Don't add GitHub Actions or other pipelines.   |
-| SharePoint rights          | Users **need Edit** on the `SAP_*` lists (the Power Apps connector needs it). Rights can't be enforced in SharePoint, so **detect** changes made outside the app. |
+| SharePoint rights          | Users **need Edit** on the `SAP_*` lists (the SharePoint connector in Power Apps writes as the user). Rights can't be enforced in SharePoint, so **detect** changes made outside the app. |
 | Audit log (`SAP_AuditLog`) | Keep **2 years** in the list. Older rows are archived to a readable file in SharePoint, then removed from the list. |
 | Scale                      | Must stay fast with **20,000 parts**, plus 2 years of audit log.                                      |
 | Users at the same time     | **1-3 people.** Detect a conflict and warn clearly; no heavy locking.                                 |
@@ -44,6 +44,8 @@ meet, so don't add process for its own sake.
 | Go-live date               | None yet. Work through **all** findings in severity order.                                             |
 | Checks in the real environment | Done by **the user**. Write exact step-by-step checks in `docs/OPEN_QUESTIONS.md`.                |
 | Report readers             | **Only the user.** Plain, direct language.                                                           |
+| Data storage (backend)     | **Both stay:** local (data in the browser, for testing) and SharePoint (the 21 `SAP_*` lists, shared, for real use). Chosen with `APP_DATA_BACKEND` in `react-app/.env`. Every fix must work in both (section J). |
+| Connection to SAP          | **No SAP ERP connector** (no gateway). SAP is reached only through `create_in_sap.vbs`, started by hand or by the SAP robot (Power Automate Desktop). Don't add any other way to talk to SAP (section K). |
 
 ## 1. Baseline (before you change any code)
 
@@ -193,6 +195,66 @@ detect this, not block it:
   - reading the error log and the "changed outside the app" check
 - Accessibility (axe) and performance budgets in e2e become hard limits, with numbers.
 
+### J. Two storage backends: local and SharePoint (user decision: both stay)
+
+The app must keep working with either backend, chosen by one setting in `react-app/.env`:
+
+| `APP_DATA_BACKEND`        | Where the data is                                    | For                                        |
+| ------------------------- | ---------------------------------------------------- | ------------------------------------------ |
+| `local` (or no `.env`)    | IndexedDB in this browser only; memory in tests      | development, tests, trying the app on a PC |
+| `sharepoint`              | the 21 `SAP_*` SharePoint lists, through the standard SharePoint connector in Power Apps | real use, shared by everyone |
+
+- **Keep one code path.** Both backends sit under the same `Repository` interface (`src/repositories/`), built in
+  `src/services/service-factory.ts`. Services and pages must never check which backend is active, except where a feature
+  can only exist on one of them (listed below). No `if (backend === ...)` spread through the code.
+- **Contract tests decide.** Every new or changed storage behaviour (error log, audit archive, retries, conflict detection,
+  steps that are safe to run again) gets a test in `tests/contract/` that runs against **both** the local driver and the
+  fake SharePoint client and expects the same result.
+- **Features that exist on only one backend** must be clearly hidden or refused on the other, with a message from `en.ts`,
+  and tested on both:
+  - SharePoint only: the "changed outside the app" check (section B), the SAP robot (its cloud flow reads
+    `SAP_Handovers` in SharePoint), Load start data.
+  - Local only: act-as (test users), Reset test data, Delete work data.
+  - **[verify]** `src/services/sap-robot-service.ts` doesn't check the backend: in local mode a run can be put to
+    "waiting" although no flow will ever pick it up. Refuse it, or hide the setting, in local mode.
+- **Make the switch easy and safe:**
+  - Add npm scripts so the backend is chosen on purpose, not by a forgotten `.env`: `dev:local`, `dev:sharepoint`,
+    `build:local`, `build:sharepoint`. They set `APP_DATA_BACKEND` for that run. The value is fixed at build time
+    (webpack `DefinePlugin`), so say in the README that a change needs a restart or rebuild.
+  - Publishing to Power Apps must never ship a local build by mistake (each user would get their own empty data in the
+    browser). Add a `publish` script that builds with `sharepoint` and then runs `npm run pa -- app push`, and make it
+    refuse when the build isn't SharePoint.
+  - Always show which backend is active (the menu already says "SharePoint lists" or "Test data (this browser)"). Add it
+    to Help/About and to the error log entries.
+  - An unknown value of `APP_DATA_BACKEND` stops the start with a clear message (it does today, keep the test).
+- **Moving data between them:** a backup made in one backend must restore in the other. Add a test for local → SharePoint
+  and SharePoint → local with the same file.
+- **Sign-in per backend:** local mode keeps the local admin and act-as for tests. SharePoint mode never uses them
+  (section A).
+- `npm run check` runs the whole suite in local mode plus the contract tests on the fake SharePoint client. Write in
+  `react-app/README.md` how to run the app against real SharePoint on a PC, and that this is checked by the user.
+
+### K. Connection to SAP (user decision: no SAP connector)
+
+There is **no SAP ERP connector** (no on-premises data gateway). The app never talks to SAP. The only way into SAP is
+`create_in_sap.vbs` with the request text file, started either:
+
+- **by hand:** the user downloads the text file and drops it on the script, or
+- **by the SAP robot:** a Power Automate cloud flow sees the run in `SAP_Handovers` and starts Power Automate Desktop
+  (PAD) on the user's PC, which runs the script with `/quiet` (see `docs/SAP_ROBOT.md`).
+
+Rules for the agent:
+
+- Don't add an SAP connector, RFC/BAPI calls, OData to SAP or any other direct SAP connection. Don't make work depend on
+  one. Section "Later: SAP ERP connector" in `docs/SAP_SCRIPT.md` stays a future idea only.
+- The manual path must always keep working, also when the robot is switched on (the robot is an extra, not a
+  replacement). Test that both paths give the same request file and accept the same results file.
+- Harden the robot path the same way as the rest: a robot run that never finishes (PC off, PAD not signed in) must time out
+  and show a clear state with a way to cancel or fall back to the manual path; a results text that arrives twice or in
+  broken pieces (`SAP_Files`) must never be saved twice or half; P50 still needs `/confirm-p50`.
+- Changes to the PAD desktop flow or the cloud flow are made by the user. Write any needed change as exact steps in
+  `docs/SAP_ROBOT.md` and put the check in `docs/OPEN_QUESTIONS.md`.
+
 ## 3. Fix, in severity order
 
 - Work through **all** findings, Critical first. Commit one finding (or one tight group) per commit on
@@ -218,7 +280,11 @@ detect this, not block it:
 - The SAP script has text checks and a reviewed list of risky spots. Its behaviour is unchanged unless the user approved a
   fix, and any approved fix waits for a C48 run.
 - Every version is traceable: app version, commit and script version are visible in the app and in the files.
+- Both backends work: the contract tests pass on the local driver and on the fake SharePoint client, features of only one
+  backend are hidden or refused on the other, and publishing can't ship a local build.
+- SAP is still reached only through the script, by hand or by the robot. The manual path works with the robot on, and a
+  stuck or duplicated robot run is handled.
 
 **Stop and ask the user before you:** change how the SAP script behaves, change an earlier user decision, add an outside
-service, delete data or SharePoint columns, add a SharePoint list beyond `SAP_ErrorLog`, or do anything that needs real
-SharePoint, Power Apps or SAP access.
+service, add any direct connection to SAP, drop or weaken one of the two backends, delete data or SharePoint columns, add
+a SharePoint list beyond `SAP_ErrorLog`, or do anything that needs real SharePoint, Power Apps or SAP access.
