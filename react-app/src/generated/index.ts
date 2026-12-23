@@ -26,6 +26,7 @@ export * as SAP_SupplierAliasesModel from './models/SAP_SupplierAliasesModel';
 export * as SAP_SuppliersModel from './models/SAP_SuppliersModel';
 export * as SAP_ToolLinesModel from './models/SAP_ToolLinesModel';
 export * as SAP_UsersModel from './models/SAP_UsersModel';
+export * as SharePointModel from './models/SharePointModel';
 
 // Services
 export * from './services/SAP_AttachmentsService';
@@ -49,3 +50,4 @@ export * from './services/SAP_SupplierAliasesService';
 export * from './services/SAP_SuppliersService';
 export * from './services/SAP_ToolLinesService';
 export * from './services/SAP_UsersService';
+export * from './services/SharePointService';

@@ -35,7 +35,8 @@
         "sap_attachments",
         "sap_auditlog",
         "sap_files",
-        "sap_counters"
+        "sap_counters",
+        "sharepointonline"
       ],
       "dataSets": {
         "https://ats.sharepoint.com/sites/SAP_PARTS": {
