@@ -69,9 +69,26 @@ They were not run in the last milestones ("Browser tests not run" in PROGRESS.md
 
 ## 4. SAP script: risky spots
 
-Only read, nothing changed. Each fix needs your OK and a run in C48. The full list comes with M12.7.
+The whole script (version 2026-12-22, 3,359 lines) was read on 2026-12-23. **Nothing was changed.** Each fix needs your OK,
+a new script version and a run in C48. The most important first.
 
-| No.  | Risk                                                                                                                                                                                                         | Proposed fix                                                                                               |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| S-01 | SAP saves the material, but its number cannot be read (another message, or the connection drops in that second). The part counts as "not created" and is made **again**, unless the duplicate check finds it | Say "saved, number unknown" as its own result. The app then keeps the part waiting and asks for the number |
-| S-02 | The results file is written only **after** a part is finished. If the PC stops between "material created" and the end of the part, the number is only in SAP                                                 | Write the results file once more right after the material is created                                       |
+| No.  | Risk | Where (line) | What can end up in SAP | Proposed fix |
+| ---- | ---- | ------------ | ---------------------- | ------------ |
+| S-01 | High | `CreateMain`, 2560-2572 | SAP saves the part, but the script cannot read its number (another message, or the connection drops in that second). The part counts as "not created" and is made **again**, unless the duplicate check finds it | Say "saved, number unknown" as its own result. The app keeps the part waiting and asks for the number |
+| S-02 | High | `RunAll`, 180-196 | The results file is written only **after** a part is finished. If the PC stops between "material created" and the end of the part, the number is only in SAP, and the next run makes the part again | Write the results file once more right after the material is created |
+| S-03 | High | `CreateValuationType`, 2643-2647 | No Save button found, or SAP answers with a warning or nothing: NEW or UNV counts as **OK** although nothing was saved | OK only when SAP says "saved" (message type S); else "to check" |
+| S-04 | High | `FillMainFields`, 2042-2056, and `SetValue`, 1431-1441 | A value of the text file whose field is not on the screen, or is locked, is left out **without a word**: SAP keeps its own proposal or an empty field (price, MRP values, material group ...). The same for NEW and UNV (2631-2636) | Remember every value that was typed. At the end one line in the log for each, and "CHECK IN MM02: not written: ..." for the rest |
+| S-05 | High | `ReadHits`, 3122-3190 | The duplicate check reads only the hits on the screen: a long list is not scrolled. And "the search did not work" looks the same as "nothing found". An existing part can be missed and made twice | Scroll the list; when the search box stays open with a message, stop the part and show the message |
+| S-06 | Medium | `ReadDoneParts`, 626-628 | The results file cannot be read (open in another program, still syncing): the script thinks nothing is done and starts from the first part. The duplicate check should stop them | Stop with "close the results file and start again" |
+| S-07 | Medium | `ConnectSap`, 1736-1746 | The script takes the first open window of C48 or P50, also one you are working in. What you typed there and did not save is lost | Open a new window for the script, or ask before it takes a window with an open transaction |
+| S-08 | Medium | `CreateMain`, 2500-2515 | An unknown SAP question is answered with Enter. It is in the log and in the message of the part, but SAP has already got the answer | A list of known questions; an unknown one stops the part |
+| S-09 | Low | `MaintainDescriptions`, 2069 | "Additional Data" button not found: the German text is missing, and the part still counts as OK with a note | Count the part as "to check" |
+| S-10 | Low | `CreateMain`, 2564 | The first number with 5 to 18 digits in the SAP message is taken as the SAP number | Take it only from the message "Material ... created" |
+| S-11 | Low | `TakeRunLock`, 504 | One part hangs for more than 15 minutes: a second start on the same PC is allowed, both type into the same window | Renew the sign of life after every step, not only for every part |
+
+What is good: the P50 question comes before SAP is opened and is asked for the robot too; the script checks that it is
+really the system of the file; no value of a part can add a line to the text file; only known places swallow errors.
+New text checks (`tests/data/m12-7.test.ts`) keep it that way.
+
+**My recommendation:** S-02 and S-03 first (small, they protect against a second material and a missing valuation type),
+then S-04 and S-05, then S-01 together with the app.

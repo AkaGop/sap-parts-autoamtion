@@ -16,6 +16,12 @@ the git history.
 - Tests: `error-log.test.tsx`, `m12-4.test.ts`, contract tests for Start fresh on all storages, `sap-robot.test.ts`, `backup.test.ts`, `publish-check.test.ts`.
 - Not proven: the check for outside changes on real SharePoint rows, see `docs/OPEN_QUESTIONS.md`.
 
+## M12.7 SAP script review, M12.9 Document library trial (2026-12-23)
+
+- The whole SAP script was read; **nothing in it was changed**. 11 risky spots with line, what could end up in SAP and a proposed fix: `docs/HARDENING_REPORT.md`, section 4. The user decides which to fix (open question 21).
+- New text checks (`tests/data/m12-7.test.ts`): errors are swallowed only in known places, nothing touches P50 before the confirmation, no value of a part can add a line or a field to the text file.
+- Document library: the SharePoint connector has the actions and the SDK (1.6.0) sends and reads real bytes. Settings > Data gets a trial panel as soon as the actions are connected (`services/library-trial.ts`); until it worked in Power Apps the files stay in `SAP_Files` (open question 22).
+
 ## M12.8 Input files (2026-12-23)
 
 - `pdfjs-dist` 5.7 -> 6.5: closes a hole through which a manipulated PDF could run its own code in the app. All frozen reader answers are the same (907 tests).

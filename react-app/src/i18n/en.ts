@@ -100,6 +100,22 @@ export const en = {
     "Started fresh: {quotes} quote(s) and {parts} part(s) deleted. The backup is in your downloads.",
   "fresh.noRight": "Start fresh needs the rights “Change settings and the SAP profile” and “Manage users”.",
 
+  "library.title": "Trial: files in a document library",
+  "library.sub":
+    "Tries whether the app can keep files in a SharePoint document library: it creates one test file, reads, replaces and deletes it. Nothing of the app changes. Send the result to the developer.",
+  "library.site": "Address of the SharePoint site (https://...)",
+  "library.folder": "Library",
+  "library.run": "Try it",
+  "library.running": "Trying…",
+  "library.ok": "OK",
+  "library.failed": "Failed",
+  "library.step.create": "Create a file",
+  "library.step.read": "Read it back, the same bytes",
+  "library.step.replace": "Replace it",
+  "library.step.readAgain": "Read the new content",
+  "library.step.remove": "Delete it",
+  "library.step.gone": "It is gone",
+
   "outside.title": "Changes made outside the app",
   "outside.sub":
     "People can open the SharePoint lists and change rows by hand. This check finds such rows: the app does not know about these changes.",

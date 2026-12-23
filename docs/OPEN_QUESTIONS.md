@@ -40,6 +40,18 @@ after go-live.
 20. **Changes made outside the app on real lists:** Settings > Data > **Check now** on the real SharePoint. It must say that
     nothing was changed. If it names rows nobody touched, send a screenshot: then SharePoint gives a column back in a form
     I could not see here. Then change one test supplier by hand in the list and check that it is named with your name.
+21. **Which fixes of the SAP script do you want?** The list with 11 risky spots is in `docs/HARDENING_REPORT.md`,
+    section 4. Nothing is changed yet. My recommendation: S-02 and S-03 first. Each fix is one new script version and one
+    run in C48.
+22. **Try the document library** (you, once, about 10 minutes). The Power Apps tools can do it on paper: the SharePoint
+    connector can be added with its *actions* (create, read, replace, delete a file), and the SDK sends files as real
+    bytes. Only a real try in Power Apps proves it:
+    1. In SharePoint make a document library with the name `SAP_Documents`.
+    2. In `react-app`: `npm run pa -- app add data-source --connector shared_sharepointonline --as action` and choose the
+       SharePoint connection. Commit the changed files.
+    3. `npm run publish`, open the app: Settings > Data > **Trial: files in a document library**. Type the address of the
+       site, press **Try it** and send me a screenshot.
+    - All six lines OK: the files can move to the library (M15.3). One failed: `SAP_Files` stays, it works.
 
 ## Decisions I took (tell me if you want them differently)
 

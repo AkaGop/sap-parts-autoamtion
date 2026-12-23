@@ -18,6 +18,7 @@ import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
 import { CleanUpPanel } from "./CleanUpPanel";
+import { LibraryTrialPanel } from "./LibraryTrialPanel";
 import { OutsidePanel } from "./OutsidePanel";
 import { StartDataPanel } from "./StartDataPanel";
 import { StartFreshPanel } from "./StartFreshPanel";
@@ -94,6 +95,7 @@ export function DataTab() {
         {!editable ? <p className="notice">{t("common.readOnly")}</p> : null}
       </Panel>
       <OutsidePanel />
+      <LibraryTrialPanel />
       <CleanUpPanel />
       <StartFreshPanel />
       <Panel title={t("data.restoreTitle")} icon="restore">
