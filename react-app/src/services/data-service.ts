@@ -4,6 +4,7 @@
  */
 import { ENTITY_NAMES, SCHEMA, SYSTEM_FIELDS, type EntityName, type FieldDef } from "../domain/schema";
 import type { OutsideReport } from "../domain/outside-check";
+import type { FileLibrary } from "../repositories/local/driver";
 import type { AuditEntry, NewRecord, Patch, RecordOf } from "../domain/types";
 import type { Permission } from "../domain/permissions";
 import { RESTORE_RIGHTS, WRITE_RIGHTS } from "../domain/write-rights";
@@ -39,6 +40,8 @@ export interface DataService {
   wipe?: (entities: readonly EntityName[], counters: boolean) => Promise<void>;
   /** File content that belongs to no row any more is removed (SharePoint only). */
   cleanUpFiles?: () => Promise<number>;
+  /** Files of quotes and attachments in a SharePoint library; left out: not connected, or local mode. */
+  readonly library?: FileLibrary;
   /** Extra audit entries written by services (status changes, imports, exports). */
   log(entry: {
     entity: EntityName;
@@ -52,7 +55,7 @@ export interface DataService {
 /** What a storage can do beyond records. */
 type StorageExtras = Pick<
   DataService,
-  "cleanUpFiles" | "hasList" | "wipe" | "checkOutside" | "refresh" | "flows"
+  "cleanUpFiles" | "hasList" | "wipe" | "checkOutside" | "refresh" | "flows" | "library"
 >;
 
 export interface ServiceContext {
@@ -285,6 +288,7 @@ export function createDataService(
       : undefined,
     cleanUpFiles: storage.cleanUpFiles,
     checkOutside: storage.checkOutside,
+    library: storage.library,
     flows: !ctx.training && (storage.flows ?? false),
     training: ctx.training ?? false,
     refresh: storage.refresh ?? (() => {}),

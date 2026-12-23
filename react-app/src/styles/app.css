@@ -294,6 +294,11 @@ a.step-box {
 .monitor-view {
   margin-bottom: 16px;
 }
+.panel-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 /* Check against SAP (M15.1) */
 .sap-check {
   display: grid;

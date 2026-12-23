@@ -7,7 +7,7 @@ import { ATTACHMENT_KINDS, type AttachmentKind } from "../domain/schema";
 import type { Permission } from "../domain/permissions";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
-import { fromBase64, toBase64 } from "./base64";
+import { fromBase64, toBase64 } from "../domain/base64";
 import type { DataService } from "./data-service";
 import { extOf } from "./file-name";
 

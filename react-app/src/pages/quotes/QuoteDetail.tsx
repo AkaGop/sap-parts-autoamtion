@@ -11,7 +11,7 @@ import {
   archiveQuote,
   type CreatedFromQuote,
   isArchived,
-  quoteFile,
+  fileOf,
   quoteLines,
   restoreQuote,
   type Quote,
@@ -22,6 +22,7 @@ import { getSetting } from "../../services/settings-service";
 import { hrefFor } from "../../shell/routes";
 import { useConfirm } from "../../ui/Confirm";
 import { downloadBlob } from "../../ui/download";
+import { LibraryLink } from "../../ui/LibraryLink";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
@@ -63,7 +64,7 @@ function useQuote(id: string) {
         setInApp(fillIn !== "EXCEL");
         setQuote(q);
         setLines(ls);
-        const f = q?.content ? await quoteFile(ds, id) : null;
+        const f = q?.content ? fileOf(q) : null;
         if (live) setFile(f ?? null);
       })
       .catch((e: unknown) => live && setError(errorText(e)));
@@ -204,7 +205,11 @@ export function QuoteDetail({ id }: { id: string }) {
           onCreated={(r) => void addParts(r)}
         />
         {isPdf ? (
-          <Panel title={t("quotes.fileTitle")} icon="folder">
+          <Panel
+            title={t("quotes.fileTitle")}
+            icon="folder"
+            actions={<LibraryLink entity="quotes" id={quote.id} name={quote.file_name} />}
+          >
             {file ? (
               <PdfView bytes={file.bytes} area={(selected?.source_area as SourceArea | null) ?? null} />
             ) : (

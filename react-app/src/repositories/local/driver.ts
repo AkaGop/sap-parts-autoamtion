@@ -1,5 +1,7 @@
 /** Raw storage under the local repository: one table per entity, plus counters. */
 import type { OutsideReport } from "../../domain/outside-check";
+import type { LibraryClient } from "../sharepoint/library-client";
+
 export type Row = { id: string } & Record<string, unknown>;
 
 export interface ReadOptions {
@@ -7,6 +9,31 @@ export interface ReadOptions {
   where?: Record<string, unknown>;
   /** The answer decides about a write (unique values, clean-up): no long-kept copy. */
   fresh?: boolean;
+}
+
+/** How many files of quotes and attachments are where. */
+export interface FilePlaces {
+  library: number;
+  /** still in pieces in the list SAP_Files */
+  list: number;
+}
+
+export interface MoveResult {
+  moved: number;
+  /** names of the files that stay where they are: not complete, or somebody saved the record meanwhile */
+  left: string[];
+}
+
+/** Files in a SharePoint document library (M15.3). */
+export interface FileLibrary {
+  /** for the trial before it is switched on */
+  readonly client: LibraryClient;
+  /** true = new files go to the library */
+  isOn(): Promise<boolean>;
+  places(): Promise<FilePlaces>;
+  move(progress: (done: number, all: number) => void): Promise<MoveResult>;
+  /** Address of the file of this record, or null when it is not in the library. */
+  link(table: string, id: string): Promise<string | null>;
 }
 
 export interface StorageDriver {
@@ -32,6 +59,8 @@ export interface StorageDriver {
   readonly flows?: boolean;
   /** Forgets what was read before. */
   refresh?(): void;
+  /** Left out: this storage has no document library. */
+  readonly library?: FileLibrary;
   /** false = the storage does not have this (optional) list yet; left out: it has every list. */
   has?(table: string): boolean;
   /** Removes file content that belongs to no row (only a storage that keeps files apart from the rows). */

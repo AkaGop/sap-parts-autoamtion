@@ -45,7 +45,7 @@ A test fails when this file is out of date.
 | 15 | [SAP_Settings](#sap_settings) | One app setting per row (described in config/settings-registry.ts). | 2 |
 | 16 | [SAP_Users](#sap_users) | People who use the app and their roles (matched to the Microsoft sign-in by email). | 4 |
 | 17 | [SAP_Roles](#sap_roles) | Roles and their permission keys (role names decided later). | 2 |
-| 18 | [SAP_Attachments](#sap_attachments) | Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: list SAP_Files, read only when the file is opened (decision 71). | 6 |
+| 18 | [SAP_Attachments](#sap_attachments) | Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: library SAP_Documents or list SAP_Files, read only when the file is opened (decisions 71, 122). | 6 |
 | 19 | [SAP_AuditLog](#sap_auditlog) | Who changed what and when. Written by the app on every save; never edited. | 7 |
 | 20 | [SAP_ErrorLog](#sap_errorlog) | What went wrong in the app, for support. Written by the app only; nothing leaves the site. | 7 |
 | 21 | [SAP_MachineNames](#sap_machinenames) | Master list: the machine manufacturer that belongs to a Use for name. | 2 |
@@ -140,7 +140,7 @@ One uploaded supplier quote (PDF) or AT&S spare part list (Excel). App entity `q
 | `archived_by` | Archived by | Single line of text |  |  |  |
 | `mime` | File type | Single line of text |  |  |  |
 | `size` | Size (bytes) | Number |  |  |  |
-| `content` | File content (base64) | Multiple lines of text (plain) |  |  | file: kept in SAP_Files; SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened |
+| `content` | File content (base64) | Multiple lines of text (plain) |  |  | file: kept in SAP_Files; SharePoint: kept in the library SAP_Documents, or in the list SAP_Files (parts of 60,000 characters); read only when the file is opened |
 
 ## SAP_QuoteLines
 
@@ -365,7 +365,7 @@ Roles and their permission keys (role names decided later). App entity `roles`; 
 
 ## SAP_Attachments
 
-Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: list SAP_Files, read only when the file is opened (decision 71). App entity `attachments`; record name: `file_name`.
+Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: library SAP_Documents or list SAP_Files, read only when the file is opened (decisions 71, 122). App entity `attachments`; record name: `file_name`.
 
 | Column | Label | SharePoint type | Required | Indexed | Notes |
 |---|---|---|---|---|---|
@@ -374,7 +374,7 @@ Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the
 | `kind` | Kind | Choice | yes |  | choices: datasheet, photo, drawing, quote, other |
 | `mime` | File type | Single line of text |  |  |  |
 | `size` | Size (bytes) | Number | yes |  |  |
-| `content` | File content (base64) | Multiple lines of text (plain) |  |  | file: kept in SAP_Files; SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened |
+| `content` | File content (base64) | Multiple lines of text (plain) |  |  | file: kept in SAP_Files; SharePoint: kept in the library SAP_Documents, or in the list SAP_Files (parts of 60,000 characters); read only when the file is opened |
 
 ## SAP_AuditLog
 

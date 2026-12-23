@@ -29,7 +29,7 @@ export interface FieldDef {
   help?: string;
   /** Not written into the audit log (file content); the log shows "(file, N characters)" instead. */
   noAudit?: boolean;
-  /** File content (base64). SharePoint keeps it in the list SAP_Files (parts of 60,000 characters), not in a column. */
+  /** File content (base64). SharePoint keeps it in the list SAP_Files or the library SAP_Documents, not in a column. */
   file?: boolean;
   /**
    * Written by a Power Automate flow straight into its SharePoint column (the SAP robot, decision 115): the app reads
@@ -205,7 +205,7 @@ export const SCHEMA = {
         label: "File content (base64)",
         noAudit: true,
         file: true,
-        help: "SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened",
+        help: "SharePoint: kept in the library SAP_Documents, or in the list SAP_Files (parts of 60,000 characters); read only when the file is opened",
       },
     },
   },
@@ -478,7 +478,7 @@ export const SCHEMA = {
     label: "Attachments",
     title: "file_name",
     description:
-      "Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: list SAP_Files, read only when the file is opened (decision 71).",
+      "Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: library SAP_Documents or list SAP_Files, read only when the file is opened (decisions 71, 122).",
     fields: {
       part_id: text("Part", { required: true, indexed: true }),
       file_name: text("File name", { required: true, max: 200 }),
@@ -490,7 +490,7 @@ export const SCHEMA = {
         label: "File content (base64)",
         noAudit: true,
         file: true,
-        help: "SharePoint: kept in the list SAP_Files (parts of 60,000 characters), read only when the file is opened",
+        help: "SharePoint: kept in the library SAP_Documents, or in the list SAP_Files (parts of 60,000 characters); read only when the file is opened",
       },
     },
   },

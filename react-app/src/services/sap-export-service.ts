@@ -10,7 +10,7 @@ import { FIXED_PROFILE } from "../domain/fixed-values";
 import type { RecordOf } from "../domain/types";
 import { APP_VERSION } from "../config/version";
 import { ValidationError, reasonOf } from "../repositories/errors";
-import { fromBase64, toBase64 } from "./base64";
+import { fromBase64, toBase64 } from "../domain/base64";
 import { TRAINING_MARK } from "../domain/training";
 import type { DataService } from "./data-service";
 import { nameOf } from "./part-name";

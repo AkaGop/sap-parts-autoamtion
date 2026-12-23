@@ -10,7 +10,7 @@ import {
   deleteQuote,
   issuesOf,
   listQuotes,
-  quoteFile,
+  fileOf,
   quoteLines,
   readQuoteFile,
   saveQuotes,
@@ -66,7 +66,7 @@ describe("quote service", () => {
     expect(area.bottom).toBeGreaterThan(area.top);
     expect(area.bottom).toBeLessThan(area.page_height);
     // the file is kept, the list leaves it out, the audit log only has its size
-    expect((await quoteFile(ds, q!.id)).bytes.length).toBe(read.bytes.length);
+    expect(fileOf(await ds.repo("quotes").get(q!.id)).bytes.length).toBe(read.bytes.length);
     expect((await listQuotes(ds))[0]!.content).toBeNull();
     // the same quote again is flagged
     const [again] = await saveQuotes(

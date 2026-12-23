@@ -31,7 +31,7 @@ import type { NewRecord, RecordOf } from "../domain/types";
 import { LOCKED_STATUSES } from "../domain/workflow";
 import { ValidationError } from "../repositories/errors";
 import { cleanFileName } from "./attachment-service";
-import { fromBase64, toBase64 } from "./base64";
+import { fromBase64, toBase64 } from "../domain/base64";
 import type { DataService } from "./data-service";
 import { extOf } from "./file-name";
 import { loadDuplicateSource } from "./duplicate-service";
@@ -479,11 +479,8 @@ export async function quoteLines(ds: DataService, quoteId: string): Promise<Quot
   return rows.map(currentLine).sort((a, b) => n(a.pos) - n(b.pos) || a.id.localeCompare(b.id));
 }
 
-export async function quoteFile(
-  ds: DataService,
-  id: string,
-): Promise<{ name: string; mime: string; bytes: Uint8Array }> {
-  const q = await ds.repo("quotes").get(id);
+/** The file of a quote read with `get`. */
+export function fileOf(q: Quote | null) {
   if (!q?.content) throw new Error("File not found");
   return { name: q.file_name, mime: q.mime ?? "application/octet-stream", bytes: fromBase64(q.content) };
 }

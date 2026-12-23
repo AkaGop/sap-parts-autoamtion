@@ -228,6 +228,7 @@ _General, SAP profile, reference data, roles, users, audit log, error log, data.
 3. Reference data > Machine manufacturers: the manufacturer the master list writes for a Use for name.
 4. Roles and Users: who may do what. Audit log: every change, with filters.
 5. Data: download a backup (JSON) and restore it. Restore replaces all data. On a new SharePoint site: Load start data (reference data and roles; you become the first admin).
+6. Data > Files in SharePoint: keep quote files and attachments in the library SAP_Documents, and move the older ones there. Open in SharePoint then shows next to each file. Do not change or delete files there: the app shows a changed file as missing.
 
 **Good to know**
 

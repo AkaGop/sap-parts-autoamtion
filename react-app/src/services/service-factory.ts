@@ -4,6 +4,12 @@ import { MemoryDriver, type Row, type StorageDriver } from "../repositories/loca
 import { IndexedDbDriver } from "../repositories/local/indexeddb-driver";
 import { LocalRepository } from "../repositories/local/local-repository";
 import {
+  actionSource,
+  connectedSite,
+  PowerAppsLibraryClient,
+} from "../repositories/sharepoint/library-client";
+import { LibraryFiles } from "../repositories/sharepoint/library-files";
+import {
   PowerAppsListClient,
   RetryingListClient,
   type ListClient,
@@ -18,8 +24,12 @@ export function createLocalDataService(driver: StorageDriver, ctx: ServiceContex
 }
 
 /** SharePoint backend: the same repository on SAP_* lists (decision 71). */
-export function createSharePointDataService(client: ListClient, ctx: ServiceContext): DataService {
-  const driver = new SharePointDriver(client);
+export function createSharePointDataService(
+  client: ListClient,
+  ctx: ServiceContext,
+  library: LibraryFiles | null = null,
+): DataService {
+  const driver = new SharePointDriver(client, {}, library);
   driver.ensureLists();
   return createDriverDataService("sharepoint", driver, ctx);
 }
@@ -46,6 +56,7 @@ function createDriverDataService(backend: string, driver: StorageDriver, ctx: Se
       hasList: has,
       checkOutside: driver.checkOutside ? () => driver.checkOutside!() : undefined,
       flows: driver.flows,
+      library: driver.library,
       refresh: () => driver.refresh?.(),
       wipe: async (entities, counters) => {
         for (const e of entities) if (has(e)) await driver.clear(e);
@@ -67,5 +78,7 @@ export function createAppDataService(
         : new IndexedDbDriver(ENTITY_NAMES, config.training ? "sap-parts-training" : undefined);
     return createLocalDataService(driver, ctx);
   }
-  return createSharePointDataService(new RetryingListClient(new PowerAppsListClient()), ctx);
+  const [source, site] = [actionSource(), connectedSite()];
+  const library = source && site ? new LibraryFiles(new PowerAppsLibraryClient(source, site), site) : null;
+  return createSharePointDataService(new RetryingListClient(new PowerAppsListClient()), ctx, library);
 }

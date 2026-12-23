@@ -108,8 +108,8 @@ All 24 findings of section 2 are fixed.
 | 4 Size and quality (M13)    | Done; one index in SharePoint (23)                                                                |
 | 5 Simpler app (M14)         | Done; one run in C48 (24)                                                                         |
 | 6 New features (M15)        | Business figures, training app, check against SAP done (try a real MB52 file, 26)                 |
-| 6 Files in a library, M15.3 | Waits for the trial in Power Apps (22)                                                            |
-| 6 Audit archive, M15.5      | Waits for the library; not needed before the end of 2028 (28)                                     |
+| 6 Files in a library, M15.3 | Built after the trial worked; to be switched on (22)                                              |
+| 6 Audit archive, M15.5      | Can be built now; not needed before the end of 2028 (28)                                          |
 | SAP script                  | Not changed; which of the 11 spots to fix is the user's decision (21)                             |
 
 | Check                   | At the start           | Now                                |

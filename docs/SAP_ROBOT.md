@@ -228,3 +228,7 @@ were fine.
 | App        | reads the columns (not its own copy in `data_json`), joins the pieces, takes the results once (`imported_at` after `robot_finished_at`)                                                                                                     |
 
 The text of the run is in SAP_Files under `handovers/<app_id>/content`, base64, in pieces in `part_no` order.
+
+**Files in the library `SAP_Documents` (2026-12-23):** quotes and attachments can move there, the text files of the runs
+do not. The cloud flow reads `SAP_Files`, so it needs no change. To move them too, the flow would need "Get file content" instead
+of steps 1 to 3 of reading the text, and "Create file" for the results. There is no gain in it now.

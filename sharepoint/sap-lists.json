@@ -414,7 +414,7 @@
  },
  {
   "title": "SAP_Attachments",
-  "description": "Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: list SAP_Files, read only when the file is opened (decision 71).",
+  "description": "Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: library SAP_Documents or list SAP_Files, read only when the file is opened (decisions 71, 122).",
   "fields": [
    "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Type='Text' MaxLength='255' Indexed='TRUE' />",
    "<Field Name='created_at' StaticName='created_at' DisplayName='created_at' Type='DateTime' Format='DateTime' />",

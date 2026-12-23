@@ -43,13 +43,12 @@ after go-live.
 21. **Which fixes of the SAP script do you want?** The list with 11 risky spots is in `docs/HARDENING_REPORT.md`,
     section 4. Nothing is changed yet. My recommendation: S-02 and S-03 first. Each fix is one new script version and one
     run in C48.
-22. **Try the document library** (you, once, about 10 minutes). The Power Apps tools can do it on paper: the SharePoint
-    connector can be added with its _actions_ (create, read, replace, delete a file), and the SDK sends files as real
-    bytes. Only a real try in Power Apps proves it:
-    1. Done 2026-12-23: the library `SAP_Documents` is made and the SharePoint actions are connected.
-    2. `npm install`, `npm run publish`, open the app: Settings > Data > **Trial: files in a document library**. Type the
-       address of the site, press **Try it** and send me a screenshot.
-    - All six lines OK: the files can move to the library (M15.3). One failed: `SAP_Files` stays, it works.
+22. **Switch the document library on** (you, once, 5 minutes). The trial worked on 2026-12-23. After the next
+    `npm run publish`:
+    1. Everybody reloads the app: a version opened before does not know files in the library.
+    2. Settings > Data > **Files in SharePoint** > **Use the library**, then **Move ... file(s)**.
+    3. Drop one quote, open it, click **Open in SharePoint**. Look at the library: are there the folders Quotes and
+       Attachments, or are the files right in the library? Both work; tell me if you want it differently.
 23. **Index on Modified** (you, once, 3 minutes): the step is in `docs/GO_LIVE.md`, end of section 2. It keeps the app fast
     when there are thousands of parts.
 24. **One run in C48 for the two changes in SAP** (you, once, 10 minutes). Make one test part with MOQ **7** and create it in
@@ -65,7 +64,7 @@ after go-live.
     tell me the headers of the file. Key users need the right **Check the parts against a list from SAP** (Settings, Roles).
 27. **Publish the training app?** (you, about 15 minutes, only if you want it): `docs/GO_LIVE.md`, The training app. To look at
     it on your PC: `npm run dev:training`.
-28. **Archive of the audit log** waits for the document library (22). It is not needed before the end of 2028: only then the
+28. **Archive of the audit log**: the library works now, so it can be built. It is not needed before the end of 2028: only then the
     first entries are 2 years old.
 
 ## Decisions I took (tell me if you want them differently)

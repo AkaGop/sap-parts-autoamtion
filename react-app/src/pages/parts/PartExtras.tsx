@@ -17,6 +17,7 @@ import {
 import { addRemark, canRemark, MAX_REMARK, parseRemarks } from "../../services/remarks-service";
 import { downloadBlob } from "../../ui/download";
 import { Icon } from "../../ui/Icon";
+import { LibraryLink } from "../../ui/LibraryLink";
 import { Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
 import { errorText } from "../../ui/useLoad";
@@ -167,6 +168,7 @@ export function AttachmentsPanel({ part }: { part: Part }) {
                   at: String(a.created_at ?? "").slice(0, 10),
                 })}
               </span>
+              <LibraryLink entity="attachments" id={a.id} name={a.file_name} />
               {editable ? (
                 <button
                   type="button"

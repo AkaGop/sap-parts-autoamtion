@@ -12,6 +12,8 @@
  * - A row whose data_json is broken (edited by hand) is not written over: DamagedRecordError.
  * - Files (quotes, hand-overs, attachments): in SAP_Files, parts of 60,000 characters; a new revision is written
  *   completely before the older ones are removed, unchanged content is not written again.
+ * - Files of quotes and attachments go to the library SAP_Documents instead once an admin has switched it on
+ *   (library-files.ts, M15.3); a record says itself where its file is, so both places can be read at any time.
  * - Fields of the SAP robot flow (FieldDef.flow): read from their columns. A long text comes in pieces in SAP_Files
  *   (key handovers/<id>/robot_result, part_no 1..part_count); `get` joins them.
  * - Readable ids: claims in SAP_Counters - every client adds its claim, the lowest SharePoint ID wins, the others
@@ -20,7 +22,8 @@
 import { ENTITY_NAMES, isOptional, SCHEMA, type EntityName } from "../../domain/schema";
 import type { OutsideReport, OutsideRow } from "../../domain/outside-check";
 import { ConflictError, DamagedRecordError, ListMissingError } from "../errors";
-import type { ReadOptions, Row, StorageDriver } from "../local/driver";
+import type { FilePlaces, MoveResult, ReadOptions, Row, StorageDriver } from "../local/driver";
+import { goesToLibrary, type LibraryFiles } from "./library-files";
 import type { ListClient, ListItem } from "./list-client";
 import { SharePointError } from "./sharepoint-error";
 import {
@@ -34,6 +37,7 @@ import {
   fromItem,
   hashText,
   indexFilter,
+  inLibrary,
   listOf,
   markerOf,
   PART_CHARS,
@@ -43,6 +47,8 @@ import {
   toItem,
   withFlow,
   type FileMarker,
+  type LibraryMarker,
+  type PieceMarker,
 } from "./mapping";
 
 type Rows = Map<string, { itemId: string; row: Row }>;
@@ -96,6 +102,18 @@ export interface SharePointDriverOptions {
 /** Ids counted up (SP-2026-00042) could be taken twice; the random ones cannot. */
 const hasCountedId = (table: string) => !!(SCHEMA as Record<string, { idPrefix?: string }>)[table]?.idPrefix;
 
+/** Written by the panel in Settings > Data: true = new files go to the library. */
+export const LIBRARY_KEY = "_library";
+
+/** Content to remove: pieces of one revision (null = of every one), or a file of the library. */
+type Stale = { key: string; rev: number | null } | LibraryMarker;
+/** Content written for a save that may still lose. */
+type Added = { field: string; marker: FileMarker | { rev: number }; itemIds: string[] };
+
+const sameFile = (a: Added["marker"], b: FileMarker | null | undefined) =>
+  !!b && ("lib" in a ? inLibrary(b) && a.lib === b.lib : !inLibrary(b) && a.rev === b.rev);
+const staleOf = (key: string, m: FileMarker): Stale => (inLibrary(m) ? m : { key, rev: m.rev });
+
 const newMark = () => crypto.randomUUID();
 
 const fileKey = (table: string, id: string, field: string) => `${table}/${id}/${field}`;
@@ -112,12 +130,15 @@ export class SharePointDriver implements StorageDriver {
   private readonly cacheMs: number;
   private readonly referenceMs: number;
   private readonly clock: () => number;
+  /** files that could not be read: a save of their record must not take the empty content for a deleted file */
+  private readonly unread = new Map<string, string>();
   /** seen that SharePoint counts one version per save: only then a jump means that someone saved in between */
   private countsSaves = false;
 
   constructor(
     private readonly client: ListClient,
     opts: SharePointDriverOptions = {},
+    private readonly files: LibraryFiles | null = null,
   ) {
     this.cacheMs = opts.cacheMs ?? 10_000;
     this.referenceMs = opts.cacheMs ?? 5 * 60_000;
@@ -275,7 +296,10 @@ export class SharePointDriver implements StorageDriver {
     const row = { ...found.stored } as Row;
     for (const f of fileFields(table)) {
       const m = markerOf(row[f]);
-      row[f] = m ? await this.readFile(fileKey(table, id, f), m) : null;
+      const key = fileKey(table, id, f);
+      row[f] = m ? await this.readFile(key, m) : null;
+      if (m && row[f] === null) this.unread.set(key, m.hash);
+      else this.unread.delete(key);
     }
     for (const f of flowNotes(table)) {
       const text = await this.readPieces(fileKey(table, id, f));
@@ -298,6 +322,13 @@ export class SharePointDriver implements StorageDriver {
   }
 
   private async readFile(key: string, m: FileMarker): Promise<string | null> {
+    if (!inLibrary(m)) return this.readFilePieces(key, m);
+    if (!this.files)
+      throw new SharePointError("reading a file", null, "the library is not connected to the app");
+    return this.files.read(m);
+  }
+
+  private async readFilePieces(key: string, m: PieceMarker): Promise<string | null> {
     const parts = (await this.client.read(FILES_LIST, { file_key: key }))
       .filter((p) => Number(p.rev) === m.rev)
       .sort((a, b) => Number(a.part_no) - Number(b.part_no));
@@ -309,15 +340,16 @@ export class SharePointDriver implements StorageDriver {
   /** Writes changed file content (new revision), returns the markers and the old parts to remove afterwards. */
   private async writeFiles(table: string, row: Row, before: Record<string, unknown> | null) {
     const markers: Record<string, FileMarker | null> = {};
-    const stale: { key: string; rev: number | null }[] = [];
-    const added: { field: string; rev: number; itemIds: string[] }[] = [];
+    const stale: Stale[] = [];
+    const added: Added[] = [];
     for (const f of fileFields(table)) {
       const key = fileKey(table, row.id, f);
       const old = before ? markerOf(before[f]) : null;
       const v = row[f];
       if (typeof v !== "string" || !v) {
-        markers[f] = null;
-        if (old) stale.push({ key, rev: old.rev });
+        const lost = !!old && this.unread.get(key) === old.hash;
+        markers[f] = lost ? old : null;
+        if (old && !lost) stale.push(staleOf(key, old));
         continue;
       }
       const hash = hashText(v);
@@ -325,11 +357,19 @@ export class SharePointDriver implements StorageDriver {
         markers[f] = old;
         continue;
       }
+      if (old) stale.push(staleOf(key, old));
+      const file = await this.toLibrary(table, row, v);
+      if (file) {
+        markers[f] = file;
+        added.push({ field: f, marker: file, itemIds: [] });
+        continue;
+      }
       // two people saving the same file at once must not share a revision: after the time and the last one, and
       // a random step on top of both
-      const rev = Math.max(old?.rev ?? 0, this.clock()) + 1 + Math.floor(Math.random() * 10_000);
+      const last = old && !inLibrary(old) ? old.rev : 0;
+      const rev = Math.max(last, this.clock()) + 1 + Math.floor(Math.random() * 10_000);
       const itemIds: string[] = [];
-      added.push({ field: f, rev, itemIds });
+      added.push({ field: f, marker: { rev }, itemIds });
       const count = Math.max(1, Math.ceil(v.length / PART_CHARS));
       for (let i = 0; i < count; i++)
         itemIds.push(
@@ -343,29 +383,40 @@ export class SharePointDriver implements StorageDriver {
           }),
         );
       markers[f] = { rev, parts: count, length: v.length, hash };
-      if (old) stale.push({ key, rev: old.rev });
     }
     return { markers, stale, added };
   }
 
+  /** The file in the library, or null: it goes to SAP_Files (library not switched on, or not a file for it). */
+  private async toLibrary(table: string, row: Row, content: string): Promise<LibraryMarker | null> {
+    if (!this.files || !goesToLibrary(table) || !(await this.libraryOn())) return null;
+    return this.files.save(table, String(row.file_name ?? ""), content);
+  }
+
+  private async removeFromLibrary(m: LibraryMarker) {
+    if (!this.files)
+      throw new SharePointError("deleting a file", null, "the library is not connected to the app");
+    await this.files.remove(m);
+  }
+
   /** Removes the revision that was replaced (null = all). Any other one may belong to a save that is running. */
-  private async removeFiles(stale: { key: string; rev: number | null }[]) {
+  private async removeFiles(stale: Stale[]) {
     for (const s of stale)
-      for (const p of await this.client.read(FILES_LIST, { file_key: s.key }))
-        if (s.rev === null || Number(p.rev) === s.rev) await this.client.remove(FILES_LIST, String(p.ID));
+      if ("lib" in s) await this.removeFromLibrary(s);
+      else
+        for (const p of await this.client.read(FILES_LIST, { file_key: s.key }))
+          if (s.rev === null || Number(p.rev) === s.rev) await this.client.remove(FILES_LIST, String(p.ID));
   }
 
   /** The pieces of a save that did not win; not those the stored row points to (it won, but over another save). */
-  private async dropAdded(
-    table: string,
-    id: string,
-    added: { field: string; rev: number; itemIds: string[] }[],
-  ) {
+  private async dropAdded(table: string, id: string, added: Added[]) {
     if (!added.length) return;
     const now = await this.item(table, id);
     for (const a of added)
-      if (markerOf(now?.stored[a.field])?.rev !== a.rev)
+      if (!sameFile(a.marker, markerOf(now?.stored[a.field]))) {
+        if ("lib" in a.marker) await this.removeFromLibrary(a.marker);
         for (const itemId of a.itemIds) await this.client.remove(FILES_LIST, itemId);
+      }
   }
 
   private conflict(table: string, id: string, based: number, now: Stored | null) {
@@ -484,11 +535,12 @@ export class SharePointDriver implements StorageDriver {
   /** File pieces first: when this stops on the way, the row is still there and it can be done again. */
   async delete(table: string, id: string): Promise<void> {
     if (!this.has(table)) return;
-    await this.removeFiles(
-      [...fileFields(table), ...flowNotes(table)].map((f) => ({ key: fileKey(table, id, f), rev: null })),
-    );
-    for (const it of await this.client.read(listOf(table), { app_id: id }))
-      await this.client.remove(listOf(table), String(it.ID));
+    const items = await this.client.read(listOf(table), { app_id: id });
+    await this.removeFiles([
+      ...this.libraryFilesOf(table, items),
+      ...[...fileFields(table), ...flowNotes(table)].map((f) => ({ key: fileKey(table, id, f), rev: null })),
+    ]);
+    for (const it of items) await this.client.remove(listOf(table), String(it.ID));
     this.written(table);
     this.cache.get(table)?.rows.delete(id);
   }
@@ -509,7 +561,8 @@ export class SharePointDriver implements StorageDriver {
         // a damaged row may come back from its version history: its files stay
         for (const f of fields) {
           const m = r ? markerOf(r[f]) : null;
-          kept.add(r ? `${fileKey(table, id, f)} ${m?.rev}` : fileKey(table, id, f));
+          const rev = m && !inLibrary(m) ? m.rev : "";
+          kept.add(r ? `${fileKey(table, id, f)} ${rev}` : fileKey(table, id, f));
         }
         for (const f of flowNotes(table)) kept.add(fileKey(table, id, f));
       }
@@ -523,6 +576,111 @@ export class SharePointDriver implements StorageDriver {
       n++;
     }
     return n;
+  }
+
+  private libraryFilesOf(table: string, items: readonly ListItem[]): LibraryMarker[] {
+    return items.flatMap((it) => {
+      const r = fromItem(it);
+      return r
+        ? fileFields(table)
+            .flatMap((f) => markerOf(r[f]) ?? [])
+            .filter(inLibrary)
+        : [];
+    });
+  }
+
+  private async libraryOn() {
+    return (await this.getAll("settings")).some((r) => r.key === LIBRARY_KEY && r.value === true);
+  }
+
+  /** null = the library is not connected to this app. */
+  get library(): StorageDriver["library"] {
+    const files = this.files;
+    if (!files) return undefined;
+    return {
+      client: files.client,
+      isOn: () => this.libraryOn(),
+      places: () => this.places(),
+      move: (progress) => this.moveFiles(files, progress),
+      link: async (table, id) => {
+        const found = await this.item(table, id);
+        const m = fileFields(table)
+          .map((f) => markerOf(found?.stored[f]))
+          .find(inLibrary);
+        return m ? files.link(m) : null;
+      },
+    };
+  }
+
+  /** The records with a file that belongs into the library, and where it is now. */
+  private async filesForLibrary() {
+    const out: { table: string; id: string; inLibrary: boolean }[] = [];
+    for (const table of ENTITY_NAMES) {
+      if (!goesToLibrary(table) || !this.has(table)) continue;
+      for (const it of await this.client.read(listOf(table))) {
+        const r = fromItem(it);
+        for (const f of fileFields(table)) {
+          const m = r && markerOf(r[f]);
+          if (m) out.push({ table, id: String(r.id), inLibrary: inLibrary(m) });
+        }
+      }
+    }
+    return out;
+  }
+
+  private async places(): Promise<FilePlaces> {
+    const all = await this.filesForLibrary();
+    const library = all.filter((x) => x.inLibrary).length;
+    return { library, list: all.length - library };
+  }
+
+  /** Moves what is still in SAP_Files, one file after the other. It can stop at any point and be started again. */
+  private async moveFiles(files: LibraryFiles, progress: (done: number, all: number) => void) {
+    const out: MoveResult = { moved: 0, left: [] };
+    const todo = (await this.filesForLibrary()).filter((x) => !x.inLibrary);
+    for (const [i, { table, id }] of todo.entries()) {
+      progress(i, todo.length);
+      for (const f of fileFields(table)) {
+        const left = await this.moveFile(files, table, id, f);
+        if (left) out.left.push(left);
+        else out.moved++;
+      }
+    }
+    progress(todo.length, todo.length);
+    return out;
+  }
+
+  /** "" = moved. The record keeps its version: for the app nothing has changed. */
+  private async moveFile(files: LibraryFiles, table: string, id: string, f: string) {
+    const before = await this.item(table, id);
+    const old = markerOf(before?.stored[f]);
+    if (!before || !old || inLibrary(old)) return "";
+    const name = String(before.stored.file_name ?? "");
+    const text = await this.readFile(fileKey(table, id, f), old);
+    const file = text === null ? null : await files.save(table, name, text);
+    if (!file) return name;
+    if ((await files.read(file)) !== text) {
+      await files.remove(file);
+      return name;
+    }
+    const added: Added[] = [{ field: f, marker: file, itemIds: [] }];
+    try {
+      // the record as it is now, somebody may have saved it meanwhile
+      const now = await this.item(table, id);
+      if (!now || !sameFile(old, markerOf(now.stored[f]))) throw this.conflict(table, id, 0, now);
+      const row = now.stored as Row;
+      const markers = Object.fromEntries(fileFields(table).map((x) => [x, markerOf(row[x])]));
+      const mark = newMark();
+      await this.writeItem(table, row, { ...markers, [f]: file }, mark, now);
+      await this.readBack(table, row, Number(row.version), mark, now.itemId, now);
+    } catch (e) {
+      if (!(e instanceof ConflictError)) throw e;
+      await this.dropAdded(table, id, added);
+      return name;
+    }
+    this.written(table);
+    await this.removeFiles([staleOf(fileKey(table, id, f), old)]);
+    return "";
   }
 
   readonly flows = true;
@@ -583,6 +741,8 @@ export class SharePointDriver implements StorageDriver {
   async clear(table?: string): Promise<void> {
     const tables = (table ? [table] : ENTITY_NAMES).filter((t) => this.has(t));
     const withFiles = tables.filter((t) => fileFields(t).length || flowNotes(t).length);
+    for (const t of withFiles)
+      if (goesToLibrary(t)) await this.removeFiles(this.libraryFilesOf(t, await this.client.read(listOf(t))));
     if (withFiles.length) {
       const pieces = await this.client.read(FILES_LIST, undefined, ["ID", "file_key"]);
       const mine = pieces.filter((p) => withFiles.some((t) => String(p.file_key).startsWith(`${t}/`)));

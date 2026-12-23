@@ -220,6 +220,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Reference data > Machine manufacturers: the manufacturer the master list writes for a Use for name.",
       "Roles and Users: who may do what. Audit log: every change, with filters.",
       "Data: download a backup (JSON) and restore it. Restore replaces all data. On a new SharePoint site: Load start data (reference data and roles; you become the first admin).",
+      "Data > Files in SharePoint: keep quote files and attachments in the library SAP_Documents, and move the older ones there. Open in SharePoint then shows next to each file. Do not change or delete files there: the app shows a changed file as missing.",
     ],
     tips: ["See docs/ADMIN_GUIDE.md for the full admin guide."],
   },

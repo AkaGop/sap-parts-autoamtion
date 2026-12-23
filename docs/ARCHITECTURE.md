@@ -135,8 +135,11 @@ machine manufacturer, MNT engineer, comments, transfer flag) + `part_id`, `sap_s
 
 ### 4.4 Files
 
-Today files are in the list `SAP_Files`, as text in pieces of 60,000 characters (in the browser: IndexedDB). A document library
-is planned (M15.3, open question 22). Kept are: the quote PDF or spare part list, attachments of parts, the text file for SAP
+Quote files and attachments: in the SharePoint library `SAP_Documents` once an admin has switched it on (Settings > Data),
+before that in the list `SAP_Files`, as text in pieces of 60,000 characters. The record says where its file is
+(`$file` in `data_json`), so both places are always read. Text files for SAP and results of the robot stay in `SAP_Files`: the
+cloud flow works there. Local mode: IndexedDB. Code: `library-files.ts`, `sharepoint-driver.ts`.
+Kept are: the quote PDF or spare part list, attachments of parts, the text file for SAP
 and the results the robot brings back. The results file you drop is read, not kept: its result per part is in the run.
 
 ## 5. Part status machine

@@ -8,7 +8,7 @@ Why things are the way they are: [APP_DECISIONS.md](APP_DECISIONS.md).
 | Mode                  | Where                                                                                                                             | When                                        |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | **Local (test data)** | IndexedDB of the browser. It starts empty (no test data).                                                                         | now: development, demo, user test           |
-| **SharePoint**        | SharePoint lists `SAP_*` (see [SAP_LIST_BLUEPRINT.md](../sharepoint/SAP_LIST_BLUEPRINT.md)), file content in the list `SAP_Files` | after go-live, see [GO_LIVE.md](GO_LIVE.md) |
+| **SharePoint**        | SharePoint lists `SAP_*` (see [SAP_LIST_BLUEPRINT.md](../sharepoint/SAP_LIST_BLUEPRINT.md)), files in the list `SAP_Files` or the library `SAP_Documents` | after go-live, see [GO_LIVE.md](GO_LIVE.md) |
 
 In local mode every browser has its own data. Move data between browsers or PCs with a backup (section 6).
 
@@ -69,6 +69,17 @@ description in English and German, and the reorder point in SAP is the MOQ.
 
 Every change is in the audit log with old and new value.
 
+## Files in SharePoint (library `SAP_Documents`)
+
+Settings -> Data -> **Files in SharePoint** (only when the library is connected, [GO_LIVE.md](GO_LIVE.md) step 2).
+
+- **Use the library** tries a test file, then new quote files and attachments go to the library.
+- **Move ... file(s)** moves the older ones. Leave the page open. If it stops, press it again.
+- People may open the files there, but should not change, rename or delete them: the app shows a changed file as missing. The version
+  history or the recycle bin of the site brings the original back, and the app finds it again.
+- **Save new files in the list again** is the way back. What is in the library stays there and stays readable.
+- Text files for SAP stay in the list `SAP_Files`.
+
 ## 6. Backup and restore
 
 Settings -> **Data**:
@@ -110,7 +121,7 @@ To practise without SharePoint and SAP there is a training app: [GO_LIVE.md](GO_
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | The data could not be loaded                            | network / SharePoint did not answer. Try again; check the connection; check the user still has access to the SharePoint site. |
 | These SharePoint lists are not connected to the app yet | a list is missing in the app: [GO_LIVE.md](GO_LIVE.md) step 3, then publish again.                                            |
-| A quote or attachment shows no file                     | its content in `SAP_Files` is incomplete (a save stopped half way) - upload the file again.                                   |
+| A quote or attachment shows no file                     | deleted or changed in the library `SAP_Documents` (recycle bin of the site), or a save stopped half way - upload it again. |
 | Someone else saved in the meantime                      | two people edited the same record. The newest values are loaded - check and save again.                                       |
 | ... cannot be restored                                  | the backup file is not complete or not from this app - the list says what is wrong.                                           |
 | Used by n part(s) - deactivate it instead               | a reference row is still used; deactivate it.                                                                                 |

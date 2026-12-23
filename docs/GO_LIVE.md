@@ -44,6 +44,20 @@ manufacturers of the master list). The app also runs without them.
 
 ---
 
+**Library for the files (once, ~5 min, can also be done later).** Quote PDFs and attachments can be real files in SharePoint.
+Without the library they are kept in the list `SAP_Files`; everything works.
+
+1. Site > **+ New** > **Document library**, name `SAP_Documents`. The folders (`Quotes`, `Attachments`) are made by the app.
+2. Library > gear > **Library settings** > **Versioning settings**: **Create major versions**. Everybody who has Edit on the
+   lists needs Edit here too (normally the library takes it over from the site).
+3. After step 3 (connect), in `react-app`:
+   `npm run pa -- app add data-source --connector shared_sharepointonline --as action`. Then publish (step 4).
+4. Everybody reloads the app: a version opened before does not know files in the library.
+5. In the app: Settings > Data > **Files in SharePoint** > **Use the library**. It tries a test file first. Then **Move ...
+   file(s)** for what was saved before.
+
+---
+
 **Index for speed (once, ~3 min).** In each of the lists `SAP_Parts`, `SAP_QuoteLines` and `SAP_Quotes`: gear > **List
 settings** > **Indexed columns** > **Create a new index** > primary column **Modified** > **Create**. Do it while the lists are
 small; above 20,000 rows SharePoint may refuse. With it the app asks a large list only for what changed. Without it
@@ -185,7 +199,7 @@ Step by step for the larger cases (half an SAP run, slow SharePoint, restore, ol
 | "These SharePoint lists are not connected to the app yet: ..." | Step 3 for the named lists, then step 4.                                                        |
 | "The data could not be loaded" with Try again                  | SharePoint did not answer (network, throttling). Try again; check the person can open the site. |
 | "Someone else saved in the meantime"                           | Two people edited the same record. The newest values are shown - check and save again.          |
-| A quote or attachment shows no file                            | Its file content in `SAP_Files` is incomplete (a save stopped half way). Upload the file again. |
+| A quote or attachment shows no file                            | It was deleted or changed in the library `SAP_Documents` (look in the recycle bin of the site), or a save stopped half way. If it cannot be found, upload it again. |
 | "Start data is only for an empty site"                         | The site already has data. Use Restore a backup, or import reference data in Reference data.    |
 | "SharePoint could not do this step"                             | Settings > **Error log** (admin) shows the technical detail, the page and the app version.      |
 | Someone has no rights                                          | An admin adds them in Settings > Users with the e-mail they sign in with.                       |

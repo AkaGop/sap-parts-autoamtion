@@ -5,7 +5,7 @@ import type { RecordOf } from "../../src/domain/types";
 import { ValidationError } from "../../src/repositories/errors";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
-import { toBase64 } from "../../src/services/base64";
+import { toBase64 } from "../../src/domain/base64";
 import { buildBackup, countOf, parseBackup } from "../../src/services/backup-service";
 import type { DataService } from "../../src/services/data-service";
 import { buildDuplicateSource, partDuplicates } from "../../src/services/duplicate-service";
@@ -22,7 +22,7 @@ import {
   draftParts,
   locateLines,
   partsOfLines,
-  quoteFile,
+  fileOf,
   quoteLineIndex,
   quoteLines,
   readQuoteFile,
@@ -340,10 +340,10 @@ describe("quotes", () => {
 
   it("a deleted quote or a missing file is said", async () => {
     const q = await quote();
-    await expect(quoteFile(ds, q.id)).rejects.toThrow("File not found");
-    await expect(quoteFile(ds, "gone")).rejects.toThrow("File not found");
+    expect(() => fileOf(q)).toThrow("File not found");
+    expect(() => fileOf(null)).toThrow("File not found");
     const kept = await quote({ content: toBase64(bytes("x")) });
-    expect((await quoteFile(ds, kept.id)).mime).toBe("application/octet-stream");
+    expect(fileOf(await ds.repo("quotes").get(kept.id)).mime).toBe("application/octet-stream");
     const done = await archiveQuote(ds, q, me);
     expect(done.archived_at).toBeTruthy();
     expect((await archiveQuote(ds, q, me)).version).toBe(done.version); // twice is once

@@ -75,6 +75,7 @@ Paths are below `react-app/`.
 | Rights and users                | `src/domain/permissions.ts`, `src/services/users-service.ts`, `src/identity/access.ts`                | `tests/unit/access.test.ts`                                  |
 | Settings                        | `src/domain/settings-registry.ts`, `src/domain/fixed-values.ts`, `src/services/settings-service.ts`   | `tests/data/settings-service.test.ts`                        |
 | SharePoint storage              | `src/repositories/sharepoint/`                                                                        | `tests/contract/`, `tests/data/sharepoint.test.ts`           |
+| Files in the library            | `src/repositories/sharepoint/library-files.ts`, `src/services/library-service.ts`                     | `tests/data/library.test.ts`                                 |
 | Delete a quote, clean up        | `src/services/quote-service.ts` (`deleteQuote`), `src/services/work-data-service.ts`                  | `tests/data/m4-4.test.ts`, `tests/data/clean-up.test.ts`     |
 | Start fresh                     | `src/services/start-fresh-service.ts`, `src/pages/settings/StartFreshPanel.tsx`                       | `tests/contract/`, `tests/data/m11-4.test.ts`                |
 | Errors: texts and error log     | `src/ui/errors.ts`, `keepError` in `src/services/data-service.ts`, `src/pages/settings/ErrorsTab.tsx` | `tests/unit/error-log.test.tsx`                              |
@@ -166,6 +167,8 @@ Generated, never edit by hand:
 - `data_json` also holds `$save` (mark of the save) and `$sum` (checksum); `fromItem` takes both out.
 - A new list is `optional: true` in the schema until the user has made it: it reads as empty (`ds.hasList`).
 - Thrown values reach the screen only through `errorText` (`ui/errors.ts`); reasons in services use `reasonOf`.
+- Files of quotes and attachments are in `SAP_Files` or in the library `SAP_Documents`: the marker in the record says where. Text
+  files for SAP must stay in `SAP_Files`, the robot's cloud flow reads them there.
 - Fields marked `flow` (robot columns of SAP_Handovers) are written by a Power Automate flow: SharePoint reads them
   from the column, not from `data_json`; `robot_result` may come in pieces in SAP_Files (`docs/SAP_ROBOT.md`).
 - Removed fields stay in old records and backups: list them in `RETIRED_FIELDS` (`schema.ts`), or saving fails.

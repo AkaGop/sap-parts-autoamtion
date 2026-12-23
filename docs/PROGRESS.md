@@ -3,6 +3,16 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M15.3 Files in the SharePoint library (2026-12-23)
+
+- The trial in the real Power Apps worked (all six steps, 1.5 MB in 1.3 seconds). Quote PDFs, spare part lists and attachments can now be real files in the library `SAP_Documents`, in the folders Quotes and Attachments, under their own name with the date.
+- **An admin switches it on**: Settings > Data > **Files in SharePoint** > **Use the library**. The app tries it with a test file first; if a step fails, nothing changes. **Move ... file(s)** then moves the files saved before. Each one is read back and compared before the old one goes. It can stop and go on later. New files can go to the list again at any time; both places are always read.
+- **Open in SharePoint** at the PDF of a quote and at each attachment.
+- **Text files for SAP stay in `SAP_Files`**: the cloud flow of the SAP robot reads them there, and nobody can change them by opening them.
+- A file deleted or changed in SharePoint is not shown as the original. A later save of the quote does not lose the link, so a file from the recycle bin is found again. If SharePoint makes no folder by itself, files go right into the library.
+- No schema change. The site comes from `power.config.json`, where the lists are connected.
+- Tests: `library.test.ts`, the storage contract a third time with the library, `library-panel.test.tsx`.
+
 ## M15.1 Check against SAP (2026-12-23)
 
 - **SAP Monitor, Check against SAP**: drop the list from MB52 (Excel, or the text file SAP saves). The app compares it with the parts for P50 and the master list and shows four lists: created here but not in SAP (or marked for deletion there), not created here but in SAP (results file never dropped), different (description, material group), only in SAP. **Lists to Excel** saves all of them, and the stock of the app's parts.

@@ -2,8 +2,8 @@
  * App record <-> SharePoint list item (M7.2, decision 71, as in abf-tracker).
  * Every item stores the complete record in `data_json` (what the app reads back) and mirrors it into the list's
  * own columns (indexes, views, filters, Power BI). The app id is in Title and `app_id` (SharePoint's own ID is
- * never used by the app). File content is not in the item: it lives in the list SAP_Files, `data_json` keeps a
- * marker { $file: { rev, parts, length, hash } }.
+ * never used by the app). File content is not in the item: it lives in the list SAP_Files or in the library
+ * SAP_Documents, `data_json` keeps a marker { $file: FileMarker }.
  */
 import { SCHEMA, SYSTEM_FIELDS, type EntityDef, type FieldDef } from "../../domain/schema";
 
@@ -145,7 +145,13 @@ export function columnValue(def: FieldDef, v: unknown): unknown {
   }
 }
 
-export type FileMarker = { rev: number; parts: number; length: number; hash: string };
+/** File content in pieces in SAP_Files. */
+export type PieceMarker = { rev: number; parts: number; length: number; hash: string };
+/** File content in the library SAP_Documents (M15.3): SharePoint's id of the file, and where it is. */
+export type LibraryMarker = { lib: string; path: string; length: number; hash: string };
+export type FileMarker = PieceMarker | LibraryMarker;
+
+export const inLibrary = (m: FileMarker | null | undefined): m is LibraryMarker => !!m && "lib" in m;
 
 /** Item fields for a record: Title, mirror columns, data_json (file fields replaced by their markers). */
 export function toItem(

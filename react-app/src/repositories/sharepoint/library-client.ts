@@ -1,10 +1,11 @@
 /**
  * Files in a SharePoint document library through the SharePoint connector added as an *action* (M12.9, a trial):
- * `npm run pa -- app add data-source --connector shared_sharepointonline --as action`. Not used for the app's files yet;
- * they stay in SAP_Files until the trial has worked in the real Power Apps (M15.3).
+ * `npm run pa -- app add data-source --connector shared_sharepointonline --as action`. The trial worked in the real
+ * Power Apps on 2026-12-23. What is kept there: library-files.ts (M15.3).
  */
 import { getClient } from "@microsoft/power-apps/data";
 import { dataSourcesInfo } from "../../../.power/schemas/appschemas/dataSourcesInfo";
+import config from "../../../power.config.json";
 import { SharePointError } from "./sharepoint-error";
 
 export interface LibraryClient {
@@ -22,6 +23,15 @@ export function actionSource(info: Record<string, unknown> = dataSourcesInfo): s
     return !!apis && "CreateFile" in apis && "GetFileContent" in apis;
   };
   return Object.keys(info).find((k) => has(info[k])) ?? null;
+}
+
+/** The address of the site the lists are connected from; the library is on the same one. */
+export function connectedSite(power: unknown = config): string | null {
+  type Refs = Record<string, { dataSets?: Record<string, { dataSources?: Record<string, unknown> }> }>;
+  for (const ref of Object.values((power as { connectionReferences?: Refs }).connectionReferences ?? {}))
+    for (const [site, set] of Object.entries(ref.dataSets ?? {}))
+      if ("sap_files" in (set.dataSources ?? {})) return site;
+  return null;
 }
 
 const toBase64 = (b: Uint8Array) => {
