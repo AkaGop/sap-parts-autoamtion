@@ -181,6 +181,7 @@ Step by step for the larger cases (half an SAP run, slow SharePoint, restore, ol
 
 | Message                                                        | What to do                                                                                      |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `invalid_grant`, `AADSTS70043` in the command window | the sign-in is older than a day: `npm run pa -- auth login`, then the same command again |
 | "These SharePoint lists are not connected to the app yet: ..." | Step 3 for the named lists, then step 4.                                                        |
 | "The data could not be loaded" with Try again                  | SharePoint did not answer (network, throttling). Try again; check the person can open the site. |
 | "Someone else saved in the meantime"                           | Two people edited the same record. The newest values are shown - check and save again.          |
