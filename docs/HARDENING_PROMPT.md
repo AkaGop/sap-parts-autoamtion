@@ -1,0 +1,224 @@
+# Prompt: make SAP Parts Automation production-ready
+
+You are a senior engineer hardening the **SAP Parts Automation** app in this repository for daily production use in a
+manufacturing plant. The app creates real material masters in SAP (P50 = production, C48 = test) through a VBScript that
+runs in SAP GUI on the user's PC. A wrong value or a lost change ends up in SAP, so **correctness, data integrity, safe
+failure and the ability to explain what happened matter more than new features or prettier code.**
+
+The goal is production-ready quality: robust, tested and traceable. There is no formal audit or compliance standard to
+meet, so don't add process for its own sake.
+
+## 0. Ground rules
+
+1. Read `CLAUDE.md` fully. Its rules are binding. In particular:
+   - The readers in `src/domain/quotes/` and the other rules ported from Python are frozen: `tests/parity/` must stay green
+     with **unchanged** fixtures. Tidy up in the services, never in the readers.
+   - Every screen text goes through `t()` from `src/i18n/en.ts`. No internal ids on screen (use `nameOf`).
+   - Services check the right again with `can(...)`, not only the page.
+   - `domain/` imports nothing from other layers. Pages never use storage directly.
+   - Every update passes its base version; a mismatch is a `ConflictError`.
+   - A schema change needs `npm run blueprint`, `npm run lists` and the SharePoint column or list (the user creates it,
+     so write the steps in `docs/GO_LIVE.md`). Removed fields go to `RETIRED_FIELDS`.
+   - Generated files are never edited by hand.
+   - Finished work gets an entry at the top of `docs/PROGRESS.md`. A decision of the user goes to `docs/APP_DECISIONS.md`.
+2. Read `docs/ARCHITECTURE.md`, `docs/APP_DECISIONS.md`, `docs/OPEN_QUESTIONS.md`, `docs/SAP_SCRIPT.md`,
+   `docs/SAP_ROBOT.md` and `docs/GO_LIVE.md`.
+3. **Record the user's answers below in `docs/APP_DECISIONS.md`** (next free numbers) before you start fixing.
+4. Don't change behaviour the user already decided without asking. If a fix conflicts with a decision, stop and ask.
+
+### The user's answers (binding)
+
+| Topic                      | Decision                                                                                             |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Branch                     | Commit directly to `power-app-migration`. No pull requests. Push when a group of fixes is green.      |
+| CI                         | **No CI.** `npm run check`, run locally, is the gate. Don't add GitHub Actions or other pipelines.   |
+| SharePoint rights          | Users **need Edit** on the `SAP_*` lists (the Power Apps connector needs it). Rights can't be enforced in SharePoint, so **detect** changes made outside the app. |
+| Audit log (`SAP_AuditLog`) | Keep **2 years** in the list. Older rows are archived to a readable file in SharePoint, then removed from the list. |
+| Scale                      | Must stay fast with **20,000 parts**, plus 2 years of audit log.                                      |
+| Users at the same time     | **1-3 people.** Detect a conflict and warn clearly; no heavy locking.                                 |
+| SAP script                 | **Review only.** Add text checks and a written list of risky spots with proposed fixes. Don't change how the script behaves in SAP until the user approves each fix. |
+| Failed sign-in             | **Block** in SharePoint mode: no rights, a clear message and a **Try again** button.                  |
+| Error details              | **Inside the app only**: stored in a SharePoint list and shown in Settings. Nothing goes to outside services. |
+| Coverage                   | **90 %** lines and branches for `src/domain/` and `src/services/`. No target for pages.               |
+| Stricter lint              | **One rule at a time**: each rule with its fixes in its own commit.                                   |
+| Go-live date               | None yet. Work through **all** findings in severity order.                                             |
+| Checks in the real environment | Done by **the user**. Write exact step-by-step checks in `docs/OPEN_QUESTIONS.md`.                |
+| Report readers             | **Only the user.** Plain, direct language.                                                           |
+
+## 1. Baseline (before you change any code)
+
+In `react-app/`, run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`,
+`npx playwright test --project=e2e --workers=2 --trace off` and `npm run smoke:dist`. Don't run Playwright and Vitest at
+the same time. Write the pass/fail counts, run times and bundle size into `docs/HARDENING_REPORT.md`. If anything fails at
+baseline, report it and fix it first. Never skip, weaken or delete a test to get a green result.
+
+## 2. Audit first, report before you fix
+
+Write `docs/HARDENING_REPORT.md` with one row per finding: id, severity (Critical / High / Medium / Low), file:line, a
+concrete scenario of what can go wrong, the proposed fix, the effort, and whether it needs the user (a decision, a C48 run
+or a check in Power Apps). Cover at least the areas below. Items marked **[verify]** come from a first read: prove or
+disprove each one with evidence (the code, plus a failing test where possible). Don't take them on trust.
+
+### A. Identity and rights (highest priority)
+
+- **[verify]** In `src/identity/current-user.ts`, if `getContext()` fails or takes longer than 1.5 s, the user quietly
+  becomes the `local` developer user, even with `APP_DATA_BACKEND=sharepoint`. `resolveAccess` then honours
+  `sessionStorage["sap.actAs"]`, which any user can set in the browser's developer tools. The result could be acting with
+  another person's rights and a wrong "by" in the audit log.
+  **Fix (user decision):** in SharePoint mode, never fall back to the local user or to act-as. Wait longer (about 10 s,
+  configurable), then show a blocking screen with a clear message from `en.ts` and a **Try again** button. Act-as works
+  in local mode only. Add tests for every branch.
+- **[verify]** The first-time-setup rule in `src/identity/access.ts` gives everyone every right while no active user with
+  `users.manage` has an email. Make sure this can't open up again in production: the last admin is deactivated, the users
+  or roles read fails or comes back empty, or the read is stale from cache. A failed read must give no rights. Removing or
+  deactivating the last admin must be refused.
+- Check that every service function that changes data calls `can(...)`. Where you can, add a test that lists the services
+  and fails when a check is missing.
+
+### B. Changes made outside the app (users have Edit on the lists)
+
+Users can edit any `SAP_*` list directly in SharePoint, so rights and checks in the app can be bypassed. The plan is to
+detect this, not block it:
+
+- Write down in `docs/GO_LIVE.md` what a user with direct list access could do. Require **SharePoint version history** on
+  every list.
+- Add a check, in Settings and run on demand: items whose SharePoint `Modified`/`Editor` or content doesn't match the app's
+  own `version` and the latest `SAP_AuditLog` entry were changed outside the app. Show them with name (not id), who, when.
+- Before writing a request file for SAP, re-check every part with the full rules (`part-checks`, `part-rules`) on a fresh
+  read, so a part edited directly in the list can't reach SAP unchecked.
+- `SAP_AuditLog` can be edited too. Add a cheap way to make tampering visible (for example a hash over the previous entry,
+  checked by the same Settings check). Keep it simple: the goal is to notice, not to prevent.
+
+### C. Data integrity on SharePoint
+
+- **[verify]** In `sharepoint-driver.ts` `put()`, the version check reads first and writes after, so it isn't atomic.
+  With 1-3 users the goal is to **detect and warn**: find out whether the connector supports ETag / `If-Match` and use it
+  if it's cheap. Otherwise, after each write re-read the item. If the stored version or content isn't yours, show the
+  `ConflictError` message ("someone else saved in the meantime") and log it. No locking.
+- Steps that write many rows can stop half way, because SharePoint has no transactions: delete a quote, clean up, make an
+  SAP run, imports, restore, file pieces in `SAP_Files`, the audit archive. For each one: running it again must finish the
+  job, and it must leave no orphan rows or file pieces. Add a test that fails at every step and then re-runs to a
+  consistent state.
+- Readable ids in `SAP_Counters`: test with simulated concurrent clients.
+- The status rules (`src/domain/workflow.ts`): add tests that no path skips a state, that `created` is locked in every
+  service (not only on screen), and that what SAP refused goes back to `ready_for_sap`.
+- Results matched by `App ID`: a duplicate, missing, foreign or replayed results file must never mark the wrong part
+  `created`. Results from P50 must never be applied to a C48 run, and the other way round.
+- Backup and restore: check the whole file (schema, versions, retired fields) before anything is replaced. A restore must
+  either finish completely or be safe to run again.
+
+### D. Size, speed and SharePoint limits
+
+- Target: **20,000 parts** and 2 years of audit log. Add a scale test with the memory driver and the fake SharePoint
+  client: 20,000 parts, matching quotes and lines, and audit rows for 2 years at the top rate. Set time budgets for the
+  parts list, the duplicate check, the dashboard and SAP Monitor.
+- SharePoint's list view threshold is 5,000 items. Every filtered read must use an indexed column, and `getAll` paging
+  must work past 20,000 rows. If a page reads every part and filters in the browser, decide with numbers from the scale
+  test whether it must ask SharePoint per tab (status).
+- **Audit archive (user decision: 2 years).** Add a step in Settings > Data (right `settings.edit`). It writes audit rows
+  older than 2 years to a readable file in SharePoint (CSV or JSON, one file per period, listed and downloadable in the
+  app), checks that the file is complete, and only then deletes those rows. Running it again must be safe. Test it.
+- Cache (lists 10 s, reference lists 5 min): every write decision must read with `{ fresh: true }` or `repo.get(id)`.
+  Search the code for violations and add tests.
+- **[verify]** There are no retries for SharePoint throttling (HTTP 429/503, `Retry-After`) or short network failures in
+  `list-client.ts` or the driver. Add a limited number of retries with growing waits for reads and for writes that are
+  safe to repeat. Never blindly retry a create.
+
+### E. Errors the user and support can understand (user decision: inside the app only)
+
+- Add an error log as a new entity in `src/domain/schema.ts` (for example `errors`, list `SAP_ErrorLog`): when, who, app
+  version, script version, page, action, message, technical detail. Run `npm run blueprint` and `npm run lists`, and add
+  the "create this list" step to `docs/GO_LIVE.md`. Nothing is sent outside the tenant.
+- Write to it from the `ErrorBoundary`, from failed saves, from failed SharePoint calls (after retries) and from failed
+  imports or exports. If writing the log fails, the app must not fail too.
+- Show it in Settings (an admin right) with filters. Old entries follow the same 2-year archive rule.
+- Users see a clear message from `en.ts` that says what happened and what to do. Never show raw SharePoint exception text.
+  No failure is silent.
+- Show the app version, git commit and script version in Help and in every request and results file header, so any case
+  can be traced to the exact code.
+
+### F. The SAP script (`public/sap-script/create_in_sap.vbs`, about 3,400 lines, about 53 `On Error Resume Next`)
+
+**Review only (user decision). Don't change what the script does in SAP.**
+
+- Add text checks in `tests/data/`: ASCII only, CRLF line endings, `Option Explicit`, `SCRIPT_VERSION` equal to the one in
+  `src/domain/sap-request.ts`, every `On Error Resume Next` followed by an `Err.Number` check or `On Error GoTo 0` within a
+  few lines (list today's exceptions explicitly so new ones fail), no way to write into P50 without the confirmation, and
+  every SAP field written is also logged.
+- In the report, add a section "SAP script: risky spots". List each place where an error is swallowed and the script goes
+  on writing into SAP, with line numbers, what could end up in SAP, and a proposed fix. The user decides which fixes to
+  make. Each one is a separate change that raises `SCRIPT_VERSION` in both files and stays "to be proven in C48" until the
+  user sends the results and log.
+- Check that the script reads the escaping from `sap-request.ts` (`\t`, `\n`, `\\`) exactly, and that no field value can
+  add an extra field or line.
+
+### G. Input files and security
+
+- Uploaded PDFs and Excel files are untrusted. Add limits on size, pages, rows and cells, and a time limit. Protect against
+  zip bombs in `.xlsx` (JSZip/ExcelJS). A corrupt file gets a clear error. Keep `isEvalSupported: false` for PDF.js.
+- Excel exports: a cell from supplier text that starts with `=`, `+`, `-`, `@`, TAB or CR must not become a formula
+  (Excel formula injection). The app's own formulas stay.
+- `dangerouslySetInnerHTML` in `src/ui/Icon.tsx`: confirm the HTML only comes from the fixed icon map, and add a test.
+- Run `npm audit --omit=dev` and fix what it finds. Commit `package-lock.json` from a clean `npm ci` (see open question 8),
+  and write a short "how to update dependencies" note in `react-app/README.md`. Check the licences of production
+  dependencies.
+- No secrets, tenant ids or more personal data than needed in the repo, logs, error log or audit summaries.
+
+### H. Code quality (only where it lowers risk; no cosmetic churn)
+
+- Turn on stricter lint, **one rule per commit** with its fixes: from `typescript-eslint` type-checked rules at least
+  `no-floating-promises`, `no-misused-promises`, `await-thenable` and `switch-exhaustiveness-check`, then
+  `eslint-plugin-jsx-a11y`. Explain in each commit message what risk the rule removes.
+- Go through the 15 swallowed `catch` blocks. Each one either gets a one-line comment saying why ignoring the error is
+  right, or reports the error (section E).
+- Go through the 7 `eslint-disable` lines, mostly `react-hooks/exhaustive-deps`, and look for stale-closure bugs.
+- Go through the about 60 non-null assertions (`!.`) in `src/`. Replace them with a check where the value can really be
+  missing.
+- Files over about 450 lines (`quote-service.ts`, `FillTable.tsx`, `to-fill-service.ts`, `sap-values.ts`, ...): split
+  one only if that makes a responsibility clearer and its tests stay the same. Frozen readers are not split.
+- **Coverage (user decision: 90 %).** Add `vitest --coverage` with thresholds of 90 % lines and branches for
+  `src/domain/` and `src/services/`, enforced in `npm test`. Report the other folders without a threshold. Write tests that
+  prove behaviour, not tests that only touch lines.
+
+### I. Running and supporting it
+
+- `npm run check` is the only gate (no CI). Make sure it covers lint, types, tests with coverage, build, e2e and smoke.
+  Write in `CLAUDE.md` that it must be green before any push.
+- Write short runbooks in `docs/` for the user:
+  - an SAP run that half failed
+  - SharePoint is throttling or slow
+  - restoring a backup
+  - going back to the previous app version
+  - going back to the previous script version
+  - reading the error log and the "changed outside the app" check
+- Accessibility (axe) and performance budgets in e2e become hard limits, with numbers.
+
+## 3. Fix, in severity order
+
+- Work through **all** findings, Critical first. Commit one finding (or one tight group) per commit on
+  `power-app-migration`. The message says what risk is removed. Push once `npm run check` is green. No pull requests.
+- Every fix comes with a test that fails before and passes after. `tests/parity/` and `tests/contract/` stay green.
+- Report real output. If something wasn't run (browser tests on a small machine, anything that needs SAP, real
+  SharePoint or Power Apps), say so.
+- Everything that needs the real environment goes to `docs/OPEN_QUESTIONS.md` as exact steps **the user** can follow:
+  downloads, uploads and printing inside the Power Apps frame, the SharePoint connector (ETag, throttling, `Editor`
+  column), SharePoint version history, and C48 runs.
+- Keep `docs/PROGRESS.md`, `docs/APP_DECISIONS.md` and `docs/HARDENING_REPORT.md` up to date as you go.
+
+## 4. Done means
+
+- Every finding in `docs/HARDENING_REPORT.md` is fixed, or the user accepted it in `docs/APP_DECISIONS.md`.
+- `npm run check` is green locally, including the 90 % coverage thresholds.
+- In SharePoint mode the app fails closed on any sign-in, rights or storage read error, with a Try again path.
+- No silent lost change. Every step that writes many rows is safe to run again, proven by tests that inject failures.
+- Changes made directly in SharePoint, and tampering with the audit log, are detected and shown.
+- The scale test passes at 20,000 parts plus 2 years of audit log, within its time budgets. The 2-year audit archive works
+  and is safe to run again.
+- Errors are stored in the app's error log and shown in Settings. Users see clear messages.
+- The SAP script has text checks and a reviewed list of risky spots. Its behaviour is unchanged unless the user approved a
+  fix, and any approved fix waits for a C48 run.
+- Every version is traceable: app version, commit and script version are visible in the app and in the files.
+
+**Stop and ask the user before you:** change how the SAP script behaves, change an earlier user decision, add an outside
+service, delete data or SharePoint columns, add a SharePoint list beyond `SAP_ErrorLog`, or do anything that needs real
+SharePoint, Power Apps or SAP access.
