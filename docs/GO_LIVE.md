@@ -88,14 +88,15 @@ the named lists, then step 4.
 
 ## 5. First start: fill the data (you, once)
 
-1. Open the app. While no user with the right to manage users exists, **everyone counts as admin**
-   ("First-time setup" in the user menu) - do the next step straight away.
+1. Open the app. While the list `SAP_Users` is empty, **everyone counts as admin** ("First-time setup" in the user
+   menu) - do the next step straight away.
 2. Settings > **Data** > **Load start data**. It loads the reference data made from the reference
    Excel files (classes, tool lines, material groups, CharMap, 3,552 suppliers, supplier aliases, glossary,
    exchange rates), the four roles and the SAP profile. No parts, no test users. **You become the first
    admin**, which ends the first-time setup. Takes a few minutes; keep the app open.
    - Instead, you can **restore a backup** made in local mode (Settings > Data > Restore a backup) - for
-     example after checking and correcting the reference data there. A restore replaces everything.
+     example after checking and correcting the reference data there. A restore replaces everything, users too; you stay
+     admin also when the backup does not know you.
    - Newer Excel files than the ones in the start data: import them afterwards in Reference data
      (each import shows a preview first, see [ADMIN_GUIDE.md](ADMIN_GUIDE.md) section 4).
 3. Settings > **Users**: add the other people with their Microsoft e-mail address and their roles.
@@ -126,9 +127,21 @@ the named lists, then step 4.
 | A quote or attachment shows no file                            | Its file content in `SAP_Files` is incomplete (a save stopped half way). Upload the file again. |
 | "Start data is only for an empty site"                         | The site already has data. Use Restore a backup, or import reference data in Reference data.    |
 | Someone has no rights                                          | An admin adds them in Settings > Users with the e-mail they sign in with.                       |
+| "Your Microsoft sign-in could not be read" with Try again      | Try again. Stays: close the app and open it from Power Apps, not from a saved page.             |
+| No admin is left, nobody can open Settings                     | See "No admin left" below.                                                                      |
 
 **Do not edit the `SAP_*` lists by hand** in SharePoint: the app keeps the whole record in the column
 `data_json` and the other columns only mirror it for views and filters. Change data in the app.
+
+### No admin left
+
+The app never gives everybody all rights again on its own. The **site owner** does it:
+
+1. SharePoint > list `SAP_Users` > Export > CSV (to have the names).
+2. Delete all rows of `SAP_Users`. No other list.
+3. Open the app straight away: you have all rights ("First-time setup").
+4. Settings > Users: add yourself with the role **Admin** first, then the others from the CSV. Once the first user is
+   saved, the setup is closed.
 
 ## Moving to Dataverse later
 

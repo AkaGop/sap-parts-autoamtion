@@ -39,8 +39,11 @@ function createDriverDataService(backend: string, driver: StorageDriver, ctx: Se
   );
 }
 
-export function createAppDataService(config: AppConfig, user: () => string): DataService {
-  const ctx: ServiceContext = { now: () => new Date(), user };
+export function createAppDataService(
+  config: AppConfig,
+  who: Required<Pick<ServiceContext, "user" | "can">>,
+): DataService {
+  const ctx: ServiceContext = { now: () => new Date(), ...who };
   if (config.backend === "local") {
     const driver = typeof indexedDB === "undefined" ? new MemoryDriver() : new IndexedDbDriver(ENTITY_NAMES);
     return createLocalDataService(driver, ctx);

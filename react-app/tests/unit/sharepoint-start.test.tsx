@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { App } from "../../src/App";
-import { AppRoot } from "../../src/app/AppRoot";
+import { AppRoot, type Actor } from "../../src/app/AppRoot";
 import { t } from "../../src/i18n/t";
 import { MemoryListClient } from "../../src/repositories/sharepoint/list-client";
 import type { SeedFile } from "../../src/seed/seed-format";
@@ -24,8 +24,12 @@ beforeEach(() => {
 });
 
 function renderOnSharePoint(client = new MemoryListClient()) {
-  let actor = kelly.email;
-  const ds = createSharePointDataService(client, { now: () => new Date(), user: () => actor });
+  let actor: Actor = { email: kelly.email, can: () => false };
+  const ds = createSharePointDataService(client, {
+    now: () => new Date(),
+    user: () => actor.email,
+    can: (p) => actor.can(p),
+  });
   render(
     <AppRoot config={config} ds={ds} setActor={(e) => (actor = e)} signIn={async () => kelly}>
       <App />

@@ -12,7 +12,7 @@ import {
 } from "../domain/permissions";
 import type { Role, User } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
-import type { DataService } from "./data-service";
+import { requireRight, type DataService } from "./data-service";
 
 export interface UserInput {
   email: string;
@@ -37,6 +37,7 @@ function guard(
 
 /** Create (no `existing`) or change a user. `existing` is the row the user edited (its version is checked). */
 export async function saveUser(ds: DataService, input: UserInput, existing?: User): Promise<User> {
+  requireRight(ds, "users.manage", "users");
   const before = await lists(ds);
   const clean: UserInput = {
     email: input.email.trim().toLowerCase(),
@@ -56,6 +57,7 @@ export async function saveUser(ds: DataService, input: UserInput, existing?: Use
 }
 
 export async function createRole(ds: DataService, name: string, copyFrom?: string): Promise<Role> {
+  requireRight(ds, "users.manage", "roles");
   const { roles } = await lists(ds);
   const p = roleNameProblem(name, roles);
   if (p) throw new ValidationError("roles", [{ field: "name", message: p }]);
@@ -73,6 +75,7 @@ export async function saveRolePermissions(
   ds: DataService,
   changes: { role: Role; permissions: string[] }[],
 ): Promise<void> {
+  requireRight(ds, "users.manage", "roles");
   // rights from before M9.8 that no longer exist are dropped when a role is saved
   changes = changes.map((c) => ({
     ...c,
@@ -104,6 +107,7 @@ function keepAdmin(role: Role) {
 
 /** Rename a role and every user that has it (roles are stored by name). */
 export async function renameRole(ds: DataService, role: Role, newName: string): Promise<void> {
+  requireRight(ds, "users.manage", "roles");
   keepAdmin(role);
   const { users, roles } = await lists(ds);
   const p = roleNameProblem(
@@ -122,6 +126,7 @@ export async function renameRole(ds: DataService, role: Role, newName: string): 
 }
 
 export async function deleteRole(ds: DataService, role: Role): Promise<void> {
+  requireRight(ds, "users.manage", "roles");
   keepAdmin(role);
   const { users } = await lists(ds);
   const holders = usersWithRole(users, role.name);

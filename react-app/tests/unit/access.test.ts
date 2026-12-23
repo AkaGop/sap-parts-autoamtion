@@ -51,10 +51,21 @@ describe("resolveAccess", () => {
     expect(resolveAccess(pa("stranger@x"), users, roles).permissions.size).toBe(0);
     expect(resolveAccess(pa("old@x"), users, roles).permissions.size).toBe(0);
   });
-  it("first-time setup: all rights while nobody active can manage users", () => {
-    const a = resolveAccess(pa("anyone@x"), [user("req@x", ["Requester"])], roles);
+  it("first-time setup: all rights only while there is no user at all", () => {
+    const a = resolveAccess(pa("anyone@x"), [], []);
     expect(a.firstTimeSetup).toBe(true);
     expect(a.permissions.size).toBe(ALL_PERMISSIONS.length);
+  });
+  it("never opens again: no admin left, or the roles are missing", () => {
+    for (const [u, r] of [
+      [[user("req@x", ["Requester"])], roles],
+      [[user("old@x", ["Admin"], false)], roles],
+      [users, []],
+    ] as const) {
+      const a = resolveAccess(pa("anyone@x"), [...u], [...r]);
+      expect(a.firstTimeSetup).toBe(false);
+      expect(a.permissions.size).toBe(0);
+    }
   });
   it("local mode: acts as the chosen test user, defaults to the signed-in local user", () => {
     const local = { name: "Local", email: "admin@x", source: "local" as const };

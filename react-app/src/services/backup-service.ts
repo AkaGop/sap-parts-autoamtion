@@ -4,8 +4,11 @@
  * ids unique. Restore replaces everything and then writes one "restore" audit entry.
  */
 import { ENTITY_NAMES, SCHEMA, withoutRetired, type EntityName, type FieldDef } from "../domain/schema";
+import { managers } from "../domain/access-rules";
+import { ADMIN_ROLE, ALL_PERMISSIONS, isAdminRole } from "../domain/permissions";
+import type { Role, User } from "../domain/types";
 import { validateRecord } from "../domain/validate-record";
-import type { DataService } from "./data-service";
+import { requireRight, type DataService } from "./data-service";
 
 export const BACKUP_FORMAT = "sap-parts-automation-backup";
 export const BACKUP_VERSION = 1;
@@ -21,6 +24,8 @@ export interface Backup {
 }
 
 export async function buildBackup(ds: DataService, by: string, now = new Date()): Promise<Backup> {
+  // it holds everything, users and prices too
+  requireRight(ds, "settings.edit", "settings");
   const entities: Backup["entities"] = {};
   for (const e of ENTITY_NAMES) {
     let rows = (await ds.repo(e).all()) as unknown as Record<string, unknown>[];
@@ -112,16 +117,60 @@ export function parseBackup(text: string): ParseResult {
   return { ok: true, backup: b as Backup };
 }
 
-/** Replace all data with the backup. Throws when the backend cannot restore. */
-export async function restoreBackup(ds: DataService, backup: Backup): Promise<number> {
+/**
+ * The backup's users and roles, with the person who restores it as an active admin. A backup of another place (local
+ * mode, an older site) does not know them, and nobody could manage users afterwards.
+ */
+function keepMeAdmin(entities: Backup["entities"], me: { name: string; email: string }, now: string) {
+  const roles = [...((entities.roles ?? []) as unknown as Role[])];
+  const users = [...((entities.users ?? []) as unknown as User[])];
+  const same = (u: User) => u.email.trim().toLowerCase() === me.email.trim().toLowerCase();
+  if (managers(users, roles).some((u) => same(u as User))) return { entities, added: false };
+  const system = {
+    created_at: now,
+    created_by: me.email,
+    modified_at: now,
+    modified_by: me.email,
+    version: 1,
+  };
+  if (!roles.some((r) => isAdminRole(r.name)))
+    roles.push({ ...system, id: crypto.randomUUID(), name: ADMIN_ROLE, permissions: [...ALL_PERMISSIONS] });
+  const row = users.find(same) ?? {
+    ...system,
+    id: crypto.randomUUID(),
+    email: me.email,
+    name: me.name,
+    roles: [],
+  };
+  const mine = { ...row, active: true, roles: [...new Set([...row.roles, ADMIN_ROLE])] } as User;
+  return {
+    entities: {
+      ...entities,
+      roles: roles as unknown as Record<string, unknown>[],
+      users: [...users.filter((u) => !same(u)), mine] as unknown as Record<string, unknown>[],
+    },
+    added: true,
+  };
+}
+
+/** Replace all data with the backup. Throws when the backend cannot restore. `me`: who restores it stays admin. */
+export async function restoreBackup(
+  ds: DataService,
+  backup: Backup,
+  me?: { name: string; email: string },
+  now = new Date(),
+): Promise<number> {
   if (!ds.replaceAll) throw new Error("Restore is only possible in local mode.");
-  await ds.replaceAll(backup.entities);
+  const { entities, added } = me?.email.trim()
+    ? keepMeAdmin(backup.entities, me, now.toISOString())
+    : { entities: backup.entities, added: false };
+  await ds.replaceAll(entities);
   const total = Object.values(backup.entities).reduce((n, rows) => n + (rows?.length ?? 0), 0);
   await ds.log({
     entity: "settings",
     record_id: "*",
     action: "restore",
-    summary: `Restored backup from ${backup.created_at} by ${backup.created_by} (${total} records)`,
+    summary: `Restored backup from ${backup.created_at} by ${backup.created_by} (${total} records)${added ? `; ${me!.email} stays admin` : ""}`,
   });
   return total;
 }

@@ -1,8 +1,9 @@
 /**
  * Who is acting and what they may do. Rules:
  * - Power Apps: the user row with the same email (active) gives the roles. Unknown people get no rights.
- * - First-time setup (as ABF): while no active user with "users.manage" has an email, the signed-in
- *   person gets every right, so they can set up users.
+ * - First-time setup: while the list of users is empty, the signed-in person gets every right, so they can load the
+ *   start data (which makes them the first admin). Users without an admin, or roles that are missing, never open the
+ *   app to everybody (M11.1); GO_LIVE.md says how the site owner gets in again.
  * - Local mode: the local admin; the automatic tests can act as another active user.
  */
 import { ALL_PERMISSIONS, permissionsOf, type Permission } from "../domain/permissions";
@@ -44,8 +45,11 @@ export function resolveAccess(
         firstTimeSetup: false,
       };
   }
-  const managers = active.filter((u) => u.email && permissionsOf(roles, u.roles).has("users.manage"));
-  if (managers.length === 0)
+  const nobody =
+    signedIn.source === "local"
+      ? !active.some((u) => u.email && permissionsOf(roles, u.roles).has("users.manage"))
+      : users.length === 0;
+  if (nobody)
     return {
       ...signedIn,
       roles: [],

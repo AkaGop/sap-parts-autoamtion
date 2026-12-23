@@ -18,7 +18,7 @@ import {
 } from "../domain/reference-parsers";
 import { SCHEMA, type FieldDef } from "../domain/schema";
 import { validateRecord } from "../domain/validate-record";
-import type { DataService } from "./data-service";
+import { requireRight, type DataService } from "./data-service";
 import { readWorkbook } from "./excel-read";
 import { normaliseRef, partUsage, refProblems } from "./reference-service";
 
@@ -228,6 +228,7 @@ export async function applyImport(
   p: ImportPreview,
   opts: { deleteMissing: boolean },
 ): Promise<ImportResult> {
+  requireRight(ds, "ref.import", p.entity);
   if (p.problems.length) throw new Error("The file has problems - fix them and import again");
   const repo = ds.repo(p.entity);
   if (p.added.length) await repo.bulkCreate(p.added);

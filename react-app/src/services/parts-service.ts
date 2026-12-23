@@ -4,7 +4,7 @@ import type { Permission } from "../domain/permissions";
 import { LOCKED_STATUSES } from "../domain/workflow";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
-import type { DataService } from "./data-service";
+import { requireRight, type DataService } from "./data-service";
 import { getSetting } from "./settings-service";
 
 /**
@@ -35,6 +35,7 @@ export async function savePartForm(
     throw new ValidationError("parts", [
       { field: "status", message: `A part in status '${part.status}' cannot be edited here` },
     ]);
+  else requireRight(ds, "parts.edit", "parts", "status");
   const { patch, bad } = fromForm(form, toForm(part), clean);
   if (bad.length)
     throw new ValidationError(

@@ -12,7 +12,7 @@ import {
   type SettingValue,
 } from "../domain/settings-registry";
 import { ConflictError, ValidationError } from "../repositories/errors";
-import type { DataService } from "./data-service";
+import { requireRight, type DataService } from "./data-service";
 import { loadProfile } from "./sap-profile-service";
 
 export type ProfileValues = Record<string, { value: string; note?: string }>;
@@ -81,6 +81,7 @@ export async function saveSetting(
   raw: SettingValue,
   snapshot: SettingsSnapshot,
 ): Promise<void> {
+  requireRight(ds, "settings.edit", "settings", key);
   const def = settingDef(key);
   const value = normaliseSetting(def, raw);
   const problem = validateSetting(def, value);

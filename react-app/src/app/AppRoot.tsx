@@ -1,10 +1,11 @@
 /** Starts the app: sign-in, start data (local mode), users and roles; then renders the shell. */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AppConfig } from "../config/app-config";
+import type { Permission } from "../domain/permissions";
 import type { Role, User } from "../domain/types";
 import { t } from "../i18n/t";
 import { resolveAccess } from "../identity/access";
-import { loadSignedInUser, type SignedInUser } from "../identity/current-user";
+import { loadSignedInUser, SignInError, type SignedInUser } from "../identity/current-user";
 import { ensureSeeded, fetchSeed } from "../seed/load-seed";
 import type { SeedFile } from "../seed/seed-format";
 import type { DataService } from "../services/data-service";
@@ -15,19 +16,26 @@ import { readStored } from "../ui/storage";
 /** Local mode: the automatic tests start as a user with fewer rights by writing the email here. */
 const ACT_AS_KEY = "sap.actAs";
 
+/** Who is saving: the "by" of every change, and what they may do. */
+export interface Actor {
+  email: string;
+  can: (p: Permission) => boolean;
+}
+
 export interface AppRootProps {
   config: AppConfig;
   ds: DataService;
-  /** The data service asks this for the person saving (audit "by"). */
-  setActor: (email: string) => void;
+  /** The data service asks this for the person saving (audit "by") and checks every write with their rights. */
+  setActor: (actor: Actor) => void;
   loadSeed?: () => Promise<SeedFile>;
-  signIn?: (local: SignedInUser) => Promise<SignedInUser>;
+  /** `local` is null on SharePoint: nobody else is taken when the sign-in fails. */
+  signIn?: (local: SignedInUser | null) => Promise<SignedInUser>;
   /** Set when the data service could not be made (e.g. a SharePoint list not connected): shown instead of the app. */
   startError?: string;
   children: ReactNode;
 }
 
-type Phase = { kind: "starting" } | { kind: "error"; message: string } | { kind: "ready" };
+type Phase = { kind: "starting" } | { kind: "error"; message: string; retry: boolean } | { kind: "ready" };
 
 export function AppRoot({
   config,
@@ -39,13 +47,14 @@ export function AppRoot({
   children,
 }: AppRootProps) {
   const [phase, setPhase] = useState<Phase>(
-    startError ? { kind: "error", message: startError } : { kind: "starting" },
+    startError ? { kind: "error", message: startError, retry: false } : { kind: "starting" },
   );
   const [signedIn, setSignedIn] = useState<SignedInUser | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [actAsEmail] = useState(() => readStored(ACT_AS_KEY, "session"));
   const started = useRef(false);
+  const isLocal = config.backend === "local";
 
   const refreshAccess = useCallback(async () => {
     const [u, r] = await Promise.all([ds.repo("users").all(), ds.repo("roles").all()]);
@@ -53,31 +62,40 @@ export function AppRoot({
     setRoles(r);
   }, [ds]);
 
+  const start = useCallback(async () => {
+    setPhase({ kind: "starting" });
+    try {
+      const local: SignedInUser = { name: config.devUserName, email: config.devUserEmail, source: "local" };
+      const who = await signIn(isLocal ? local : null);
+      if (!isLocal && who.source !== "power-apps") throw new SignInError();
+      setSignedIn(who);
+      // no rights yet: only local mode writes its start data now
+      setActor({ email: who.email, can: () => isLocal });
+      if (isLocal) await ensureSeeded(ds, loadSeed);
+      await refreshAccess();
+      setPhase({ kind: "ready" });
+    } catch (e) {
+      const message =
+        e instanceof SignInError ? t("start.noSignIn") : e instanceof Error ? e.message : String(e);
+      setPhase({ kind: "error", message, retry: true });
+    }
+  }, [config, ds, isLocal, loadSeed, refreshAccess, setActor, signIn]);
+
   useEffect(() => {
     if (started.current || startError) return;
     started.current = true;
-    void (async () => {
-      try {
-        const local: SignedInUser = { name: config.devUserName, email: config.devUserEmail, source: "local" };
-        const who = await signIn(local);
-        setSignedIn(who);
-        setActor(who.email);
-        if (config.backend === "local") await ensureSeeded(ds, loadSeed);
-        await refreshAccess();
-        setPhase({ kind: "ready" });
-      } catch (e) {
-        setPhase({ kind: "error", message: e instanceof Error ? e.message : String(e) });
-      }
-    })();
-  }, [config, ds, loadSeed, refreshAccess, setActor, signIn, startError]);
+    void start();
+  }, [start, startError]);
 
   const access = useMemo(
-    () => (signedIn ? resolveAccess(signedIn, users, roles, actAsEmail) : null),
-    [signedIn, users, roles, actAsEmail],
+    // acting as someone else exists only for the tests in local mode
+    () => (signedIn ? resolveAccess(signedIn, users, roles, isLocal ? actAsEmail : null) : null),
+    [signedIn, users, roles, isLocal, actAsEmail],
   );
   useEffect(() => {
-    if (access) setActor(access.email);
-  }, [access, setActor]);
+    if (access && phase.kind === "ready")
+      setActor({ email: access.email, can: (p) => access.permissions.has(p) });
+  }, [access, phase.kind, setActor]);
 
   const state = useMemo<AppState | null>(() => {
     if (!access || !signedIn) return null;
@@ -86,10 +104,9 @@ export function AppRoot({
       access,
       can: (p) => access.permissions.has(p),
       refreshAccess,
-      deleteWorkData:
-        config.backend === "local" ? () => deleteWorkData(ds, (p) => access.permissions.has(p)) : undefined,
+      deleteWorkData: isLocal ? () => deleteWorkData(ds, (p) => access.permissions.has(p)) : undefined,
     };
-  }, [access, signedIn, ds, refreshAccess, config.backend]);
+  }, [access, signedIn, ds, refreshAccess, isLocal]);
 
   if (phase.kind === "error")
     return (
@@ -97,6 +114,11 @@ export function AppRoot({
         <div className="gate-card" role="alert">
           <h1>{t("start.failed")}</h1>
           <p className="gate-lead">{phase.message}</p>
+          {phase.retry ? (
+            <button type="button" className="btn-primary" onClick={() => void start()}>
+              {t("error.retry")}
+            </button>
+          ) : null}
         </div>
       </div>
     );
@@ -108,7 +130,7 @@ export function AppRoot({
             <strong>{t("app.name")}</strong>
           </div>
           <h1>{t("start.title")}</h1>
-          <p className="gate-lead">{config.backend === "local" ? t("start.local") : t("start.text")}</p>
+          <p className="gate-lead">{isLocal ? t("start.local") : t("start.text")}</p>
         </div>
       </div>
     );

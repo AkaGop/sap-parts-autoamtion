@@ -3,6 +3,16 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M11.1 Sign-in and M11.2 Rights (2026-12-23)
+
+- On SharePoint the app no longer goes on as the local user when the Microsoft sign-in fails or is slow (10 seconds): message and **Try again**. Acting as another user exists only in local mode.
+- First-time setup (all rights) only while `SAP_Users` is empty. Before, it opened again for everybody when no admin was left or the roles were missing. `docs/GO_LIVE.md` says how the site owner gets in again.
+- Restoring a backup keeps the person who restores it as admin. A backup from local mode would have locked everybody out.
+- Rights: the data service refuses every write without a right for its list (`domain/write-rights.ts`), also when a page or service forgets to ask. Users, roles, settings, SAP profile, reference data, import, part form, backup and restore ask for their exact right too.
+- Part form: the list of classes no longer covers "Did you mean" when nothing fits.
+- 8 browser tests failed before this work (never run in the last milestones); reasons and corrections in `docs/HARDENING_REPORT.md`.
+- Tests: `tests/unit/sign-in.test.tsx`, `tests/data/m11-2.test.ts`, `tests/unit/access.test.ts`.
+
 ## M11.5 A results file only counts for its own run (2026-12-23)
 
 - Risk removed: SAP refuses a part, it is corrected and sent again, and the old results file is dropped once more: the part went back to Ready for SAP although SAP was creating it, so it could be created twice.

@@ -3,7 +3,7 @@ import { refTable, type RefEntity } from "../domain/reference-config";
 import { SCHEMA } from "../domain/schema";
 import type { NewRecord, Patch, RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
-import type { DataService } from "./data-service";
+import { requireRight, type DataService } from "./data-service";
 
 type Data = Record<string, unknown>;
 
@@ -39,6 +39,7 @@ export async function saveRef<E extends RefEntity>(
   data: Data,
   existing?: RecordOf<E>,
 ): Promise<RecordOf<E>> {
+  requireRight(ds, "ref.edit", entity);
   const clean = normaliseRef(entity, data);
   const all = (await ds.repo(entity).all()) as unknown as Data[];
   const others = all.filter((r) => r.id !== existing?.id);
@@ -108,6 +109,7 @@ export async function deleteRef<E extends RefEntity>(
   entity: E,
   row: RecordOf<E>,
 ): Promise<void> {
+  requireRight(ds, "ref.edit", entity);
   if (entity === "toolLines") {
     const code = String((row as Data).code).toUpperCase();
     const groups = (await ds.repo("toolLines").all()).filter(

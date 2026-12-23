@@ -78,9 +78,13 @@ describe("App shell", () => {
     fireEvent.click(screen.getByRole("button", { name: new RegExp(t("topbar.userMenu")) }));
     expect(screen.getByTestId("user-roles")).toHaveTextContent("Roles: Requester");
     expect(actor()).toBe("requester@example.invalid");
-    await ds.repo("classes").create({ class_name: "ECL_B_2", keyword: "PUMP", active: true });
-    const log = await ds.repo("audit").all({ action: "create", entity: "classes" });
+    await ds.repo("quotes").create({ file_name: "Offer.pdf", kind: "pdf" });
+    const log = await ds.repo("audit").all({ action: "create", entity: "quotes" });
     expect(log[0]?.by).toBe("requester@example.invalid");
+    // and has only the rights of that user, whatever a page does
+    await expect(
+      ds.repo("classes").create({ class_name: "ECL_B_2", keyword: "PUMP", active: true }),
+    ).rejects.toThrow(/do not have the right/);
   });
 
   it("deletes all parts and quotes after confirming; the reference data stays", async () => {

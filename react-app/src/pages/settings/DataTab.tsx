@@ -62,7 +62,7 @@ export function DataTab() {
     if (!sure) return;
     setBusy(true);
     try {
-      const n = await restoreBackup(ds, file.backup);
+      const n = await restoreBackup(ds, file.backup, access);
       setFile(null);
       await refreshAccess();
       toast("success", t("data.restored", { count: n }));
@@ -93,7 +93,7 @@ export function DataTab() {
       <CleanUpPanel />
       <Panel title={t("data.restoreTitle")} icon="restore">
         <p className="hint group-sub">{ds.replaceAll ? t("data.restoreSub") : t("data.restoreLocalOnly")}</p>
-        {ds.replaceAll && editable ? (
+        {ds.replaceAll && editable && can("users.manage") ? (
           <label className="btn file-btn">
             <Icon name="folder" size={15} />
             {t("data.choose")}

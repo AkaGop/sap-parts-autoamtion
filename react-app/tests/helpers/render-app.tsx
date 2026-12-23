@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import { App } from "../../src/App";
-import { AppRoot } from "../../src/app/AppRoot";
+import { AppRoot, type Actor } from "../../src/app/AppRoot";
 import type { AppConfig } from "../../src/config/app-config";
 import { SEED_ROLES } from "../../src/domain/permissions";
 import { MemoryDriver } from "../../src/repositories/local/driver";
@@ -28,10 +28,11 @@ export const SMALL_SEED: SeedFile = {
 };
 
 export function renderApp(seed: SeedFile = SMALL_SEED) {
-  let actor = TEST_CONFIG.devUserEmail;
+  let actor: Actor = { email: TEST_CONFIG.devUserEmail, can: () => true };
   const ds = createLocalDataService(new MemoryDriver(), {
     now: () => new Date("2026-12-02T10:00:00Z"),
-    user: () => actor,
+    user: () => actor.email,
+    can: (p) => actor.can(p),
   });
   const view = render(
     <AppRoot
@@ -39,10 +40,10 @@ export function renderApp(seed: SeedFile = SMALL_SEED) {
       ds={ds}
       setActor={(e) => (actor = e)}
       loadSeed={async () => structuredClone(seed)}
-      signIn={async (local) => local}
+      signIn={async (local) => local!}
     >
       <App />
     </AppRoot>,
   );
-  return { ...view, ds, actor: () => actor };
+  return { ...view, ds, actor: () => actor.email };
 }

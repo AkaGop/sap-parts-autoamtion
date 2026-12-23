@@ -4,6 +4,9 @@
  */
 import { ENTITY_NAMES, SCHEMA, SYSTEM_FIELDS, type EntityName, type FieldDef } from "../domain/schema";
 import type { AuditEntry, NewRecord, Patch, RecordOf } from "../domain/types";
+import type { Permission } from "../domain/permissions";
+import { RESTORE_RIGHTS, WRITE_RIGHTS } from "../domain/write-rights";
+import { ValidationError } from "../repositories/errors";
 import type { ListQuery, Repository, Where } from "../repositories/repository";
 
 export type AuditAction = AuditEntry["action"];
@@ -11,6 +14,8 @@ export type Changes = Record<string, [unknown, unknown]>;
 
 export interface DataService {
   readonly backend: string;
+  /** The rights of the person using the app; every write is checked with them (WRITE_RIGHTS). */
+  can(p: Permission): boolean;
   repo<E extends EntityName>(entity: E): Repository<E>;
   /** Local mode only: replace every table with these rows as they are (ids, versions kept) - backup restore. */
   replaceAll?: (tables: Partial<Record<EntityName, Record<string, unknown>[]>>) => Promise<void>;
@@ -27,6 +32,19 @@ export interface DataService {
 export interface ServiceContext {
   now(): Date;
   user(): string;
+  /** left out: every right (tools and tests) */
+  can?(p: Permission): boolean;
+}
+
+/** Refuses a step without the right for it. */
+export function requireRight(
+  ds: Pick<DataService, "can">,
+  right: Permission,
+  entity: EntityName,
+  field: string = SCHEMA[entity].title,
+): void {
+  if (!ds.can(right))
+    throw new ValidationError(entity, [{ field, message: `You do not have the right "${right}"` }]);
 }
 
 const SYSTEM = new Set(Object.keys(SYSTEM_FIELDS));
@@ -84,7 +102,19 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
   constructor(
     private readonly inner: Repository<E>,
     private readonly write: DataService["log"],
+    private readonly can: (p: Permission) => boolean,
   ) {}
+  /** Every write needs one of the rights of its list, also when a page or a service forgot to ask. */
+  private allowed() {
+    const rights = WRITE_RIGHTS[this.entity];
+    if (!rights.some((p) => this.can(p)))
+      throw new ValidationError(this.entity, [
+        {
+          field: SCHEMA[this.entity].title,
+          message: `You do not have the right to change ${SCHEMA[this.entity].label.toLowerCase()}`,
+        },
+      ]);
+  }
   get entity() {
     return this.inner.entity;
   }
@@ -101,6 +131,7 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
     return this.inner.count(where);
   }
   async create(data: NewRecord<E>) {
+    this.allowed();
     const row = await this.inner.create(data);
     const r = row as unknown as Record<string, unknown>;
     await this.write({
@@ -113,6 +144,7 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
     return row;
   }
   async bulkCreate(data: NewRecord<E>[]) {
+    this.allowed();
     const n = await this.inner.bulkCreate(data);
     await this.write({
       entity: this.entity,
@@ -123,6 +155,7 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
     return n;
   }
   async update(id: string, patch: Patch<E>, expectedVersion: number) {
+    this.allowed();
     const before = await this.inner.get(id);
     const row = await this.inner.update(id, patch, expectedVersion);
     const changes = diff(
@@ -140,6 +173,7 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
     return row;
   }
   async remove(id: string, expectedVersion: number) {
+    this.allowed();
     const before = await this.inner.get(id);
     await this.inner.remove(id, expectedVersion);
     const b = before as unknown as Record<string, unknown>;
@@ -191,16 +225,26 @@ export function createDataService(
       changes: entry.changes ?? null,
     });
   };
+  const can = (p: Permission) => ctx.can?.(p) ?? true;
   const wrapped = new Map<EntityName, Repository<EntityName>>();
   return {
     backend,
-    replaceAll,
+    can,
+    replaceAll: replaceAll
+      ? async (tables) => {
+          for (const right of RESTORE_RIGHTS) requireRight({ can }, right, "settings");
+          await replaceAll(tables);
+        }
+      : undefined,
     log,
     repo<E extends EntityName>(entity: E): Repository<E> {
       if (!ENTITY_NAMES.includes(entity)) throw new Error(`Unknown entity ${entity}`);
       if (!wrapped.has(entity)) {
         const inner = rawRepo(entity);
-        const r = entity === "audit" ? new ReadOnlyRepository(inner, log) : new AuditedRepository(inner, log);
+        const r =
+          entity === "audit"
+            ? new ReadOnlyRepository(inner, log, can)
+            : new AuditedRepository(inner, log, can);
         wrapped.set(entity, r as unknown as Repository<EntityName>);
       }
       return wrapped.get(entity) as unknown as Repository<E>;

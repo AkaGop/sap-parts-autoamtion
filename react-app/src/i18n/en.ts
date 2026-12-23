@@ -36,6 +36,8 @@ export const en = {
   "start.local": "Loading the start data into this browser (first start only).",
   "start.text": "Signing you in and loading the data.",
   "start.failed": "The app could not start",
+  "start.noSignIn":
+    "Your Microsoft sign-in could not be read, so the app does not know who you are. Nothing was loaded or changed. Try again; if it stays like this, close the app and open it again from Power Apps.",
 
   "theme.dark": "Dark",
   "theme.light": "Light",
