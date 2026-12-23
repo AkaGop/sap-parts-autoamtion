@@ -52,6 +52,8 @@ after go-live.
     3. `npm run publish`, open the app: Settings > Data > **Trial: files in a document library**. Type the address of the
        site, press **Try it** and send me a screenshot.
     - All six lines OK: the files can move to the library (M15.3). One failed: `SAP_Files` stays, it works.
+23. **Index on Modified** (you, once, 3 minutes): the step is in `docs/GO_LIVE.md`, end of section 2. It keeps the app fast
+    when there are thousands of parts.
 
 ## Decisions I took (tell me if you want them differently)
 

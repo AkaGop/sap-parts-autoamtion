@@ -7,6 +7,7 @@ import {
   DEFAULT_PAGE,
   MAX_PAGE,
   type ListQuery,
+  type Newest,
   type Page,
   type Repository,
   type Where,
@@ -31,12 +32,14 @@ export function matchesWhere(row: Record<string, unknown>, where?: Record<string
   return Object.entries(where).every(([k, v]) => v === undefined || row[k] === v);
 }
 
+const COLLATOR = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
 export function compareValues(a: unknown, b: unknown): number {
   if (a === b) return 0;
   if (a === null || a === undefined) return 1; // empty values last
   if (b === null || b === undefined) return -1;
   if (typeof a === "number" && typeof b === "number") return a - b;
-  return String(a).localeCompare(String(b), "en", { numeric: true, sensitivity: "base" });
+  return COLLATOR.compare(String(a), String(b));
 }
 
 export class LocalRepository<E extends EntityName> implements Repository<E> {
@@ -80,12 +83,24 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
   }
 
   async all(where?: Where<E>) {
-    const out: RecordOf<E>[] = [];
-    for (let offset = 0; ; offset += MAX_PAGE) {
-      const page = await this.list({ where, offset, limit: MAX_PAGE, orderBy: { field: "id" } });
-      out.push(...page.items);
-      if (out.length >= page.total) return out;
+    const only = where as Record<string, unknown> | undefined;
+    const rows = (await this.rows({ where: only })).filter((r) => matchesWhere(r, only));
+    return rows.sort((a, b) => COLLATOR.compare(a.id, b.id) || (a.id < b.id ? -1 : 1));
+  }
+
+  async newest(limit: number, before: string | null = null): Promise<Newest<RecordOf<E>>> {
+    if (this.driver.newest) {
+      const page = await this.driver.newest(this.entity, limit, before);
+      const items = page.rows.map((r) => withoutRetired(this.entity, r)) as unknown as RecordOf<E>[];
+      return { items, before: page.before };
     }
+    const key = (r: RecordOf<E>) => `${String((r as Record<string, unknown>).at ?? r.created_at)} ${r.id}`;
+    const rows = (await this.rows())
+      .map((r) => ({ r, key: key(r) }))
+      .filter((x) => before === null || x.key < before)
+      .sort((a, b) => (a.key < b.key ? 1 : -1));
+    const items = rows.slice(0, limit);
+    return { items: items.map((x) => x.r), before: rows.length > limit ? items.at(-1)!.key : null };
   }
 
   async get(id: string) {

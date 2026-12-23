@@ -12,6 +12,12 @@ export interface ReadOptions {
 export interface StorageDriver {
   readonly kind: string;
   getAll(table: string, options?: ReadOptions): Promise<Row[]>;
+  /** Rows in the reverse order they were added, without reading the whole table. Left out: the repository sorts. */
+  newest?(
+    table: string,
+    limit: number,
+    before: string | null,
+  ): Promise<{ rows: Row[]; before: string | null }>;
   get(table: string, id: string): Promise<Row | null>;
   put(table: string, row: Row): Promise<void>;
   /** Many rows in one transaction. `added`: all of them are new, nothing stored needs to be looked up. */

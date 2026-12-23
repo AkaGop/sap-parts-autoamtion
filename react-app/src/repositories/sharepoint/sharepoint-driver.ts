@@ -4,7 +4,7 @@
  *
  * - Reads: `getAll` reads the whole list (all pages) and keeps it: 10 seconds, reference lists 5 minutes. Asked for
  *   the rows of one value of an indexed text column (the lines of a quote), it reads only those. Two reads of a
- *   list at the same time are one. `get` always reads the one item fresh (indexed app_id) and adds file content.
+ *   list at the same time are one. A list of 1,000 rows and more is then kept up to date with the changed rows only. `get` always reads the one item fresh (indexed app_id) and adds file content.
  * - Writes: the item is read fresh first; if its version is not the one the change was based on, nothing is
  *   written (ConflictError, "someone else saved in the meantime"). SharePoint cannot be asked to write only when
  *   nothing changed, so every save carries its own mark and is read back: if another save won, or was written over
@@ -22,6 +22,7 @@ import type { OutsideReport, OutsideRow } from "../../domain/outside-check";
 import { ConflictError, DamagedRecordError, ListMissingError } from "../errors";
 import type { ReadOptions, Row, StorageDriver } from "../local/driver";
 import type { ListClient, ListItem } from "./list-client";
+import { SharePointError } from "./sharepoint-error";
 import {
   COUNTERS_LIST,
   FILES_LIST,
@@ -56,7 +57,23 @@ interface Stored {
 interface Cached {
   at: number;
   rows: Rows;
+  /** when the whole list was read, and the newest save seen in it (SharePoint's clock) */
+  fullAt: number;
+  newest: string;
 }
+
+/** Rows and the newest save among them. */
+interface ReadResult {
+  rows: Rows;
+  newest: string;
+}
+
+/** A list with this many rows is brought up to date with the changed rows only (M13.1) ... */
+const LARGE = 1000;
+/** ... but read whole again after this time: a row that someone else deleted is only noticed then. */
+const FULL_MS = 15 * 60_000;
+/** Changes are asked for from a little before the newest one known: saves may arrive out of order. */
+const OVERLAP_MS = 2 * 60_000;
 
 /** Lists that change rarely and that almost every screen needs. */
 const REFERENCE = new Set<string>([
@@ -88,6 +105,8 @@ export class SharePointDriver implements StorageDriver {
   private readonly cache = new Map<string, Cached>();
   /** reads of a whole list on their way, with the write count they started at */
   private readonly reading = new Map<string, { writes: number; rows: Promise<Rows> }>();
+  /** lists SharePoint cannot search by the time of the change (column Modified not indexed) */
+  private readonly noChanges = new Set<string>();
   /** finished writes per table: a read that started before one is not reused after it */
   private readonly writes = new Map<string, number>();
   private readonly cacheMs: number;
@@ -154,19 +173,60 @@ export class SharePointDriver implements StorageDriver {
     if (!rows) {
       // a reference list is read whole once and then kept: cheaper than asking for each value
       const filter = reference ? null : indexFilter(table, where);
-      rows = filter ? await this.readRows(table, filter) : await this.readList(table);
+      rows = filter ? (await this.readRows(table, filter)).rows : await this.readList(table);
     }
     return [...rows.values()].map((x) => structuredClone(x.row));
   }
 
-  private async readRows(table: string, filter?: Record<string, string>): Promise<Rows> {
+  async newest(table: string, limit: number, before: string | null) {
+    if (!this.has(table)) return { rows: [], before: null };
+    const { items, more } = await this.client.newest(listOf(table), limit, before ? Number(before) : null);
+    const rows = items.flatMap((it) => {
+      const r = fromItem(it);
+      return r ? [this.plain(table, withFlow(table, r, it))] : [];
+    });
+    return { rows, before: more && items.length ? String(items.at(-1)!.ID) : null };
+  }
+
+  private async readRows(table: string, filter?: Record<string, string>): Promise<ReadResult> {
+    return this.toRows(table, await this.client.read(listOf(table), filter));
+  }
+
+  private toRows(table: string, items: ListItem[]): ReadResult {
     const rows: Rows = new Map();
-    for (const it of await this.client.read(listOf(table), filter)) {
+    let newest = "";
+    for (const it of items) {
+      if (typeof it.Modified === "string" && it.Modified > newest) newest = it.Modified;
       const r = fromItem(it);
       if (r)
         rows.set(String(r.id), { itemId: String(it.ID), row: this.plain(table, withFlow(table, r, it)) });
     }
-    return rows;
+    return { rows, newest };
+  }
+
+  /** The rows known before with what changed since, or null: the whole list has to be read. */
+  private async readChanges(table: string): Promise<Omit<Cached, "at"> | null> {
+    const c = this.cache.get(table);
+    const since = c ? Date.parse(c.newest) : NaN;
+    if (!c || c.rows.size < LARGE || Number.isNaN(since) || this.noChanges.has(table)) return null;
+    if (this.clock() - c.fullAt > FULL_MS) return null;
+    try {
+      const time = new Date(since - OVERLAP_MS).toISOString().replace(/\.\d+Z$/, "Z");
+      const items = await this.client.changedSince(listOf(table), time);
+      // a row changed by hand until it cannot be read any more is left out, as in a whole read
+      const damaged = new Set(items.filter((it) => !fromItem(it)).map((it) => String(it.ID)));
+      const { rows, newest } = this.toRows(table, items);
+      const known = [...c.rows].filter(([, x]) => !damaged.has(x.itemId));
+      return {
+        rows: new Map([...known, ...rows]),
+        fullAt: c.fullAt,
+        newest: newest > c.newest ? newest : c.newest,
+      };
+    } catch (e) {
+      if (!(e instanceof SharePointError) || e.transient) throw e;
+      this.noChanges.add(table);
+      return null;
+    }
   }
 
   /** The whole list, kept for the next calls. A call while it is being read waits for the same read. */
@@ -175,11 +235,13 @@ export class SharePointDriver implements StorageDriver {
     const running = this.reading.get(table);
     if (running?.writes === writes) return running.rows;
     const at = this.clock();
-    const rows = this.readRows(table)
+    const read = async () =>
+      (await this.readChanges(table)) ?? { ...(await this.readRows(table)), fullAt: at };
+    const rows = read()
       .then((r) => {
         // something was written meanwhile: this answer may miss it
-        if (this.writesOf(table) === writes) this.cache.set(table, { at, rows: r });
-        return r;
+        if (this.writesOf(table) === writes) this.cache.set(table, { at, ...r });
+        return r.rows;
       })
       .finally(() => {
         if (this.reading.get(table)?.rows === rows) this.reading.delete(table);
@@ -247,15 +309,15 @@ export class SharePointDriver implements StorageDriver {
   /** Writes changed file content (new revision), returns the markers and the old parts to remove afterwards. */
   private async writeFiles(table: string, row: Row, before: Record<string, unknown> | null) {
     const markers: Record<string, FileMarker | null> = {};
-    const stale: { key: string; keepRev: number }[] = [];
-    const added: { key: string; rev: number }[] = [];
+    const stale: { key: string; rev: number | null }[] = [];
+    const added: { field: string; rev: number; itemIds: string[] }[] = [];
     for (const f of fileFields(table)) {
       const key = fileKey(table, row.id, f);
       const old = before ? markerOf(before[f]) : null;
       const v = row[f];
       if (typeof v !== "string" || !v) {
         markers[f] = null;
-        if (old) stale.push({ key, keepRev: -1 });
+        if (old) stale.push({ key, rev: old.rev });
         continue;
       }
       const hash = hashText(v);
@@ -263,40 +325,47 @@ export class SharePointDriver implements StorageDriver {
         markers[f] = old;
         continue;
       }
-      // two people saving the same file at once must not share a revision: the time, and a random part
-      const rev = Math.max(
-        (old?.rev ?? 0) + 1,
-        Math.floor(this.clock() / 1000) * 1000 + Math.floor(Math.random() * 1000),
-      );
-      added.push({ key, rev });
+      // two people saving the same file at once must not share a revision: after the time and the last one, and
+      // a random step on top of both
+      const rev = Math.max(old?.rev ?? 0, this.clock()) + 1 + Math.floor(Math.random() * 10_000);
+      const itemIds: string[] = [];
+      added.push({ field: f, rev, itemIds });
       const count = Math.max(1, Math.ceil(v.length / PART_CHARS));
       for (let i = 0; i < count; i++)
-        await this.client.create(FILES_LIST, {
-          Title: `${key} r${rev} ${i + 1}/${count}`,
-          file_key: key,
-          rev,
-          part_no: i + 1,
-          part_count: count,
-          content: v.slice(i * PART_CHARS, (i + 1) * PART_CHARS),
-        });
+        itemIds.push(
+          await this.client.create(FILES_LIST, {
+            Title: `${key} r${rev} ${i + 1}/${count}`,
+            file_key: key,
+            rev,
+            part_no: i + 1,
+            part_count: count,
+            content: v.slice(i * PART_CHARS, (i + 1) * PART_CHARS),
+          }),
+        );
       markers[f] = { rev, parts: count, length: v.length, hash };
-      stale.push({ key, keepRev: rev });
+      if (old) stale.push({ key, rev: old.rev });
     }
     return { markers, stale, added };
   }
 
-  /** Removes the revisions before the one to keep (-1 = all); a newer one belongs to someone else's save. */
-  private async removeFiles(stale: { key: string; keepRev: number }[]) {
+  /** Removes the revision that was replaced (null = all). Any other one may belong to a save that is running. */
+  private async removeFiles(stale: { key: string; rev: number | null }[]) {
     for (const s of stale)
       for (const p of await this.client.read(FILES_LIST, { file_key: s.key }))
-        if (s.keepRev < 0 || Number(p.rev) < s.keepRev) await this.client.remove(FILES_LIST, String(p.ID));
+        if (s.rev === null || Number(p.rev) === s.rev) await this.client.remove(FILES_LIST, String(p.ID));
   }
 
-  /** The pieces of a save that did not win. */
-  private async dropAdded(added: { key: string; rev: number }[]) {
+  /** The pieces of a save that did not win; not those the stored row points to (it won, but over another save). */
+  private async dropAdded(
+    table: string,
+    id: string,
+    added: { field: string; rev: number; itemIds: string[] }[],
+  ) {
+    if (!added.length) return;
+    const now = await this.item(table, id);
     for (const a of added)
-      for (const p of await this.client.read(FILES_LIST, { file_key: a.key }))
-        if (Number(p.rev) === a.rev) await this.client.remove(FILES_LIST, String(p.ID));
+      if (markerOf(now?.stored[a.field])?.rev !== a.rev)
+        for (const itemId of a.itemIds) await this.client.remove(FILES_LIST, itemId);
   }
 
   private conflict(table: string, id: string, based: number, now: Stored | null) {
@@ -324,7 +393,7 @@ export class SharePointDriver implements StorageDriver {
       itemId = await this.writeItem(table, row, files.markers, mark, found);
       await this.readBack(table, row, based, mark, itemId, found);
     } catch (e) {
-      if (e instanceof ConflictError) await this.dropAdded(files.added);
+      if (e instanceof ConflictError) await this.dropAdded(table, row.id, files.added);
       throw e;
     }
     this.written(table);
@@ -416,7 +485,7 @@ export class SharePointDriver implements StorageDriver {
   async delete(table: string, id: string): Promise<void> {
     if (!this.has(table)) return;
     await this.removeFiles(
-      [...fileFields(table), ...flowNotes(table)].map((f) => ({ key: fileKey(table, id, f), keepRev: -1 })),
+      [...fileFields(table), ...flowNotes(table)].map((f) => ({ key: fileKey(table, id, f), rev: null })),
     );
     for (const it of await this.client.read(listOf(table), { app_id: id }))
       await this.client.remove(listOf(table), String(it.ID));

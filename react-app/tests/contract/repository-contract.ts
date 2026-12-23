@@ -30,6 +30,22 @@ export function runRepositoryContract(name: string, fresh: () => Promise<DataSer
       expect(await ds.repo("suppliers").get(s.id)).toEqual(s);
     });
 
+    it("newest first, step by step, every row once", async () => {
+      for (let i = 1; i <= 7; i++) await ds.repo("suppliers").create(supplier(String(100 + i)));
+      const seen: string[] = [];
+      let before: string | null = null;
+      do {
+        const page = await ds.repo("suppliers").newest(3, before);
+        seen.push(...page.items.map((s) => s.supplier_no));
+        before = page.before;
+      } while (before !== null);
+      expect(new Set(seen).size).toBe(7);
+      expect(seen).toHaveLength(7);
+      const audit = await ds.repo("audit").newest(100);
+      expect(audit.items).toHaveLength(7);
+      expect(audit.before).toBeNull();
+    });
+
     it("gives parts readable ids that count up", async () => {
       const base = { status: "to_fill", plant: "0230", sap_system: "P50", de_state: "empty" } as const;
       const a = await ds.repo("parts").create(base);

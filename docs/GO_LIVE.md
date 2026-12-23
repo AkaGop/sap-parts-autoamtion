@@ -44,6 +44,11 @@ manufacturers of the master list). The app also runs without them.
 
 ---
 
+**Index for speed (once, ~3 min).** In each of the lists `SAP_Parts`, `SAP_QuoteLines` and `SAP_Quotes`: gear > **List
+settings** > **Indexed columns** > **Create a new index** > primary column **Modified** > **Create**. Do it while the lists are
+small; above 20,000 rows SharePoint may refuse. With it the app asks a large list only for what changed. Without it
+everything works, but large lists open more slowly.
+
 ## 3. Connect the lists to the app (you, once, ~5 min)
 
 In PowerShell:

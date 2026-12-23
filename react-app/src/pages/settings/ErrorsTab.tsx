@@ -4,7 +4,9 @@ import { useApp } from "../../app/AppContext";
 import { SCHEMA } from "../../domain/schema";
 import { t } from "../../i18n/t";
 import { Empty, Panel } from "../../ui/kit";
-import { LoadFailed, useLoad } from "../../ui/useLoad";
+import { LoadFailed } from "../../ui/useLoad";
+import { LoadOlder } from "./LoadOlder";
+import { useNewest } from "./useNewest";
 
 const PAGE = 50;
 const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeStyle: "medium" });
@@ -12,10 +14,8 @@ const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeStyle: "m
 export function ErrorsTab() {
   const { ds, can } = useApp();
   const allowed = can("settings.edit");
-  const { data, error, retry } = useLoad(
-    async () => (allowed ? (await ds.repo("errors").all()).sort((a, b) => b.at.localeCompare(a.at)) : []),
-    [ds, allowed],
-  );
+  const log = useNewest("errors", allowed);
+  const { rows: data, error, retry } = log;
   const [text, setText] = useState("");
   const [shown, setShown] = useState(PAGE);
   const rows = useMemo(() => {
@@ -79,6 +79,7 @@ export function ErrorsTab() {
           {t("errors.more", { count: rows.length - shown })}
         </button>
       ) : null}
+      <LoadOlder log={log} />
     </Panel>
   );
 }

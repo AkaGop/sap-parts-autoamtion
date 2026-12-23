@@ -148,6 +148,9 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
   all(where?: Where<E>) {
     return this.inner.all(where);
   }
+  newest(limit: number, before?: string | null) {
+    return this.inner.newest(limit, before);
+  }
   get(id: string) {
     return this.inner.get(id);
   }

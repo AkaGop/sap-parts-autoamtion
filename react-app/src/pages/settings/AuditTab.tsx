@@ -1,11 +1,12 @@
 /** Audit log viewer (M1.4): filter by who / what / action / date / text, newest first, changes per field. */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { AUDIT_ACTIONS, SCHEMA, type EntityName } from "../../domain/schema";
-import type { AuditEntry } from "../../domain/types";
 import { t, type TextKey } from "../../i18n/t";
 import { Empty, Panel } from "../../ui/kit";
-import { LoadFailed, errorText } from "../../ui/useLoad";
+import { LoadFailed } from "../../ui/useLoad";
+import { LoadOlder } from "./LoadOlder";
+import { useNewest } from "./useNewest";
 
 const PAGE = 50;
 const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeStyle: "medium" });
@@ -14,8 +15,9 @@ const show = (v: unknown) =>
 const entityLabel = (e: string) => (e in SCHEMA ? SCHEMA[e as EntityName].label : e);
 
 export function AuditTab() {
-  const { ds, can } = useApp();
-  const [rows, setRows] = useState<AuditEntry[] | null>(null);
+  const { can } = useApp();
+  const log = useNewest("audit", can("audit.view"));
+  const { rows, error } = log;
   const [who, setWho] = useState("");
   const [what, setWhat] = useState("");
   const [action, setAction] = useState("");
@@ -24,18 +26,6 @@ export function AuditTab() {
   const [text, setText] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [reload, setReload] = useState(0);
-
-  useEffect(() => {
-    if (!can("audit.view")) return;
-    ds.repo("audit")
-      .all()
-      .then(
-        (r) => setRows(r.sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id))),
-        (e: unknown) => setError(errorText(e)),
-      );
-  }, [ds, can, reload]);
 
   const people = useMemo(() => [...new Set((rows ?? []).map((r) => r.by))].sort(), [rows]);
   const entities = useMemo(() => [...new Set((rows ?? []).map((r) => r.entity))].sort(), [rows]);
@@ -61,16 +51,7 @@ export function AuditTab() {
         </div>
       </div>
     );
-  if (error)
-    return (
-      <LoadFailed
-        error={error}
-        retry={() => {
-          setError(null);
-          setReload((n) => n + 1);
-        }}
-      />
-    );
+  if (error) return <LoadFailed error={error} retry={log.retry} />;
   if (!rows) return <p className="hint">{t("common.loading")}</p>;
 
   const reset = () => {
@@ -221,6 +202,7 @@ export function AuditTab() {
           {t("audit.more", { count: Math.min(PAGE, filtered.length - shown) })}
         </button>
       ) : null}
+      <LoadOlder log={log} />
     </Panel>
   );
 }

@@ -1009,6 +1009,8 @@ export const en = {
   "audit.before": "Before",
   "audit.after": "After",
   "audit.more": "Show {count} more",
+  "log.backTo": "Searched: the newest {count} entries, back to {date}.",
+  "log.older": "Load older entries",
   "audit.action.create": "Added",
   "audit.action.update": "Changed",
   "audit.action.delete": "Deleted",

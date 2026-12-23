@@ -167,6 +167,8 @@ export async function restoreBackup(
   const { entities, added } = me?.email.trim()
     ? keepMeAdmin(backup.entities, me, now.toISOString())
     : { entities: backup.entities, added: false };
+  // the logs are shown in the order they were added
+  entities.audit?.sort((a, b) => String(a.at).localeCompare(String(b.at)));
   await ds.replaceAll(entities);
   const total = Object.values(backup.entities).reduce((n, rows) => n + (rows?.length ?? 0), 0);
   await ds.log({

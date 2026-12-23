@@ -95,6 +95,35 @@ describe("two people save the same record in the same moment", () => {
     expect(await client.read(FILES_LIST)).toHaveLength(2);
   });
 
+  it("no file is lost, whichever save comes first and however close they are", async () => {
+    for (let n = 0; n < 60; n++) {
+      const client = new MemoryListClient();
+      let i = 0;
+      client.hook = () =>
+        new Promise((r) => ((i++ * 7 + n) % 5 < n % 5 ? setImmediate(r) : queueMicrotask(r)));
+      const at = { clock: () => 1_800_000_000_000 }; // everything in the same moment
+      const [one, two] = [new SharePointDriver(client, at), new SharePointDriver(client, at)];
+      const row = { id: "Q-2026-00001", version: 1, file_name: "a.pdf", content: "A" } as never;
+      await one.put("quotes", row);
+      // both have seen that SharePoint counts one version per save
+      await one.put("quotes", { ...(row as object), version: 2, content: "B" } as never);
+      await two.put("quotes", { ...(row as object), version: 3, content: "C" } as never);
+      const answers = await Promise.allSettled(
+        [one, two].map((d, k) =>
+          d.put("quotes", {
+            ...(row as object),
+            version: 4,
+            content: "12"[k]!.repeat(PART_CHARS + 1),
+          } as never),
+        ),
+      );
+      const content = String((await one.get("quotes", "Q-2026-00001"))!.content);
+      expect(content, `try ${n}`).toHaveLength(PART_CHARS + 1);
+      expect(new Set(content).size).toBe(1);
+      expect(answers.some((a) => a.status === "rejected")).toBe(true);
+    }
+  });
+
   it("a new record never replaces one with the same id", async () => {
     const { client, p, tom } = await setup();
     await expect(tom.put("parts", { ...p, desc_en: "Other", version: 1 } as never)).rejects.toBeInstanceOf(
@@ -147,16 +176,20 @@ describe("a row damaged in SharePoint", () => {
 
 describe("reading a list through the Power Apps SDK", () => {
   /** As SDK 1.6.0 does for SharePoint: only `top`, `filter` and `orderBy` count, no word about more rows. */
-  function sharePoint(rows: number, cap = 5000) {
+  function sharePoint(rows: number, cap = 5000, idOf = (i: number) => i + 1) {
     const calls: string[] = [];
     sdk.client = {
       retrieveMultipleRecordsAsync: async (_source: string, options: object) => {
         const url = new URLSearchParams(convertOptionsToQueryString(options as never));
         calls.push(url.toString());
-        const from = Number(/ID gt (\d+)/.exec(url.get("$filter") ?? "")?.[1] ?? 0);
+        const id = (op: string, none: number) =>
+          Number(new RegExp(`ID ${op} (\\d+)`).exec(url.get("$filter") ?? "")?.[1] ?? none);
+        const [gt, le, lt] = [id("gt", 0), id("le", Infinity), id("lt", Infinity)];
         const top = Math.min(Number(url.get("$top") ?? 100), cap);
-        const all = Array.from({ length: rows }, (_, i) => ({ ID: i + 1, app_id: `x${i + 1}` }));
-        return { success: true, data: all.filter((r) => r.ID > from).slice(0, top) };
+        const all = Array.from({ length: rows }, (_, i) => ({ ID: idOf(i), app_id: `x${i + 1}` }));
+        if (url.get("$orderby") === "ID desc") all.reverse();
+        const data = all.filter((r) => r.ID > gt && r.ID <= le && r.ID < lt).slice(0, top);
+        return { success: true, data };
       },
     };
     return { calls, client: new PowerAppsListClient() };
@@ -166,13 +199,30 @@ describe("reading a list through the Power Apps SDK", () => {
     const { client, calls } = sharePoint(3552);
     const rows = await client.read("SAP_Suppliers");
     expect(new Set(rows.map((r) => r.ID)).size).toBe(3552);
-    expect(calls).toHaveLength(5); // the last one makes sure that nothing follows
+    expect(calls).toHaveLength(6); // one asks for the last ID, the last one makes sure that nothing follows
     expect(calls[0]).toContain("orderby=ID+asc");
   });
 
   it("also when SharePoint cuts the pages short on its own", async () => {
     expect(await sharePoint(3552, 100).client.read("SAP_Suppliers")).toHaveLength(3552);
     expect(await sharePoint(200, 100).client.read("SAP_Suppliers")).toHaveLength(200);
+  });
+
+  it("large gaps in the IDs lose no row and cost few calls", async () => {
+    const { client, calls } = sharePoint(2500, 5000, (i) => (i < 1200 ? i + 1 : 5_000_000 + i * 7));
+    const rows = await client.read("SAP_Parts");
+    expect(rows).toHaveLength(2500);
+    expect(new Set(rows.map((r) => r.ID)).size).toBe(2500);
+    expect(calls.length).toBeLessThan(70);
+  });
+
+  it("the newest rows first, page by page", async () => {
+    const { client, calls } = sharePoint(1200);
+    const first = await client.newest("SAP_AuditLog", 500, null);
+    expect([first.items[0]!.ID, first.items.length, first.more]).toEqual([1200, 500, true]);
+    const last = await client.newest("SAP_AuditLog", 500, 201);
+    expect([last.items[0]!.ID, last.items.at(-1)!.ID]).toEqual([200, 1]);
+    expect(calls).toHaveLength(2);
   });
 
   it("one record is one call", async () => {

@@ -24,11 +24,19 @@ export interface Page<T> {
   offset: number;
 }
 
+export interface Newest<T> {
+  items: T[];
+  /** Pass it on to get the records before these; null = there are no older ones. */
+  before: string | null;
+}
+
 export interface Repository<E extends EntityName> {
   readonly entity: E;
   list(query?: ListQuery<E>): Promise<Page<RecordOf<E>>>;
-  /** Every record (pages through internally). Use for small lists and exports. */
+  /** Every record, by id. Use for small lists and exports. */
   all(where?: Where<E>): Promise<RecordOf<E>[]>;
+  /** The newest records first, step by step: for lists that only grow (logs). `before`: from the answer before. */
+  newest(limit: number, before?: string | null): Promise<Newest<RecordOf<E>>>;
   get(id: string): Promise<RecordOf<E> | null>;
   create(data: NewRecord<E>): Promise<RecordOf<E>>;
   /** Fails with ConflictError when the stored version is not `expectedVersion`. */

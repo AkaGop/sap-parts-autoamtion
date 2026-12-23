@@ -17,6 +17,12 @@ export type ListItem = Record<string, unknown> & { ID?: number | string };
 /** Equality filters on (indexed) columns: { app_id: "SP-2026-00001" }. */
 export type ItemFilter = Record<string, string>;
 
+export interface NewestItems {
+  items: ListItem[];
+  /** there may be older ones */
+  more: boolean;
+}
+
 export interface ListClient {
   /** Fails with a clear message when a list is not connected to the app. */
   ensureLists(listNames: string[]): void;
@@ -24,6 +30,10 @@ export interface ListClient {
   has(list: string): boolean;
   /** `select`: only these columns (left out: all). */
   read(list: string, where?: ItemFilter, select?: string[]): Promise<ListItem[]>;
+  /** Rows saved at or after a time (ISO, SharePoint's own clock). */
+  changedSince(list: string, time: string): Promise<ListItem[]>;
+  /** One page of the newest items, the newest first; `beforeId`: only items added before that one. */
+  newest(list: string, limit: number, beforeId: number | null): Promise<NewestItems>;
   create(list: string, fields: Record<string, unknown>): Promise<string>;
   update(list: string, itemId: string, fields: Record<string, unknown>): Promise<void>;
   remove(list: string, itemId: string): Promise<void>;
@@ -72,6 +82,37 @@ const FILE_PAGE = 50;
 /** A server may cut a page short on its own (100 is the connector's smallest default): fewer rows are the end. */
 const SURE_END = 100;
 
+interface PageQuery {
+  top: number;
+  filter: string;
+  select?: string[] | undefined;
+  onlyFirst?: boolean;
+}
+
+/** Ranges of IDs read at the same time, and at most this many of them (IDs may have large gaps). */
+const AT_ONCE = 5;
+const MAX_RANGES = 60;
+
+/** Runs `job` for every item, `n` at a time; the answers in the order of the items. */
+async function inTurns<T, R>(n: number, items: readonly T[], job: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await job(items[i]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+  return out;
+}
+
+/** An error page instead of rows must never look like an empty list. */
+function mustBeRows(rows: unknown, list: string): asserts rows is ListItem[] {
+  if (!Array.isArray(rows))
+    throw new SharePointError(`reading ${list}`, statusOf(rows), "the answer holds no rows");
+}
+
 export class PowerAppsListClient implements ListClient {
   private readonly info = dataSourcesInfo as Record<string, unknown>;
   private readonly client = getClient(dataSourcesInfo as never);
@@ -92,36 +133,70 @@ export class PowerAppsListClient implements ListClient {
       );
   }
 
-  /**
-   * All rows, page by page in the order of SharePoint's ID. The Power Apps SDK (1.6.0) ignores `maxPageSize` for
-   * SharePoint and never says that there are more rows (no skipToken), so the next page is asked for by the last ID.
-   */
-  async read(list: string, where?: ItemFilter, select?: string[]) {
-    const top = list === FILES && !select ? FILE_PAGE : PAGE;
+  /** Rows after an ID (and up to one), page by page in the order of SharePoint's ID. */
+  private async pages(list: string, first: PageQuery, after = 0, upTo: number | null = null) {
     const out: ListItem[] = [];
-    let last = 0;
-    for (;;) {
-      const filter = [where ? odataFilter(where) : "", last ? `ID gt ${last}` : ""]
+    for (let last = after; ;) {
+      const filter = [first.filter, last ? `ID gt ${last}` : "", upTo ? `ID le ${upTo}` : ""]
         .filter(Boolean)
         .join(" and ");
       const rows = check(
         await this.client.retrieveMultipleRecordsAsync<ListItem>(this.source(list), {
-          top,
+          top: first.top,
           orderBy: ["ID asc"],
           ...(filter ? { filter } : {}),
-          ...(select ? { select } : {}),
+          ...(first.select ? { select: first.select } : {}),
         }),
         `reading ${list}`,
       );
-      // an error page instead of rows must never look like an empty list
-      if (!Array.isArray(rows))
-        throw new SharePointError(`reading ${list}`, statusOf(rows), "the answer holds no rows");
+      mustBeRows(rows, list);
       out.push(...rows);
-      if (rows.length < Math.min(top, SURE_END)) return out;
+      if (rows.length < Math.min(first.top, SURE_END)) return out;
       const next = Math.max(...rows.map((r) => Number(r.ID)));
       if (!(next > last)) throw new SharePointError(`reading ${list}`, null, "the pages are not in order");
       last = next;
+      if (first.onlyFirst || (upTo && last >= upTo)) return out;
     }
+  }
+
+  /**
+   * All rows. The Power Apps SDK (1.6.0) ignores `maxPageSize` for SharePoint and never says that there are more rows
+   * (no skipToken), so the next page is asked for by the last ID. When a whole list is more than one page, the rest is
+   * read in ranges of IDs, a few at the same time (M13.1).
+   */
+  async read(list: string, where?: ItemFilter, select?: string[]) {
+    const top = list === FILES && !select ? FILE_PAGE : PAGE;
+    const query: PageQuery = { top, select, filter: where ? odataFilter(where) : "" };
+    if (where) return this.pages(list, query);
+    const start = await this.pages(list, { ...query, onlyFirst: true });
+    if (start.length < Math.min(top, SURE_END)) return start;
+    const last = Number(start.at(-1)!.ID);
+    const end = Number((await this.newest(list, 1, null)).items[0]?.ID ?? last);
+    const step = Math.max(top, Math.ceil((end - last) / MAX_RANGES));
+    const from: number[] = [];
+    for (let a = last; a < end; a += step) from.push(a);
+    const parts = await inTurns(AT_ONCE, from, (a) =>
+      // the last range is open: rows that were added meanwhile belong to it
+      this.pages(list, query, a, a + step < end ? a + step : null),
+    );
+    return [...start, ...parts.flat()];
+  }
+
+  async changedSince(list: string, time: string) {
+    return this.pages(list, { top: PAGE, filter: `Modified ge '${time}'` });
+  }
+
+  async newest(list: string, limit: number, beforeId: number | null) {
+    const items = check(
+      await this.client.retrieveMultipleRecordsAsync<ListItem>(this.source(list), {
+        top: limit,
+        orderBy: ["ID desc"],
+        ...(beforeId === null ? {} : { filter: `ID lt ${beforeId}` }),
+      }),
+      `reading ${list}`,
+    );
+    mustBeRows(items, list);
+    return { items, more: items.length >= Math.min(limit, SURE_END) };
   }
 
   async create(list: string, fields: Record<string, unknown>) {
@@ -201,6 +276,14 @@ export class RetryingListClient implements ListClient {
     return this.again(() => this.client.read(list, where, select));
   }
 
+  changedSince(list: string, time: string) {
+    return this.again(() => this.client.changedSince(list, time));
+  }
+
+  newest(list: string, limit: number, beforeId: number | null) {
+    return this.again(() => this.client.newest(list, limit, beforeId));
+  }
+
   update(list: string, itemId: string, fields: Record<string, unknown>) {
     return this.again(() => this.client.update(list, itemId, fields));
   }
@@ -241,6 +324,8 @@ export class MemoryListClient implements ListClient {
   readonly lists = new Map<string, Map<string, ListItem>>();
   private nextId = 1;
   calls = { read: 0, create: 0, update: 0, remove: 0 };
+  /** SharePoint's clock */
+  now = () => new Date();
   /** called before every operation (tests: fail or delay one) */
   hook?: (op: string, list: string) => void | Promise<void>;
   /** lists that are not made yet (tests) */
@@ -264,10 +349,30 @@ export class MemoryListClient implements ListClient {
       .filter((i) => !where || Object.entries(where).every(([k, v]) => String(i[k] ?? "") === v))
       .map((i) => structuredClone(i));
   }
+  async changedSince(list: string, time: string) {
+    await this.hook?.("changed", list);
+    this.calls.read++;
+    return [...this.list(list).values()]
+      .filter((i) => String(i.Modified) >= time)
+      .map((i) => structuredClone(i));
+  }
+  async newest(list: string, limit: number, beforeId: number | null) {
+    await this.hook?.("read", list);
+    this.calls.read++;
+    const rows = [...this.list(list).values()]
+      .filter((i) => beforeId === null || Number(i.ID) < beforeId)
+      .sort((a, b) => Number(b.ID) - Number(a.ID));
+    return { items: rows.slice(0, limit).map((i) => structuredClone(i)), more: rows.length > limit };
+  }
   async create(list: string, fields: Record<string, unknown>) {
     await this.hook?.("create", list);
     const id = String(this.nextId++);
-    this.list(list).set(id, { ...structuredClone(fields), ID: Number(id), "{VersionNumber}": "1.0" });
+    this.list(list).set(id, {
+      ...structuredClone(fields),
+      ID: Number(id),
+      Modified: this.now().toISOString(),
+      "{VersionNumber}": "1.0",
+    });
     this.calls.create++;
     return id;
   }
@@ -279,6 +384,7 @@ export class MemoryListClient implements ListClient {
     l.set(itemId, {
       ...cur,
       ...structuredClone(fields),
+      Modified: this.now().toISOString(),
       "{VersionNumber}": `${Number(cur["{VersionNumber}"] ?? 1) + 1}.0`,
     });
     this.calls.update++;

@@ -98,6 +98,7 @@ What the tests are (all below `react-app/`):
 | `tests/data/`            | Vitest     | services on the storage in memory                                   |
 | `tests/parity/`          | Vitest     | readers and ported rules give the frozen answers of the Python tool |
 | `tests/contract/`        | Vitest     | local storage and SharePoint behave the same                        |
+| `tests/scale/`           | Vitest     | 20,000 parts and 2 years of history stay within time budgets        |
 | `tests/style/`           | Vitest     | class and icon names used in the app exist                          |
 | `e2e/*.e2e.ts`           | Playwright | real flows in the browser, accessibility, speed                     |
 | `e2e/main-flow.smoke.ts` | Playwright | the main flow on the production build                               |
@@ -133,6 +134,8 @@ Generated, never edit by hand:
 - SharePoint lists are kept 10 seconds, reference lists 5 minutes (`REFERENCE` in `sharepoint-driver.ts`). Code that
   decides about a write reads with `{ fresh: true }` or `repo.get(id)`.
 - The Power Apps SDK gives only the first page of a list and no sign of more: `PowerAppsListClient.read` pages by ID.
+- A list of 1,000 rows and more is refreshed with the rows changed since (SharePoint column `Modified`), read whole every
+  15 minutes. Logs are read with `repo.newest(...)`, never with `all()`.
 - `data_json` also holds `$save` (mark of the save) and `$sum` (checksum); `fromItem` takes both out.
 - A new list is `optional: true` in the schema until the user has made it: it reads as empty (`ds.hasList`).
 - Thrown values reach the screen only through `errorText` (`ui/errors.ts`); reasons in services use `reasonOf`.

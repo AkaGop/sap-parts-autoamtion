@@ -16,6 +16,14 @@ the git history.
 - Tests: `error-log.test.tsx`, `m12-4.test.ts`, contract tests for Start fresh on all storages, `sap-robot.test.ts`, `backup.test.ts`, `publish-check.test.ts`.
 - Not proven: the check for outside changes on real SharePoint rows, see `docs/OPEN_QUESTIONS.md`.
 
+## M13.1 20,000 parts (2026-12-23)
+
+- **Audit log and error log** read the newest 500 entries, older ones with a button; never the whole list (F-18).
+- **Large lists on SharePoint:** the pages of a list are read 5 at a time instead of one after the other. A list with 1,000 rows and more is then kept up to date with the changed rows only (one call instead of 20) and read whole every 15 minutes, because deleted rows are only noticed then. This needs an index on the SharePoint column **Modified** of the large lists (`docs/GO_LIVE.md`); without it the whole list is read as before.
+- `repo.all()` sorted and copied a list of 20,000 rows four times; now once.
+- **Scale test** (`tests/scale/`): 20,000 parts, 2,500 quotes, 20,000 lines, 100,000 history entries. Time of the app itself, without the network: parts list 0.8 s, duplicate check 0.02 s, dashboard 1.6 s, SAP Monitor 0.2 s.
+- **Fixed on the way (F-22):** two people who saved the same file within a second of its last save could both lose it (same revision number). A save now removes only the revision it replaced and only its own pieces.
+
 ## M12.7 SAP script review, M12.9 Document library trial (2026-12-23)
 
 - The whole SAP script was read; **nothing in it was changed**. 11 risky spots with line, what could end up in SAP and a proposed fix: `docs/HARDENING_REPORT.md`, section 4. The user decides which to fix (open question 21).

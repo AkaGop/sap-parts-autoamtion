@@ -35,6 +35,25 @@ describe("what a person reads", () => {
   });
 });
 
+describe("audit log on screen", () => {
+  it("shows the newest entries and loads older ones on request", async () => {
+    window.location.hash = "#/settings/audit";
+    const lists = new MemoryListClient();
+    const ds = createSharePointDataService(lists, ctx);
+    for (let i = 0; i < 501; i++)
+      await ds.log({ entity: "parts", record_id: "x", action: "update", summary: `Entry ${i}` });
+    const { ds: shown } = renderApp();
+    shown.repo("audit").newest = (limit, before) => ds.repo("audit").newest(limit, before);
+    const search = await screen.findByLabelText(t("common.search"));
+    const older = await screen.findByRole("button", { name: t("log.older") });
+    fireEvent.change(search, { target: { value: "Entry 0" } });
+    expect(await screen.findByText(t("audit.none"))).toBeInTheDocument();
+    fireEvent.click(older);
+    expect(await screen.findByText("Entry 0")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("log.older") })).toBeNull();
+  });
+});
+
 describe("error log", () => {
   it("keeps an error once with page, person and version; refused input is no error; Settings shows it", async () => {
     window.location.hash = "#/settings/errors";
