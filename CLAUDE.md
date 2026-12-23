@@ -95,6 +95,26 @@ Paths are below `react-app/`.
 | `npm run publish`                          | builds for SharePoint, checks the build, publishes (user only)                                 |
 | `npm run check`                            | everything; must be green before a milestone is done and before go-live                        |
 
+### Work in parallel and in the background (always, rule of the user, 2026-12-23)
+
+Do not wait for something slow when something else can be done, and do not ask first.
+
+| Do this                                                                                  | How                                                                     |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Read files and search                                                                    | all independent reads in one step                                       |
+| Type check, ESLint, Prettier                                                             | side by side, they do not disturb each other                            |
+| The Vitest files of the change                                                           | in the foreground, seconds                                              |
+| `npm test`, all browser tests, `npm run build`, `npm run check`                          | in the background; meanwhile write documents or plan the next milestone |
+| The last check before a milestone is done                                                | in a second `git worktree` on the pushed commit, so work can go on      |
+
+Never at the same time:
+
+- Vitest and Playwright on one small machine (4 cores): tests fail only because they are slow. Playwright: `--workers=2`.
+- Two test runs on the same port or in the same `test-results/`: set another `PORT`.
+- Changing source files while a check or a commit runs in the same folder: the commit would take half a change.
+- Two agents on the same files. Commits and pushes go one after the other.
+- Anything in SAP: one script, one PC, one run at a time.
+
 What the tests are (all below `react-app/`):
 
 | Folder                   | Runner     | What it proves                                                      |
@@ -155,7 +175,6 @@ Generated, never edit by hand:
 - Settings are only partly in `SAP_Settings`; some values live in the SAP profile (see `settings-service.ts`).
 - The menu hides pages that still open by link: `#/sap/<part>`, `#/master-list`.
 - Types: only `npm run typecheck` checks something. `npx tsc -p .` reads no file and always says OK.
-- Playwright on a small machine: use `--workers=2`, and do not run it together with Vitest.
 
 ## Documents
 
@@ -170,3 +189,4 @@ Generated, never edit by hand:
 | [docs/GO_LIVE.md](docs/GO_LIVE.md)               | SharePoint go-live                 |
 | [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md)       | roles, settings, backup            |
 | [docs/RUNBOOKS.md](docs/RUNBOOKS.md)             | what to do when something breaks   |
+| [docs/HARDENING_REPORT.md](docs/HARDENING_REPORT.md) | findings of the review, SAP script |

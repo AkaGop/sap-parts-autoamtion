@@ -28,7 +28,7 @@ On SharePoint, first follow [GO_LIVE.md](GO_LIVE.md) (lists, connect, publish, *
 | --------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Requester | upload quotes, create and edit parts, submit                                                                              |
 | Manager   | send back, cancel; read the audit log                                                                                     |
-| Key user  | everything a requester and a manager can, plus bulk edit, SAP export / results / SAP numbers, master list, reference data |
+| Key user  | everything a requester and a manager can, plus text file, results and SAP numbers, check against SAP, master list, reference data |
 | Admin     | everything, including settings, roles and users                                                                           |
 
 Settings -> **Roles** changes the rights of a role or adds a new role. A user with several roles has the rights of all of them.
@@ -91,6 +91,12 @@ Filter by person, list, action, date and text.
 3. Drop the results file on SAP Monitor: created parts get their number, are locked and go to the master list.
 
 How to run the script and what it checks: [SAP_SCRIPT.md](SAP_SCRIPT.md).
+
+Once a month: SAP Monitor -> **Check against SAP**. Drop the MB52 list of P50; the app shows what does not match and changes
+nothing. The steps are in Help. Roles made before this was built need the right **Check the parts against a list from SAP**
+(Settings -> Roles); Admin has it.
+
+To practise without SharePoint and SAP there is a training app: [GO_LIVE.md](GO_LIVE.md), The training app.
 
 ## 9. Quality checks built into the app
 

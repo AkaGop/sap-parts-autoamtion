@@ -133,7 +133,10 @@ machine manufacturer, MNT engineer, comments, transfer flag) + `part_id`, `sap_s
 - **Role**: `name`, `permissions[]`, optional field rights (which field groups it may edit).
 - **Audit entry**: `at`, `by`, `entity`, `record_id`, `action`, `changes` (field: old -> new).
 
-### 4.4 Files (SharePoint library later, browser storage locally)
+### 4.4 Files
+
+Today files are in the list `SAP_Files`, as text in pieces of 60,000 characters (in the browser: IndexedDB). A document library
+is planned (M15.3, open question 22). The names of the rows look like a path:
 
 ```
 SAP_Files/
@@ -161,7 +164,8 @@ SAP_Files/
 ## 6. Permissions
 
 Permission keys and their labels: `domain/permissions.ts`. Roles get them in Settings > Roles & rights; the role Admin
-always has all of them (decision 99). First-time rule as in ABF: until an admin exists, the signed-in person is admin.
+always has all of them (decision 99). First-time setup only while the list of users is empty: then the signed-in person
+has every right and becomes the first admin with the start data (M11.1).
 
 ## 7. Screens
 
@@ -170,8 +174,8 @@ always has all of them (decision 99). First-time rule as in ABF: until an admin 
 | Dashboard   | parts per status, per week / month, suppliers and lines, waiting parts, lead time; figures per year: time per step, suppliers, numbers, prices |
 | Quotes      | upload, list, one quote with its lines, checks and the PDF                                                                                     |
 | Parts       | three steps: add quote, return the filled Excel, run in SAP; one line per quote; the page of one part                                          |
-| SAP Monitor | drop the results file, get the script; one panel per run                                                                                       |
-| Settings    | SAP profile, checks, texts, reference data, roles & rights, users, audit log, data (backup / restore)                                          |
+| SAP Monitor | drop the results file, get the script; one panel per run; check against SAP (`#/sap-monitor/check`)                                            |
+| Settings    | general, SAP profile, reference data, roles & rights, users, audit log, error log, data (backup, restore, start fresh, changes made outside)   |
 | Help        | the topics of `i18n/help.en.ts`                                                                                                                |
 
 Not in the menu, open by link: the MM01 copy view (`#/sap/<part>`) and the master list (`#/master-list`).
