@@ -64,7 +64,7 @@ baseline, report it and fix it first. Never skip, weaken or delete a test to get
 
 ## 2. Audit first, report before you fix
 
-The user doesn't need to review the report before you fix: once it's written, go on with section 4 (user decision).
+The user doesn't need to review the report before you fix: once it's written, go on with the milestones in section 4 (user decision).
 
 Write `docs/HARDENING_REPORT.md` with one row per finding: id, severity (Critical / High / Medium / Low), file:line, a
 concrete scenario of what can go wrong, the proposed fix, the effort, and whether it needs the user (a decision, a C48 run
@@ -267,7 +267,7 @@ Rules for the agent:
 
 ## 3. New features the user asked for
 
-Build these **after** all Critical and High findings are fixed. They follow the same rules: tests first, both backends,
+Build these in the milestone order of section 4 (after the Critical and High findings). They follow the same rules: tests first, both backends,
 texts in `en.ts`, rights checked in the service, a `PROGRESS.md` entry and the decision in `APP_DECISIONS.md`.
 
 ### L. Check against SAP (read-only, no connector)
@@ -455,9 +455,95 @@ The user tests on the real SharePoint lists (in C48) and needs one button to cle
   while testing, press Start fresh, then open P50. Remind the user that parts created in C48 stay in C48; that's fine.
 - Tests in `tests/data/` on both backends, plus one e2e.
 
-## 4. Fix, in severity order
+## 4. Milestones (the order of work)
 
-- Work through **all** findings, Critical first. Commit one finding (or one tight group) per commit on
+Work through the milestones in this order. The app's progress log ends at M9.26, so these start at M10. Each milestone
+gets its own entry at the top of `docs/PROGRESS.md` ("## M11.3 No lost changes (date)") when it is done, with its tests
+and what was not run. A finding in the report that no milestone names goes into the phase that fits its severity
+(Critical and High: Phase 2; Medium: Phase 3 or 4; Low: Phase 4). **"You"** = a step only the user can do: write it in
+`docs/OPEN_QUESTIONS.md` with exact steps, don't wait for it, and go on with the next milestone that doesn't need it.
+
+### Phase 1: Start (M10)
+
+| Milestone              | What                                                                   | Sections | You |
+| ---------------------- | ---------------------------------------------------------------------- | -------- | --- |
+| M10.1 Baseline         | Install, run every test, write down the results                       | 1        |     |
+| M10.2 Audit report     | `docs/HARDENING_REPORT.md`: every finding, sorted by severity         | 2        |     |
+| M10.3 Decisions        | The user's answers into `docs/APP_DECISIONS.md`                       | 0        |     |
+
+### Phase 2: Safety, the Critical and High findings (M11)
+
+| Milestone                | What                                                                                     | Sections | You |
+| ------------------------ | ---------------------------------------------------------------------------------------- | -------- | --- |
+| M11.1 Sign-in            | SharePoint mode never uses the local user or act-as; error screen with Try again; last admin protected | A | |
+| M11.2 Rights             | Every service that changes data checks the right again                                  | A        |     |
+| M11.3 No lost changes    | A save over someone else's change is always detected and shown                           | C        | Check whether the connector supports ETag |
+| M11.4 Repeatable steps   | Delete quote, clean up, SAP run, import, restore: after a stop, running again finishes  | C        |     |
+| M11.5 SAP results safe   | Wrong, double or old results files never mark the wrong part; C48 and P50 never mixed   | C        |     |
+| M11.6 Retries            | Bounded retries with waits when SharePoint is busy or the network drops                 | D        |     |
+
+### Phase 3: Ready to support (M12)
+
+| Milestone                     | What                                                                                  | Sections | You |
+| ----------------------------- | ------------------------------------------------------------------------------------- | -------- | --- |
+| M12.1 Error log               | `SAP_ErrorLog`, shown in Settings; clear messages for users                           | E        | Create the list |
+| M12.2 Version shown           | App version, commit and script version in Help and in every file                      | E        |     |
+| M12.3 Start fresh             | Settings > Data > Start fresh, both backends                                          | R        |     |
+| M12.4 Changes outside the app | Check for rows edited directly in SharePoint; audit log tampering visible             | B        | Switch on version history on the lists |
+| M12.5 Both backends           | Contract tests on both; `dev:`/`build:` scripts; `publish` guard; robot refused in local mode | J | |
+| M12.6 Robot path              | Stuck robot runs time out with cancel / manual way; results never saved twice or half | K        |     |
+| M12.7 SAP script review       | Text checks and the list of risky spots with proposed fixes; no behaviour change     | F        | Read the list, approve fixes |
+| M12.8 Input files             | PDF/Excel limits, no formula injection, `npm audit`, lockfile committed              | G        |     |
+| M12.9 Document library spike  | Prove whether the code app can create, read, replace and delete library files         | M        | Try it in Power Apps |
+
+### Phase 4: Size and code quality (M13)
+
+| Milestone            | What                                                                         | Sections | You |
+| -------------------- | ---------------------------------------------------------------------------- | -------- | --- |
+| M13.1 Scale test     | 20,000 parts plus 2 years of audit log, with time budgets per page          | D        |     |
+| M13.2 Audit archive  | Audit rows older than 2 years to a file, then removed; safe to run again    | D        |     |
+| M13.3 Coverage 90 %  | Tests for `domain/` and `services/`; thresholds enforced in `npm test`      | H        |     |
+| M13.4 Stricter lint  | One rule per commit                                                          | H        |     |
+| M13.5 Cleanup        | Swallowed catches, non-null assertions, `exhaustive-deps` disables          | H        |     |
+| M13.6 Runbooks       | Half-failed SAP run, SharePoint slow, restore, roll back app or script      | I        |     |
+
+### Phase 5: Simpler app (M14)
+
+Placed before the new features so the user's C48 runs can happen early.
+
+| Milestone                  | What                                                          | Sections | You |
+| -------------------------- | ------------------------------------------------------------- | -------- | --- |
+| M14.1 Settings 19 to 5     | 13 fixed values; the 5 kept on one tab                        | P        |     |
+| M14.2 "Use for" names      | Moved to Reference data as a small list                       | P        | Create the list |
+| M14.3 No Korean            | SAP gets German and English only                              | P        | C48 run |
+| M14.4 Reorder point = MOQ  | Field gone from the screens; SAP still gets the value         | P        | C48 run |
+| M14.5 Quote ids hidden     | Quotes named by supplier and the supplier's quote number      | Q        |     |
+
+### Phase 6: New features (M15)
+
+| Milestone                | What                                                                         | Sections | You |
+| ------------------------ | ---------------------------------------------------------------------------- | -------- | --- |
+| M15.1 SAP check (MB52)   | Drop the monthly MB52 export; the app lists mismatches                       | L        | Send one real MB52 file first |
+| M15.2 Analytics          | Time per part, suppliers, number of parts, prices; Excel export              | O        | Confirm "too long" = 5 days |
+| M15.3 Document library   | Files move from `SAP_Files` to the library. Only if M12.9 proved it works   | M        | Create the library |
+| M15.4 Training sandbox   | Training build and app, banner, simulated results, Help exercise            | N        | Publish the training app |
+
+### Go-live (the user)
+
+Write these steps at the top of `docs/GO_LIVE.md` as a checklist:
+
+1. Create the new lists and the library.
+2. Test on SharePoint with Allowed SAP systems = C48 only.
+3. Do the C48 runs from M14.3 and M14.4 and send the results.
+4. Press Start fresh.
+5. Open P50 in Allowed SAP systems.
+
+**Later, not in this plan:** MM60 once the user has access (open question 16), a read-only robot script, Dataverse if IT
+gives the app its own environment.
+
+## 5. How to work
+
+- Work through the milestones of section 4 in order; inside a milestone, Critical findings first. Commit one finding (or one tight group) per commit on
   `power-app-migration`. The message says what risk is removed. Push once `npm run check` is green. No pull requests.
 - Every fix comes with a test that fails before and passes after. `tests/parity/` and `tests/contract/` stay green.
 - Report real output. If something wasn't run (browser tests on a small machine, anything that needs SAP, real
@@ -467,8 +553,9 @@ The user tests on the real SharePoint lists (in C48) and needs one button to cle
   column), SharePoint version history, and C48 runs.
 - Keep `docs/PROGRESS.md`, `docs/APP_DECISIONS.md` and `docs/HARDENING_REPORT.md` up to date as you go.
 
-## 5. Done means
+## 6. Done means
 
+- Every milestone of section 4 has its `PROGRESS.md` entry; the user's open steps are in `OPEN_QUESTIONS.md`.
 - Every finding in `docs/HARDENING_REPORT.md` is fixed, or the user accepted it in `docs/APP_DECISIONS.md`.
 - `npm run check` is green locally, including the 90 % coverage thresholds.
 - In SharePoint mode the app fails closed on any sign-in, rights or storage read error, with a Try again path.
