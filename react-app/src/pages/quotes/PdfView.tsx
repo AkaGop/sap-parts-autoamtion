@@ -17,18 +17,18 @@ export function PdfView({ bytes, area }: { bytes: Uint8Array; area: SourceArea |
 
   useEffect(() => {
     let live = true;
-    let loaded: PDFDocumentProxy | null = null;
+    let task: { promise: Promise<PDFDocumentProxy>; destroy(): Promise<void> } | null = null;
     void import("../../services/pdfjs-browser")
-      .then(({ pdfjs }) => pdfjs.getDocument({ data: bytes.slice(), verbosity: 0 }).promise)
-      .then((d) => {
-        loaded = d;
-        if (live) setDoc(d);
-        else void d.destroy();
+      .then(({ pdfjs }) => {
+        if (!live) return null;
+        task = pdfjs.getDocument({ data: bytes.slice(), verbosity: 0 });
+        return task.promise;
       })
+      .then((d) => live && d && setDoc(d))
       .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
     return () => {
       live = false;
-      void loaded?.destroy();
+      void task?.destroy();
     };
   }, [bytes]);
 

@@ -3,6 +3,13 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M12.8 Input files (2026-12-23)
+
+- `pdfjs-dist` 5.7 -> 6.5: closes a hole through which a manipulated PDF could run its own code in the app. All frozen reader answers are the same (907 tests).
+- `npm audit --omit=dev`: 3 high and 1 moderate -> **0**. `unzipper` and `uuid` below `exceljs` are raised with `overrides`; `webpack-dev-server` 6 (only for development). What is left is in the build tools only and never reaches the app.
+- Limits: a PDF with more than 200 pages and an Excel that unpacks to more than 400 MB are refused with the reason.
+- Text that starts like a formula (`=1+1`) stays text in the Excel files of the app (test).
+
 ## M11.3 No lost changes, M11.4 Repeatable steps, M11.6 Retries (2026-12-23)
 
 - **Critical, found on the way:** on SharePoint the app read only the **first page** of every list. The Power Apps SDK (1.6.0) ignores the page size for SharePoint and gives no sign that more rows follow, so most of the 3,552 suppliers would have been missing, later also parts. Now read page by page with SharePoint's ID until nothing follows.

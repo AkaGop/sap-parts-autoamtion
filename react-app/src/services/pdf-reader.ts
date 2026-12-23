@@ -5,12 +5,25 @@ import { pageText, type PageText, type RawItem } from "../domain/quotes/pdf-word
 export interface PdfJsLike {
   getDocument(src: { data: Uint8Array; isEvalSupported?: boolean; verbosity?: number }): {
     promise: Promise<PDFDocumentProxy>;
+    /** Ends the document and its worker. */
+    destroy(): Promise<void>;
   };
 }
 
+/** A quote has a few pages; a catalogue would keep the browser busy for minutes. */
+export const MAX_PAGES = 200;
+export class TooManyPages extends Error {
+  constructor(readonly pages: number) {
+    super(`The PDF has ${pages} pages - max. ${MAX_PAGES}. Save only the pages of the quote as a PDF.`);
+    this.name = "TooManyPages";
+  }
+}
+
 export async function readPdf(pdfjs: PdfJsLike, data: Uint8Array): Promise<PageText[]> {
-  const doc = await pdfjs.getDocument({ data, isEvalSupported: false, verbosity: 0 }).promise;
+  const task = pdfjs.getDocument({ data, isEvalSupported: false, verbosity: 0 });
   try {
+    const doc = await task.promise;
+    if (doc.numPages > MAX_PAGES) throw new TooManyPages(doc.numPages);
     const pages: PageText[] = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
@@ -32,6 +45,6 @@ export async function readPdf(pdfjs: PdfJsLike, data: Uint8Array): Promise<PageT
     }
     return pages;
   } finally {
-    await doc.destroy();
+    await task.destroy();
   }
 }

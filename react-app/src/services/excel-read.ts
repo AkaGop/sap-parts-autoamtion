@@ -16,6 +16,8 @@ function cellValue(v: ExcelJS.CellValue): Cell {
   return String(v);
 }
 
+export const MAX_UNPACKED = 400 * 1024 * 1024;
+
 const COMMENTS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments";
 const VML = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing";
 
@@ -57,6 +59,12 @@ export async function normalizeXlsx(data: ArrayBuffer | Uint8Array): Promise<Uin
   } catch {
     return bytes;
   }
+  // a small file can unpack to gigabytes and freeze the browser
+  const unpacked = Object.values(zip.files).reduce(
+    (n, f) => n + ((f as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0),
+    0,
+  );
+  if (unpacked > MAX_UNPACKED) throw new Error("The Excel file is too large when it is unpacked.");
   const rels = Object.keys(zip.files).filter((n) => n.endsWith(".rels"));
   const texts = new Map<string, string>();
   for (const name of rels) texts.set(name, await zip.file(name)!.async("string"));

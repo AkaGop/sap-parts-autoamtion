@@ -35,7 +35,7 @@ import { extOf } from "./file-name";
 import { loadDuplicateSource } from "./duplicate-service";
 import type { Workbook } from "../domain/reference-parsers";
 import { readWorkbook } from "./excel-read";
-import { readPdf, type PdfJsLike } from "./pdf-reader";
+import { readPdf, TooManyPages, type PdfJsLike } from "./pdf-reader";
 import { removeParts } from "./work-data-service";
 import { MAX_REMARK } from "./remarks-service";
 
@@ -188,7 +188,8 @@ export async function readQuoteFile(
     let pages: PageText[];
     try {
       pages = await readPdf(deps.pdfjs, file.bytes.slice());
-    } catch {
+    } catch (e) {
+      if (e instanceof TooManyPages) return fail(e.message);
       return fail("The PDF cannot be opened (damaged or password protected).");
     }
     const doc = extractFromPages(name, pages, { today: deps.today, generic: readGeneric });
