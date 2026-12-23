@@ -46,6 +46,10 @@ meet, so don't add process for its own sake.
 | Report readers             | **Only the user.** Plain, direct language.                                                           |
 | Data storage (backend)     | **Both stay:** local (data in the browser, for testing) and SharePoint (the 21 `SAP_*` lists, shared, for real use). Chosen with `APP_DATA_BACKEND` in `react-app/.env`. Every fix must work in both (section J). |
 | Connection to SAP          | **No SAP ERP connector** (no gateway). SAP is reached only through `create_in_sap.vbs`, started by hand or by the SAP robot (Power Automate Desktop). Don't add any other way to talk to SAP (section K). |
+| Check against SAP          | **Build it** (section L): a read-only monthly check from an SAP export file the user drops in the app. |
+| Files                      | **Move to a SharePoint document library** (section M) instead of 60,000-character pieces in `SAP_Files`. The library is approved. |
+| Training                   | **Local mode as a training sandbox** (section N), with a Help page. Nothing may reach SharePoint or SAP. |
+| Analytics                  | Main focus on the **business side**: suppliers, how many parts, prices; and **how long a part takes** (section O, more to come). |
 
 ## 1. Baseline (before you change any code)
 
@@ -255,7 +259,94 @@ Rules for the agent:
 - Changes to the PAD desktop flow or the cloud flow are made by the user. Write any needed change as exact steps in
   `docs/SAP_ROBOT.md` and put the check in `docs/OPEN_QUESTIONS.md`.
 
-## 3. Fix, in severity order
+## 3. New features the user asked for
+
+Build these **after** all Critical and High findings are fixed. They follow the same rules: tests first, both backends,
+texts in `en.ts`, rights checked in the service, a `PROGRESS.md` entry and the decision in `APP_DECISIONS.md`.
+
+### L. Check against SAP (read-only, no connector)
+
+Nothing today compares what the app believes is in SAP with what SAP really has. Build a monthly check:
+
+- The user exports the plant's materials from SAP to Excel and drops the file on a new **SAP check** tile (SAP Monitor or
+  Settings > Data; right: a new `sap.check` permission, given to Admin and Key user by default).
+- **[verify / ask]** Which SAP export: ask the user for one real file (for example SE16N on MARA/MARC for plant 0230, the
+  MM60 material list, or the weekly LS24 stock export they already get). Until then, read it with a column mapping the user
+  can set (like the other imports): at least SAP material number, plant, description; if present, manufacturer part number,
+  material group, created on, deletion flag, stock.
+- The result lists, each with counts and a download as Excel:
+  1. **In the app as created, not in SAP** (or marked for deletion in SAP): the script or the results went wrong.
+  2. **In SAP, not in the app and not in the master list**: made outside the app. Show them, don't import them.
+  3. **In both, but different**: SAP number, description or manufacturer part number don't match. Show field by field.
+  4. **Parts still "Sent to SAP" in the app but already in SAP**: results file never dropped. Offer to open the part.
+- It **never changes SAP and never changes parts on its own.** Any fix is a normal, audited action by the user.
+- Each run is kept (date, file name, size, SHA-256, counts, who) so the trend is visible, and the last run date shows on the
+  Dashboard ("SAP check: 34 days ago").
+- The comparison rules are pure functions in `src/domain/sap-check.ts` with unit tests; reading the file is in a service.
+  Normalise numbers the way the duplicate check does (leading zeros, spaces, case).
+- Scale: an export of 50,000 materials must be checked in under 10 s in the browser.
+
+### M. Files in a SharePoint document library
+
+Today quote PDFs, attachments and hand-over texts are stored as text in list items, cut into 60,000-character pieces in
+`SAP_Files`. A save that stops half way leaves a broken file. Move files to a document library:
+
+- One library (for example `SAP_Documents`) with folders per kind (`quotes/<id>/`, `attachments/<part>/`,
+  `handovers/<id>/`), **version history on**. One file per document, under a name a person can read; the record keeps
+  the file's path and size.
+- **[verify first]** Whether the Power Apps code app SharePoint connector can create, read, replace and delete files in a
+  library (it is connected to lists today). Prove it with a small spike and write the result in the report. If it can't,
+  stop and tell the user; keep `SAP_Files`.
+- **Keep the repository interface.** File content is still read only by `repo.get(id)` (`all()` returns `null` for file
+  fields). Local mode keeps files in IndexedDB. Contract tests run on both.
+- Write the new file completely first, then point the record to it, then remove the old one: a stop in between must
+  never leave a record pointing to nothing. Running it again must finish the job.
+- **Moving existing files:** a step in Settings > Data (right `settings.edit`) moves every file from `SAP_Files` to the
+  library, checks size and SHA-256, then deletes the old pieces. It can stop and run again. Until a file is moved, the app
+  still reads it from `SAP_Files`.
+- **The SAP robot's results** (`handovers/<id>/robot_result` pieces, written by the cloud flow) stay in `SAP_Files` for now.
+  Write in `docs/SAP_ROBOT.md` what the flow would need to change to use the library, as steps for the user, and ask
+  before changing the app's side.
+- Users can open a quote PDF or an attachment from the app in SharePoint (link), not only download it.
+- Update `npm run blueprint`, `npm run lists`, `sharepoint/` setup files and `docs/GO_LIVE.md` (create the library, its
+  folders, versioning, and the same Edit rights as the lists).
+
+### N. Local mode as a training sandbox
+
+New users practise the whole flow without touching SharePoint or SAP:
+
+- A training build: `npm run build:training` = local backend plus `APP_TRAINING=true`. It can be published as a **separate**
+  Power Apps app ("SAP Parts - Training"); the `publish` guard from section J allows a local build only for that app.
+- A clear, always visible banner on every page: "Training - nothing goes to SharePoint or SAP" (from `en.ts`).
+- **Nothing can reach SAP from training:** no request file download, no SAP robot, no SAP script download. "Save and get
+  text file" shows the file's content in a dialog instead. This needs no change to the script.
+- **Practise the results step:** a "Simulate SAP results" button makes a results file for the run (most parts created with
+  a made-up SAP number clearly marked as training, one "Created, please check", one failed with a typical SAP message),
+  based on `tests/sample/results-file.ts`.
+- **Start data for training:** a "Load training data" button loads the reference data plus the sample parts and quotes from
+  `tests/sample/` (decision 94 keeps demo data out of the real app; in training it is allowed and only there). "Reset
+  training" starts again.
+- A Help page "Practise in training" (`src/i18n/help.en.ts`, then `npm run docs`): what training is, a 10-step exercise
+  from quote to SAP Monitor, and how it differs from the real app.
+- Tests: in training mode every path to SharePoint, the robot and file downloads for SAP is refused (unit tests and one e2e).
+
+### O. Analytics (being collected with the user; more topics will follow)
+
+The user's main focus is the **business side**: suppliers, how many parts, prices, and **how long a part takes**. Build
+on the existing Dashboard (`src/domain/dashboard.ts`, pure functions, unit-tested). Topics agreed so far:
+
+- **Time per part:** total time from quote to SAP, and the time in each step (quote received → lines picked → filled →
+  sent to SAP → created). The slowest step per month, parts waiting too long (limit set in Settings), and the monthly trend.
+- **Suppliers:** quotes and parts per supplier, per month and year; share of parts per supplier; new suppliers.
+- **Number of parts:** created per month and year, by tool line, by type (spare part / consumable), by manufacturer.
+- **Prices:** quoted price per part converted to one currency with the stored exchange rates; total quoted value per
+  supplier and month; price of the same manufacturer part number across suppliers and over time.
+
+Before building, wait for the user's full list of analytics topics (they are being collected one by one) and record it in
+`APP_DECISIONS.md`. Every figure must be a pure function with a unit test, read only fields the app already has (or add
+them through the schema), and be fast at 20,000 parts. Exports to Excel for every table.
+
+## 4. Fix, in severity order
 
 - Work through **all** findings, Critical first. Commit one finding (or one tight group) per commit on
   `power-app-migration`. The message says what risk is removed. Push once `npm run check` is green. No pull requests.
@@ -267,7 +358,7 @@ Rules for the agent:
   column), SharePoint version history, and C48 runs.
 - Keep `docs/PROGRESS.md`, `docs/APP_DECISIONS.md` and `docs/HARDENING_REPORT.md` up to date as you go.
 
-## 4. Done means
+## 5. Done means
 
 - Every finding in `docs/HARDENING_REPORT.md` is fixed, or the user accepted it in `docs/APP_DECISIONS.md`.
 - `npm run check` is green locally, including the 90 % coverage thresholds.
@@ -284,7 +375,8 @@ Rules for the agent:
   backend are hidden or refused on the other, and publishing can't ship a local build.
 - SAP is still reached only through the script, by hand or by the robot. The manual path works with the robot on, and a
   stuck or duplicated robot run is handled.
+- The SAP check, the document library (or a proven reason it can't be used) and the training sandbox are built and tested.
 
 **Stop and ask the user before you:** change how the SAP script behaves, change an earlier user decision, add an outside
 service, add any direct connection to SAP, drop or weaken one of the two backends, delete data or SharePoint columns, add
-a SharePoint list beyond `SAP_ErrorLog`, or do anything that needs real SharePoint, Power Apps or SAP access.
+a SharePoint list or library beyond `SAP_ErrorLog` and the document library of section M, or do anything that needs real SharePoint, Power Apps or SAP access.
