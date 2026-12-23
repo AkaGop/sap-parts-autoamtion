@@ -8,6 +8,8 @@ Status: ready for go-live on SharePoint; until then the data is in the browser. 
 (C48 = test, P50 = real). What was built when: [docs/PROGRESS.md](docs/PROGRESS.md). What is still open:
 [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
 
+Every month the parts can be checked against an MB52 list from SAP. To practise there is a training app with made-up data.
+
 Start the app: `open-app.bat` on a Windows PC, or see [react-app/README.md](react-app/README.md).
 
 | Document | What is in it |
@@ -22,6 +24,9 @@ Start the app: `open-app.bat` on a Windows PC, or see [react-app/README.md](reac
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | layers, folders, data model, status flow, permissions, screens, quote pipeline, risks |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | what was built, newest first |
 | [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | what is not decided or not checked |
+| [docs/RUNBOOKS.md](docs/RUNBOOKS.md) | what to do when something breaks |
+| [docs/SAP_ROBOT.md](docs/SAP_ROBOT.md) | the SAP robot: Power Automate Desktop and the cloud flow |
+| [docs/HARDENING_REPORT.md](docs/HARDENING_REPORT.md) | findings of the review and what was fixed; risky spots of the SAP script |
 | [sharepoint/SAP_LIST_BLUEPRINT.md](sharepoint/SAP_LIST_BLUEPRINT.md) | every SharePoint list and column (generated from the code) |
 | [sharepoint/CREATE_LISTS.md](sharepoint/CREATE_LISTS.md) | Power Automate flow that creates the lists from `sap-lists.json`; `connect-lists.ps1` connects them |
 | `samples/reference/` | the Excel lists the start data is made from (`npm run seed`) |

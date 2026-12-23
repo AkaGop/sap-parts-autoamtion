@@ -136,16 +136,8 @@ machine manufacturer, MNT engineer, comments, transfer flag) + `part_id`, `sap_s
 ### 4.4 Files
 
 Today files are in the list `SAP_Files`, as text in pieces of 60,000 characters (in the browser: IndexedDB). A document library
-is planned (M15.3, open question 22). The names of the rows look like a path:
-
-```
-SAP_Files/
-  quotes/<quote_id>/<original file>
-  parts/<part_id>/<attachments>
-  handovers/<batch_id>/<export file>        (+ returned file)
-  exports/master-list/<versioned Excel>
-  imports/<date>/<uploaded reference files>
-```
+is planned (M15.3, open question 22). Kept are: the quote PDF or spare part list, attachments of parts, the text file for SAP
+and the results the robot brings back. The results file you drop is read, not kept: its result per part is in the run.
 
 ## 5. Part status machine
 
