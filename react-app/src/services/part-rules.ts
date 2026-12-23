@@ -1,6 +1,7 @@
 /** Build the live-check rules for the part form from the reference lists and the settings (M3.2). */
 import { ClassSuggester } from "../domain/class-suggest";
 import { allowedMaterialGroups, ClassIndex, type PartRules } from "../domain/part-checks";
+import { MATERIAL_GROUP_SPEC, USE_FOR_MAX } from "../domain/fixed-values";
 import { SupplierIndex } from "../domain/supplier-match";
 import { Translator } from "../domain/translator";
 import { buildToolLines } from "../domain/use-for";
@@ -11,7 +12,7 @@ import { loadSettings } from "./settings-service";
 
 export interface PartLists {
   rules: PartRules;
-  /** active material groups allowed by the setting: code -> meaning */
+  /** active material groups allowed for spare parts: code -> meaning */
   materialGroups: Map<string, string>;
   /** active tool line codes (for the Use for picker), groups included */
   lineCodes: { code: string; meaning: string; kind: string }[];
@@ -32,12 +33,9 @@ async function loadRuleLists(ds: DataService) {
     ds.repo("materialGroups").all(),
     loadSettings(ds),
   ]);
-  const v = (k: string) => snap.values[k]!.value;
-  const spec = String(v("checks.allowedMaterialGroups") ?? "");
   const off = <T extends { active?: boolean | null }>(rows: T[], key: (r: T) => string) =>
     new Set(rows.filter((r) => r.active === false).map(key));
   const all = <T>(rows: T[]) => rows.map((r) => ({ ...r, active: true }));
-  const max = v("checks.useForMaxLength");
   const rows = lines as unknown as Parameters<typeof buildToolLines>[0];
   const rules: PartRules = {
     // deactivated rows stay valid for old parts; the check warns (decision 54)
@@ -49,13 +47,13 @@ async function loadRuleLists(ds: DataService) {
       groups: off(groups, (g) => g.code),
     },
     suppliers: suppliers.length ? new SupplierIndex(suppliers) : null,
-    supplierStrict: v("checks.supplierStrict") !== false,
-    materialGroups: allowedMaterialGroups(spec, groups, true),
-    useForRequired: v("checks.useForRequired") !== false,
-    moqRequired: v("checks.moqRequired") !== false,
-    useForMax: typeof max === "number" ? max : 0,
+    supplierStrict: snap.values["checks.supplierStrict"]!.value !== false,
+    materialGroups: allowedMaterialGroups(MATERIAL_GROUP_SPEC, groups, true),
+    useForRequired: true,
+    moqRequired: true,
+    useForMax: USE_FOR_MAX,
   };
-  return { rules, classes, lines, groups, spec };
+  return { rules, classes, lines, groups };
 }
 
 /** Only the rules, for a service that checks a part again before it writes. */
@@ -67,14 +65,14 @@ export async function loadPartRules(
   parts?: readonly RecordOf<"parts">[],
 ): Promise<PartLists> {
   const known = parts ?? (await ds.repo("parts").all());
-  const [{ rules, classes, lines, groups, spec }, glossary, duplicates] = await Promise.all([
+  const [{ rules, classes, lines, groups }, glossary, duplicates] = await Promise.all([
     loadRuleLists(ds),
     ds.repo("glossary").all(),
     loadDuplicateSource(ds, known),
   ]);
   return {
     rules,
-    materialGroups: allowedMaterialGroups(spec, groups),
+    materialGroups: allowedMaterialGroups(MATERIAL_GROUP_SPEC, groups),
     translator: new Translator(glossary),
     classTips: new ClassSuggester(classes, known),
     duplicates,

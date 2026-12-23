@@ -14,6 +14,13 @@ const show = (v: unknown) =>
   v === null || v === undefined || v === "" ? "—" : typeof v === "string" ? v : JSON.stringify(v);
 const entityLabel = (e: string) => (e in SCHEMA ? SCHEMA[e as EntityName].label : e);
 
+/** "Created SP-2026-00001 (Sensor)" -> "Created Sensor": ids are for the storage; the search still finds them. */
+const withoutId = (r: { summary?: string | null; record_id: string }) =>
+  (r.summary ?? "")
+    .split(`${r.record_id} `)
+    .join("")
+    .replace(/^(Created|Deleted) \((.*)\)$/, "$1 $2");
+
 export function AuditTab() {
   const { can } = useApp();
   const log = useNewest("audit", can("audit.view"));
@@ -156,9 +163,9 @@ export function AuditTab() {
                       {t(`audit.action.${r.action}` as TextKey)}
                     </span>
                     <strong>{entityLabel(r.entity)}</strong>
-                    <span className="audit-summary">{r.summary}</span>
+                    <span className="audit-summary">{withoutId(r)}</span>
                   </div>
-                  <div className="audit-by">{t("audit.byLine", { by: r.by, id: r.record_id })}</div>
+                  <div className="audit-by">{r.by}</div>
                   {changes.length ? (
                     <>
                       <button

@@ -7,6 +7,7 @@ import type { RecordOf } from "../../domain/types";
 import { t } from "../../i18n/t";
 import { ConflictError, ValidationError } from "../../repositories/errors";
 import { exportList } from "../../services/export-service";
+import { takeOverMachineNames } from "../../services/masterlist-service";
 import { deactivateRef, deleteRef, refUsage, saveRef } from "../../services/reference-service";
 import { Dialog } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
@@ -31,13 +32,14 @@ export function RefTab({ entity }: { entity: RefEntity }) {
   const cfg = refTable(entity)!;
   const def = SCHEMA[entity];
   const fields: Record<string, FieldDef> = def.fields;
-  const editable = can("ref.edit");
-  const importable = can("ref.import");
+  const there = ds.hasList(entity);
+  const editable = can("ref.edit") && there;
+  const importable = can("ref.import") && there;
   const [importing, setImporting] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   async function doExport() {
-    setExporting(true);
+    setBusy(true);
     try {
       const out = await exportList(ds, entity);
       downloadBlob(new Blob([out.bytes as BlobPart], { type: out.mime }), out.fileName);
@@ -45,7 +47,19 @@ export function RefTab({ entity }: { entity: RefEntity }) {
     } catch (e) {
       toast("error", errorText(e));
     } finally {
-      setExporting(false);
+      setBusy(false);
+    }
+  }
+  async function takeOver() {
+    setBusy(true);
+    try {
+      const count = await takeOverMachineNames(ds);
+      toast("success", t("ref.tookOver", { count }));
+      await reload();
+    } catch (e) {
+      toast("error", errorText(e));
+    } finally {
+      setBusy(false);
     }
   }
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -84,7 +98,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
         icon={cfg.icon}
         actions={
           <>
-            <button type="button" className="btn btn-sm" disabled={exporting} onClick={() => void doExport()}>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void doExport()}>
               <Icon name="download" size={14} />
               {t("ref.export")}
             </button>
@@ -104,7 +118,13 @@ export function RefTab({ entity }: { entity: RefEntity }) {
         }
       >
         <p className="hint group-sub">{def.description}</p>
-        {!editable ? <p className="notice">{t("ref.readOnly")}</p> : null}
+        {!there ? (
+          <p className="notice" data-testid="ref-missing">
+            {t("ref.missing", { list: def.list })}
+          </p>
+        ) : !editable ? (
+          <p className="notice">{t("ref.readOnly")}</p>
+        ) : null}
         <div className="list-tools">
           <input
             type="search"
@@ -119,7 +139,17 @@ export function RefTab({ entity }: { entity: RefEntity }) {
           </span>
         </div>
         {shown.length === 0 ? (
-          <Empty icon="search" title={rows.length ? t("ref.noMatch") : t("ref.empty")} />
+          <Empty
+            icon="search"
+            title={rows.length ? t("ref.noMatch") : t("ref.empty")}
+            action={
+              entity === "machineNames" && editable && !rows.length ? (
+                <button type="button" className="btn" disabled={busy} onClick={() => void takeOver()}>
+                  {t("ref.takeOver")}
+                </button>
+              ) : undefined
+            }
+          />
         ) : (
           <div {...bind} className="table-wrap tall">
             <table

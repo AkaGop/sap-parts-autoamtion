@@ -84,7 +84,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: "parts-excel",
     title: "Fill in Excel instead",
-    summary: "For filling outside the app: an admin chooses it in Settings > Workflow, After the PDF.",
+    summary: "For filling outside the app: an admin chooses it in Settings > General, After the PDF.",
     steps: [
       "Step 1: drop the PDF, tick the lines and choose the SAP system. The Excel is named after supplier and quote number.",
       "The Excel has only the columns with something missing, plus the description and part number. Filled cells are grey and locked, empty ones are yellow. Still missing in column A says what is open.",
@@ -191,13 +191,11 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "settings",
     title: "Settings (Admin)",
     page: "settings",
-    summary: "SAP profile, workflow, checks, texts, master list, export, roles, users, audit, backup.",
+    summary: "General, SAP profile, reference data, roles, users, audit log, error log, data.",
     steps: [
       "SAP profile: the SAP defaults written into the text file (plant, storage location, MRP values ...).",
-      "Workflow: the minimum length of a cancel reason.",
-      "Checks: duplicate modes (stop / warn / off), Use for rules, allowed material groups.",
-      "Master list: which SAP systems go to the master list and the line -> machine manufacturer names.",
-      "Export: allowed SAP systems.",
+      "General: fill in the app or in Excel, SAP robot, supplier check, SAP systems allowed and those that go to the master list.",
+      "Reference data > Machine manufacturers: the manufacturer the master list writes for a Use for name.",
       "Roles and Users: who may do what. Audit log: every change, with filters.",
       "Data: download a backup (JSON) and restore it. Restore replaces all data. On a new SharePoint site: Load start data (reference data and roles; you become the first admin).",
     ],

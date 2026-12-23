@@ -127,10 +127,8 @@ machine manufacturer, MNT engineer, comments, transfer flag) + `part_id`, `sap_s
 - **SAP profile** (per plant/system): the ~60 SAP default values from the Defaults sheet (plant 0230,
   storage location, warehouse, MRP/forecast profiles, valuation classes NEW/UNV, price control, views,
   date format, decimal separator, ...). A part points to one profile.
-- **Settings**: typed key/value, described in `settings-registry.ts` (group, type, default, help).
-  Groups: Workflow (approval on/off), Checks (duplicate modes STOP/WARN/OFF, Use-for required + max length,
-  supplier strict), Texts (PO templates, extra description languages KO), MOQ mode, Master list
-  (columns mapping, systems, machine manufacturer names), Export (column layout), Look.
+- **Settings**: five typed key/value settings in `settings-registry.ts` (type, default, help). The 13 fixed ones of
+  before are constants in `fixed-values.ts` (decision 123).
 - **User**: `email`, `name`, `roles[]`, `active`.
 - **Role**: `name`, `permissions[]`, optional field rights (which field groups it may edit).
 - **Audit entry**: `at`, `by`, `entity`, `record_id`, `action`, `changes` (field: old -> new).

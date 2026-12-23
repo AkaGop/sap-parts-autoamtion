@@ -3,6 +3,16 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M14.1 to M14.5 Simpler app (2026-12-23)
+
+- **Settings** (M14.1): one tab **General** with 5 settings instead of five tabs with 19. The others are constants in `fixed-values.ts`; what an old SAP profile, `SAP_Settings` or a backup still says about them is not used. Links to the old tabs open General. A part can be cancelled without a reason.
+- **Machine manufacturers** (M14.2): a list in Reference data (`SAP_MachineNames`) instead of one long text; import and export like the other lists. While the list is empty or not made yet, the names of before count. One button takes them over.
+- **No Korean** (M14.3): the text file for SAP has the description in English and German only. The SAP script is not changed: it writes the languages it finds in the file.
+- **Reorder point = MOQ** (M14.4): the field is gone from the part form, the fill table and the Excel. It is set on every save and again when the text file is made, so parts filled before are right too. Parts SAP already has keep their value. A missing MOQ counts as a missing field now, not as a mistake.
+- **No ids** (M14.5): quotes are named by supplier and quote number, without a number by the file; also in the remarks of new parts and in the audit log. The search in the audit log still finds ids.
+- Tests: `m14.test.ts`, `settings.e2e.ts`.
+- To be proven in C48: Korean and reorder point, see `docs/OPEN_QUESTIONS.md`, 24.
+
 ## M13.3 Tests, M13.4 Stricter checks, M13.6 Runbooks (2026-12-23)
 
 - **Tests** (M13.3): `npm test` now measures `domain/` and `services/` and fails below 90 % of lines, statements, functions and branches. New tests are about empty, unusual and refused values, where the gaps were: `edge-cases.test.ts` (unit and data), `edge-cases-2.test.ts`.

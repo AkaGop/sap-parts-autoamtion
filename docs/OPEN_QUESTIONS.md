@@ -54,6 +54,11 @@ after go-live.
     - All six lines OK: the files can move to the library (M15.3). One failed: `SAP_Files` stays, it works.
 23. **Index on Modified** (you, once, 3 minutes): the step is in `docs/GO_LIVE.md`, end of section 2. It keeps the app fast
     when there are thousands of parts.
+24. **One run in C48 for the two changes in SAP** (you, once, 10 minutes). Make one test part with MOQ **7** and create it in
+    C48 with the script. Then look at it in MM03:
+    - MRP 1, **Reorder Point** is 7.
+    - Additional data, **Descriptions**: English and German, no Korean.
+    - If one is different: send me the results file. Create nothing in P50 with this version before that.
 
 ## Decisions I took (tell me if you want them differently)
 

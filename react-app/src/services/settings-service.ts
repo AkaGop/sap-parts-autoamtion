@@ -6,7 +6,6 @@ import {
   SETTINGS,
   decodeProfile,
   encodeProfile,
-  normaliseSetting,
   settingDef,
   validateSetting,
   type SettingValue,
@@ -78,12 +77,11 @@ export async function getSetting<T extends SettingValue>(ds: DataService, key: s
 export async function saveSetting(
   ds: DataService,
   key: string,
-  raw: SettingValue,
+  value: SettingValue,
   snapshot: SettingsSnapshot,
 ): Promise<void> {
   requireRight(ds, "settings.edit", "settings", key);
   const def = settingDef(key);
-  const value = normaliseSetting(def, raw);
   const problem = validateSetting(def, value);
   if (problem) throw new ValidationError("settings", [{ field: key, message: problem }]);
 

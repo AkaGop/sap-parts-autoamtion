@@ -6,6 +6,7 @@
 import ExcelJS from "exceljs";
 import {
   buildEntry,
+  DEFAULT_MACHINE_NAMES,
   entryToRecord,
   MASTER_LAYOUT,
   MASTER_VALUES,
@@ -18,6 +19,8 @@ import type { RecordOf } from "../domain/types";
 import { ValidationError, reasonOf } from "../repositories/errors";
 import type { DataService } from "./data-service";
 import { HEADER_FILL } from "./export-service";
+import { saveRef } from "./reference-service";
+import { loadProfile } from "./sap-profile-service";
 import { loadSettings } from "./settings-service";
 
 type Part = RecordOf<"parts">;
@@ -25,6 +28,33 @@ export type MasterRow = RecordOf<"masterList">;
 
 const localDate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** The names of before the list existed: from the SAP profile, else those of the Python tool. */
+const namesOfBefore = async (ds: DataService) => {
+  const values = (await loadProfile(ds))?.values as Record<string, { value?: unknown }> | null | undefined;
+  return String(values?.machine_manufacturer_names?.value ?? "").trim() || DEFAULT_MACHINE_NAMES;
+};
+
+/** "NAME=Manufacturer;..." from the reference list; while that is empty, the names of before. */
+async function machineNames(ds: DataService): Promise<string> {
+  const rows = await ds.repo("machineNames").all();
+  return rows.length ? rows.map((r) => `${r.use_for}=${r.manufacturer}`).join(";") : namesOfBefore(ds);
+}
+
+/** Puts the names of before into the empty reference list. Can be repeated: names already there stay. */
+export async function takeOverMachineNames(ds: DataService): Promise<number> {
+  const have = new Set((await ds.repo("machineNames").all()).map((r) => r.use_for));
+  let added = 0;
+  for (const pair of (await namesOfBefore(ds)).split(";")) {
+    const [name = "", manufacturer = ""] = pair.split("=").map((x) => x.trim());
+    const use_for = name.toUpperCase();
+    if (!use_for || !manufacturer || have.has(use_for)) continue;
+    have.add(use_for);
+    await saveRef(ds, "machineNames", { use_for, manufacturer });
+    added++;
+  }
+  return added;
+}
 
 /**
  * Add the created part to the master list. Never throws (like Python): returns a note for the log.
@@ -44,7 +74,6 @@ export async function addToMasterList(
     const repo = ds.repo("masterList");
     const have = await repo.all({ sap_matnr: part.sap_matnr });
     if (have.length) return `master list: already in the master list (item ${have[0]!.item_no ?? "?"})`;
-    const names = snap.values["masterList.machineNames"]?.value;
     const no = String(part.manufacturer_no ?? "").trim();
     const sup = no ? (await ds.repo("suppliers").all({ supplier_no: no }))[0] : undefined;
     const row = {
@@ -57,7 +86,7 @@ export async function addToMasterList(
       src_ref: part.src_ref ?? "",
     };
     const entry = buildEntry(row, part.sap_matnr, {
-      machineNames: typeof names === "string" ? names : undefined,
+      machineNames: await machineNames(ds),
       supplierName: () => sup?.name ?? "",
       sapUser: input.user,
       today: localDate(input.now),

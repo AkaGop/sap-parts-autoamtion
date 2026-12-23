@@ -359,7 +359,7 @@ describe("quotes", () => {
     expect(await refused(draft([l.id], "P50", none))).toContain("do not have the right");
     expect(await refused(draft([l.id], "X"))).toContain("C48 or P50");
     expect(await refused(draft([]))).toContain("Tick the lines first");
-    expect(await refused(draft([l.id], "P50", all, "gone"))).toContain("not found");
+    expect(await refused(draft([l.id], "P50", all, "gone"))).toContain("not there any more");
     const { drafts } = await draft([l.id]);
     expect(drafts[0]!.data).toMatchObject({ plant: "0230", sap_profile_id: null, desc_de: null });
   });

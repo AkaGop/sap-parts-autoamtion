@@ -101,7 +101,7 @@ describe("Excel to fill: suggested class and Class OK? (Y)", () => {
   async function book(...names: string[]) {
     const parts: Part[] = [];
     for (const desc_en of names) parts.push(await newPart(ds, { desc_en, sap_system: "C48" }));
-    const { bytes } = await buildToFillWorkbook(ds, parts, true, now);
+    const { bytes } = await buildToFillWorkbook(ds, parts, now);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(bytes as unknown as ArrayBuffer);
     ws = wb.getWorksheet(TO_FILL_SHEET)!;

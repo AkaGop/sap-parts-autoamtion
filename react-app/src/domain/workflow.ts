@@ -3,7 +3,7 @@
  *
  *   To fill --submit--> Ready for SAP --text file--> Sent to SAP --result--> Created
  *   send back: Ready for SAP -> To fill (to change a part SAP did not create)
- *   cancel: To fill / Ready for SAP -> Cancelled (with a reason); reopen: Cancelled -> To fill
+ *   cancel: To fill / Ready for SAP -> Cancelled; reopen: Cancelled -> To fill
  *
  * One way of working since M9.8 (decision 92): no approval step. Pure rules: which action is allowed for a status, a
  * permission and the check result. The service (workflow-service.ts) applies them, writes the part and the audit entry.
@@ -17,7 +17,7 @@ export type PartAction = (typeof PART_ACTIONS)[number];
 interface ActionDef {
   from: readonly PartStatus[];
   permission: Permission;
-  /** needs a reason (min. length from the setting workflow.cancelReasonMin) */
+  /** asks for a reason; it may stay empty (decision 123) */
   reason: boolean;
   /** all checks must pass (red errors block, orange warnings do not) */
   needsChecks: boolean;
@@ -61,8 +61,6 @@ export interface ActionContext {
   can: (p: Permission) => boolean;
   /** number of red errors of the live checks */
   errors: number;
-  reason?: string;
-  reasonMin: number;
 }
 
 /** Why the action is not possible ("" = allowed). */
@@ -71,11 +69,6 @@ export function blockReason(action: PartAction, c: ActionContext): string {
   if (!def.from.includes(c.status as PartStatus)) return `not possible in status ${c.status}`;
   if (!c.can(def.permission)) return `you do not have the right "${def.permission}"`;
   if (def.needsChecks && c.errors > 0) return `${c.errors} check error(s) must be fixed first`;
-  if (def.reason && c.reason !== undefined) {
-    const n = [...c.reason.trim()].length;
-    if (n < Math.max(1, c.reasonMin))
-      return `enter a reason (at least ${Math.max(1, c.reasonMin)} characters, now ${n})`;
-  }
   return "";
 }
 

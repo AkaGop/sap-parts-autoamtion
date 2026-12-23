@@ -6,6 +6,7 @@ import type { SapSystem } from "../domain/schema";
 import type { Permission } from "../domain/permissions";
 import { buildRequestFile, type RequestPart } from "../domain/sap-request";
 import { defaultsOf, defaultsRows, exportProblem } from "../domain/sap-export";
+import { FIXED_PROFILE } from "../domain/fixed-values";
 import type { RecordOf } from "../domain/types";
 import { APP_VERSION } from "../config/version";
 import { ValidationError, reasonOf } from "../repositories/errors";
@@ -117,7 +118,7 @@ export async function exportForSap(
       created: when,
       by: input.user,
       app: APP_VERSION,
-      settings: defaultsOf(defaults),
+      settings: { ...defaultsOf(defaults), ...FIXED_PROFILE },
       parts: await requestParts(ds, parts, input.now),
     }),
   );
@@ -136,7 +137,11 @@ export async function exportForSap(
       done.push(
         await ds
           .repo("parts")
-          .update(p.id, { status: "in_handover", handover_batch_id: handover.id }, p.version),
+          .update(
+            p.id,
+            { status: "in_handover", handover_batch_id: handover.id, reorder_point: p.moq ?? null },
+            p.version,
+          ),
       );
       await ds.log({
         entity: "parts",

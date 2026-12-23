@@ -16,7 +16,7 @@ test("More on a part: Escape gives the focus back, a click elsewhere closes it",
   await expect(open).toHaveCount(0);
 });
 
-for (const tab of ["roles", "users", "audit", "data", "sap-profile"])
+for (const tab of ["roles", "users", "audit", "data", "general"])
   test(`Settings: the chosen tab is visible in the tab row (${tab})`, async ({ page }) => {
     await page.setViewportSize({ width: 1195, height: 800 });
     await page.goto(`/#/settings/${tab}`);

@@ -16,8 +16,7 @@ beforeEach(async () => {
     plant: "0230",
     values: {
       supplier_master_strict: { value: "Y", note: "keep me" },
-      use_for_max_length: { value: "" },
-      moq_use: { value: "rubbish" },
+      master_list_systems: { value: "rubbish" },
       plant: { value: "0230" },
     },
   });
@@ -26,56 +25,51 @@ beforeEach(async () => {
 describe("settings service", () => {
   it("returns defaults when nothing is stored, and profile values decoded", async () => {
     const s = await loadSettings(ds);
-    expect(s.values["workflow.cancelReasonMin"]).toEqual({ value: 5, invalid: false, isDefault: true });
+    expect(s.values["workflow.fillIn"]).toEqual({ value: "APP", invalid: false, isDefault: true });
     expect(s.values["checks.supplierStrict"]!.value).toBe(true);
-    expect(s.values["checks.useForMaxLength"]!.value).toBeNull();
-    expect(s.values["texts.moqUse"]).toEqual({ value: "NONE", invalid: true, isDefault: false });
-    expect(s.values["texts.poTextEn"]!.isDefault).toBe(true);
+    expect(s.values["masterList.systems"]).toEqual({ value: ["P50"], invalid: true, isDefault: false });
+    expect(s.values["export.allowedSystems"]!.isDefault).toBe(true);
   });
 
   it("saves an app setting, survives a reload, and writes the audit log", async () => {
-    await saveSetting(ds, "workflow.cancelReasonMin", 12, await loadSettings(ds));
-    expect(await getSetting(ds, "workflow.cancelReasonMin")).toBe(12);
-    await saveSetting(ds, "workflow.cancelReasonMin", 15, await loadSettings(ds));
-    expect(await getSetting(ds, "workflow.cancelReasonMin")).toBe(15);
+    await saveSetting(ds, "workflow.fillIn", "EXCEL", await loadSettings(ds));
+    expect(await getSetting(ds, "workflow.fillIn")).toBe("EXCEL");
+    await saveSetting(ds, "workflow.fillIn", "APP", await loadSettings(ds));
+    expect(await getSetting(ds, "workflow.fillIn")).toBe("APP");
     const log = await ds.repo("audit").all({ entity: "settings" });
     expect(log.map((l) => l.action).sort()).toEqual(["create", "update"]);
   });
 
   it("saves a profile setting as Defaults text and keeps the note and other values", async () => {
     await saveSetting(ds, "checks.supplierStrict", false, await loadSettings(ds));
-    await saveSetting(ds, "texts.extraLanguages", ["ko", " zh "], await loadSettings(ds));
+    await saveSetting(ds, "masterList.systems", ["C48", "P50"], await loadSettings(ds));
     const [p] = await ds.repo("sapProfiles").all();
     const v = p!.values as Record<string, { value: string; note?: string }>;
     expect(v.supplier_master_strict).toEqual({ value: "N", note: "keep me" });
-    expect(v.extra_desc_languages).toEqual({ value: "KO;ZH" });
+    expect(v.master_list_systems).toEqual({ value: "C48;P50" });
     expect(v.plant).toEqual({ value: "0230" });
     expect((await ds.repo("audit").all({ entity: "sapProfiles", action: "update" })).length).toBe(2);
   });
 
   it("refuses invalid values and saves nothing", async () => {
     const snap = await loadSettings(ds);
-    await expect(saveSetting(ds, "checks.allowedMaterialGroups", "3608-3601", snap)).rejects.toBeInstanceOf(
-      ValidationError,
-    );
-    await expect(saveSetting(ds, "workflow.cancelReasonMin", -1, snap)).rejects.toThrow(/0 to 200/);
+    await expect(saveSetting(ds, "masterList.systems", [], snap)).rejects.toBeInstanceOf(ValidationError);
+    await expect(saveSetting(ds, "workflow.fillIn", "PAPER", snap)).rejects.toThrow(/one of/);
     expect(await ds.repo("settings").count()).toBe(0);
   });
 
   it("detects a parallel edit (stale snapshot)", async () => {
     const stale = await loadSettings(ds);
-    await saveSetting(ds, "workflow.cancelReasonMin", 12, stale);
-    await expect(saveSetting(ds, "workflow.cancelReasonMin", 15, stale)).rejects.toBeInstanceOf(
-      ConflictError,
-    );
+    await saveSetting(ds, "workflow.fillIn", "EXCEL", stale);
+    await expect(saveSetting(ds, "workflow.fillIn", "APP", stale)).rejects.toBeInstanceOf(ConflictError);
     await saveSetting(ds, "checks.supplierStrict", false, stale);
-    await expect(saveSetting(ds, "texts.moqUse", "PO_TEXT", stale)).rejects.toBeInstanceOf(ConflictError);
+    await expect(saveSetting(ds, "masterList.systems", ["C48"], stale)).rejects.toBeInstanceOf(ConflictError);
   });
 
   it("an invalid stored app value falls back to the default and is flagged", async () => {
-    await ds.repo("settings").create({ key: "checks.similarWords", value: 99 });
-    expect((await loadSettings(ds)).values["checks.similarWords"]).toEqual({
-      value: 2,
+    await ds.repo("settings").create({ key: "workflow.robot", value: 99 });
+    expect((await loadSettings(ds)).values["workflow.robot"]).toEqual({
+      value: false,
       invalid: true,
       isDefault: false,
     });

@@ -33,12 +33,12 @@ const when = (iso: unknown) => (iso ? String(iso).slice(0, 10) : "");
 export function WorkflowInfo({ part }: { part: RecordOf<"parts"> }) {
   const info: string[] = [];
   if (part.submitted_by) info.push(t("wf.submitted", { by: part.submitted_by, at: when(part.submitted_at) }));
-  if (part.status === "cancelled" && part.cancel_reason)
+  if (part.status === "cancelled")
     info.push(
-      t("wf.cancelled", {
+      t(part.cancel_reason ? "wf.cancelled" : "wf.cancelledNoReason", {
         by: part.cancelled_by ?? "",
         at: when(part.cancelled_at),
-        reason: part.cancel_reason,
+        reason: part.cancel_reason ?? "",
       }),
     );
   // e.g. "NEW was already in SAP, not changed" from the results file of the SAP script (decision 87)
@@ -201,7 +201,11 @@ export function WorkflowActions({
           onClose={() => setAsk(null)}
           onSubmit={() => run(ask, reason)}
         >
-          <Field label={t("wf.reason")} hint={t(`wf.reasonHint.${ask}` as TextKey)} htmlFor="wf-reason">
+          <Field
+            label={t("wf.reasonOptional")}
+            hint={t(`wf.reasonHint.${ask}` as TextKey)}
+            htmlFor="wf-reason"
+          >
             <textarea
               id="wf-reason"
               autoFocus

@@ -10,6 +10,7 @@ import {
   parseClasses,
   parseExchangeRates,
   parseGlossary,
+  parseMachineNames,
   parseMaterialGroups,
   parseSupplierAliases,
   parseSuppliers,
@@ -52,6 +53,7 @@ export const IMPORTERS: Record<RefEntity, Importer> = {
   supplierAliases: xlsx("Suppliers.xlsx", parseSupplierAliases),
   glossary: xlsx("Glossary_EN_DE.xlsx", parseGlossary),
   materialGroups: xlsx("SP_input_template.xlsx", parseMaterialGroups),
+  machineNames: xlsx("Machine_manufacturers.xlsx", parseMachineNames),
   charMap: xlsx("SP_input_template.xlsx", parseCharMap),
   exchangeRates: {
     file: "exchange_rates.txt",

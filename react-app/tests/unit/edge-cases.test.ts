@@ -26,7 +26,6 @@ import {
 import {
   decodeProfile,
   encodeProfile,
-  normaliseSetting,
   SETTINGS,
   validateSetting,
   type SettingDef,
@@ -368,44 +367,16 @@ describe("translator", () => {
 });
 
 describe("settings", () => {
-  const base = { key: "x", group: "workflow", default: null } as const;
-  const def = (d: object) => ({ ...base, ...d }) as unknown as SettingDef;
-  const text = def({ kind: "text", maxLength: 5 });
-  const list = def({ kind: "list", item: /^[A-Z]+$/, itemHint: "letters", upper: true, default: ["A"] });
-  const template = def({ kind: "template", maxLength: 30, tokens: ["desc_en"] });
-  const int = def({ kind: "int", min: 1, max: 9 });
-
-  it.each([
-    [def({ kind: "bool" }), "yes", "Choose on or off"],
-    [int, null, "Enter a number"],
-    [int, 1.5, "whole number"],
-    [int, 10, "from 1 to 9"],
-    [def({ kind: "choice", options: ["A"] }), "B", "Choose one of: A"],
-    [text, 5, "Enter a text"],
-    [text, " ", "cannot be empty"],
-    [text, "123456", "At most 5"],
-    [template, "", "cannot be empty"],
-    [template, "x".repeat(31), "At most 30"],
-    [template, "{desc_en", "braces must be in pairs"],
-    [template, "{other}", "Unknown placeholder: {other}"],
-    [list, "A", "Enter a list"],
-    [list, [], "at least one"],
-    [list, ["A", "1"], '"1" is not valid (letters)'],
-    [list, ["A", "A"], "listed twice"],
-  ])("%# refuses a wrong value", (d, value, message) => {
-    expect(validateSetting(d, value)).toContain(message);
-  });
+  const def = (d: object) => ({ key: "x", store: "profile", ...d }) as unknown as SettingDef;
 
   it("a value in the SAP profile that nobody can read becomes the default and is reported", () => {
     const bool = def({ kind: "bool", default: true });
     expect(decodeProfile(bool, "maybe")).toEqual({ value: true, invalid: true });
     expect(decodeProfile(bool, undefined)).toEqual({ value: false, invalid: false });
-    expect(decodeProfile(def({ kind: "int", min: 1, max: 9, optional: true }), "")).toEqual({
-      value: null,
-      invalid: false,
-    });
-    expect(decodeProfile(int, "abc")).toEqual({ value: null, invalid: true });
-    expect(decodeProfile(list, "a; b")).toEqual({ value: ["A", "B"], invalid: false });
+    const choice = def({ kind: "choice", options: ["MY_WAY"], default: "MY_WAY" });
+    expect(decodeProfile(choice, "my way")).toEqual({ value: "MY_WAY", invalid: false });
+    expect(validateSetting(choice, 5)).toContain("Choose one of");
+    expect(encodeProfile(choice, null)).toBe("");
   });
 
   it("what is written into the profile reads back the same", () => {
@@ -413,9 +384,5 @@ describe("settings", () => {
       const back = decodeProfile(d, encodeProfile(d, d.default));
       expect(back.value, d.key).toEqual(d.default);
     }
-    expect(encodeProfile(int, null)).toBe("");
-    expect(encodeProfile(text, null)).toBe("");
-    expect(normaliseSetting(list, [" a ", ""])).toEqual(["A"]);
-    expect(normaliseSetting(int, 5)).toBe(5);
   });
 });

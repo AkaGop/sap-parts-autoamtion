@@ -5,7 +5,6 @@ import { MemoryDriver } from "../../src/repositories/local/driver";
 import type { DataService } from "../../src/services/data-service";
 import { loadDuplicateSource, partDuplicates } from "../../src/services/duplicate-service";
 import { createLocalDataService } from "../../src/services/service-factory";
-import { loadSettings, saveSetting } from "../../src/services/settings-service";
 import { newPart } from "../sample/new-part";
 
 let ds: DataService;
@@ -58,17 +57,14 @@ describe("duplicate service", () => {
     expect(partDuplicates(src, a.id, input(a)).hits.map((h) => h.matnr)).toEqual([b.id]);
   });
 
-  it("settings: OFF switches a check off, similar words widens / narrows the description search", async () => {
+  it("similar = the same first two words, always a warning (decision 123)", async () => {
     const a = await part("Timing belt HTD 5M-450", "TB-1");
     const b = await part("Timing belt HTD 8M-800", "TB-2");
     await part("Timing pulley", "TP-1");
-    let src = await loadDuplicateSource(ds);
+    // switches stored before the decision change nothing
+    await ds.repo("settings").create({ key: "checks.duplicateDescription", value: "OFF" });
+    await ds.repo("settings").create({ key: "checks.similarWords", value: 1 });
+    const src = await loadDuplicateSource(ds);
     expect(partDuplicates(src, a.id, input(a)).hits.map((h) => h.matnr)).toEqual([b.id]);
-    await saveSetting(ds, "checks.similarWords", 1, await loadSettings(ds));
-    src = await loadDuplicateSource(ds);
-    expect(partDuplicates(src, a.id, input(a)).hits).toHaveLength(2);
-    await saveSetting(ds, "checks.duplicateDescription", "OFF", await loadSettings(ds));
-    src = await loadDuplicateSource(ds);
-    expect(partDuplicates(src, a.id, input(a)).hits).toEqual([]);
   });
 });

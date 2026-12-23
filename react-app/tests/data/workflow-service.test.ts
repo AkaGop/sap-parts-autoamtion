@@ -21,7 +21,7 @@ const COMPLETE = {
   mfr_part_no: "A-1",
   manufacturer_no: "100001",
   country_origin: "DE",
-  reorder_point: "1",
+  moq: "1",
   planned_deliv_time: "5",
   price: "10",
 };

@@ -25,7 +25,7 @@ import { saveSapFile } from "./sap-file";
 
 /** The description is the first column; the others in the order of the Excel. */
 const COLUMNS = FIELD_COLUMNS.filter((c) => c.field !== "desc_en");
-const NUMBERS = new Set(["price", "moq", "reorder_point", "planned_deliv_time"]);
+const NUMBERS = new Set(["price", "moq", "planned_deliv_time"]);
 const WIDE = new Set(["class_name", "use_for"]);
 const cellClass = (key: string) => (NUMBERS.has(key) ? "num" : WIDE.has(key) ? "fill-wide" : undefined);
 

@@ -32,7 +32,8 @@ describe("reference table config", () => {
   it("every seed row (from the real Excel files) passes the list rules", () => {
     for (const r of REF_TABLES) {
       const rows = (seed.entities[r.entity] ?? []) as Record<string, unknown>[];
-      expect(rows.length, r.entity).toBeGreaterThan(0);
+      // the machine manufacturers never were an Excel file
+      if (r.entity !== "machineNames") expect(rows.length, r.entity).toBeGreaterThan(0);
       const bad = rows
         .map((row) => ({ row, issues: check(r.entity, row, rows) }))
         .filter((x) => x.issues.length);

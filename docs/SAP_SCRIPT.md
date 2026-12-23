@@ -35,7 +35,7 @@ file, which you drop on **SAP Monitor**.
    2. **MM01:**
       - views and org. levels (plant 0230, storage location 023E, warehouse 200, storage type E23)
       - all screens
-      - descriptions DE / KO
+      - descriptions: the languages of the text file, English and German (no Korean since decision 123)
       - class and characteristics
       - save; the SAP number is read from the status bar
    3. **Valuation types NEW and UNV** (Accounting 1).

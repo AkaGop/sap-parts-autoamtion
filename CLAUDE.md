@@ -59,6 +59,7 @@ Paths are below `react-app/`.
 | Fill table in the app           | `src/domain/fill-table.ts`, `src/services/fill-service.ts`, `src/pages/parts/FillTable.tsx`           | `tests/data/m9-14.test.ts`, `tests/unit/fill-table.test.tsx` |
 | Excel to fill, filled Excel     | `src/domain/to-fill.ts`, `src/services/to-fill-service.ts`                                            | `tests/data/m9-1.test.ts`, `e2e/to-fill.e2e.ts`              |
 | Class suggestions               | `src/domain/class-suggest.ts`                                                                         | `tests/data/m9-12.test.ts`                                   |
+| Reorder point = MOQ             | `src/domain/reorder-point.ts` (checks go through `checkPartFields`)                                   | `tests/data/m14.test.ts`                                     |
 | Checks of a part                | `src/domain/part-checks.ts`, `src/services/part-rules.ts`                                             | `tests/parity/part-checks.parity.test.ts`                    |
 | Values for MM01                 | `src/domain/sap-values.ts`, `src/domain/sap-profile.ts`                                               | `tests/parity/sap-values.parity.test.ts`                     |
 | Text file for the script        | `src/domain/sap-request.ts`, `src/services/sap-export-service.ts`                                     | `tests/data/m8-2.test.ts`                                    |
@@ -70,7 +71,7 @@ Paths are below `react-app/`.
 | Duplicates                      | `src/domain/duplicates.ts`, `src/services/duplicate-service.ts`                                       | `tests/unit/duplicates.test.ts`                              |
 | Master list                     | `src/domain/master-list.ts`, `src/services/masterlist-service.ts`                                     | `tests/data/m5-4.test.ts`                                    |
 | Rights and users                | `src/domain/permissions.ts`, `src/services/users-service.ts`, `src/identity/access.ts`                | `tests/unit/access.test.ts`                                  |
-| Settings                        | `src/domain/settings-registry.ts`, `src/services/settings-service.ts`                                 | `tests/data/settings-service.test.ts`                        |
+| Settings                        | `src/domain/settings-registry.ts`, `src/domain/fixed-values.ts`, `src/services/settings-service.ts`   | `tests/data/settings-service.test.ts`                        |
 | SharePoint storage              | `src/repositories/sharepoint/`                                                                        | `tests/contract/`, `tests/data/sharepoint.test.ts`           |
 | Delete a quote, clean up        | `src/services/quote-service.ts` (`deleteQuote`), `src/services/work-data-service.ts`                  | `tests/data/m4-4.test.ts`, `tests/data/clean-up.test.ts`     |
 | Start fresh                     | `src/services/start-fresh-service.ts`, `src/pages/settings/StartFreshPanel.tsx`                       | `tests/contract/`, `tests/data/m11-4.test.ts`                |

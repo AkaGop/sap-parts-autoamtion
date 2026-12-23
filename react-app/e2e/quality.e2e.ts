@@ -15,19 +15,9 @@ const REF = [
   "toolLines",
   "charMap",
   "exchangeRates",
+  "machineNames",
 ];
-const SETTINGS = [
-  "sapProfile",
-  "workflow",
-  "checks",
-  "texts",
-  "masterList",
-  "export",
-  "roles",
-  "users",
-  "audit",
-  "data",
-];
+const SETTINGS = ["general", "sapProfile", "roles", "users", "audit", "data"];
 export const PAGES = [
   "dashboard",
   "quotes",

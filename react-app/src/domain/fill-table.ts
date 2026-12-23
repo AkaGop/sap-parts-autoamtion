@@ -2,13 +2,14 @@
  * The fill table (M9.14, decision 102): which fields of a part are still open, and the columns of the table.
  * The rules are the same as on the part page and in the Excel (part-checks.ts).
  */
-import { checkPart, suggestionIssues, type PartCheck, type PartRules } from "./part-checks";
+import { suggestionIssues, type PartCheck, type PartRules } from "./part-checks";
 import type { FormValues } from "./part-form";
+import { checkPartFields } from "./reorder-point";
 import { FIELD_COLUMNS } from "./to-fill";
 
 /** The check of one part, with the suggested texts nobody has confirmed yet. */
 export function checkForm(form: FormValues, rules: PartRules): PartCheck {
-  const check = checkPart(form, rules);
+  const check = checkPartFields(form, rules);
   return { ...check, issues: [...suggestionIssues(form), ...check.issues] };
 }
 
@@ -33,7 +34,6 @@ export const SAME_FOR_ALL: ReadonlySet<string> = new Set([
   "class_name",
   "use_for",
   "moq",
-  "reorder_point",
   "part_category",
   "planned_deliv_time",
   "country_origin",

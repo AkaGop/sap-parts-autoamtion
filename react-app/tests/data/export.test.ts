@@ -17,7 +17,8 @@ const seed = JSON.parse(
   readFileSync(resolve(import.meta.dirname, "../../public/seed/seed.json"), "utf8"),
 ) as SeedFile;
 const ctx = { now: () => new Date("2026-12-02T10:00:00Z"), user: () => "export@test" };
-const entities = REF_TABLES.map((r) => r.entity);
+/** Lists that were an Excel file before; the machine manufacturers are in m14.test.ts. */
+const entities = REF_TABLES.map((r) => r.entity).filter((e) => e !== "machineNames");
 
 async function seeded(): Promise<DataService> {
   const ds = createLocalDataService(new MemoryDriver(), ctx);

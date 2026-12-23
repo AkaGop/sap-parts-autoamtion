@@ -43,7 +43,7 @@ describe("part numbers in other scripts", () => {
         { status: "to_fill", mfr_part_no: GROMMET, sap_system: system } as never,
         ready.version,
       );
-    const { bytes } = await buildToFillWorkbook(ds, [part as RecordOf<"parts">], true);
+    const { bytes } = await buildToFillWorkbook(ds, [part as RecordOf<"parts">]);
     const lists = await loadPartRules(ds);
     const pv = await previewToFill(ds, bytes, "To_fill.xlsx", lists, "kelly", now);
     expect(pv.rows[0]!.outcome, pv.rows[0]!.detail.join(" / ")).toBe("submit");

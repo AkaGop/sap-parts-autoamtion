@@ -21,6 +21,8 @@ import {
   type TransferQuote,
   type TransferResult,
 } from "../domain/quotes/transfer";
+import { quoteName } from "../domain/quote-name";
+import { withReorderPoint } from "../domain/reorder-point";
 import { isSapSystem, SAP_SYSTEMS } from "../domain/schema";
 import { Translator, type GlossaryRow } from "../domain/translator";
 import { lineCheck, validateQuote, type QuoteIssue, type Validated } from "../domain/quotes/validate";
@@ -563,13 +565,7 @@ export interface CreatedFromQuote {
 
 /** The remark lines a new part gets: where it comes from, the notes (Python "Remarks"). */
 export function transferRemarks(quote: Quote, r: TransferResult, user: string, day: string): string {
-  const head = [
-    `From quote ${quote.id}`,
-    r.pos ? `pos. ${r.pos}` : "",
-    [quote.supplier_name, quote.quote_no].filter(Boolean).join(" "),
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const head = [`From quote ${quoteName(quote)}`, r.pos ? `pos. ${r.pos}` : ""].filter(Boolean).join(", ");
   const texts = [head];
   texts.push(...r.notes);
   return texts
@@ -615,7 +611,7 @@ export async function draftParts(
     throw new ValidationError("parts", [{ field: "quote_id", message: "Tick the lines first" }]);
   const quote = await ds.repo("quotes").get(quoteId);
   if (!quote)
-    throw new ValidationError("parts", [{ field: "quote_id", message: `Quote ${quoteId} not found` }]);
+    throw new ValidationError("parts", [{ field: "quote_id", message: "The quote is not there any more" }]);
   const want = new Set(lineIds);
   const lines = (await quoteLines(ds, quoteId)).filter((l) => want.has(l.id));
   const [rates, aliases, suppliers, glossary, parts, profiles] = await Promise.all([
@@ -676,7 +672,7 @@ export async function createDraft(
   draft: PartDraft,
   data = draft.data,
 ): Promise<RecordOf<"parts">> {
-  const part = await ds.repo("parts").create(data);
+  const part = await ds.repo("parts").create(withReorderPoint(data));
   await ds.repo("quoteLines").update(draft.line.id, { part_id: part.id }, draft.line.version);
   return part;
 }

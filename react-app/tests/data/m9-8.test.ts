@@ -92,6 +92,6 @@ describe("data from before M9.8", () => {
       await ds.repo("settings").create({ key, value: true } as never);
     const snap = await loadSettings(ds);
     expect(SETTINGS.map((s) => s.key)).not.toContain("workflow.approval");
-    expect(snap.values["workflow.cancelReasonMin"]).toBeDefined();
+    expect(snap.values["workflow.fillIn"]).toBeDefined();
   });
 });

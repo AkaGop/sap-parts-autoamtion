@@ -114,7 +114,8 @@ the named lists, then step 4.
    - Newer Excel files than the ones in the start data: import them afterwards in Reference data
      (each import shows a preview first, see [ADMIN_GUIDE.md](ADMIN_GUIDE.md) section 4).
 3. Settings > **Users**: add the other people with their Microsoft e-mail address and their roles.
-4. Settings > **SAP profile** and **Workflow**: check the values.
+4. Settings > **General** and **SAP profile**: check the values. Settings > **Reference data** > **Machine
+   manufacturers**: click **Add the names used until now** once.
 5. Test with a colleague: one part from a real quote through every role (open question 16), and two people
    editing the same part (the second is told "Someone else saved in the meantime" and sees the newest values).
 

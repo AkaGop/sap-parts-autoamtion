@@ -1,11 +1,11 @@
 /** Save the part form and learn confirmed EN/DE pairs. New parts come from a quote (quote-service.ts). */
 import { EDITABLE_STATUSES, fromForm, toForm, type FormValues } from "../domain/part-form";
 import type { Permission } from "../domain/permissions";
+import { ADMIN_REASON_MIN } from "../domain/fixed-values";
 import { LOCKED_STATUSES } from "../domain/workflow";
 import type { RecordOf } from "../domain/types";
 import { ValidationError } from "../repositories/errors";
 import { requireRight, type DataService } from "./data-service";
-import { getSetting } from "./settings-service";
 
 /**
  * Save the part form (M3.2). Only changed fields are written (one audit entry); the cleaned SAP values from
@@ -22,14 +22,13 @@ export async function savePartForm(
   const reason = (admin?.reason ?? "").trim().replace(/\s+/g, " ");
   if (admin) {
     // admin correction of a created (locked) part: right + reason, logged (decision 56)
-    const min = Math.max(1, await getSetting<number>(ds, "workflow.cancelReasonMin"));
     const issues: { field: string; message: string }[] = [];
     if (!LOCKED_STATUSES.has(part.status))
       issues.push({ field: "status", message: "Admin correction is only for created (locked) parts" });
     if (!admin.can("parts.admin_correct"))
       issues.push({ field: "status", message: 'You do not have the right "parts.admin_correct"' });
-    if ([...reason].length < min)
-      issues.push({ field: "reason", message: `Enter a reason (at least ${min} characters)` });
+    if ([...reason].length < ADMIN_REASON_MIN)
+      issues.push({ field: "reason", message: `Enter a reason (at least ${ADMIN_REASON_MIN} characters)` });
     if (issues.length) throw new ValidationError("parts", issues);
   } else if (!EDITABLE_STATUSES.has(part.status))
     throw new ValidationError("parts", [
@@ -42,6 +41,8 @@ export async function savePartForm(
       "parts",
       bad.map((field) => ({ field, message: "Not a number" })),
     );
+  // the reorder point follows the MOQ; a part SAP has already keeps what SAP has (decision 123)
+  if (!admin && "moq" in patch) patch.reorder_point = patch.moq;
   if (!Object.keys(patch).length) return part;
   const saved = await ds.repo("parts").update(part.id, patch, part.version);
   if (admin)

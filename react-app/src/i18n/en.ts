@@ -161,28 +161,12 @@ export const en = {
   "settings.inProfile": "SAP profile: {key}",
   "settings.inProfileHelp":
     "Stored in the SAP profile (Defaults sheet), so every text file for SAP uses the same value.",
-  "settings.preview": "Preview with an example part",
-  "settings.tokens": "Placeholders - click to add",
-  "settings.listHint": "Separate with ; or spaces",
-  "settings.group.workflow": "Workflow",
-  "settings.group.workflow.sub": "Steps a part goes through from To fill to Created",
-  "settings.group.checks": "Checks",
-  "settings.group.checks.sub":
-    "Rules checked while parts are filled in. Orange = warning (user may continue), red = must be fixed",
-  "settings.group.texts": "Texts",
-  "settings.group.texts.sub": "Description suggestions, purchase order texts, extra languages, MOQ",
-  "settings.group.masterList": "Master list",
-  "settings.group.masterList.sub": "Which created parts go into the master spare part list, and how",
-  "settings.group.export": "Text file for SAP",
-  "settings.group.export.sub": "Which SAP systems a text file can be made for",
+  "settings.general": "General",
+  "settings.general.sub": "The few choices the app leaves to you. Everything else is fixed.",
+  "settings.toSuppliers": "Add or remove suppliers",
 
   "option.APP": "Fill in the app",
   "option.EXCEL": "Fill in Excel",
-  "option.WARN": "Warn",
-  "option.OFF": "Off",
-  "option.NONE": "Keep in the app only",
-  "option.PO_TEXT": "Add to PO text",
-  "option.MIN_LOT_SIZE": "Minimum lot size (MRP 1)",
   "option.C48": "C48 (test)",
   "option.P50": "P50 (production)",
 
@@ -194,51 +178,12 @@ export const en = {
     "Only with the SharePoint lists: here in the browser no Power Automate flow can see the runs.",
   "setting.workflow.robot.help":
     "On: each SAP run in SAP Monitor gets the button “Start SAP robot”. A Power Automate flow then runs the SAP script on your PC and the results come back by themselves. Switch it on only when the robot flow is set up (docs/SAP_ROBOT.md). Downloading the text file stays.",
-  "setting.workflow.cancelReasonMin.label": "Cancel reason - minimum length",
-  "setting.workflow.cancelReasonMin.help":
-    "How long the reason must be when a part is cancelled. 0 = a reason is optional.",
-  "setting.checks.useForRequired.label": "“Use for” is required",
-  "setting.checks.useForRequired.help":
-    "Every part needs a “Use for” entry: a line, a name like HIRATA, or N/A if nothing fits.",
-  "setting.checks.moqRequired.label": "MOQ is required",
-  "setting.checks.moqRequired.help":
-    "Every part needs a minimum order quantity before it goes to SAP. Enter 1 if the supplier has none.",
-  "setting.checks.useForMaxLength.label": "“Use for” - maximum length in SAP",
-  "setting.checks.useForMaxLength.help":
-    "Machine + lines must fit into this many characters. Empty = unknown (then SAP itself stops the part).",
   "setting.checks.supplierStrict.label": "Supplier must be in the supplier master",
   "setting.checks.supplierStrict.help":
     "On: a supplier number that is not in the supplier master is an error. Off: a warning only.",
-  "setting.checks.allowedMaterialGroups.label": "Allowed material groups",
-  "setting.checks.allowedMaterialGroups.help":
-    "Material groups allowed for spare parts, as ranges or a list, e.g. 3601-3608 or 3601;3602.",
-  "setting.checks.duplicatePartNo.label": "Duplicate check - same manufacturer part number",
-  "setting.checks.duplicatePartNo.help":
-    "Warn when the manufacturer part number is already in the master list or in another part.",
-  "setting.checks.duplicateDescription.label": "Duplicate check - similar description",
-  "setting.checks.duplicateDescription.help":
-    "Warn when a description starts with the same words as one in the master list or another part.",
-  "setting.checks.similarWords.label": "Similar description = same first",
-  "setting.checks.similarWords.help": "How many leading words must match for “similar description”.",
-  "setting.texts.translateSuggest.label": "Suggest translations",
-  "setting.texts.translateSuggest.help":
-    "Suggest the missing description (EN <-> DE) from the glossary. Suggestions are shown in yellow and must be confirmed.",
-  "setting.texts.poTextEn.label": "PO text EN - when left empty",
-  "setting.texts.poTextEn.help": "Purchase order text in English when the part has none.",
-  "setting.texts.poTextDe.label": "PO text DE - when left empty",
-  "setting.texts.poTextDe.help":
-    "German purchase order text when the part has none (needs a German description; otherwise SAP copies the English text).",
-  "setting.texts.extraLanguages.label": "Extra description languages",
-  "setting.texts.extraLanguages.help":
-    "These SAP languages get the English description too (Additional data).",
-  "setting.texts.moqUse.label": "MOQ (minimum order quantity)",
-  "setting.texts.moqUse.help": "Where the MOQ of a part goes in SAP.",
   "setting.masterList.systems.label": "SAP systems for the master list",
   "setting.masterList.systems.help":
     "Only parts created in these systems are added to the master list (C48 is for tests).",
-  "setting.masterList.machineNames.label": "“Use for” name -> machine manufacturer",
-  "setting.masterList.machineNames.help":
-    "Fills the master list column “Machine manufacturer”. Format: NAME=Manufacturer; separated by ;",
   "setting.export.allowedSystems.label": "Allowed SAP systems",
   "setting.export.allowedSystems.help":
     "None ticked = C48 and P50. Tick only C48 to work in the test system only.",
@@ -298,6 +243,10 @@ export const en = {
   "ref.count": "{count} of {total}",
   "ref.noMatch": "Nothing matches the search",
   "ref.empty": "This list is empty",
+  "ref.missing":
+    "The SharePoint list {list} is not there yet, so nothing can be saved here. The names of before are used until then (docs/GO_LIVE.md).",
+  "ref.takeOver": "Add the names used until now",
+  "ref.tookOver": "{count} name(s) added",
   "ref.actions": "Actions",
   "ref.readOnly": "You can look at this list. Changing it needs the right “Edit reference data”.",
   "ref.saved": "“{name}” saved",
@@ -399,6 +348,8 @@ export const en = {
   "wf.reasonHint.cancel": "Why is the part not needed? Kept for history.",
   "wf.reasonHint.admin": "Why does a created part change? Logged in the audit log.",
   "wf.submitted": "Finished by {by} on {at}",
+  "wf.reasonOptional": "Reason (optional)",
+  "wf.cancelledNoReason": "Cancelled by {by} on {at}",
   "wf.cancelled": "Cancelled by {by} on {at}: {reason}",
   "wf.adminStart": "Correct (admin)",
   "wf.adminStop": "Stop correcting",
@@ -1003,7 +954,6 @@ export const en = {
   "audit.clear": "Clear filters",
   "audit.count": "{count} of {total} entries",
   "audit.none": "No entry matches the filters",
-  "audit.byLine": "{by} · {id}",
   "audit.changes": "{count} field change(s)",
   "audit.field": "Field",
   "audit.before": "Before",

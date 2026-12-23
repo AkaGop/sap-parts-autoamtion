@@ -25,7 +25,8 @@ const fileOf = (e: RefEntity) => ({
   name: IMPORTERS[e].file,
   bytes: new Uint8Array(readFileSync(resolve(ref, IMPORTERS[e].file))),
 });
-const entities = REF_TABLES.map((r) => r.entity);
+/** Lists that were an Excel file before; the machine manufacturers are in m14.test.ts. */
+const entities = REF_TABLES.map((r) => r.entity).filter((e) => e !== "machineNames");
 /** Seed rows that come from the file (the glossary also has built-in / app terms, decision 55). */
 const KEPT = new Set([BUILTIN_NOTE, APP_NOTE]);
 const fromFile = (e: RefEntity) =>

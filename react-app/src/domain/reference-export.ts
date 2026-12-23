@@ -194,6 +194,21 @@ export function buildExport(entity: RefEntity, input: Data[]): ExportOut {
           ),
         ],
       };
+    case "machineNames":
+      return {
+        kind: "xlsx",
+        fileName: "Machine_manufacturers.xlsx",
+        sheets: [
+          sheet(
+            "Machine manufacturers",
+            [
+              ["Use for", 24],
+              ["Machine manufacturer", 36],
+            ],
+            rows.sort(by("use_for")).map((r) => [s(r.use_for), s(r.manufacturer)]),
+          ),
+        ],
+      };
     case "charMap":
       return {
         kind: "xlsx",

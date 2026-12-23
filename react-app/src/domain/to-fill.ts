@@ -15,8 +15,9 @@
  *
  * Pure functions only; reading and writing the .xlsx is in services/to-fill-service.ts.
  */
-import { CLASS_RE, materialGroupCode, PART_REQUIRED, toFloat } from "./part-checks";
+import { CLASS_RE, materialGroupCode, toFloat } from "./part-checks";
 import type { Cell, Rows, Workbook } from "./reference-parsers";
+import { REQUIRED_FIELDS } from "./reorder-point";
 import { SCHEMA, type FieldDef } from "./schema";
 import { supplierNumberIn } from "./supplier-match";
 
@@ -124,8 +125,14 @@ export const FILL_COLUMNS: readonly FillColumn[] = [
     kind: "fill",
     tip: "Lines separated by ; (DSM; ECP; FET), or ONE name for several lines, or N/A if nothing fits.",
   },
-  { key: "moq", field: "moq", head: "MOQ (min. order qty)", width: 10, kind: "opt" },
-  { key: "reorder_point", field: "reorder_point", head: "Reorder point", width: 10, kind: "fill" },
+  {
+    key: "moq",
+    field: "moq",
+    head: "MOQ (min. order qty)",
+    width: 10,
+    kind: "fill",
+    tip: "Minimum order quantity, 1 if the supplier has none. It also is the reorder point in SAP.",
+  },
   { key: "part_category", field: "part_category", head: "Part category", width: 14, kind: "fill" },
   {
     key: "planned_deliv_time",
@@ -208,15 +215,10 @@ export function openFor(part: Record<string, unknown>, c: FillColumn, classTip =
   return !!c.field && needsFill(part, c.field);
 }
 
-/** The required part fields that have a column (use_for and moq only while their setting makes them required). */
-export function requiredKeys(useForRequired: boolean, moqRequired = false): string[] {
-  const req = new Set<string>([
-    ...PART_REQUIRED,
-    ...(useForRequired ? ["use_for"] : []),
-    ...(moqRequired ? ["moq"] : []),
-  ]);
-  return FIELD_COLUMNS.filter((c) => req.has(c.field!)).map((c) => c.key);
-}
+/** Columns that must be filled. */
+export const REQUIRED_KEYS: readonly string[] = FIELD_COLUMNS.filter(
+  (c) => c.field === "use_for" || REQUIRED_FIELDS.includes(c.field!),
+).map((c) => c.key);
 
 const text = (v: unknown) =>
   v === null || v === undefined

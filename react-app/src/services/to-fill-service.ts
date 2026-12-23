@@ -4,7 +4,7 @@
  */
 import ExcelJS from "exceljs";
 import { ClassSuggester, tipText, type ClassTip } from "../domain/class-suggest";
-import { checkPart } from "../domain/part-checks";
+import { checkPartFields } from "../domain/reorder-point";
 import { partProgress } from "../domain/part-progress";
 import { toForm } from "../domain/part-form";
 import type { Permission } from "../domain/permissions";
@@ -19,7 +19,7 @@ import {
   OK_COLUMNS,
   readFillFile,
   remarkLine,
-  requiredKeys,
+  REQUIRED_KEYS,
   TO_FILL_SHEET,
   toFillFileName,
   type Conflict,
@@ -33,7 +33,6 @@ import type { DataService } from "./data-service";
 import { readWorkbook } from "./excel-read";
 import type { PartLists } from "./part-rules";
 import { savePartForm } from "./parts-service";
-import { getSetting } from "./settings-service";
 import { sheetReferences } from "./sap-export-service";
 import { submitMany } from "./workflow-service";
 
@@ -247,10 +246,8 @@ function addInputRules({ ws, letter, last }: FillSheet, ranges: Record<string, s
 export async function buildToFillWorkbook(
   ds: DataService,
   parts: readonly Part[],
-  useForRequired?: boolean,
   now = new Date(),
 ): Promise<{ bytes: Uint8Array; file: string }> {
-  useForRequired ??= (await getSetting<boolean>(ds, "checks.useForRequired")) !== false;
   const todo = parts.filter((p) => p.status === "to_fill");
   if (!todo.length)
     throw new ValidationError("parts", [{ field: "status", message: "No part is waiting to be filled" }]);
@@ -277,8 +274,7 @@ export async function buildToFillWorkbook(
     todo.some((p) => tipOf(p)),
   );
   const letters = new Map(cols.map((c, i) => [c.key, colName(i + 1)]));
-  const moqRequired = (await getSetting<boolean>(ds, "checks.moqRequired")) !== false;
-  const required = requiredKeys(useForRequired, moqRequired).filter((k) => letters.has(k));
+  const required = REQUIRED_KEYS.filter((k) => letters.has(k));
   const sheet: FillSheet = { ws, cols, required, letter: (k) => letters.get(k), last: todo.length + 1 };
 
   addHeader(sheet);
@@ -411,7 +407,7 @@ function judge(
   const merged = { ...(part as unknown as Record<string, unknown>), ...fill };
   if (confirmDe) merged.de_state = "confirmed";
   if (confirmEn) merged.desc_en_suggested = false;
-  const check = checkPart(merged, lists.rules);
+  const check = checkPartFields(merged, lists.rules);
   const after = { ...merged, ...check.clean };
   const pr = partProgress(after, lists.rules);
   if (pr.missing.length)
@@ -466,7 +462,7 @@ export async function applyToFill(
       // a text typed in the file (or the Excel value picked) counts as checked, like Python
       if (r.confirmDe || useExcel.has(`${r.row}:desc_de`)) form.de_state = "confirmed";
       if (r.confirmEn || useExcel.has(`${r.row}:desc_en`)) form.desc_en_suggested = false;
-      const check = checkPart(form, input.lists.rules);
+      const check = checkPartFields(form, input.lists.rules);
       let saved = await savePartForm(ds, part, form, check.clean);
       if (r.remark)
         saved = await ds

@@ -309,7 +309,7 @@ export function quotesToCheck(quotes: readonly DashQuote[], lines: readonly Dash
     if (check + errors + doc)
       out.push({
         id: q.id,
-        name: String(q.file_name ?? q.id),
+        name: String(q.file_name ?? ""),
         supplier: String(q.supplier_name ?? ""),
         lines: check + errors,
         errors,

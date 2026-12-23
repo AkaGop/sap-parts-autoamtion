@@ -2,6 +2,8 @@
 import { charmapPairs, mm01Screens, partToRow, type CopyScreen, type Defaults } from "../domain/sap-values";
 import { TEMPLATE_COLUMNS } from "../domain/sap-template";
 import type { RecordOf } from "../domain/types";
+import { FIXED_PROFILE } from "../domain/fixed-values";
+import { withReorderPoint } from "../domain/reorder-point";
 import type { DataService } from "./data-service";
 import { loadSettings } from "./settings-service";
 
@@ -35,14 +37,14 @@ export function profileDefaults(p: RecordOf<"sapProfiles"> | null): Defaults {
   const out: Defaults = {};
   for (const [k, v] of Object.entries((p?.values ?? {}) as Record<string, { value?: unknown }>))
     out[k] = v?.value === null || v?.value === undefined ? "" : String(v.value).trim();
-  return out;
+  return { ...out, ...FIXED_PROFILE };
 }
 
 /** "" = the part may go to its SAP system; otherwise why not (setting "Allowed SAP systems"). */
 export function systemProblem(part: Pick<Part, "sap_system">, allowed: readonly string[]): string {
   if (!part.sap_system) return "No SAP system set";
   if (allowed.length && !allowed.includes(part.sap_system))
-    return `SAP system ${part.sap_system} is not allowed (Settings > Text file for SAP: ${allowed.join(", ")})`;
+    return `SAP system ${part.sap_system} is not allowed (Settings > General: ${allowed.join(", ")})`;
   return "";
 }
 
@@ -50,5 +52,6 @@ export function systemProblem(part: Pick<Part, "sap_system">, allowed: readonly 
 export function partScreens(ctx: SapContext, part: Part, today: Date): CopyScreen[] {
   const prof = part.sap_profile_id ? ctx.profiles.get(part.sap_profile_id) : undefined;
   const d = prof ? profileDefaults(prof) : ctx.defaults;
-  return mm01Screens(partToRow(part as unknown as Record<string, unknown>), d, ctx.charmap, today);
+  const row = partToRow(withReorderPoint(part) as unknown as Record<string, unknown>);
+  return mm01Screens(row, d, ctx.charmap, today);
 }

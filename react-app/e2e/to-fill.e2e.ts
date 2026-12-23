@@ -74,7 +74,7 @@ test("a part not filled yet is kept, named and gets its Excel again; a different
   page,
 }) => {
   const excel = await pdfToExcel(page, HIRATA, { lines: 2, system: "C48" });
-  const { wb, ws } = await readSheet(await fillExcel(excel.path, { leave: { 2: ["reorder_point"] } }));
+  const { wb, ws } = await readSheet(await fillExcel(excel.path, { leave: { 2: ["planned_deliv_time"] } }));
   // the description was right already: changing it in the Excel is a question, not a silent change
   ws.getCell(2, colIn(ws, "desc_en")).value = "Bottom Frame new";
   const path = excel.path.replace(".xlsx", "-changed.xlsx");
@@ -91,7 +91,7 @@ test("a part not filled yet is kept, named and gets its Excel again; a different
   expect((await text).suggestedFilename()).toMatch(/_C48\.txt$/);
   const result = page.getByTestId("to-fill-result");
   await expect(result).toContainText("1 part(s) are saved but not complete");
-  await expect(result).toContainText("Reorder point");
+  await expect(result).toContainText("Planned delivery time");
   const row = page.getByTestId("quote-board").locator("tbody tr");
   await expect(row).toContainText("1 to fill");
   await expect(row).toContainText("1 waiting for SAP");

@@ -201,7 +201,7 @@ Click **Save**.
 
 ## D. Switch it on and test in C48
 
-1. In the app: **Settings > Workflow > SAP robot: On**. Only now SAP Monitor shows the button.
+1. In the app: **Settings > General > SAP robot: On**. Only now SAP Monitor shows the button.
 2. Fill **one** part for **C48** and click **Save and start SAP robot** (or make the text file as usual and click
    **Start SAP robot** on the run in SAP Monitor). In SAP Monitor the run shows "Robot: waiting".
 3. Keep your PC on, signed in and unlocked. Within about a minute the cloud flow starts PAD; the run shows "Robot:

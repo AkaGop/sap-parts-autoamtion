@@ -6,9 +6,9 @@ import { en } from "../src/i18n/en";
 import { confirmWith } from "./confirm";
 
 async function changeSetting(page: Page) {
-  await page.goto("/#/settings/workflow");
+  await page.goto("/#/settings/general");
   await page.locator(".setting-row").first().waitFor({ timeout: 30_000 });
-  await page.getByLabel(en["setting.workflow.cancelReasonMin.label"]).fill("12");
+  await page.getByRole("radio", { name: en["option.EXCEL"] }).check({ force: true });
   await page.getByRole("button", { name: en["common.save"] }).click();
   await expect(page.getByText("Settings saved (1)")).toBeVisible();
 }
@@ -21,7 +21,7 @@ test("a saved setting shows in the audit log with its old and new value; filters
   await expect(first).toContainText("Added");
   await expect(first).toContainText("Settings");
   await first.getByRole("button", { name: /field change/ }).click();
-  await expect(first.locator("td.new")).toContainText(["workflow.cancelReasonMin", "12"]);
+  await expect(first.locator("td.new")).toContainText(["workflow.fillIn", "EXCEL"]);
   await page.getByLabel(en["audit.action"]).selectOption("import");
   await expect(page.locator(".audit-item").first()).toContainText("Import");
   await page.getByLabel(en["audit.action"]).selectOption("update");
@@ -55,9 +55,9 @@ test("backup download, change, restore: the change is undone", async ({ page }) 
   await page.getByRole("button", { name: en["data.restore"] }).click();
   await confirmWith(page, "Restore");
   await expect(page.getByText(/Backup restored/)).toBeVisible({ timeout: 30_000 });
-  await page.goto("/#/settings/workflow");
+  await page.goto("/#/settings/general");
   await page.locator(".setting-row").first().waitFor();
-  await expect(page.getByLabel(en["setting.workflow.cancelReasonMin.label"])).toHaveValue("5");
+  await expect(page.getByRole("radio", { name: en["option.APP"] })).toBeChecked();
 });
 
 test("a broken backup file is refused with the reasons", async ({ page }) => {

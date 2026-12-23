@@ -49,7 +49,7 @@ function complete(form: FormValues): FormValues {
     material_group: "3602",
     class_name: [...lists.rules.classes!.entries.keys()][0]!,
     use_for: "N/A",
-    reorder_point: "0",
+    moq: String(f.moq || "2"),
     part_category: "New part",
     planned_deliv_time: "30",
     country_origin: "JP",

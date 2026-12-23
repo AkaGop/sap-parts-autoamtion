@@ -12,14 +12,14 @@ Admins: see also [ADMIN_GUIDE.md](ADMIN_GUIDE.md).
 - [Getting started](#start) - The one way from a supplier quote to an SAP number.
 - [Quotes: look at a quote, archive it](#quotes) - All supplier quotes, in work and archived.
 - [Parts: the three steps](#parts) - PDF in, fill what is missing, text file out.
-- [Fill in Excel instead](#parts-excel) - For filling outside the app: an admin chooses it in Settings > Workflow, After the PDF.
+- [Fill in Excel instead](#parts-excel) - For filling outside the app: an admin chooses it in Settings > General, After the PDF.
 - [One part: fill or correct it in the app](#workflow) - When you do not want to use the Excel for a single part.
 - [SAP Monitor](#sap-monitor) - The results of the SAP script: SAP numbers, NEW, UNV, time and what to check.
 - [Values for SAP: create a part by hand](#sap) - The way out when the SAP script cannot run.
 - [Master spare part list](#master-list) - One row per part created in SAP.
 - [Dashboard](#dashboard) - What is open, what waits and how long it takes.
 - [Reference data](#reference) - Classes, material groups, suppliers, glossary, lines, exchange rates.
-- [Settings (Admin)](#settings) - SAP profile, workflow, checks, texts, master list, export, roles, users, audit, backup.
+- [Settings (Admin)](#settings) - General, SAP profile, reference data, roles, users, audit log, error log, data.
 - [Keyboard and accessibility](#keyboard) - Everything works without a mouse.
 - [When something goes wrong](#trouble) - Messages you may see and what to do.
 
@@ -89,7 +89,7 @@ _PDF in, fill what is missing, text file out._
 
 ## Fill in Excel instead
 
-_For filling outside the app: an admin chooses it in Settings > Workflow, After the PDF._
+_For filling outside the app: an admin chooses it in Settings > General, After the PDF._
 
 1. Step 1: drop the PDF, tick the lines and choose the SAP system. The Excel is named after supplier and quote number.
 2. The Excel has only the columns with something missing, plus the description and part number. Filled cells are grey and locked, empty ones are yellow. Still missing in column A says what is open.
@@ -197,15 +197,13 @@ _Classes, material groups, suppliers, glossary, lines, exchange rates._
 
 ## Settings (Admin)
 
-_SAP profile, workflow, checks, texts, master list, export, roles, users, audit, backup._
+_General, SAP profile, reference data, roles, users, audit log, error log, data._
 
 1. SAP profile: the SAP defaults written into the text file (plant, storage location, MRP values ...).
-2. Workflow: the minimum length of a cancel reason.
-3. Checks: duplicate modes (stop / warn / off), Use for rules, allowed material groups.
-4. Master list: which SAP systems go to the master list and the line -> machine manufacturer names.
-5. Export: allowed SAP systems.
-6. Roles and Users: who may do what. Audit log: every change, with filters.
-7. Data: download a backup (JSON) and restore it. Restore replaces all data. On a new SharePoint site: Load start data (reference data and roles; you become the first admin).
+2. General: fill in the app or in Excel, SAP robot, supplier check, SAP systems allowed and those that go to the master list.
+3. Reference data > Machine manufacturers: the manufacturer the master list writes for a Use for name.
+4. Roles and Users: who may do what. Audit log: every change, with filters.
+5. Data: download a backup (JSON) and restore it. Restore replaces all data. On a new SharePoint site: Load start data (reference data and roles; you become the first admin).
 
 **Good to know**
 

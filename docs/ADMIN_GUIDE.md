@@ -19,8 +19,8 @@ On SharePoint, first follow [GO_LIVE.md](GO_LIVE.md) (lists, connect, publish, *
 1. Settings -> **Users**: add every person with their e-mail address and give them one or more roles.
 2. Settings -> **SAP profile**: check plant, storage location, MRP values and the other default values the text file for SAP carries.
 3. **Reference data**: import the current Excel files (section 4).
-4. Settings -> **Workflow**: check the minimum length of a cancel reason. There is no approval step.
-5. Settings -> **Master list**: the SAP systems that go to the master list (default P50).
+4. Settings -> **General**: check the five settings (section 5). There is no approval step.
+5. Settings -> **Reference data** -> **Machine manufacturers**: click **Add the names used until now** once.
 
 ## 3. Roles and rights
 
@@ -53,13 +53,19 @@ Rows that parts use are deactivated instead of deleted. German texts confirmed i
 
 ## 5. Settings
 
-| Group             | What it controls                                                                                                                                                          |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Workflow          | minimum length of a cancel reason                                                                                                                                         |
-| Checks            | duplicate part number / description: stop, warn or off; similar words; Use for required and max. length; supplier must be in the supplier master; allowed material groups |
-| Texts             | German suggestion on / off; purchase order texts; extra languages; MOQ use                                                                                                |
-| Master list       | SAP systems for the master list; "Use for" name -> machine manufacturer                                                                                                   |
-| Text file for SAP | allowed SAP systems                                                                                                                                                       |
+Settings -> **General** has the five choices that are left (decision 123):
+
+| Setting                               | What it controls                                                   |
+| ------------------------------------- | ------------------------------------------------------------------ |
+| After the PDF                         | fill the missing values in the app or in an Excel                  |
+| SAP robot                             | the button Start SAP robot in SAP Monitor (`docs/SAP_ROBOT.md`)    |
+| Supplier must be in the supplier list | on: an unknown supplier number is an error; off: a warning         |
+| Allowed SAP systems                   | the systems a text file can be made for; none ticked = C48 and P50 |
+| SAP systems for the master list       | created parts of these systems get a row in the master list        |
+
+Fixed in the app: MOQ and "Use for" are required, "Use for" has at most 30 characters, material groups are 3601-3608,
+duplicates are a warning (same part number, or the same first two words), translations are suggested, SAP gets the
+description in English and German, and the reorder point in SAP is the MOQ.
 
 Every change is in the audit log with old and new value.
 

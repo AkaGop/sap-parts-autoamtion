@@ -57,7 +57,7 @@ describe("SAP values of a part", () => {
     expect(v("basic1", "desc_en")).toMatchObject({ value: part.desc_en, tech: "MAKT-MAKTX" });
     expect(v("basic1", "valid_from")!.value).toBe("02.12.2026");
     expect(v("descriptions", "desc_DE")!.value).toBe(part.desc_de);
-    expect(v("descriptions", "desc_KO")!.value).toBe(part.desc_en);
+    expect(v("descriptions", "desc_KO")).toBeUndefined(); // decision 123
     expect(v("classification", "class_name")!.value).toBe(part.class_name);
     expect(v("classification", "char_use for (en)")).toMatchObject({
       label: "Use for (en)",

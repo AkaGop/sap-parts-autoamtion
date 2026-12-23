@@ -1,9 +1,10 @@
 /**
  * How far a part is (M7.6, decision 74): required fields filled, and the next step in plain words.
- * Uses the same checks as the form (checkPart + the suggestion checks); empty required fields are counted
+ * Uses the same checks as the form (checkPartFields + the suggestion checks); empty required fields are counted
  * separately from real mistakes, so a fresh part reads "3 fields missing" instead of "3 errors".
  */
-import { checkPart, PART_REQUIRED, suggestionIssues, type PartIssue, type PartRules } from "./part-checks";
+import { suggestionIssues, type PartIssue, type PartRules } from "./part-checks";
+import { checkPartFields, REQUIRED_FIELDS } from "./reorder-point";
 
 export interface PartProgress {
   filled: number;
@@ -15,13 +16,13 @@ export interface PartProgress {
 }
 
 export function partProgress(part: Record<string, unknown>, rules: PartRules): PartProgress {
-  const issues = [...suggestionIssues(part), ...checkPart(part, rules).issues].filter(
+  const issues = [...suggestionIssues(part), ...checkPartFields(part, rules).issues].filter(
     (i) => i.level === "error",
   );
   const missing = issues.filter((i) => i.code === "required").map((i) => i.field);
   return {
-    total: PART_REQUIRED.length,
-    filled: PART_REQUIRED.length - PART_REQUIRED.filter((f) => missing.includes(f)).length,
+    total: REQUIRED_FIELDS.length,
+    filled: REQUIRED_FIELDS.length - REQUIRED_FIELDS.filter((f) => missing.includes(f)).length,
     missing,
     errors: issues.filter((i) => i.code !== "required"),
   };

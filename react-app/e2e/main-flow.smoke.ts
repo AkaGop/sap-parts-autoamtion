@@ -37,9 +37,9 @@ test("phase 1: settings, SAP profile, rights, audit log and backup work on the p
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
-  await page.goto("/#/settings/workflow");
+  await page.goto("/#/settings/general");
   await page.locator(".setting-row").first().waitFor({ timeout: 30_000 });
-  await page.getByLabel(en["setting.workflow.cancelReasonMin.label"]).fill("12");
+  await page.getByRole("radio", { name: en["option.EXCEL"] }).check({ force: true });
   await page.getByRole("button", { name: en["common.save"] }).click();
   await expect(page.getByText("Settings saved (1)")).toBeVisible();
 

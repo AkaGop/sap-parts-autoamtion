@@ -74,9 +74,7 @@ describe("lines -> parts", () => {
     });
     expect([...p.desc_de!].length).toBeLessThanOrEqual(40);
     expect(p.desc_de).toBe("Edelstahl-Einschraubwinkel 360°");
-    expect(p.remarks).toContain(
-      `2026-12-02 kelly@x.invalid: From quote ${quote.id}, pos. 1, Stepan GmbH 16621-1`,
-    );
+    expect(p.remarks).toContain(`2026-12-02 kelly@x.invalid: From quote Stepan GmbH \u00b7 16621-1, pos. 1`);
     expect(p.remarks).toContain("German description shortened from 42 to 31 characters");
     expect(p.remarks).toContain("supplier no. from the master list: STEPAN GMBH (AT)");
     expect((await quoteLines(ds, quote.id))[0]!.part_id).toBe(p.id);

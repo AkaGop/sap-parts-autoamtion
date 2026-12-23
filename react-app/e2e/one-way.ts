@@ -64,7 +64,6 @@ export async function fillExcel(
     en_ok: "Y",
     class_ok: "Y",
     desc_de: "Ersatzteil",
-    reorder_point: 2,
     price: 10,
     moq: 1,
     planned_deliv_time: 10,

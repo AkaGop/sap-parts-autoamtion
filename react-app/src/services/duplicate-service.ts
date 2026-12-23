@@ -2,14 +2,13 @@
 import {
   checkDuplicates,
   type DupInput,
-  type DupMode,
   type DupModes,
   type DupResult,
   type Material,
 } from "../domain/duplicates";
+import { SIMILAR_WORDS } from "../domain/fixed-values";
 import type { RecordOf } from "../domain/types";
 import type { DataService } from "./data-service";
-import { loadSettings } from "./settings-service";
 import { trimText } from "../domain/text";
 
 type Source = Material & { partId: string };
@@ -19,6 +18,14 @@ export interface DuplicateSource {
   /** id -> description of parts (to link the hit to the part by its name, decision 74) */
   partNames: ReadonlyMap<string, string>;
 }
+
+/** Always a warning, never a stop (decision 123). */
+const MODES: DupModes = {
+  partNo: "WARN",
+  description: "WARN",
+  similarDescription: "WARN",
+  words: SIMILAR_WORDS,
+};
 
 const s = trimText;
 
@@ -53,20 +60,8 @@ export async function loadDuplicateSource(
   ds: DataService,
   loaded?: readonly RecordOf<"parts">[],
 ): Promise<DuplicateSource> {
-  const [parts, master, snap] = await Promise.all([
-    loaded ?? ds.repo("parts").all(),
-    ds.repo("masterList").all(),
-    loadSettings(ds),
-  ]);
-  const v = (k: string) => snap.values[k]?.value;
-  const mode = (k: string): DupMode => (v(k) === "OFF" ? "OFF" : v(k) === "STOP" ? "STOP" : "WARN");
-  const words = v("checks.similarWords");
-  return buildDuplicateSource(parts, master, {
-    partNo: mode("checks.duplicatePartNo"),
-    description: mode("checks.duplicateDescription"),
-    similarDescription: mode("checks.duplicateDescription"),
-    words: typeof words === "number" ? words : 2,
-  });
+  const [parts, master] = await Promise.all([loaded ?? ds.repo("parts").all(), ds.repo("masterList").all()]);
+  return buildDuplicateSource(parts, master, MODES);
 }
 
 /** Full check of one part (its own row and its master-list row are left out). */

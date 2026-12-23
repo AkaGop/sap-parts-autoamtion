@@ -15,6 +15,7 @@ export type RefEntity = Extract<
   | "suppliers"
   | "supplierAliases"
   | "glossary"
+  | "machineNames"
 >;
 
 export interface RefTable {
@@ -172,6 +173,21 @@ export const REF_TABLES: readonly RefTable[] = [
         ? [{ field: "en", message: `“${str(r.en)}” is already in the glossary` }]
         : [];
     },
+  },
+  {
+    entity: "machineNames",
+    icon: "archive",
+    columns: ["use_for", "manufacturer"],
+    search: ["use_for", "manufacturer"],
+    sort: { field: "use_for", dir: "asc" },
+    upper: ["use_for"],
+    // both go into one text "NAME=Manufacturer;..." for the master list (manufacturerFromUseFor)
+    check: (r) => [
+      ...(/[;=]/.test(str(r.use_for)) ? [{ field: "use_for", message: "No ; and no = in the name" }] : []),
+      ...(str(r.manufacturer).includes(";")
+        ? [{ field: "manufacturer", message: "No ; in the manufacturer" }]
+        : []),
+    ],
   },
 ];
 

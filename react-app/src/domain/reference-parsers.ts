@@ -242,6 +242,14 @@ export function parseMaterialGroups(wb: Workbook): NewRecord<"materialGroups">[]
     .map((r) => ({ code: str(r[c]), meaning: str(r[m]), active: yes(r, a) }));
 }
 
+/** Machine_manufacturers.xlsx: the app's own export, no file of the Python tool. */
+export function parseMachineNames(wb: Workbook): NewRecord<"machineNames">[] {
+  const [head = [], ...rows] = sheet(wb, "Machine manufacturers");
+  const u = need(col(head, "use for"), "Use for");
+  const m = need(col(head, "manufacturer"), "Machine manufacturer");
+  return rows.filter((r) => str(r[u])).map((r) => ({ use_for: str(r[u]), manufacturer: str(r[m]) }));
+}
+
 /** SP_input_template.xlsx, sheet CharMap: rows until the first empty one (below are help texts). */
 export function parseCharMap(wb: Workbook): NewRecord<"charMap">[] {
   const [, ...rows] = sheet(wb, "CharMap");

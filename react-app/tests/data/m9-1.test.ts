@@ -49,7 +49,7 @@ async function roundTrip(
   parts: Part[],
   edit: (ws: ExcelJS.Worksheet, rowOf: (id: string) => number) => void,
 ) {
-  const { bytes } = await buildToFillWorkbook(ds, parts, true);
+  const { bytes } = await buildToFillWorkbook(ds, parts);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(bytes as unknown as ArrayBuffer);
   const ws = wb.getWorksheet(TO_FILL_SHEET)!;
@@ -68,6 +68,8 @@ async function completeValues() {
   return ready;
 }
 
+const withoutMoq = (p: Part) => ds.repo("parts").update(p.id, { moq: null }, p.version);
+
 describe("M9.1 To-fill Excel", () => {
   it("file name without a quote: To_fill_<n>_parts_<date>.xlsx", () => {
     expect(toFillFileName(today, [{ quote_id: null }, { quote_id: null }])).toBe(
@@ -77,7 +79,7 @@ describe("M9.1 To-fill Excel", () => {
 
   it("writes one row per To fill part with the Python columns, dropdowns, hidden App ID and 'Still missing'", async () => {
     const parts = await toFill();
-    const { bytes } = await buildToFillWorkbook(ds, parts, true);
+    const { bytes } = await buildToFillWorkbook(ds, parts);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(bytes as unknown as ArrayBuffer);
     const ws = wb.getWorksheet(TO_FILL_SHEET)!;
@@ -112,8 +114,9 @@ describe("M9.1 To-fill Excel", () => {
   });
 
   it("M9.3: only the missing columns; filled cells grey and locked, empty ones open; sheet protected", async () => {
+    await withoutMoq((await toFill())[1]!);
     const parts = await toFill();
-    const { bytes } = await buildToFillWorkbook(ds, parts, true);
+    const { bytes } = await buildToFillWorkbook(ds, parts);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(bytes as unknown as ArrayBuffer);
     sheet = wb.getWorksheet(TO_FILL_SHEET)!;
@@ -121,28 +124,29 @@ describe("M9.1 To-fill Excel", () => {
     // gone for good: Source, Description as quoted, Manufacturer name
     for (const h of ["Source (quote / list)", "Description as quoted", "Manufacturer name"])
       expect(heads).not.toContain(h);
-    // all 5 test parts have MOQ and part category -> no column; reorder point is missing for 4 -> column
-    expect(colOf("moq")).toBe(0);
+    // all test parts have a part category -> no column; the MOQ is missing for one -> column
     expect(colOf("part_category")).toBe(0);
-    expect(colOf("reorder_point")).toBeGreaterThan(0);
+    expect(colOf("moq")).toBeGreaterThan(0);
+    // the reorder point is the MOQ, nobody fills it (decision 123)
+    expect(heads.join()).not.toMatch(/reorder/i);
     expect(heads.slice(0, 1)).toEqual(["Still missing"]);
     expect(colOf("desc_en")).toBeGreaterThan(0);
     expect(colOf("mfr_part_no")).toBeGreaterThan(0);
-    const sensor = parts.find((p) => p.reorder_point === 5)!;
-    const other = parts.find((p) => p.reorder_point == null)!;
+    const sensor = parts.find((p) => p.moq)!;
+    const other = parts.find((p) => p.moq == null)!;
     const rowOf = (id: string) => {
       for (let r = 2; r <= sheet.rowCount; r++) if (sheet.getCell(r, colOf("id")).value === id) return r;
       return 0;
     };
-    expect(sheet.getCell(rowOf(sensor.id), colOf("reorder_point")).protection?.locked).not.toBe(false); // locked = Excel default
-    expect(sheet.getCell(rowOf(other.id), colOf("reorder_point")).protection?.locked).toBe(false);
+    expect(sheet.getCell(rowOf(sensor.id), colOf("moq")).protection?.locked).not.toBe(false); // locked = Excel default
+    expect(sheet.getCell(rowOf(other.id), colOf("moq")).protection?.locked).toBe(false);
     expect(sheet.getCell(rowOf(sensor.id), colOf("filled_by")).protection?.locked).toBe(false);
     expect((sheet as unknown as { sheetProtection?: { sheet?: boolean } }).sheetProtection?.sheet).toBe(true);
   });
 
   it("only parts in To fill go into the file", async () => {
     const ready = (await ds.repo("parts").all()).filter((p) => p.status === "ready_for_sap");
-    await expect(buildToFillWorkbook(ds, ready, true)).rejects.toThrow(/No part is waiting to be filled/);
+    await expect(buildToFillWorkbook(ds, ready)).rejects.toThrow(/No part is waiting to be filled/);
   });
 
   it("refuses a file that is not a To-fill file", async () => {
@@ -207,7 +211,8 @@ describe("M9.1 To-fill Excel", () => {
 
   it("round trip: complete row submitted, partly filled row saved in To fill, conflict kept unless picked", async () => {
     const parts = await toFill();
-    const [a, b] = parts as [Part, Part];
+    const a = parts[0]!;
+    const b = await withoutMoq(parts[1]!);
     const full = await completeValues();
     const bytes = await roundTrip([a, b], (ws, rowOf) => {
       const ra = rowOf(a.id);
@@ -220,7 +225,7 @@ describe("M9.1 To-fill Excel", () => {
         "use_for",
         "manufacturer_no",
         "country_origin",
-        "reorder_point",
+        "moq",
         "planned_deliv_time",
         "part_category",
         "price",
@@ -236,7 +241,7 @@ describe("M9.1 To-fill Excel", () => {
       set(ra, "remarks", "checked with the supplier");
       // row b: one field only, and a different description than the app
       const rb = rowOf(b.id);
-      set(rb, "reorder_point", 2);
+      set(rb, "moq", 2);
       set(rb, "desc_en", "Changed in Excel");
     });
     const lists = await loadPartRules(ds);
@@ -249,7 +254,7 @@ describe("M9.1 To-fill Excel", () => {
       "2026-12-11 kelly: To-fill Excel To_fill_test.xlsx, filled by Anna - checked with the supplier",
     );
     expect(pb.outcome).toBe("missing");
-    expect(pb.fill).toMatchObject({ reorder_point: "2" });
+    expect(pb.fill).toMatchObject({ moq: "2" });
     expect(pb.conflicts).toEqual([{ field: "desc_en", app: b.desc_en, excel: "Changed in Excel" }]);
 
     // nothing saved by the preview
@@ -263,7 +268,7 @@ describe("M9.1 To-fill Excel", () => {
     expect(sa.remarks).toContain("filled by Anna - checked with the supplier");
     const sb = (await ds.repo("parts").get(b.id))!;
     expect(sb.status).toBe("to_fill");
-    expect(sb.reorder_point).toBe(2);
+    expect(sb).toMatchObject({ moq: 2, reorder_point: 2 });
     expect(sb.desc_en).toBe(b.desc_en); // conflict: the app value stays
     expect(res.saved.map((p) => p.id)).toEqual([b.id]);
   });
@@ -298,12 +303,12 @@ describe("M9.1 To-fill Excel", () => {
   });
 
   it("reads the file back through the app's Excel reader (numbers as typed)", async () => {
-    const a = (await toFill()).find((p) => p.reorder_point == null);
+    const a = await withoutMoq((await toFill())[0]!);
     const bytes = await roundTrip([a!], (ws, rowOf) => {
-      ws.getCell(rowOf(a!.id), colOf("reorder_point")).value = 12.5;
+      ws.getCell(rowOf(a!.id), colOf("moq")).value = 12.5;
     });
     const read = readFillFile(await readWorkbook(bytes));
-    expect(read.rows[0]!.values.reorder_point).toBe("12.5");
+    expect(read.rows[0]!.values.moq).toBe("12.5");
     expect(read.rows[0]!.id).toBe(a!.id);
   });
 });

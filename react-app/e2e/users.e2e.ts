@@ -51,10 +51,10 @@ test("rights matrix: give Requester the settings right; acting as Requester can 
   await page.getByRole("button", { name: en["common.save"] }).click();
   await expect(page.getByText("Rights saved for 1 role(s)")).toBeVisible();
   await actAs(page, "requester@example.invalid");
-  await page.goto("/#/settings/workflow");
+  await page.goto("/#/settings/general");
   await page.locator(".setting-row").first().waitFor();
   await expect(page.getByText(en["common.readOnly"])).toHaveCount(0);
-  await expect(page.getByLabel(en["setting.workflow.cancelReasonMin.label"])).toBeEnabled();
+  await expect(page.getByRole("switch", { name: en["setting.checks.supplierStrict.label"] })).toBeEnabled();
 });
 
 test("role switch changes visible buttons: Requester cannot add users or roles", async ({ page }) => {

@@ -1,33 +1,40 @@
 import { describe, expect, it } from "vitest";
 import { en } from "../../src/i18n/en";
 import {
-  PO_TEMPLATE_TOKENS,
   SETTINGS,
-  SETTING_GROUPS,
-  checkMaterialGroupSpec,
   decodeProfile,
   encodeProfile,
   settingDef,
   validateSetting,
 } from "../../src/domain/settings-registry";
+import { FIXED_PROFILE } from "../../src/domain/fixed-values";
 import seed from "../../public/seed/seed.json";
 
 const profile = (seed as { entities: { sapProfiles: { values: Record<string, { value: string }> }[] } })
   .entities.sapProfiles[0]!.values;
 
 describe("settings registry", () => {
-  it("has unique keys, known groups, and every group has settings", () => {
-    expect(new Set(SETTINGS.map((s) => s.key)).size).toBe(SETTINGS.length);
-    for (const s of SETTINGS) expect(SETTING_GROUPS).toContain(s.group);
-    for (const g of SETTING_GROUPS) expect(SETTINGS.some((s) => s.group === g)).toBe(true);
+  it("5 settings are left (decision 123)", () => {
+    expect(SETTINGS.map((s) => s.key)).toEqual([
+      "workflow.fillIn",
+      "workflow.robot",
+      "checks.supplierStrict",
+      "export.allowedSystems",
+      "masterList.systems",
+    ]);
+  });
+
+  it("the fixed values are what the settings had, but for Korean (decision 123)", () => {
+    const now = Object.entries(FIXED_PROFILE).filter(([k, v]) => v !== profile[k]?.value);
+    expect(now.map(([k]) => k)).toEqual(["extra_desc_languages"]);
+    expect(profile.extra_desc_languages!.value).toBe("KO");
   });
 
   it.each(SETTINGS.map((s) => [s.key, s] as const))("%s: default is valid and texts exist", (key, def) => {
     expect(validateSetting(def, def.default)).toBeNull();
     expect(en).toHaveProperty(`setting.${key}.label`);
     expect(en).toHaveProperty(`setting.${key}.help`);
-    if (def.kind === "choice" || (def.kind === "list" && def.options))
-      for (const o of def.options ?? []) expect(en).toHaveProperty(`option.${o}`);
+    if (def.kind !== "bool") for (const o of def.options) expect(en).toHaveProperty(`option.${o}`);
     expect(def.store === "profile").toBe(Boolean(def.profileKey));
   });
 
@@ -51,41 +58,25 @@ describe("settings registry", () => {
     expect(decodeProfile(d, "ja").value).toBe(true);
     expect(decodeProfile(d, "N").value).toBe(false);
     expect(decodeProfile(d, "maybe")).toEqual({ value: true, invalid: true });
-    expect(decodeProfile(settingDef("texts.moqUse"), "po text").value).toBe("PO_TEXT");
-    expect(decodeProfile(settingDef("checks.useForMaxLength"), "")).toEqual({ value: null, invalid: false });
-    expect(decodeProfile(settingDef("checks.useForMaxLength"), "abc").invalid).toBe(true);
+    expect(decodeProfile(settingDef("masterList.systems"), "c48, p50").value).toEqual(["C48", "P50"]);
   });
 
   describe("validation refuses invalid values", () => {
     const cases: [string, unknown, RegExp][] = [
-      ["workflow.cancelReasonMin", 2.5, /whole number/],
-      ["workflow.cancelReasonMin", 201, /0 to 200/],
-      ["workflow.cancelReasonMin", null, /Enter a number/],
-      ["checks.duplicatePartNo", "STOP", /one of/],
-      ["checks.allowedMaterialGroups", "36x1", /4-digit/],
-      ["checks.allowedMaterialGroups", "3608-3601", /backwards/],
-      ["checks.allowedMaterialGroups", "", /empty/],
-      ["texts.poTextEn", "{mfr_part_no}\\n{desc}", /Unknown placeholder: \{desc\}/],
-      ["texts.poTextEn", "{mfr_part_no\\n", /pairs/],
-      ["texts.poTextEn", "", /empty/],
-      ["texts.extraLanguages", ["KOR"], /not valid/],
-      ["texts.extraLanguages", ["KO", "KO"], /twice/],
+      ["workflow.robot", "yes", /on or off/],
+      ["workflow.fillIn", "PAPER", /one of/],
+      ["masterList.systems", "P50", /Enter a list/],
       ["masterList.systems", [], /at least one/],
       ["masterList.systems", ["X99"], /not valid/],
-      ["masterList.machineNames", "HIRATA", /NAME=Value/],
+      ["masterList.systems", ["P50", "P50"], /twice/],
     ];
     it.each(cases)("%s = %j", (key, value, msg) => {
       expect(validateSetting(settingDef(key), value)).toMatch(msg);
     });
   });
 
-  it("accepts good values", () => {
-    expect(validateSetting(settingDef("checks.useForMaxLength"), null)).toBeNull();
+  it("none ticked is allowed where it means all systems", () => {
     expect(validateSetting(settingDef("export.allowedSystems"), [])).toBeNull();
-    expect(checkMaterialGroupSpec("3601;3602 3605-3608")).toBeNull();
-    expect(
-      validateSetting(settingDef("texts.poTextDe"), PO_TEMPLATE_TOKENS.map((x) => `{${x}}`).join(" ")),
-    ).toBeNull();
   });
 
   it("unknown keys throw", () => {

@@ -2,7 +2,8 @@
  * Status changes of a part (M3.4): checks the rules of workflow.ts again (status, right, check errors, reason),
  * writes the part (version-checked) and one "transition" audit entry with the reason.
  */
-import { checkPart, suggestionIssues, type PartRules } from "../domain/part-checks";
+import { suggestionIssues, type PartRules } from "../domain/part-checks";
+import { checkPartFields } from "../domain/reorder-point";
 import { partProgress } from "../domain/part-progress";
 import { SCHEMA, type FieldDef } from "../domain/schema";
 import type { Permission } from "../domain/permissions";
@@ -10,7 +11,6 @@ import type { RecordOf } from "../domain/types";
 import { ACTIONS, blockReason, targetStatus, type PartAction } from "../domain/workflow";
 import { ValidationError, reasonOf } from "../repositories/errors";
 import type { DataService } from "./data-service";
-import { getSetting } from "./settings-service";
 
 type Part = RecordOf<"parts">;
 const FIELD_LABELS = Object.fromEntries(
@@ -28,7 +28,7 @@ export interface ActionInput {
 /** Red check errors of a saved part (the same checks as the form). */
 export function partIssues(part: Part, rules: PartRules) {
   const row = part as unknown as Record<string, unknown>;
-  return [...suggestionIssues(row), ...checkPart(row, rules).issues].filter((i) => i.level === "error");
+  return [...suggestionIssues(row), ...checkPartFields(row, rules).issues].filter((i) => i.level === "error");
 }
 export const partErrors = (part: Part, rules: PartRules): number => partIssues(part, rules).length;
 
@@ -39,28 +39,27 @@ export async function runAction(
   input: ActionInput,
 ): Promise<Part> {
   const def = ACTIONS[action];
-  const reasonMin = def.reason ? await getSetting<number>(ds, "workflow.cancelReasonMin") : 0;
   const reason = def.reason ? (input.reason ?? "").trim().replace(/\s+/g, " ") : undefined;
   const why = blockReason(action, {
     status: part.status,
     can: input.can,
     errors: def.needsChecks ? partErrors(part, input.rules) : 0,
-    reason: def.reason ? (reason ?? "") : undefined,
-    reasonMin,
   });
-  if (why)
-    throw new ValidationError("parts", [
-      { field: def.reason && /reason/.test(why) ? "reason" : "status", message: why },
-    ]);
+  if (why) throw new ValidationError("parts", [{ field: "status", message: why }]);
 
   const to = targetStatus(action);
   const now = (input.now ?? new Date()).toISOString();
   const patch: Record<string, unknown> = { status: to };
   if (action === "submit")
     // a corrected part starts again: what SAP said about the last try is in SAP Monitor
-    Object.assign(patch, { submitted_by: input.user, submitted_at: now, sap_message: null });
+    Object.assign(patch, {
+      submitted_by: input.user,
+      submitted_at: now,
+      sap_message: null,
+      reorder_point: part.moq ?? null,
+    });
   if (action === "cancel")
-    Object.assign(patch, { cancel_reason: reason, cancelled_by: input.user, cancelled_at: now });
+    Object.assign(patch, { cancel_reason: reason || null, cancelled_by: input.user, cancelled_at: now });
   if (action === "reopen")
     Object.assign(patch, { cancel_reason: null, cancelled_by: null, cancelled_at: null });
 
