@@ -1,0 +1,113 @@
+{
+  "version": "1.0",
+  "appId": null,
+  "appDisplayName": "SAP Parts",
+  "region": "prod",
+  "appType": "CodeApp",
+  "environmentId": "Default-33d3748a-2145-4862-ac8a-03e33811ec42",
+  "description": " ",
+  "buildPath": "./dist",
+  "buildEntryPoint": "index.html",
+  "localAppUrl": "http://localhost:5175",
+  "logoPath": "Default",
+  "connectionReferences": {
+    "1656bcf3-06a4-4b4d-b4ca-85b5dd04629b": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+      "displayName": "SharePoint",
+      "dataSources": [
+        "sap_parts",
+        "sap_quotes",
+        "sap_quotelines",
+        "sap_handovers",
+        "sap_masterlist",
+        "sap_classes",
+        "sap_toollines",
+        "sap_suppliers",
+        "sap_supplieraliases",
+        "sap_glossary",
+        "sap_charmap",
+        "sap_materialgroups",
+        "sap_exchangerates",
+        "sap_profiles",
+        "sap_settings",
+        "sap_users",
+        "sap_roles",
+        "sap_attachments",
+        "sap_auditlog",
+        "sap_files",
+        "sap_counters",
+        "sharepointonline"
+      ],
+      "dataSets": {
+        "https://ats.sharepoint.com/sites/SAP_PARTS": {
+          "dataSources": {
+            "sap_parts": {
+              "tableName": "SAP_Parts"
+            },
+            "sap_quotes": {
+              "tableName": "SAP_Quotes"
+            },
+            "sap_quotelines": {
+              "tableName": "SAP_QuoteLines"
+            },
+            "sap_handovers": {
+              "tableName": "SAP_Handovers"
+            },
+            "sap_masterlist": {
+              "tableName": "SAP_MasterList"
+            },
+            "sap_classes": {
+              "tableName": "SAP_Classes"
+            },
+            "sap_toollines": {
+              "tableName": "SAP_ToolLines"
+            },
+            "sap_suppliers": {
+              "tableName": "SAP_Suppliers"
+            },
+            "sap_supplieraliases": {
+              "tableName": "SAP_SupplierAliases"
+            },
+            "sap_glossary": {
+              "tableName": "SAP_Glossary"
+            },
+            "sap_charmap": {
+              "tableName": "SAP_CharMap"
+            },
+            "sap_materialgroups": {
+              "tableName": "SAP_MaterialGroups"
+            },
+            "sap_exchangerates": {
+              "tableName": "SAP_ExchangeRates"
+            },
+            "sap_profiles": {
+              "tableName": "SAP_Profiles"
+            },
+            "sap_settings": {
+              "tableName": "SAP_Settings"
+            },
+            "sap_users": {
+              "tableName": "SAP_Users"
+            },
+            "sap_roles": {
+              "tableName": "SAP_Roles"
+            },
+            "sap_attachments": {
+              "tableName": "SAP_Attachments"
+            },
+            "sap_auditlog": {
+              "tableName": "SAP_AuditLog"
+            },
+            "sap_files": {
+              "tableName": "SAP_Files"
+            },
+            "sap_counters": {
+              "tableName": "SAP_Counters"
+            }
+          }
+        }
+      }
+    }
+  },
+  "databaseReferences": {}
+}

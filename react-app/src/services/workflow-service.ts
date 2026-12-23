@@ -1,0 +1,113 @@
+/**
+ * Status changes of a part (M3.4): checks the rules of workflow.ts again (status, right, check errors, reason),
+ * writes the part (version-checked) and one "transition" audit entry with the reason.
+ */
+import { suggestionIssues, type PartRules } from "../domain/part-checks";
+import { checkPartFields } from "../domain/reorder-point";
+import { partProgress } from "../domain/part-progress";
+import { SCHEMA, type FieldDef } from "../domain/schema";
+import type { Permission } from "../domain/permissions";
+import type { RecordOf } from "../domain/types";
+import { ACTIONS, blockReason, targetStatus, type PartAction } from "../domain/workflow";
+import { ValidationError, reasonOf } from "../repositories/errors";
+import type { DataService } from "./data-service";
+
+type Part = RecordOf<"parts">;
+const FIELD_LABELS = Object.fromEntries(
+  Object.entries(SCHEMA.parts.fields as Record<string, FieldDef>).map(([k, d]) => [k, d.label]),
+);
+
+export interface ActionInput {
+  can: (p: Permission) => boolean;
+  user: string;
+  rules: PartRules;
+  reason?: string;
+  now?: Date;
+}
+
+/** Red check errors of a saved part (the same checks as the form). */
+export function partIssues(part: Part, rules: PartRules) {
+  const row = part as unknown as Record<string, unknown>;
+  return [...suggestionIssues(row), ...checkPartFields(row, rules).issues].filter((i) => i.level === "error");
+}
+export const partErrors = (part: Part, rules: PartRules): number => partIssues(part, rules).length;
+
+export async function runAction(
+  ds: DataService,
+  part: Part,
+  action: PartAction,
+  input: ActionInput,
+): Promise<Part> {
+  const def = ACTIONS[action];
+  const reason = def.reason ? (input.reason ?? "").trim().replace(/\s+/g, " ") : undefined;
+  const why = blockReason(action, {
+    status: part.status,
+    can: input.can,
+    errors: def.needsChecks ? partErrors(part, input.rules) : 0,
+  });
+  if (why) throw new ValidationError("parts", [{ field: "status", message: why }]);
+
+  const to = targetStatus(action);
+  const now = (input.now ?? new Date()).toISOString();
+  const patch: Record<string, unknown> = { status: to };
+  if (action === "submit")
+    // a corrected part starts again: what SAP said about the last try is in SAP Monitor
+    Object.assign(patch, {
+      submitted_by: input.user,
+      submitted_at: now,
+      sap_message: null,
+      reorder_point: part.moq ?? null,
+    });
+  if (action === "cancel")
+    Object.assign(patch, { cancel_reason: reason || null, cancelled_by: input.user, cancelled_at: now });
+  if (action === "reopen")
+    Object.assign(patch, { cancel_reason: null, cancelled_by: null, cancelled_at: null });
+
+  const saved = await ds.repo("parts").update(part.id, patch, part.version);
+  await ds.log({
+    entity: "parts",
+    record_id: part.id,
+    action: "transition",
+    summary: `${action}: ${part.status} -> ${to}${reason ? ` (${reason})` : ""}`,
+    changes: { status: [part.status, to], ...(reason ? { reason: [null, reason] } : {}) },
+  });
+  return saved;
+}
+
+export interface SubmitManyResult {
+  submitted: Part[];
+  /** parts that stay where they are, with the reason in plain words */
+  kept: { part: Part; reason: string }[];
+}
+
+/** Submit selected (M7.6): each part separately; incomplete ones stay in To fill with the reason. */
+export async function submitMany(
+  ds: DataService,
+  parts: Part[],
+  input: ActionInput,
+): Promise<SubmitManyResult> {
+  const out: SubmitManyResult = { submitted: [], kept: [] };
+  for (const part of parts) {
+    if (part.status !== "to_fill") {
+      out.kept.push({ part, reason: "not in To fill" });
+      continue;
+    }
+    const missing = partProgress(part as unknown as Record<string, unknown>, input.rules);
+    if (missing.missing.length || missing.errors.length) {
+      const names = missing.missing.map((f) => FIELD_LABELS[f] ?? f);
+      out.kept.push({
+        part,
+        reason: names.length
+          ? `${names.length} field(s) missing: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ", ..." : ""}`
+          : missing.errors[0]!.message,
+      });
+      continue;
+    }
+    try {
+      out.submitted.push(await runAction(ds, part, "submit", input));
+    } catch (e) {
+      out.kept.push({ part, reason: reasonOf(e) });
+    }
+  }
+  return out;
+}
