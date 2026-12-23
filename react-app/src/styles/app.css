@@ -294,6 +294,18 @@ a.step-box {
 .monitor-view {
   margin-bottom: 16px;
 }
+/* Check against SAP (M15.1) */
+.sap-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.sap-check-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+}
 .monitor-run {
   margin-bottom: 16px;
 }

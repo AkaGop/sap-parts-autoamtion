@@ -66,6 +66,7 @@ Paths are below `react-app/`.
 | SAP script                      | `public/sap-script/create_in_sap.vbs`                                                                 | text checks only, in `tests/data/` (m8-2, m9-*)              |
 | Results and log from SAP        | `src/domain/sap-results.ts`, `src/domain/sap-log.ts`, `src/services/sap-results-service.ts`           | `tests/data/m5-3.test.ts`, `tests/data/m9-9.test.ts`         |
 | SAP Monitor                     | `src/domain/sap-monitor.ts`, `src/pages/monitor/`                                                     | `e2e/sap-monitor.e2e.ts`                                     |
+| Check against SAP (MB52)        | `src/domain/sap-check.ts`, `src/services/sap-check-service.ts`, `src/pages/monitor/SapCheckPage.tsx`  | `tests/data/sap-check.test.ts`                               |
 | SAP robot (Power Automate)      | `src/services/sap-robot-service.ts`, flow fields in `src/repositories/sharepoint/`                    | `tests/data/sap-robot.test.ts`                               |
 | Quote page and SAP Monitor page | `src/pages/quotes/QuoteDetail.tsx`, `src/pages/monitor/SapMonitorPage.tsx`                            | `tests/unit/quote-and-monitor-pages.test.tsx`                |
 | Duplicates                      | `src/domain/duplicates.ts`, `src/services/duplicate-service.ts`                                       | `tests/unit/duplicates.test.ts`                              |

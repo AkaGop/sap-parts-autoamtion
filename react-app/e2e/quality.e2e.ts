@@ -25,6 +25,7 @@ export const PAGES = [
   "parts/SP-2026-00001",
   "quotes/Q-2026-00001",
   "sap-monitor",
+  "sap-monitor/check",
   "sap/SP-2026-00006",
   "master-list",
   "help",

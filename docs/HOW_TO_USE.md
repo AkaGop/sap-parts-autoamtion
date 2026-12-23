@@ -15,6 +15,7 @@ Admins: see also [ADMIN_GUIDE.md](ADMIN_GUIDE.md).
 - [Fill in Excel instead](#parts-excel) - For filling outside the app: an admin chooses it in Settings > General, After the PDF.
 - [One part: fill or correct it in the app](#workflow) - When you do not want to use the Excel for a single part.
 - [SAP Monitor](#sap-monitor) - The results of the SAP script: SAP numbers, NEW, UNV, time and what to check.
+- [Check against SAP](#sap-check) - Once a month: are the parts here and in SAP the same? The app only shows it and changes nothing.
 - [Values for SAP: create a part by hand](#sap) - The way out when the SAP script cannot run.
 - [Master spare part list](#master-list) - One row per part created in SAP.
 - [Dashboard](#dashboard) - What is open, what waits and how long it takes; suppliers, numbers and prices.
@@ -143,6 +144,24 @@ _The results of the SAP script: SAP numbers, NEW, UNV, time and what to check._
 - Already in SAP: the script found the same part number or description and created nothing. The message has the SAP number.
 - The script stopped? The run says at which part and why. Start it again with the same text file; it goes on with the parts not done.
 - Try new kinds of parts in C48 first.
+
+<a id="sap-check"></a>
+
+## Check against SAP
+
+_Once a month: are the parts here and in SAP the same? The app only shows it and changes nothing._
+
+1. In SAP P50 open MB52. Plant 0230, material groups 3601 to 3608. Untick No zero stock lines, or parts without stock are missing.
+2. Run it and export the list as an Excel file (.xlsx). Save the selection as a variant for the next time.
+3. In the app open SAP Monitor, Check against SAP, and drop the file.
+4. If the app asks which column is which, choose the material number and the description. It remembers them.
+5. Look at the four lists. Click a part to open it. Lists to Excel saves all of them, and the stock of your parts.
+
+**Good to know**
+
+- Not created here, but in SAP: the results file of the script was probably never dropped.
+- Only parts for P50 count; C48 is for tests.
+- The dashboard says how many days ago the last check was.
 
 <a id="sap"></a>
 

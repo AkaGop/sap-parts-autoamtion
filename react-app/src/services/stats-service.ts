@@ -34,12 +34,15 @@ export interface StatTable {
 /** Excel does not allow these in the name of a sheet, nor more than 31 characters. */
 const sheetName = (s: string) => s.replace(/[\\/?*[\]:]/g, " ").slice(0, 31);
 
-export async function exportStats(
+export const exportStats = (ds: DataService, name: string, tables: readonly StatTable[]) =>
+  exportTables(ds, `Statistics_${name}.xlsx`, tables);
+
+/** One sheet per table, every row. */
+export async function exportTables(
   ds: DataService,
-  name: string,
+  fileName: string,
   tables: readonly StatTable[],
 ): Promise<{ fileName: string; bytes: Uint8Array }> {
-  const fileName = `Statistics_${name}.xlsx`;
   const bytes = await writeExport({
     kind: "xlsx",
     fileName,
@@ -54,7 +57,7 @@ export async function exportStats(
     entity: "parts",
     record_id: "*",
     action: "export",
-    summary: `Exported statistics to ${fileName}`,
+    summary: `Exported ${fileName}`,
   });
   return { fileName, bytes };
 }

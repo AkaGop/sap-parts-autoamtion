@@ -3,6 +3,17 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M15.1 Check against SAP (2026-12-23)
+
+- **SAP Monitor, Check against SAP**: drop the list from MB52 (Excel, or the text file SAP saves). The app compares it with the parts for P50 and the master list and shows four lists: created here but not in SAP (or marked for deletion there), not created here but in SAP (results file never dropped), different (description, material group), only in SAP. **Lists to Excel** saves all of them, and the stock of the app's parts.
+- **It changes nothing**, neither in SAP nor in the parts.
+- The columns are found by their names in English and German. If the material number or the description is not found, the page asks once and remembers the answer. Built without a real MB52 file: see `docs/OPEN_QUESTIONS.md`, 26.
+- If more than half of the created parts are missing, the page says that the list was probably cut by its selection.
+- The figures of the last 60 checks are in one row of `SAP_Settings` (no new list). The dashboard says how long ago the last check was.
+- New right **Check the parts against a list from SAP** (`sap.check`): Admin has it, new installations also give it to Key user. Existing roles: tick it in Settings > Roles.
+- 50,000 materials: about 2 seconds to read the Excel, well below 5 seconds to compare.
+- Tests: `sap-check.test.ts`, `scale.test.ts`, `sap-check.e2e.ts`, accessibility.
+
 ## M15.4 Training app (2026-12-23)
 
 - `npm run dev:training` / `build:training`: the app with data in the browser and made-up parts and quotes, to practise the whole way. A banner on every page says that nothing goes to SharePoint or SAP, with **Load training data**, **Reset training** and the exercise in 10 steps (Help).

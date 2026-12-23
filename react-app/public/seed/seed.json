@@ -41106,6 +41106,7 @@
      "sap.create",
      "sap.import_results",
      "sap.enter_number",
+     "sap.check",
      "parts.admin_correct",
      "masterlist.edit",
      "ref.edit",
@@ -41127,6 +41128,7 @@
      "sap.create",
      "sap.import_results",
      "sap.enter_number",
+     "sap.check",
      "masterlist.edit",
      "ref.edit",
      "audit.view"

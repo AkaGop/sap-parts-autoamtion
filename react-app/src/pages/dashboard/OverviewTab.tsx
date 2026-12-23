@@ -18,7 +18,9 @@ import {
   type DashQuote,
   type PeriodUnit,
 } from "../../domain/dashboard";
+import { daysSince } from "../../domain/sap-check";
 import { t, type TextKey } from "../../i18n/t";
+import { sapChecks } from "../../services/sap-check-service";
 import { listQuotes } from "../../services/quote-service";
 import { hrefFor } from "../../shell/routes";
 import { BarList, ColumnChart } from "../../ui/charts";
@@ -34,7 +36,7 @@ interface Data {
 }
 
 export function OverviewTab() {
-  const { ds } = useApp();
+  const { ds, can } = useApp();
   const [unit, setUnit] = useState<PeriodUnit>("week");
   const load = useLoad<Data>(async () => {
     const [parts, quotes, lines] = await Promise.all([
@@ -48,6 +50,7 @@ export function OverviewTab() {
       lines: lines as unknown as DashLine[],
     };
   }, [ds]);
+  const checks = useLoad(() => sapChecks(ds), [ds]);
   const data = load.data;
   const today = useMemo(() => new Date(), []);
   const f = useMemo(() => {
@@ -121,6 +124,14 @@ export function OverviewTab() {
           <span className="kpi-tile-sub">{t("dash.kpi.leadSub", { count: f.lead.count })}</span>
         </div>
       </div>
+      {can("sap.check") && checks.data ? (
+        <p className="hint" data-testid="dash-sap-check">
+          {checks.data[0]
+            ? t("dash.sapCheck", { days: daysSince(checks.data[0].at, today) })
+            : t("dash.sapCheckNever")}{" "}
+          <a href={hrefFor("sap-monitor", "check")}>{t("check.title")}</a>
+        </p>
+      ) : null}
 
       <div className="dash-grid">
         <Panel title={t("dash.status")} icon="chart">

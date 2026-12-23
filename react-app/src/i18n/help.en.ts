@@ -140,6 +140,24 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "sap-check",
+    title: "Check against SAP",
+    summary:
+      "Once a month: are the parts here and in SAP the same? The app only shows it and changes nothing.",
+    steps: [
+      "In SAP P50 open MB52. Plant 0230, material groups 3601 to 3608. Untick No zero stock lines, or parts without stock are missing.",
+      "Run it and export the list as an Excel file (.xlsx). Save the selection as a variant for the next time.",
+      "In the app open SAP Monitor, Check against SAP, and drop the file.",
+      "If the app asks which column is which, choose the material number and the description. It remembers them.",
+      "Look at the four lists. Click a part to open it. Lists to Excel saves all of them, and the stock of your parts.",
+    ],
+    tips: [
+      "Not created here, but in SAP: the results file of the script was probably never dropped.",
+      "Only parts for P50 count; C48 is for tests.",
+      "The dashboard says how many days ago the last check was.",
+    ],
+  },
+  {
     id: "sap",
     title: "Values for SAP: create a part by hand",
     page: "sap",

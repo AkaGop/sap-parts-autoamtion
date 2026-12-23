@@ -28,6 +28,7 @@ import { loadStatData } from "../../src/services/stats-service";
 import { loadMonitor } from "../../src/services/sap-monitor-service";
 import { createSharePointDataService } from "../../src/services/service-factory";
 import type { DataService } from "../../src/services/data-service";
+import { compareWithSap, findTable, readSapList, type CheckPart } from "../../src/domain/sap-check";
 import { sampleSeed } from "../sample/sample-db";
 
 const PARTS = 20_000;
@@ -288,4 +289,18 @@ describe("a large list is kept up to date with the changes only", () => {
     await lists.update("SAP_Parts", "7", { data_json: "{" });
     expect(await driver.getAll("parts")).toHaveLength(1499);
   });
+});
+
+it("the check against SAP compares 50,000 materials within seconds", async () => {
+  const rows = [
+    ["Material", "Plant", "Material Description", "Unrestricted"],
+    ...Array.from({ length: 50_000 }, (_, i) => [String(6_000_000 + i), "0230", `Part ${i}`, i % 7]),
+  ];
+  const parts = (await ds.repo("parts").all()) as unknown as CheckPart[];
+  const start = performance.now();
+  const { materials } = readSapList(rows, findTable(rows)!, "0230");
+  const result = compareWithSap(materials, parts, []);
+  expect(performance.now() - start).toBeLessThan(5_000);
+  expect(materials).toHaveLength(50_000);
+  expect(result.unknown.length).toBeGreaterThan(0);
 });

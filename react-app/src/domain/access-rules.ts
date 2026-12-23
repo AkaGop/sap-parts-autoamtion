@@ -30,7 +30,7 @@ export const PERMISSION_AREAS: readonly { id: string; keys: readonly Permission[
       "parts.admin_correct",
     ],
   },
-  { id: "sap", keys: ["sap.create", "sap.import_results", "sap.enter_number"] },
+  { id: "sap", keys: ["sap.create", "sap.import_results", "sap.enter_number", "sap.check"] },
   { id: "data", keys: ["masterlist.edit", "ref.edit", "ref.import"] },
   { id: "admin", keys: ["settings.edit", "users.manage", "audit.view"] },
 ];

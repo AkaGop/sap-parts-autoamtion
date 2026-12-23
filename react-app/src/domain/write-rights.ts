@@ -35,7 +35,8 @@ export const WRITE_RIGHTS: Record<EntityName, readonly Permission[]> = {
   materialGroups: REFERENCE,
   exchangeRates: REFERENCE,
   sapProfiles: ["settings.edit"],
-  settings: ["settings.edit"],
+  // sap.check: only the row with the figures of the checks (sap-check-service.ts)
+  settings: ["settings.edit", "sap.check"],
   users: ["users.manage"],
   roles: ["users.manage"],
   // only the app writes it, with DataService.log

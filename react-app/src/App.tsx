@@ -9,6 +9,7 @@ import { MasterListPage } from "./pages/masterlist/MasterListPage";
 import { HELP_TOPICS } from "./i18n/help.en";
 import { HelpPage } from "./pages/help/HelpPage";
 import { QuotesPage } from "./pages/quotes/QuotesPage";
+import { SapCheckPage } from "./pages/monitor/SapCheckPage";
 import { SapMonitorPage } from "./pages/monitor/SapMonitorPage";
 import { SapPage } from "./pages/sap/SapPage";
 import { ConfirmProvider } from "./ui/Confirm";
@@ -32,7 +33,7 @@ function pageFor({ view, sub, sub2 }: Route): ReactNode {
   if (view.key === "dashboard") return <DashboardPage sub={sub} />;
   if (view.key === "parts") return <PartsPage sub={sub} />;
   if (view.key === "quotes") return <QuotesPage sub={sub} />;
-  if (view.key === "sap-monitor") return <SapMonitorPage sub={sub} />;
+  if (view.key === "sap-monitor") return sub === "check" ? <SapCheckPage /> : <SapMonitorPage sub={sub} />;
   if (view.key === "sap") return sub ? <SapPage sub={sub} /> : <SapMonitorPage />;
   if (view.key === "master-list") return <MasterListPage />;
   // Reference data is a tab of Settings since M9.2; the old link is replaced in Shell

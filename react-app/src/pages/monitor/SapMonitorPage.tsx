@@ -11,6 +11,7 @@ import { MONITOR_OUTCOMES, type MonitorOutcome, type RunSummary } from "../../do
 import { SCRIPT_VERSION } from "../../domain/sap-request";
 import type { RecordOf } from "../../domain/types";
 import { t } from "../../i18n/t";
+import { hrefFor } from "../../shell/routes";
 import { DropZone } from "../../ui/DropZone";
 import { Icon } from "../../ui/Icon";
 import { Empty, PageHead } from "../../ui/kit";
@@ -43,7 +44,16 @@ export function SapMonitorPage({ sub }: { sub?: string }) {
   const [entering, setEntering] = useState<Part | null>(null);
   const [failing, setFailing] = useState<Part | null>(null);
 
-  const head = <PageHead title={t("nav.sapMonitor")} sub={t("page.sapMonitor.sub")} />;
+  const head = (
+    <PageHead title={t("nav.sapMonitor")} sub={t("page.sapMonitor.sub")}>
+      {can("sap.check") ? (
+        <a className="btn btn-sm" href={hrefFor("sap-monitor", "check")} data-testid="open-sap-check">
+          <Icon name="check" size={14} />
+          {t("check.title")}
+        </a>
+      ) : null}
+    </PageHead>
+  );
   const data = load.data;
   if (!data)
     return (
