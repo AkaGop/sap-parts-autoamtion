@@ -8,7 +8,7 @@ import { confirmWith } from "./confirm";
 async function changeSetting(page: Page) {
   await page.goto("/#/settings/general");
   await page.locator(".setting-row").first().waitFor({ timeout: 30_000 });
-  await page.getByRole("radio", { name: en["option.EXCEL"] }).check({ force: true });
+  await page.getByRole("radio", { name: en["option.APP"] }).check({ force: true });
   await page.getByRole("button", { name: en["common.save"] }).click();
   await expect(page.getByText("Settings saved (1)")).toBeVisible();
 }
@@ -18,13 +18,14 @@ test("a saved setting shows in the audit log with its old and new value; filters
   await page.goto("/#/settings/audit");
   await page.locator(".audit-item").first().waitFor();
   const first = page.locator(".audit-item").first();
-  await expect(first).toContainText("Added");
+  await expect(first).toContainText("Changed");
   await expect(first).toContainText("Settings");
   await first.getByRole("button", { name: /field change/ }).click();
-  await expect(first.locator("td.new")).toContainText(["workflow.fillIn", "EXCEL"]);
+  await expect(first.locator("td.old")).toContainText(["EXCEL"]);
+  await expect(first.locator("td.new")).toContainText(["APP"]);
   await page.getByLabel(en["audit.action"]).selectOption("import");
   await expect(page.locator(".audit-item").first()).toContainText("Import");
-  await page.getByLabel(en["audit.action"]).selectOption("update");
+  await page.getByLabel(en["audit.action"]).selectOption("delete");
   await page.getByLabel(en["audit.what"]).selectOption("settings");
   await expect(page.getByText(en["audit.none"])).toBeVisible();
   await page.getByRole("button", { name: en["audit.clear"] }).click();
@@ -57,7 +58,7 @@ test("backup download, change, restore: the change is undone", async ({ page }) 
   await expect(page.getByText(/Backup restored/)).toBeVisible({ timeout: 30_000 });
   await page.goto("/#/settings/general");
   await page.locator(".setting-row").first().waitFor();
-  await expect(page.getByRole("radio", { name: en["option.APP"] })).toBeChecked();
+  await expect(page.getByRole("radio", { name: en["option.EXCEL"] })).toBeChecked();
 });
 
 test("a broken backup file is refused with the reasons", async ({ page }) => {

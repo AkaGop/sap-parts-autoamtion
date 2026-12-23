@@ -1600,6 +1600,12 @@ table.grid td.num {
   --series-1: #338ced;
   --series-2: #e76624;
 }
+.stats-filters {
+  margin-bottom: 16px;
+}
+.stats-table td:first-child {
+  white-space: nowrap;
+}
 .kpi-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

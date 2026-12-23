@@ -4,6 +4,13 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  partStats,
+  priceComparison,
+  supplierStats,
+  timePerPart,
+  waitingTooLong,
+} from "../../src/domain/analytics";
+import {
   leadTime,
   perPeriod,
   quotesToCheck,
@@ -17,6 +24,7 @@ import { SharePointDriver } from "../../src/repositories/sharepoint/sharepoint-d
 import { partDuplicates } from "../../src/services/duplicate-service";
 import { loadPartRules } from "../../src/services/part-rules";
 import { listQuotes, quoteLineIndex } from "../../src/services/quote-service";
+import { loadStatData } from "../../src/services/stats-service";
 import { loadMonitor } from "../../src/services/sap-monitor-service";
 import { createSharePointDataService } from "../../src/services/service-factory";
 import type { DataService } from "../../src/services/data-service";
@@ -180,6 +188,20 @@ describe("20,000 parts and 2 years of history", () => {
       return statusCounts(parts!);
     });
     expect(f.reduce((n, x) => n + x.count, 0)).toBe(PARTS);
+  });
+
+  it("the business figures: all tabs of the dashboard", async () => {
+    const d = await loadStatData(ds);
+    const today = new Date("2026-12-23T11:00:00Z");
+    const all = { year: null, system: null };
+    const s = await within(3_000, async () => {
+      timePerPart(d.parts, d.quotes, d.runs, all, today);
+      waitingTooLong(d.parts, all, today);
+      supplierStats(d.parts, d.quotes, d.lines, all, today);
+      priceComparison(d.quotes, d.lines);
+      return partStats(d.parts, all, today);
+    });
+    expect(s.total).toBeGreaterThan(PARTS / 2);
   });
 
   it("quotes list and SAP Monitor", async () => {

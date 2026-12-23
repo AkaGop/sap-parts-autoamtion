@@ -1,0 +1,60 @@
+/** Reads what the business figures of the dashboard need and writes their tables to Excel (M15.2). */
+import type { StatLine, StatPart, StatQuote, StatRun } from "../domain/analytics";
+import type { DataService } from "./data-service";
+import { writeExport } from "./export-service";
+import { listQuotes } from "./quote-service";
+
+export interface StatData {
+  parts: StatPart[];
+  quotes: StatQuote[];
+  lines: StatLine[];
+  runs: StatRun[];
+}
+
+export async function loadStatData(ds: DataService): Promise<StatData> {
+  const [parts, quotes, lines, runs] = await Promise.all([
+    ds.repo("parts").all(),
+    listQuotes(ds),
+    ds.repo("quoteLines").all(),
+    ds.repo("handovers").all(),
+  ]);
+  return { parts, quotes, lines, runs } as unknown as StatData;
+}
+
+/** A table on the page and in the Excel. */
+export interface StatTable {
+  key: string;
+  title: string;
+  columns: { label: string; kind?: "number" | "eur" | "percent" | "days" }[];
+  rows: (string | number | null)[][];
+  /** where the first cell of each row leads to */
+  links?: string[];
+}
+
+/** Excel does not allow these in the name of a sheet, nor more than 31 characters. */
+const sheetName = (s: string) => s.replace(/[\\/?*[\]:]/g, " ").slice(0, 31);
+
+export async function exportStats(
+  ds: DataService,
+  name: string,
+  tables: readonly StatTable[],
+): Promise<{ fileName: string; bytes: Uint8Array }> {
+  const fileName = `Statistics_${name}.xlsx`;
+  const bytes = await writeExport({
+    kind: "xlsx",
+    fileName,
+    sheets: tables.map((x) => ({
+      name: sheetName(x.title),
+      header: x.columns.map((c) => c.label),
+      widths: x.columns.map((c, i) => (c.kind ? 14 : i === 0 ? 34 : 28)),
+      rows: x.rows,
+    })),
+  });
+  await ds.log({
+    entity: "parts",
+    record_id: "*",
+    action: "export",
+    summary: `Exported statistics to ${fileName}`,
+  });
+  return { fileName, bytes };
+}

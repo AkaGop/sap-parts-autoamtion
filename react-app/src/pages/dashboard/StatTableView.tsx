@@ -1,0 +1,59 @@
+/** One table of the business figures: the first rows here, all of them in the Excel. */
+import type { StatTable } from "../../services/stats-service";
+import { t } from "../../i18n/t";
+import { Empty, Panel } from "../../ui/kit";
+
+const SHOWN = 25;
+type Kind = StatTable["columns"][number]["kind"];
+
+export function showCell(v: string | number | null | undefined, kind?: Kind): string {
+  if (v === null || v === undefined || v === "") return t("common.dash");
+  if (typeof v !== "number") return v;
+  if (kind === "eur")
+    return v.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (kind === "percent") return t("stats.percent", { n: v });
+  if (kind === "days") return t("dash.days", { n: v });
+  return v.toLocaleString("en-GB");
+}
+
+export function StatTableView({ table, hint, wide }: { table: StatTable; hint?: string; wide?: boolean }) {
+  const { columns, rows, links } = table;
+  return (
+    <Panel title={table.title} icon="grid" className={wide ? "dash-wide" : undefined}>
+      {hint ? <p className="hint group-sub">{hint}</p> : null}
+      {!rows.length ? (
+        <Empty icon="inbox" title={t("stats.none")} />
+      ) : (
+        <div className="table-wrap">
+          <table className="grid ref-grid stats-table" data-testid={`stats-${table.key}`}>
+            <thead>
+              <tr>
+                {columns.map((c) => (
+                  <th key={c.label} scope="col" className={c.kind ? "num" : undefined}>
+                    {c.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.slice(0, SHOWN).map((r, i) => (
+                <tr key={i}>
+                  {columns.map((c, j) => (
+                    <td key={c.label} className={c.kind ? "num" : undefined}>
+                      {j === 0 && links?.[i] ? (
+                        <a href={links[i]}>{showCell(r[j])}</a>
+                      ) : (
+                        showCell(r[j], c.kind)
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {rows.length > SHOWN ? <p className="hint">{t("stats.more", { count: rows.length - SHOWN })}</p> : null}
+    </Panel>
+  );
+}

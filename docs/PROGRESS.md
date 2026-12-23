@@ -3,6 +3,13 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M15.2 Business figures on the dashboard (2026-12-23)
+
+- Four new tabs next to **Today**: **Time per part** (days from quote to SAP, per step and month, slowest step, open parts that wait more than 5 days), **Suppliers** (quotes, new parts, share, quoted value, new this year), **Number of parts** (created in SAP per month, year, tool line, type, manufacturer) and **Prices** (quoted value per month and supplier; the same part number offered more than once, lowest and highest price).
+- One year and one SAP system at a time; P50 counts as soon as a part was created there. **Tables to Excel** saves every table of the tab, whole.
+- No new fields: the figures are pure functions over parts, quotes, quote lines and SAP runs (`src/domain/analytics.ts`). Prices are the EUR prices written when the quote was read, so an old figure never changes with a new exchange rate.
+- Tests: `m15-2.test.ts`, the size test at 20,000 parts, `dashboard.e2e.ts`, accessibility on all four tabs.
+
 ## M14.1 to M14.5 Simpler app (2026-12-23)
 
 - **Settings** (M14.1): one tab **General** with 5 settings instead of five tabs with 19. The others are constants in `fixed-values.ts`; what an old SAP profile, `SAP_Settings` or a backup still says about them is not used. Links to the old tabs open General. A part can be cancelled without a reason.

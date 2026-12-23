@@ -167,8 +167,12 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "dashboard",
     title: "Dashboard",
     page: "dashboard",
-    summary: "What is open, what waits and how long it takes.",
+    summary: "What is open, what waits and how long it takes; suppliers, numbers and prices.",
     steps: [
+      "Today: the tiles and lists below. The other tabs have the figures for one year and one SAP system; Tables to Excel saves all tables of the tab.",
+      "Time per part: days from the quote to the SAP number, per step and month, and the open parts that wait more than 5 days.",
+      "Suppliers: quotes, new parts, share and quoted value. Number of parts: created in SAP per month, tool line, type and manufacturer.",
+      "Prices: quoted value per month and supplier, and part numbers offered more than once with the lowest and highest price.",
       "Tiles: open parts (and how many still miss key fields), waiting for SAP, created this month, median days from quote to SAP number.",
       "New parts and created in SAP per week or month: switch Weeks / Months; Show table lists the numbers.",
       "Missing and waiting lists the open parts that wait longest, with the key fields still empty.",

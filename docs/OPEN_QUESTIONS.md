@@ -44,7 +44,7 @@ after go-live.
     section 4. Nothing is changed yet. My recommendation: S-02 and S-03 first. Each fix is one new script version and one
     run in C48.
 22. **Try the document library** (you, once, about 10 minutes). The Power Apps tools can do it on paper: the SharePoint
-    connector can be added with its *actions* (create, read, replace, delete a file), and the SDK sends files as real
+    connector can be added with its _actions_ (create, read, replace, delete a file), and the SDK sends files as real
     bytes. Only a real try in Power Apps proves it:
     1. In SharePoint make a document library with the name `SAP_Documents`.
     2. In `react-app`: `npm run pa -- app add data-source --connector shared_sharepointonline --as action` and choose the
@@ -59,6 +59,8 @@ after go-live.
     - MRP 1, **Reorder Point** is 7.
     - Additional data, **Descriptions**: English and German, no Korean.
     - If one is different: send me the results file. Create nothing in P50 with this version before that.
+25. **When does a part wait too long?** The dashboard (Time per part) lists open parts that are more than **5 days** in the
+    same step. Is 5 right? It is one number in `react-app/src/domain/analytics.ts` (`WAIT_LIMIT_DAYS`).
 
 ## Decisions I took (tell me if you want them differently)
 

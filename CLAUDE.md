@@ -69,6 +69,7 @@ Paths are below `react-app/`.
 | SAP robot (Power Automate)      | `src/services/sap-robot-service.ts`, flow fields in `src/repositories/sharepoint/`                    | `tests/data/sap-robot.test.ts`                               |
 | Quote page and SAP Monitor page | `src/pages/quotes/QuoteDetail.tsx`, `src/pages/monitor/SapMonitorPage.tsx`                            | `tests/unit/quote-and-monitor-pages.test.tsx`                |
 | Duplicates                      | `src/domain/duplicates.ts`, `src/services/duplicate-service.ts`                                       | `tests/unit/duplicates.test.ts`                              |
+| Business figures (dashboard)    | `src/domain/analytics.ts`, `src/services/stats-service.ts`, `src/pages/dashboard/StatsTab.tsx`        | `tests/data/m15-2.test.ts`                                   |
 | Master list                     | `src/domain/master-list.ts`, `src/services/masterlist-service.ts`                                     | `tests/data/m5-4.test.ts`                                    |
 | Rights and users                | `src/domain/permissions.ts`, `src/services/users-service.ts`, `src/identity/access.ts`                | `tests/unit/access.test.ts`                                  |
 | Settings                        | `src/domain/settings-registry.ts`, `src/domain/fixed-values.ts`, `src/services/settings-service.ts`   | `tests/data/settings-service.test.ts`                        |

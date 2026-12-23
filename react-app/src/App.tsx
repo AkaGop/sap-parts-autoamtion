@@ -27,7 +27,7 @@ const NAV_KEY = "sap.nav.collapsed";
 const readFlag = (key: string) => readStored(key) === "1";
 
 function pageFor({ view, sub, sub2 }: Route): ReactNode {
-  if (view.key === "dashboard") return <DashboardPage />;
+  if (view.key === "dashboard") return <DashboardPage sub={sub} />;
   if (view.key === "parts") return <PartsPage sub={sub} />;
   if (view.key === "quotes") return <QuotesPage sub={sub} />;
   if (view.key === "sap-monitor") return <SapMonitorPage sub={sub} />;

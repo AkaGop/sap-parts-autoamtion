@@ -18,21 +18,23 @@ export function BarList({
   rows,
   label,
   testId,
+  format = String,
 }: {
   rows: readonly BarRow[];
   label: string;
   testId?: string;
+  format?: (v: number) => string;
 }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
     <ul className="bar-list" aria-label={label} data-testid={testId}>
       {rows.map((r) => (
-        <li key={r.key} title={`${r.label}: ${r.value}`}>
+        <li key={r.key} title={`${r.label}: ${format(r.value)}`}>
           <span className="bar-label">{r.href ? <a href={r.href}>{r.label}</a> : r.label}</span>
           <span className="bar-track" aria-hidden="true">
             <span className="bar-fill" style={{ width: `${(r.value / max) * 100}%` }} />
           </span>
-          <span className="bar-value">{r.value}</span>
+          <span className="bar-value">{format(r.value)}</span>
         </li>
       ))}
     </ul>
@@ -62,6 +64,11 @@ export function niceMax(v: number) {
   return 40 * p;
 }
 
+/** 1234 -> "1,234" */
+const shown = (v: number | undefined) => (v ?? 0).toLocaleString("en-GB");
+/** Room for the axis is small: 20000 -> "20k". */
+const axis = (v: number) => (v >= 10_000 ? `${v / 1000}k` : Number.isInteger(v) ? String(v) : v.toFixed(1));
+
 /** Keep the tooltip inside the chart: first quarter opens to the right, last quarter to the left. */
 const tipSide = (i: number, n: number) => (i < n / 4 ? " tip-start" : i >= (3 * n) / 4 ? " tip-end" : "");
 
@@ -90,7 +97,8 @@ export function ColumnChart({
     <div className="column-chart" data-testid={testId}>
       <div className="chart-head">
         <ul className="chart-legend">
-          {series.map((s, i) => (
+          {/* one series is named by the title of the chart */}
+          {(series.length > 1 ? series : []).map((s, i) => (
             <li key={s.key}>
               <span className={`swatch s${i + 1}`} aria-hidden="true" />
               {s.label}
@@ -120,7 +128,7 @@ export function ColumnChart({
                   <td>{r.label}</td>
                   {series.map((s) => (
                     <td key={s.key} className="num">
-                      {r.values[s.key] ?? 0}
+                      {shown(r.values[s.key])}
                     </td>
                   ))}
                 </tr>
@@ -135,7 +143,7 @@ export function ColumnChart({
               <g key={v}>
                 <line className="chart-grid" x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} />
                 <text className="chart-axis" x={PAD.left - 6} y={y(v) + 4} textAnchor="end">
-                  {Number.isInteger(v) ? v : v.toFixed(1)}
+                  {axis(v)}
                 </text>
               </g>
             ))}
@@ -189,7 +197,7 @@ export function ColumnChart({
                 <span key={s.key}>
                   <span className={`swatch s${i + 1}`} aria-hidden="true" />
                   {s.label}
-                  <b>{rows[hover]!.values[s.key] ?? 0}</b>
+                  <b>{shown(rows[hover]!.values[s.key])}</b>
                 </span>
               ))}
             </div>

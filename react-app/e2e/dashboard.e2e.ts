@@ -1,5 +1,29 @@
 import { expect, test } from "./sample-data";
 
+test("business figures: filters, charts and the Excel of each tab", async ({ page }) => {
+  await page.goto("/#/dashboard");
+  await page.getByRole("tab", { name: "Number of parts" }).click();
+  await expect(page).toHaveURL(/#\/dashboard\/parts/);
+  const filters = page.getByTestId("stats-filters");
+  await filters.getByLabel("Year").selectOption("");
+  await filters.getByLabel("SAP system").selectOption("");
+  await expect(page.getByTestId("stats-parts-types")).toContainText("New part");
+  await expect(page.getByTestId("stats-parts-years").locator("tbody tr").first()).toBeVisible();
+  for (const [tab, file] of [
+    ["Number of parts", "parts"],
+    ["Time per part", "time"],
+    ["Suppliers", "suppliers"],
+    ["Prices", "prices"],
+  ] as const) {
+    await page.getByRole("tab", { name: tab }).click();
+    await filters.getByLabel("Year").selectOption("");
+    const download = page.waitForEvent("download");
+    await filters.getByRole("button", { name: "Tables to Excel" }).click();
+    expect((await download).suggestedFilename()).toBe(`Statistics_${file}_all.xlsx`);
+  }
+  await expect(page.locator("main")).not.toContainText(/SP-\d{4}-|Q-\d{4}-|HO-\d{4}-/);
+});
+
 test("dashboard: KPI tiles, weeks / months, table view, links", async ({ page }) => {
   await page.goto("/#/dashboard");
   const kpis = page.getByTestId("dash-kpis");

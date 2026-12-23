@@ -23,7 +23,7 @@ test("part form: live checks, pickers, save, locked part", async ({ page }) => {
   await expect(checks).toContainText("10 of 12 required fields filled");
   await expect(page.locator('[data-field="desc_de"]')).toHaveClass(/missing/); // empty = amber, not red
   await page.getByLabel("Description DE *").fill("Pneumatikzylinder DSBC-32-100");
-  await page.getByLabel("Reorder point *").fill("2");
+  await page.getByLabel("MOQ *").fill("2");
   await expect(checks).toContainText(en["parts.allFilled"]);
 
   // class: typo -> error with suggestions; click one
@@ -102,10 +102,7 @@ test("Save and get text file, then change, cancel with a reason, reopen", async 
   await expect(page.locator(".page-head .chip")).toHaveText(/To fill/i);
   await bar.getByText(en["parts.more"], { exact: true }).click();
   await bar.getByRole("button", { name: en["wf.action.cancel"] }).click();
-  await dlg.getByLabel(en["wf.reason"]).fill("no");
-  await dlg.getByRole("button", { name: en["wf.action.cancel"] }).click();
-  await expect(dlg.getByRole("alert")).toContainText("at least 5 characters");
-  await dlg.getByLabel(en["wf.reason"]).fill("duplicate of the M18 sensor");
+  await dlg.getByLabel(en["wf.reasonOptional"]).fill("duplicate of the M18 sensor");
   await dlg.getByRole("button", { name: en["wf.action.cancel"] }).click();
   await expect(page.locator(".page-head .chip")).toHaveText(/Cancelled/i);
   await expect(page.getByTestId("workflow")).toContainText("duplicate of the M18 sensor");
