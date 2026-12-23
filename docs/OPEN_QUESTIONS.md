@@ -22,9 +22,8 @@ after go-live.
    archiving), the parts list should ask SharePoint only for one tab (status).
    **Please give a rough number** (parts per month, years to keep).
 
-3. **The audit log grows forever.** Every change is one entry in `SAP_Audit`. Is there a rule how long it must be
-   kept (e.g. 2 years, or forever for SAP-relevant changes)? Without a rule I keep everything; an archive / clean-up
-   step can be added to Settings > Data.
+3. ~~The audit log grows forever~~ **Answered 2026-12-23: 2 years**, older entries go to a file (M15.5, not needed
+   before the end of 2028).
 
 4. ~~A real results file from the Python tool~~ **Not needed:** the Python tool is not used any more (decision 106).
 
@@ -35,8 +34,7 @@ after go-live.
 6. **Confirm dialog** wording: title "Please confirm", the button says what happens ("Delete", "Restore", "Remove",
    "Reset test data", "Load start data").
 7. **"Test data loaded again"** is now a toast instead of a line inside the user menu.
-8. **`package-lock.json`** has a local change from an `npm install` in the Codespace (it drops optional packages
-   of `@napi-rs/canvas`). I did **not** commit it - it is not part of any change and would differ per machine.
+8. ~~`package-lock.json`~~ **Done:** it is committed and `npm ci` installs from it (checked 2026-12-23).
 
 ## For the next page reviews (one at a time, as agreed)
 
