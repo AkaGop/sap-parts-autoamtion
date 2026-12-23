@@ -41,10 +41,20 @@ export interface Repository<E extends EntityName> {
   create(data: NewRecord<E>): Promise<RecordOf<E>>;
   /** Fails with ConflictError when the stored version is not `expectedVersion`. */
   update(id: string, patch: Patch<E>, expectedVersion: number): Promise<RecordOf<E>>;
-  remove(id: string, expectedVersion: number): Promise<void>;
+  /** Returns what was deleted (without the content of a file). */
+  remove(id: string, expectedVersion: number): Promise<RecordOf<E>>;
   count(where?: Where<E>): Promise<number>;
   /** Many new records in one go (seed, Excel import). All are checked first; nothing is saved if one fails. */
   bulkCreate(data: NewRecord<E>[]): Promise<number>;
+}
+
+/** What the audit log needs beyond a repository: the record before a change, without reading it a second time. */
+export interface ChangingRepository<E extends EntityName> extends Repository<E> {
+  change(
+    id: string,
+    patch: Patch<E>,
+    expectedVersion: number,
+  ): Promise<{ before: RecordOf<E>; row: RecordOf<E> }>;
 }
 
 export const DEFAULT_PAGE = 100;

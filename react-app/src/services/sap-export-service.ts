@@ -12,6 +12,7 @@ import { APP_VERSION } from "../config/version";
 import { ValidationError, reasonOf } from "../repositories/errors";
 import { fromBase64, toBase64 } from "../domain/base64";
 import { TRAINING_MARK } from "../domain/training";
+import { eachAtOnce } from "./at-once";
 import type { DataService } from "./data-service";
 import { nameOf } from "./part-name";
 import { loadCheckRules } from "./part-rules";
@@ -79,8 +80,7 @@ export async function exportForSap(
   const allowedRaw = snap.values["export.allowedSystems"]?.value;
   const allowed = Array.isArray(allowedRaw) ? allowedRaw.map(String) : [];
   const parts: Part[] = [];
-  for (const id of input.partIds) {
-    const p = await ds.repo("parts").get(id);
+  for (const p of await eachAtOnce(input.partIds, (id) => ds.repo("parts").get(id))) {
     if (!p) issues.push({ field: "parts", message: "A chosen part was not found - open the list again" });
     else {
       const why = exportProblem(p, input.system, allowed);
@@ -133,25 +133,24 @@ export async function exportForSap(
     exported_by: input.user,
     exported_at: input.now.toISOString(),
   });
-  const done: Part[] = [];
+  let done: Part[];
   try {
-    for (const p of parts) {
-      done.push(
-        await ds
-          .repo("parts")
-          .update(
-            p.id,
-            { status: "in_handover", handover_batch_id: handover.id, reorder_point: p.moq ?? null },
-            p.version,
-          ),
-      );
+    done = await eachAtOnce(parts, async (p) => {
+      const sent = await ds
+        .repo("parts")
+        .update(
+          p.id,
+          { status: "in_handover", handover_batch_id: handover.id, reorder_point: p.moq ?? null },
+          p.version,
+        );
       await ds.log({
         entity: "parts",
         record_id: p.id,
         action: "transition",
         summary: `Ready for SAP -> Sent to SAP (${fileName})`,
       });
-    }
+      return sent;
+    });
     await ds
       .repo("handovers")
       .update(
@@ -250,11 +249,9 @@ export async function requestFilesFor(
 ): Promise<SapFiles> {
   const out: SapFiles = { files: [], failed: [], noRight: false };
   const bySystem = new Map<SapSystem, string[]>();
-  for (const id of partIds) {
-    const p = await ds.repo("parts").get(id);
+  for (const p of await eachAtOnce(partIds, (id) => ds.repo("parts").get(id)))
     if (p?.status === "ready_for_sap")
-      bySystem.set(p.sap_system, [...(bySystem.get(p.sap_system) ?? []), id]);
-  }
+      bySystem.set(p.sap_system, [...(bySystem.get(p.sap_system) ?? []), p.id]);
   if (!bySystem.size) return out;
   if (!input.can("sap.create")) return { ...out, noRight: true };
   for (const [system, ids] of [...bySystem].sort(([a], [b]) => a.localeCompare(b)))

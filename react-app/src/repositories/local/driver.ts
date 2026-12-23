@@ -49,7 +49,11 @@ export interface StorageDriver {
   put(table: string, row: Row): Promise<void>;
   /** Many rows in one transaction. `added`: all of them are new, nothing stored needs to be looked up. */
   putMany(table: string, rows: Row[], options?: { added?: boolean }): Promise<void>;
-  delete(table: string, id: string): Promise<void>;
+  /**
+   * Returns the row that was there (a storage that keeps files apart: without them). `check` sees it first and
+   * throws when it must not be deleted.
+   */
+  delete(table: string, id: string, check?: (row: Row | null) => void): Promise<Row | null>;
   clear(table?: string): Promise<void>;
   /** Readable ids start at 00001 again. */
   resetCounters(): Promise<void>;
@@ -97,8 +101,11 @@ export class MemoryDriver implements StorageDriver {
   async putMany(table: string, rows: Row[]) {
     for (const r of rows) this.table(table).set(r.id, clone(r));
   }
-  async delete(table: string, id: string) {
+  async delete(table: string, id: string, check?: (row: Row | null) => void) {
+    const row = this.table(table).get(id) ?? null;
+    check?.(row);
     this.table(table).delete(id);
+    return row;
   }
   async clear(table?: string) {
     if (table) this.tables.delete(table);

@@ -3,6 +3,17 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## Faster delete and text file (2026-12-23)
+
+- Reported by the user: deleting a quote and getting the text file take long. The app worked one row after the other and asked
+  SharePoint 5 to 9 times for each. Measured for a quote with 10 lines and parts, calls in a row: delete 124, now 24; text file
+  111, now 35.
+- Five rows at the same time (`at-once.ts`): delete a quote, clean up, text file for SAP, saving the fill table, parts from
+  lines. Parts still go before lines, lines before the quote; the text file is still kept last.
+- Fewer reads: a record is not read twice for the audit log, a delete does not download the PDF, and the whole list is only read for
+  duplicate numbers when such a number changes. The version checks stay as they were.
+- `tests/scale/calls.test.ts` counts the calls, so it cannot get slow again unseen.
+
 ## Start data can be loaded again (2026-12-23)
 
 - Reported by the user: no SAP profile in the app. The page said "Import the Defaults sheet", which does not exist; and when

@@ -7,6 +7,7 @@ import { fromForm, PART_FIELD_DEFS, toForm, type FormValues } from "../domain/pa
 import type { NewRecord, RecordOf } from "../domain/types";
 import { validateRecord, type FieldIssue } from "../domain/validate-record";
 import { ValidationError, reasonOf } from "../repositories/errors";
+import { eachAtOnce } from "./at-once";
 import type { DataService } from "./data-service";
 import type { PartLists } from "./part-rules";
 import { savePartForm } from "./parts-service";
@@ -146,7 +147,7 @@ export async function saveFillRows(
     work.push({ row, draft, data, clean });
   }
   if (issues.length) throw new ValidationError("parts", issues);
-  for (const { row, draft, data, clean } of work)
+  await eachAtOnce(work, async ({ row, draft, data, clean }) => {
     try {
       const part = row.part
         ? await savePartForm(ds, row.part, row.form, clean)
@@ -155,5 +156,6 @@ export async function saveFillRows(
     } catch (e) {
       out.failed.push({ key: row.key, reason: reasonOf(e) });
     }
+  });
   return out;
 }

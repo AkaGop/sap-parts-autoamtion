@@ -168,6 +168,10 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
   }
 
   async update(id: string, patch: Patch<E>, expectedVersion: number): Promise<RecordOf<E>> {
+    return (await this.change(id, patch, expectedVersion)).row;
+  }
+
+  async change(id: string, patch: Patch<E>, expectedVersion: number) {
     this.rejectSystemFields(patch);
     const current = await this.current(id, expectedVersion);
     const row = {
@@ -179,17 +183,22 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
     } as unknown as Row;
     await this.check(row, current as unknown as Row);
     await this.driver.put(this.entity, row);
-    return row as unknown as RecordOf<E>;
+    return { before: current, row: row as unknown as RecordOf<E> };
   }
 
   async remove(id: string, expectedVersion: number) {
-    await this.current(id, expectedVersion);
-    await this.driver.delete(this.entity, id);
+    const gone = await this.driver.delete(this.entity, id, (row) =>
+      this.sameVersion(id, row && (withoutRetired(this.entity, row) as RecordOf<E>), expectedVersion),
+    );
+    return gone as unknown as RecordOf<E>;
   }
 
   /** The stored record, or ConflictError/NotFoundError when it is not the version the caller saw. */
   private async current(id: string, expectedVersion: number): Promise<RecordOf<E>> {
-    const current = await this.get(id);
+    return this.sameVersion(id, await this.get(id), expectedVersion);
+  }
+
+  private sameVersion(id: string, current: RecordOf<E> | null, expectedVersion: number): RecordOf<E> {
     if (!current) {
       if (expectedVersion > 0) throw new ConflictError(this.entity, id, expectedVersion, null);
       throw new NotFoundError(this.entity, id);
@@ -215,12 +224,16 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
   private async check(row: Row, stored?: Row) {
     const newer = (name: string) => !(name in this.fields) && row[name] === stored?.[name];
     const issues = validateRecord(this.entity, row).filter((i) => !stored || !newer(i.field));
-    const uniques = Object.entries(this.fields).filter(([, d]) => d.unique);
+    // a value that is empty or stays as it was cannot be a new duplicate: the list need not be read for it
+    const filled = (v: unknown) => v !== null && v !== undefined && v !== "";
+    const uniques = Object.entries(this.fields).filter(
+      ([name, d]) => d.unique && filled(norm(row[name])) && row[name] !== stored?.[name],
+    );
     if (uniques.length) {
       const others = (await this.rows({ fresh: true })).filter((r) => r.id !== row.id) as unknown as Row[];
       for (const [name, def] of uniques) {
         const v = norm(row[name]);
-        if (v !== null && v !== undefined && v !== "" && others.some((o) => norm(o[name]) === v))
+        if (others.some((o) => norm(o[name]) === v))
           issues.push({ field: name, message: `${def.label} "${String(row[name])}" already exists` });
       }
     }

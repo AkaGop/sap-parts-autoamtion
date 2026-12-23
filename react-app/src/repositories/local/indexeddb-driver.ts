@@ -60,8 +60,11 @@ export class IndexedDbDriver implements StorageDriver {
       tx.onabort = () => reject(tx.error);
     });
   }
-  async delete(table: string, id: string) {
+  async delete(table: string, id: string, check?: (row: Row | null) => void) {
+    const row = await this.get(table, id);
+    check?.(row);
     await req((await this.store(table, "readwrite")).delete(id));
+    return row;
   }
   async clear(table?: string) {
     for (const t of table ? [table] : [...this.tables, META])

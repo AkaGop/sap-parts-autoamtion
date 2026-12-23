@@ -172,6 +172,8 @@ Generated, never edit by hand:
 - Fields marked `flow` (robot columns of SAP_Handovers) are written by a Power Automate flow: SharePoint reads them
   from the column, not from `data_json`; `robot_result` may come in pieces in SAP_Files (`docs/SAP_ROBOT.md`).
 - Removed fields stay in old records and backups: list them in `RETIRED_FIELDS` (`schema.ts`), or saving fails.
+- Each SharePoint call takes about a third of a second: many rows go through `eachAtOnce` (`services/at-once.ts`), never one by one in a
+  loop. `tests/scale/calls.test.ts` counts the calls.
 - SharePoint has no transactions: a write of many rows can stop half way. Make steps repeatable.
 - `src/i18n/en.ts` keys are often built in code (`t(`monitor.find.${key}`)`), so a search for the full key is no
   proof that a text is unused.

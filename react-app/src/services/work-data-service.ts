@@ -6,6 +6,7 @@ import type { Permission } from "../domain/permissions";
 import type { RecordOf } from "../domain/types";
 import { LOCKED_STATUSES } from "../domain/workflow";
 import { ValidationError } from "../repositories/errors";
+import { eachAtOnce } from "./at-once";
 import type { DataService } from "./data-service";
 
 /** Takes parts out of their SAP runs; a run left without parts is deleted. */
@@ -32,11 +33,11 @@ async function dropFromRuns(ds: DataService, partIds: ReadonlySet<string>) {
 export async function removeParts(ds: DataService, parts: readonly RecordOf<"parts">[]): Promise<number> {
   const gone = parts.filter((p) => !LOCKED_STATUSES.has(p.status));
   await dropFromRuns(ds, new Set(gone.map((p) => p.id)));
-  for (const p of gone) {
+  await eachAtOnce(gone, async (p) => {
     for (const a of await ds.repo("attachments").all({ part_id: p.id }))
       await ds.repo("attachments").remove(a.id, a.version);
     await ds.repo("parts").remove(p.id, p.version);
-  }
+  });
   return gone.length;
 }
 

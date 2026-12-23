@@ -132,6 +132,8 @@ export class SharePointDriver implements StorageDriver {
   private readonly clock: () => number;
   /** files that could not be read: a save of their record must not take the empty content for a deleted file */
   private readonly unread = new Map<string, string>();
+  /** the last claim of each counter */
+  private readonly counting = new Map<string, Promise<number>>();
   /** seen that SharePoint counts one version per save: only then a jump means that someone saved in between */
   private countsSaves = false;
 
@@ -273,10 +275,11 @@ export class SharePointDriver implements StorageDriver {
 
   /** The stored item of an id, read fresh. The oldest one, should there be two. */
   private async item(table: string, id: string): Promise<Stored | null> {
-    const items = (await this.client.read(listOf(table), { app_id: id })).sort(
-      (a, b) => Number(a.ID) - Number(b.ID),
-    );
-    for (const it of items) {
+    return this.pick(table, id, await this.client.read(listOf(table), { app_id: id }));
+  }
+
+  private pick(table: string, id: string, items: ListItem[]): Stored | null {
+    for (const it of items.sort((a, b) => Number(a.ID) - Number(b.ID))) {
       const r = fromItem(it);
       if (r && r.id === id)
         return { itemId: String(it.ID), stored: withFlow(table, r, it), saves: savesOf(it) };
@@ -533,9 +536,13 @@ export class SharePointDriver implements StorageDriver {
   }
 
   /** File pieces first: when this stops on the way, the row is still there and it can be done again. */
-  async delete(table: string, id: string): Promise<void> {
-    if (!this.has(table)) return;
+  async delete(table: string, id: string, check?: (row: Row | null) => void): Promise<Row | null> {
+    if (!this.has(table)) return null;
     const items = await this.client.read(listOf(table), { app_id: id });
+    // without a check (restore) a damaged row goes too
+    const found = check ? this.pick(table, id, items) : null;
+    const row = found && this.plain(table, found.stored);
+    check?.(row);
     await this.removeFiles([
       ...this.libraryFilesOf(table, items),
       ...[...fileFields(table), ...flowNotes(table)].map((f) => ({ key: fileKey(table, id, f), rev: null })),
@@ -543,6 +550,7 @@ export class SharePointDriver implements StorageDriver {
     for (const it of items) await this.client.remove(listOf(table), String(it.ID));
     this.written(table);
     this.cache.get(table)?.rows.delete(id);
+    return row;
   }
 
   /**
@@ -771,8 +779,15 @@ export class SharePointDriver implements StorageDriver {
     );
   }
 
+  /** One after the other in this app: claims made at the same time would only get in each other's way. */
+  nextCounter(name: string): Promise<number> {
+    const mine = (this.counting.get(name) ?? Promise.resolve(0)).catch(() => 0).then(() => this.claim(name));
+    this.counting.set(name, mine);
+    return mine;
+  }
+
   /** Next value of a counter: add a claim, the lowest SharePoint ID among equal claims wins. */
-  async nextCounter(name: string): Promise<number> {
+  private async claim(name: string): Promise<number> {
     const claims = async () =>
       (await this.client.read(COUNTERS_LIST, { counter: name })).map((i: ListItem) => ({
         itemId: Number(i.ID),

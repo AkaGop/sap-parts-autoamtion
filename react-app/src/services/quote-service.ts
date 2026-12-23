@@ -32,6 +32,7 @@ import { LOCKED_STATUSES } from "../domain/workflow";
 import { ValidationError } from "../repositories/errors";
 import { cleanFileName } from "./attachment-service";
 import { fromBase64, toBase64 } from "../domain/base64";
+import { eachAtOnce } from "./at-once";
 import type { DataService } from "./data-service";
 import { extOf } from "./file-name";
 import { loadDuplicateSource } from "./duplicate-service";
@@ -512,10 +513,11 @@ export async function deleteQuote(
   await removeParts(ds, parts);
   const left = new Set((await ds.repo("parts").all({ quote_id: quote.id })).map((p) => p.id));
   const kept = left.size;
-  for (const l of await ds.repo("quoteLines").all({ quote_id: quote.id }))
+  await eachAtOnce(await ds.repo("quoteLines").all({ quote_id: quote.id }), async (l) => {
     if (!kept) await ds.repo("quoteLines").remove(l.id, l.version);
     else if (l.part_id && !left.has(l.part_id))
       await ds.repo("quoteLines").update(l.id, { part_id: null }, l.version);
+  });
   if (!kept) await ds.repo("quotes").remove(quote.id, quote.version);
   else await archiveQuote(ds, quote, input);
   return { parts: parts.length, kept };
@@ -682,7 +684,10 @@ export async function createPartsFromQuote(
   input: PartInput,
 ): Promise<CreatedFromQuote> {
   const { drafts, skipped } = await draftParts(ds, quoteId, lineIds, input);
-  const created: CreatedFromQuote["created"] = [];
-  for (const d of drafts) created.push({ line_id: d.line.id, pos: d.pos, part: await createDraft(ds, d) });
+  const created = await eachAtOnce(drafts, async (d) => ({
+    line_id: d.line.id,
+    pos: d.pos,
+    part: await createDraft(ds, d),
+  }));
   return { created, skipped };
 }

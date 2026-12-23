@@ -9,7 +9,7 @@ import type { AuditEntry, NewRecord, Patch, RecordOf } from "../domain/types";
 import type { Permission } from "../domain/permissions";
 import { RESTORE_RIGHTS, WRITE_RIGHTS } from "../domain/write-rights";
 import { ValidationError } from "../repositories/errors";
-import type { ListQuery, Repository, Where } from "../repositories/repository";
+import type { ChangingRepository, ListQuery, Repository, Where } from "../repositories/repository";
 
 export type AuditAction = AuditEntry["action"];
 export type Changes = Record<string, [unknown, unknown]>;
@@ -131,7 +131,7 @@ function nameOf(entity: EntityName, row: Record<string, unknown>) {
 
 class AuditedRepository<E extends EntityName> implements Repository<E> {
   constructor(
-    private readonly inner: Repository<E>,
+    private readonly inner: ChangingRepository<E>,
     private readonly write: DataService["log"],
     private readonly can: (p: Permission) => boolean,
   ) {}
@@ -190,8 +190,7 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
   }
   async update(id: string, patch: Patch<E>, expectedVersion: number) {
     this.allowed();
-    const before = await this.inner.get(id);
-    const row = await this.inner.update(id, patch, expectedVersion);
+    const { before, row } = await this.inner.change(id, patch, expectedVersion);
     const changes = diff(
       auditView(this.entity, before as unknown as Record<string, unknown>),
       auditView(this.entity, row as unknown as Record<string, unknown>),
@@ -208,16 +207,16 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
   }
   async remove(id: string, expectedVersion: number) {
     this.allowed();
-    const before = await this.inner.get(id);
-    await this.inner.remove(id, expectedVersion);
-    const b = before as unknown as Record<string, unknown>;
+    const gone = await this.inner.remove(id, expectedVersion);
+    const b = gone as unknown as Record<string, unknown>;
     await this.write({
       entity: this.entity,
       record_id: id,
       action: "delete",
-      summary: `Deleted ${before ? nameOf(this.entity, b) : id}`,
+      summary: `Deleted ${nameOf(this.entity, b)}`,
       changes: diff(auditView(this.entity, b), null),
     });
+    return gone;
   }
 }
 
@@ -239,15 +238,15 @@ class ReadOnlyRepository<E extends EntityName> extends AuditedRepository<E> {
 
 export function createDataService(
   backend: string,
-  makeRepo: <E extends EntityName>(entity: E) => Repository<E>,
+  makeRepo: <E extends EntityName>(entity: E) => ChangingRepository<E>,
   ctx: ServiceContext,
   replaceAll?: DataService["replaceAll"],
   storage: Partial<StorageExtras> = {},
 ): DataService {
-  const raw = new Map<EntityName, Repository<EntityName>>();
+  const raw = new Map<EntityName, ChangingRepository<EntityName>>();
   const rawRepo = <E extends EntityName>(e: E) => {
-    if (!raw.has(e)) raw.set(e, makeRepo(e) as unknown as Repository<EntityName>);
-    return raw.get(e) as unknown as Repository<E>;
+    if (!raw.has(e)) raw.set(e, makeRepo(e) as unknown as ChangingRepository<EntityName>);
+    return raw.get(e) as unknown as ChangingRepository<E>;
   };
   const log: DataService["log"] = async (entry) => {
     await rawRepo("audit").create({
