@@ -39,7 +39,8 @@ test("phase 1: settings, SAP profile, rights, audit log and backup work on the p
 
   await page.goto("/#/settings/general");
   await page.locator(".setting-row").first().waitFor({ timeout: 30_000 });
-  await page.getByRole("radio", { name: en["option.EXCEL"] }).check({ force: true });
+  // the sample data starts with "Fill in Excel"
+  await page.getByRole("radio", { name: en["option.APP"] }).check({ force: true });
   await page.getByRole("button", { name: en["common.save"] }).click();
   await expect(page.getByText("Settings saved (1)")).toBeVisible();
 

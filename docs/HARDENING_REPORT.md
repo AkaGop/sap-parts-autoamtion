@@ -95,3 +95,33 @@ New text checks (`tests/data/m12-7.test.ts`) keep it that way.
 
 **My recommendation:** S-02 and S-03 first (small, they protect against a second material and a missing valuation type),
 then S-04 and S-05, then S-01 together with the app.
+
+## 5. State at the end (2026-12-23)
+
+All 24 findings of section 2 are fixed.
+
+| Phase                       | State                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------- |
+| 1 Baseline, report (M10)    | Done                                                                                              |
+| 2 Safety (M11)              | Done; three checks on the real SharePoint (OPEN_QUESTIONS 17, 18, 20)                             |
+| 3 Ready to support (M12)    | Done; the two new lists have to be made once (19)                                                 |
+| 4 Size and quality (M13)    | Done; one index in SharePoint (23)                                                                |
+| 5 Simpler app (M14)         | Done; one run in C48 (24)                                                                         |
+| 6 New features (M15)        | Business figures, training app, check against SAP done (try a real MB52 file, 26)                 |
+| 6 Files in a library, M15.3 | Waits for the trial in Power Apps (22)                                                            |
+| 6 Audit archive, M15.5      | Waits for the library; not needed before the end of 2028 (28)                                     |
+| SAP script                  | Not changed; which of the 11 spots to fix is the user's decision (21)                             |
+
+| Check                   | At the start           | Now                                |
+| ----------------------- | ---------------------- | ---------------------------------- |
+| `npm test`              | 1,688 passed           | 1,906 passed                       |
+| Coverage, branches      | not enforced           | 90.48 %, limit 90 %                |
+| Browser tests           | 103 of 111 passed      | 112 of 112 passed                  |
+| Training app            | did not exist          | 2 of 2 passed                      |
+| Smoke test on the build | OK                     | 7 of 7 passed (1)                  |
+| `npm audit --omit=dev`  | 3 high, 1 moderate     | 0                                  |
+
+(1) One of them failed at first: it chose a setting that was chosen already. The test was corrected, not the app, and it
+passed on the same build.
+
+Not checked, because it needs the real environment: Power Apps, SharePoint, SAP, the robot.
