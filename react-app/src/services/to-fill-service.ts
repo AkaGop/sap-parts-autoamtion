@@ -28,7 +28,7 @@ import {
 } from "../domain/to-fill";
 import { Translator } from "../domain/translator";
 import type { RecordOf } from "../domain/types";
-import { ValidationError } from "../repositories/errors";
+import { ValidationError, reasonOf } from "../repositories/errors";
 import type { DataService } from "./data-service";
 import { readWorkbook } from "./excel-read";
 import type { PartLists } from "./part-rules";
@@ -487,7 +487,7 @@ export async function applyToFill(
         out.kept.push(...res.kept);
       }
     } catch (e) {
-      out.kept.push({ part: r.part, reason: e instanceof Error ? e.message : String(e) });
+      out.kept.push({ part: r.part, reason: reasonOf(e) });
     }
   }
   return out;

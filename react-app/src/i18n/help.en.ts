@@ -34,7 +34,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
     tips: [
       "The list below the three steps on Parts has one line per quote: where it stands and what to do next.",
-      "To start with an empty app: user menu, Delete all parts and quotes. Classes, suppliers, settings and users stay. It cannot be undone.",
+      "To start with an empty app after testing: Settings > Data > Start fresh (admin). It saves a backup first. Classes, suppliers, settings and users stay. Possible only until the first part goes to P50.",
       "Parts left without a quote (from older deletes) are not counted on the Parts page. Settings > Data > Clean up deletes them; parts created in SAP stay.",
     ],
   },
@@ -126,7 +126,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Created, please check: the part has an SAP number, but something is missing or looks wrong, for example empty class values or a German purchase order text in the place of the English one. Correct it in MM02.",
       "Failed: correct what SAP complains about, then click New text file on the run. To change a part, click Open the part, then Change this part.",
       "Waiting for SAP: run the script. Without it, click the part, then Values for SAP, Enter SAP number or Not created.",
-      "SAP robot (when it is switched on in Settings): on the Parts page click Save and start SAP robot, or click Start SAP robot on the run here. Keep your PC on and unlocked. The run shows waiting, working, then done, and the results are saved by themselves. Failed: the run says why; correct it and start the robot again.",
+      "SAP robot (when it is switched on in Settings): on the Parts page click Save and start SAP robot, or click Start SAP robot on the run here. Keep your PC on and unlocked. The run shows waiting, working, then done, and the results are saved by themselves. Failed: the run says why; correct it and start the robot again. No answer for a long time: Take the run back, then run the script by hand.",
       "Archive takes a run off the page. You find it under Archived and can bring it back. The parts do not change.",
       "When the last part of a quote is in SAP, the app says so and offers to archive the quote too.",
     ],

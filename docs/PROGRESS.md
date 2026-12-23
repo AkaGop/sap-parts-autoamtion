@@ -3,6 +3,19 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M12.1 to M12.6 Ready to support (2026-12-23)
+
+- **Error log** (M12.1): every error a person sees, and every one nobody caught, goes to the new list `SAP_ErrorLog` (when, who, page, message, technical detail, app and script version). Settings > **Error log** shows it, newest first. Offline: it is written with the next one. Nothing leaves the site.
+- People read what happened and what to do, never the raw text of SharePoint (`ui/errors.ts`, one place).
+- New lists are **optional**: without `SAP_ErrorLog` and `SAP_MachineNames` the app starts and works, and says what is missing. Steps: `docs/GO_LIVE.md`, step 2.
+- **Version** (M12.2): Help shows app version, commit, day of the build and script version; the text file for SAP has them too (a line the script does not read).
+- **Start fresh** (M12.3): Settings > Data, admin only, on both storages; replaces "Delete all parts and quotes". Saves a backup first, asks to type START FRESH, deletes work, files, change history and error log, starts part numbers again. Refused as soon as a part went to P50. Stopped half way, it can be done again (tested before every single write).
+- **Changes made outside the app** (M12.4): every record carries a checksum. Settings > Data > Check now lists rows changed, damaged, added or doubled by hand in SharePoint, with who and when, also in the audit log. It finds edits by hand; somebody who works out the checksum again is not found.
+- **Two storages** (M12.5): `npm run dev:local`, `dev:sharepoint`, `build:local`, `build:sharepoint`; `npm run publish` refuses a build that keeps data in the browser or has changes not committed. A backup goes from one storage to the other (test). The SAP robot is refused in local mode, where no flow can see the run.
+- **SAP robot without an answer** (M12.6): after 15 minutes of waiting, or 30 minutes + 5 per part of working, the run says so and can be taken back for the script by hand. Results that come later are still taken, once.
+- Tests: `error-log.test.tsx`, `m12-4.test.ts`, contract tests for Start fresh on all storages, `sap-robot.test.ts`, `backup.test.ts`, `publish-check.test.ts`.
+- Not proven: the check for outside changes on real SharePoint rows, see `docs/OPEN_QUESTIONS.md`.
+
 ## M12.8 Input files (2026-12-23)
 
 - `pdfjs-dist` 5.7 -> 6.5: closes a hole through which a manipulated PDF could run its own code in the app. All frozen reader answers are the same (907 tests).

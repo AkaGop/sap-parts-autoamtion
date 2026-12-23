@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { useConfirm } from "../ui/Confirm";
-import { useToast } from "../ui/Toasts";
 import { useApp } from "../app/AppContext";
 import { t } from "../i18n/t";
 import { Icon } from "../ui/Icon";
@@ -18,11 +16,8 @@ export function initials(name: string) {
 }
 
 export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (key: Theme["key"]) => void }) {
-  const { access, can, deleteWorkData } = useApp();
-  const confirm = useConfirm();
-  const toast = useToast();
+  const { access } = useApp();
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -38,30 +33,6 @@ export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (ke
       document.removeEventListener("keydown", close);
     };
   }, [open]);
-
-  async function onDeleteAll() {
-    if (!deleteWorkData) return;
-    const ok = await confirm({
-      message: t("menu.deleteAllConfirm"),
-      action: t("menu.deleteAllAction"),
-      danger: true,
-    });
-    if (!ok) return;
-    setBusy(true);
-    try {
-      const n = await deleteWorkData();
-      toast("success", t("menu.deleteAllDone", n));
-      // pages read their data once: open Parts fresh, so the old lines are gone at once
-      window.setTimeout(() => {
-        window.location.hash = "#/parts";
-        window.location.reload();
-      }, 1500);
-    } catch (e) {
-      toast("error", e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const local = access.source === "local";
   return (
@@ -120,18 +91,6 @@ export function UserMenu({ theme, onTheme }: { theme: Theme["key"]; onTheme: (ke
           {local ? (
             <>
               <div className="menu-sep" />
-              {deleteWorkData && can("settings.edit") ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="menu-item"
-                  disabled={busy}
-                  onClick={() => void onDeleteAll()}
-                >
-                  <Icon name="trash" size={16} />
-                  {t("menu.deleteAll")}
-                </button>
-              ) : null}
               <div className="menu-row muted">{t("menu.localMode")}</div>
             </>
           ) : null}

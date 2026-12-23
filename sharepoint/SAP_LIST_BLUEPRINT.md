@@ -47,6 +47,8 @@ A test fails when this file is out of date.
 | 17 | [SAP_Roles](#sap_roles) | Roles and their permission keys (role names decided later). | 2 |
 | 18 | [SAP_Attachments](#sap_attachments) | Files of a part (datasheet, photo, drawing). Local mode: the file is kept in the browser; SharePoint: list SAP_Files, read only when the file is opened (decision 71). | 6 |
 | 19 | [SAP_AuditLog](#sap_auditlog) | Who changed what and when. Written by the app on every save; never edited. | 7 |
+| 20 | [SAP_ErrorLog](#sap_errorlog) | What went wrong in the app, for support. Written by the app only; nothing leaves the site. | 7 |
+| 21 | [SAP_MachineNames](#sap_machinenames) | Master list: the machine manufacturer that belongs to a Use for name. | 2 |
 
 ## SAP_Parts
 
@@ -387,6 +389,29 @@ Who changed what and when. Written by the app on every save; never edited. App e
 | `action` | Action | Choice | yes |  | choices: create, update, delete, transition, import, export, restore |
 | `summary` | Summary | Single line of text |  |  |  |
 | `changes` | Changes (field: old -> new) | Multiple lines of text (JSON) |  |  |  |
+
+## SAP_ErrorLog
+
+What went wrong in the app, for support. Written by the app only; nothing leaves the site. App entity `errors`; record name: `message`.
+
+| Column | Label | SharePoint type | Required | Indexed | Notes |
+|---|---|---|---|---|---|
+| `at` | At | Date and time | yes | yes |  |
+| `by` | By | Single line of text | yes | yes |  |
+| `app_version` | App version | Single line of text | yes |  |  |
+| `script_version` | SAP script version | Single line of text |  |  |  |
+| `page` | Page | Single line of text |  |  |  |
+| `message` | Message shown | Single line of text | yes |  |  |
+| `detail` | Technical detail | Multiple lines of text (plain) |  |  |  |
+
+## SAP_MachineNames
+
+Master list: the machine manufacturer that belongs to a Use for name. App entity `machineNames`; record name: `use_for`.
+
+| Column | Label | SharePoint type | Required | Indexed | Notes |
+|---|---|---|---|---|---|
+| `use_for` | Use for | Single line of text | yes |  | unique |
+| `manufacturer` | Machine manufacturer | Single line of text | yes |  |  |
 
 ## Lists the storage adds
 

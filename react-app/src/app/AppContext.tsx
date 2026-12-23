@@ -11,7 +11,6 @@ export interface AppState {
   /** Re-read users and roles (after they were edited). */
   refreshAccess(): Promise<void>;
   /** Local mode: delete all parts and quotes; reference data, users and settings stay. */
-  deleteWorkData?: () => Promise<{ parts: number; quotes: number }>;
 }
 
 export const AppContext = createContext<AppState | null>(null);

@@ -2,6 +2,8 @@
  * Help (M6.3, decision 69): the topics of src/i18n/help.en.ts with a search, a contents list and a link to the
  * page each topic explains. #/help/<topic> opens one topic (the "?" button in the top bar uses the current page).
  */
+import { APP_VERSION } from "../../config/version";
+import { SCRIPT_VERSION } from "../../domain/sap-request";
 import { useEffect, useMemo, useState } from "react";
 import { HELP_INTRO, HELP_TOPICS, type HelpTopic } from "../../i18n/help.en";
 import { t } from "../../i18n/t";
@@ -27,6 +29,9 @@ export function HelpPage({ sub }: { sub?: string }) {
     <>
       <PageHead title={t("nav.help")} sub={t("page.help.sub")} />
       <p className="help-intro">{HELP_INTRO}</p>
+      <p className="hint" data-testid="app-version">
+        {t("help.version", { app: APP_VERSION, script: SCRIPT_VERSION })}
+      </p>
       <div className="help-layout">
         <nav className="help-toc" aria-label={t("help.contents")}>
           <div className="field">

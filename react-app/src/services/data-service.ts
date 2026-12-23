@@ -3,6 +3,7 @@
  * Backends (local now, SharePoint later) only provide plain repositories; auditing lives here once.
  */
 import { ENTITY_NAMES, SCHEMA, SYSTEM_FIELDS, type EntityName, type FieldDef } from "../domain/schema";
+import type { OutsideReport } from "../domain/outside-check";
 import type { AuditEntry, NewRecord, Patch, RecordOf } from "../domain/types";
 import type { Permission } from "../domain/permissions";
 import { RESTORE_RIGHTS, WRITE_RIGHTS } from "../domain/write-rights";
@@ -19,6 +20,21 @@ export interface DataService {
   repo<E extends EntityName>(entity: E): Repository<E>;
   /** Local mode only: replace every table with these rows as they are (ids, versions kept) - backup restore. */
   replaceAll?: (tables: Partial<Record<EntityName, Record<string, unknown>[]>>) => Promise<void>;
+  /** false = an optional list that is not made in SharePoint yet. */
+  hasList(entity: EntityName): boolean;
+  /** Keeps an error for support (Settings > Error log). Never fails: without the list, or offline, it waits. */
+  keepError(entry: NewRecord<"errors">): Promise<void>;
+  /** SharePoint only: rows that were changed by hand in the lists, past the app. */
+  checkOutside?: () => Promise<OutsideReport>;
+  /** true = Power Automate flows can see the runs, so the SAP robot can work (SharePoint only). */
+  readonly flows: boolean;
+  /** The next read of every list comes from the storage, not from what was read seconds ago. */
+  refresh(): void;
+  /**
+   * Start fresh only (start-fresh-service.ts): empties these lists without a word in the audit log, which may be one
+   * of them; `counters` = readable ids start again.
+   */
+  wipe?: (entities: readonly EntityName[], counters: boolean) => Promise<void>;
   /** File content that belongs to no row any more is removed (SharePoint only). */
   cleanUpFiles?: () => Promise<number>;
   /** Extra audit entries written by services (status changes, imports, exports). */
@@ -30,6 +46,12 @@ export interface DataService {
     changes?: Changes;
   }): Promise<void>;
 }
+
+/** What a storage can do beyond records. */
+type StorageExtras = Pick<
+  DataService,
+  "cleanUpFiles" | "hasList" | "wipe" | "checkOutside" | "refresh" | "flows"
+>;
 
 export interface ServiceContext {
   now(): Date;
@@ -189,19 +211,19 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
   }
 }
 
-/** The audit log can be read, never edited through the app. */
+/** The audit log and the error log can be read, never edited through the app. */
 class ReadOnlyRepository<E extends EntityName> extends AuditedRepository<E> {
   override create(): Promise<never> {
-    return Promise.reject(new Error("The audit log is written by the app only"));
+    return Promise.reject(new Error("This log is written by the app only"));
   }
   override update(): Promise<never> {
-    return Promise.reject(new Error("The audit log cannot be changed"));
+    return Promise.reject(new Error("This log cannot be changed"));
   }
   override bulkCreate(): Promise<never> {
-    return Promise.reject(new Error("The audit log is written by the app only"));
+    return Promise.reject(new Error("This log is written by the app only"));
   }
   override remove(): Promise<never> {
-    return Promise.reject(new Error("The audit log cannot be changed"));
+    return Promise.reject(new Error("This log cannot be changed"));
   }
 }
 
@@ -210,7 +232,7 @@ export function createDataService(
   makeRepo: <E extends EntityName>(entity: E) => Repository<E>,
   ctx: ServiceContext,
   replaceAll?: DataService["replaceAll"],
-  cleanUpFiles?: DataService["cleanUpFiles"],
+  storage: Partial<StorageExtras> = {},
 ): DataService {
   const raw = new Map<EntityName, Repository<EntityName>>();
   const rawRepo = <E extends EntityName>(e: E) => {
@@ -229,6 +251,21 @@ export function createDataService(
     });
   };
   const can = (p: Permission) => ctx.can?.(p) ?? true;
+  // errors that could not be written (offline) go with the next one
+  let waiting: NewRecord<"errors">[] = [];
+  const keepError: DataService["keepError"] = async (entry) => {
+    if (storage.hasList && !storage.hasList("errors")) return;
+    waiting = [...waiting, entry].slice(-20);
+    const now = waiting;
+    waiting = [];
+    for (const [i, e] of now.entries())
+      try {
+        await rawRepo("errors").create(e);
+      } catch {
+        waiting = [...now.slice(i), ...waiting].slice(-20);
+        return;
+      }
+  };
   const wrapped = new Map<EntityName, Repository<EntityName>>();
   return {
     backend,
@@ -239,14 +276,25 @@ export function createDataService(
           await replaceAll(tables);
         }
       : undefined,
-    cleanUpFiles,
+    cleanUpFiles: storage.cleanUpFiles,
+    checkOutside: storage.checkOutside,
+    flows: storage.flows ?? false,
+    refresh: storage.refresh ?? (() => {}),
+    wipe: storage.wipe
+      ? async (entities, counters) => {
+          for (const right of RESTORE_RIGHTS) requireRight({ can }, right, "settings");
+          await storage.wipe!(entities, counters);
+        }
+      : undefined,
+    hasList: storage.hasList ?? (() => true),
+    keepError,
     log,
     repo<E extends EntityName>(entity: E): Repository<E> {
       if (!ENTITY_NAMES.includes(entity)) throw new Error(`Unknown entity ${entity}`);
       if (!wrapped.has(entity)) {
         const inner = rawRepo(entity);
         const r =
-          entity === "audit"
+          entity === "audit" || entity === "errors"
             ? new ReadOnlyRepository(inner, log, can)
             : new AuditedRepository(inner, log, can);
         wrapped.set(entity, r as unknown as Repository<EntityName>);

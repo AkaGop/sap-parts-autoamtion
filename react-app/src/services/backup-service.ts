@@ -3,7 +3,7 @@
  * A file is checked completely before anything is replaced: format, version, known lists, every row valid,
  * ids unique. Restore replaces everything and then writes one "restore" audit entry.
  */
-import { ENTITY_NAMES, SCHEMA, withoutRetired, type EntityName, type FieldDef } from "../domain/schema";
+import { BACKUP_ENTITIES, SCHEMA, withoutRetired, type EntityName, type FieldDef } from "../domain/schema";
 import { managers } from "../domain/access-rules";
 import { ADMIN_ROLE, ALL_PERMISSIONS, isAdminRole } from "../domain/permissions";
 import type { Role, User } from "../domain/types";
@@ -27,7 +27,7 @@ export async function buildBackup(ds: DataService, by: string, now = new Date())
   // it holds everything, users and prices too
   requireRight(ds, "settings.edit", "settings");
   const entities: Backup["entities"] = {};
-  for (const e of ENTITY_NAMES) {
+  for (const e of BACKUP_ENTITIES) {
     let rows = (await ds.repo(e).all()) as unknown as Record<string, unknown>[];
     // SharePoint gives the content of files only for one record at a time
     if (Object.values(SCHEMA[e].fields as Record<string, FieldDef>).some((d) => d.file)) {
@@ -55,7 +55,10 @@ export function backupFileName(b: Backup) {
 }
 
 export const countOf = (b: Backup) =>
-  Object.fromEntries(ENTITY_NAMES.map((e) => [e, b.entities[e]?.length ?? 0])) as Record<EntityName, number>;
+  Object.fromEntries(BACKUP_ENTITIES.map((e) => [e, b.entities[e]?.length ?? 0])) as Record<
+    EntityName,
+    number
+  >;
 
 export type ParseResult = { ok: true; backup: Backup } | { ok: false; issues: string[] };
 
@@ -84,7 +87,7 @@ export function parseBackup(text: string): ParseResult {
   if (!b.entities || typeof b.entities !== "object")
     return { ok: false, issues: ["The backup has no data (entities)."] };
   for (const [name, rows] of Object.entries(b.entities)) {
-    if (!(ENTITY_NAMES as readonly string[]).includes(name)) {
+    if (!(BACKUP_ENTITIES as readonly string[]).includes(name)) {
       add(`Unknown list "${name}".`);
       continue;
     }

@@ -6,6 +6,9 @@
  */
 import { getClient } from "@microsoft/power-apps/data";
 import { dataSourcesInfo } from "../../../.power/schemas/appschemas/dataSourcesInfo";
+import { SharePointError } from "./sharepoint-error";
+
+export { SharePointError };
 
 const FILES = "SAP_Files";
 
@@ -17,6 +20,8 @@ export type ItemFilter = Record<string, string>;
 export interface ListClient {
   /** Fails with a clear message when a list is not connected to the app. */
   ensureLists(listNames: string[]): void;
+  /** Is this list connected to the app? */
+  has(list: string): boolean;
   /** `select`: only these columns (left out: all). */
   read(list: string, where?: ItemFilter, select?: string[]): Promise<ListItem[]>;
   create(list: string, fields: Record<string, unknown>): Promise<string>;
@@ -39,25 +44,6 @@ export function findSourceName(list: string, info: Record<string, unknown>): str
   const exact = list.toLowerCase();
   if (exact in info) return exact;
   return Object.keys(info).find((k) => loose(k) === loose(list)) ?? null;
-}
-
-/** A call SharePoint answered with an error, or did not answer. `transient` = trying again may help. */
-export class SharePointError extends Error {
-  readonly transient: boolean;
-  constructor(
-    what: string,
-    readonly status: number | null,
-    detail?: string,
-  ) {
-    super(`SharePoint ${what} failed${detail ? `: ${detail}` : ""}`);
-    this.name = "SharePointError";
-    this.transient =
-      status === null
-        ? /network|timed? ?out|failed to fetch|throttl|too many requests|temporar|unavailable|gateway/i.test(
-            detail ?? "",
-          )
-        : status === 408 || status === 429 || status >= 500;
-  }
 }
 
 interface Answer<T> {
@@ -91,6 +77,10 @@ export class PowerAppsListClient implements ListClient {
   private readonly client = getClient(dataSourcesInfo as never);
   private source(list: string) {
     return findSourceName(list, this.info) ?? list.toLowerCase();
+  }
+
+  has(list: string) {
+    return !!findSourceName(list, this.info);
   }
 
   ensureLists(listNames: string[]) {
@@ -191,6 +181,10 @@ export class RetryingListClient implements ListClient {
     this.client.ensureLists(listNames);
   }
 
+  has(list: string) {
+    return this.client.has(list);
+  }
+
   private async again<T>(run: (attempt: number) => Promise<T>): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       try {
@@ -249,8 +243,14 @@ export class MemoryListClient implements ListClient {
   calls = { read: 0, create: 0, update: 0, remove: 0 };
   /** called before every operation (tests: fail or delay one) */
   hook?: (op: string, list: string) => void | Promise<void>;
-  ensureLists() {
-    /* all lists exist */
+  /** lists that are not made yet (tests) */
+  missing = new Set<string>();
+  ensureLists(names: string[]) {
+    const gone = names.filter((n) => this.missing.has(n));
+    if (gone.length) throw new Error(`Not connected: ${gone.join(", ")}`);
+  }
+  has(list: string) {
+    return !this.missing.has(list);
   }
   private list(name: string) {
     let l = this.lists.get(name);

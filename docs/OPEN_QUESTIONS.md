@@ -35,6 +35,11 @@ after go-live.
     - If the page shows an error with "ID gt": send me the text. The connector then wants another way of paging.
 18. **Two people save the same part.** Open one part on two PCs. Save on the first, then on the second.
     The second must say that someone else saved. Then both press Save at the same moment: at least one is told.
+19. **Two new lists** (you, once): run the flow SAP Create Lists again with the new `sap-lists.json`, connect and publish
+    (`docs/GO_LIVE.md`, step 2). Then Settings > Error log must not say that the list is missing.
+20. **Changes made outside the app on real lists:** Settings > Data > **Check now** on the real SharePoint. It must say that
+    nothing was changed. If it names rows nobody touched, send a screenshot: then SharePoint gives a column back in a form
+    I could not see here. Then change one test supplier by hand in the list and check that it is named with your name.
 
 ## Decisions I took (tell me if you want them differently)
 

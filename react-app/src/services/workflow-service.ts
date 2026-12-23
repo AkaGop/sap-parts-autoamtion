@@ -8,7 +8,7 @@ import { SCHEMA, type FieldDef } from "../domain/schema";
 import type { Permission } from "../domain/permissions";
 import type { RecordOf } from "../domain/types";
 import { ACTIONS, blockReason, targetStatus, type PartAction } from "../domain/workflow";
-import { ValidationError } from "../repositories/errors";
+import { ValidationError, reasonOf } from "../repositories/errors";
 import type { DataService } from "./data-service";
 import { getSetting } from "./settings-service";
 
@@ -107,7 +107,7 @@ export async function submitMany(
     try {
       out.submitted.push(await runAction(ds, part, "submit", input));
     } catch (e) {
-      out.kept.push({ part, reason: e instanceof Error ? e.message : String(e) });
+      out.kept.push({ part, reason: reasonOf(e) });
     }
   }
   return out;

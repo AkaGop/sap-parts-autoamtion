@@ -1,4 +1,5 @@
 import type { FieldIssue } from "../domain/validate-record";
+import { SharePointError } from "./sharepoint/sharepoint-error";
 
 /** Someone else saved the record since it was loaded. `current` is the newest version. */
 export class ConflictError<T = unknown> extends Error {
@@ -42,7 +43,7 @@ export class DamagedRecordError extends Error {
   constructor(
     readonly entity: string,
     readonly id: string,
-    list: string,
+    readonly list: string,
   ) {
     super(
       `A row of the SharePoint list ${list} is damaged (its column data_json was changed outside the app). ` +
@@ -50,4 +51,20 @@ export class DamagedRecordError extends Error {
     );
     this.name = "DamagedRecordError";
   }
+}
+
+/** An optional list that nobody has made in SharePoint yet. */
+export class ListMissingError extends Error {
+  constructor(readonly list: string) {
+    super(`The SharePoint list ${list} is not made yet (docs/GO_LIVE.md, step 2)`);
+    this.name = "ListMissingError";
+  }
+}
+
+/** Why a step was not done, for a list of reasons ("Pump: ..."): never the raw text of SharePoint. */
+export function reasonOf(e: unknown): string {
+  if (e instanceof ValidationError) return [...new Set(e.issues.map((i) => i.message))].join(" ");
+  if (e instanceof ConflictError) return "someone else saved it in the meantime - open it again";
+  if (e instanceof SharePointError) return "SharePoint did not save it - please try again";
+  return e instanceof Error ? e.message : String(e);
 }

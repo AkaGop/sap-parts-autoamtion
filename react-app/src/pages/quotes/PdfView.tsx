@@ -1,4 +1,5 @@
 /** Shows one PDF page (pdf.js canvas) with the selected line's row highlighted (M4.4). */
+import { errorText } from "../../ui/errors";
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { t } from "../../i18n/t";
@@ -25,7 +26,7 @@ export function PdfView({ bytes, area }: { bytes: Uint8Array; area: SourceArea |
         return task.promise;
       })
       .then((d) => live && d && setDoc(d))
-      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
+      .catch((e: unknown) => live && setError(errorText(e)));
     return () => {
       live = false;
       void task?.destroy();

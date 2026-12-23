@@ -6,13 +6,14 @@ import { PageHead } from "../../ui/kit";
 import { Tabs, type TabItem } from "../../ui/Tabs";
 import { AuditTab } from "./AuditTab";
 import { DataTab } from "./DataTab";
+import { ErrorsTab } from "./ErrorsTab";
 import { RolesTab } from "./RolesTab";
 import { SapProfileEditor } from "./SapProfileEditor";
 import { SettingsGroup } from "./SettingsGroup";
 import { UsersTab } from "./UsersTab";
 import { ReferencePage } from "../reference/ReferencePage";
 
-type Tab = "sapProfile" | SettingGroup | "reference" | "roles" | "users" | "audit" | "data";
+type Tab = "sapProfile" | SettingGroup | "reference" | "roles" | "users" | "audit" | "errors" | "data";
 
 const GROUP_ICON: Record<SettingGroup, string> = {
   workflow: "move",
@@ -29,6 +30,7 @@ const TABS: TabItem<Tab>[] = [
   { key: "roles", label: t("roles.tab"), icon: "lock" },
   { key: "users", label: t("users.tab"), icon: "user" },
   { key: "audit", label: t("audit.tab"), icon: "activity" },
+  { key: "errors", label: t("errors.tab"), icon: "alert" },
   { key: "data", label: t("data.tab"), icon: "archive" },
 ];
 
@@ -54,6 +56,8 @@ export function SettingsPage({ sub, sub2 }: { sub?: string; sub2?: string }) {
           <UsersTab />
         ) : tab === "audit" ? (
           <AuditTab />
+        ) : tab === "errors" ? (
+          <ErrorsTab />
         ) : tab === "data" ? (
           <DataTab />
         ) : (

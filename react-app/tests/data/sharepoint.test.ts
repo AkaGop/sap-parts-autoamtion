@@ -77,7 +77,11 @@ describe("items", () => {
       price: 12.5,
       version: 1,
     });
-    expect(JSON.parse(String(item!.data_json))).toEqual({ ...p, $save: expect.any(String) });
+    expect(JSON.parse(String(item!.data_json))).toEqual({
+      ...p,
+      $save: expect.any(String),
+      $sum: expect.any(String),
+    });
     expect(await ds.repo("parts").get(p.id)).toEqual(p);
   });
 

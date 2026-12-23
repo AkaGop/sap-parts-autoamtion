@@ -1,4 +1,5 @@
 /** Raw storage under the local repository: one table per entity, plus counters. */
+import type { OutsideReport } from "../../domain/outside-check";
 export type Row = { id: string } & Record<string, unknown>;
 
 export interface ReadOptions {
@@ -17,6 +18,16 @@ export interface StorageDriver {
   putMany(table: string, rows: Row[], options?: { added?: boolean }): Promise<void>;
   delete(table: string, id: string): Promise<void>;
   clear(table?: string): Promise<void>;
+  /** Readable ids start at 00001 again. */
+  resetCounters(): Promise<void>;
+  /** Rows changed by hand, past the app (only a storage that people can open themselves). */
+  checkOutside?(): Promise<OutsideReport>;
+  /** true = Power Automate flows can see the rows (the SAP robot). */
+  readonly flows?: boolean;
+  /** Forgets what was read before. */
+  refresh?(): void;
+  /** false = the storage does not have this (optional) list yet; left out: it has every list. */
+  has?(table: string): boolean;
   /** Removes file content that belongs to no row (only a storage that keeps files apart from the rows). */
   cleanUp?(): Promise<number>;
   /** Returns the next value of a named counter (1, 2, 3 ...). */
@@ -60,6 +71,9 @@ export class MemoryDriver implements StorageDriver {
       this.tables.clear();
       this.counters.clear();
     }
+  }
+  async resetCounters() {
+    this.counters.clear();
   }
   async nextCounter(name: string) {
     const n = (this.counters.get(name) ?? 0) + 1;

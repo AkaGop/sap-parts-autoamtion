@@ -170,7 +170,7 @@ describe("SAP Monitor", () => {
   /** Two parts sent in one text file, then the page. */
   const openMonitor = async (robot = false) => {
     window.location.hash = "#/help";
-    const { ds } = renderApp(sampleSeed());
+    const { ds } = renderApp(sampleSeed(), { lists: robot });
     await screen.findByRole("heading", { level: 1 }, slow);
     if (robot) await saveSetting(ds, "workflow.robot", true, await loadSettings(ds));
     const parts = await readyParts(ds, "P50");

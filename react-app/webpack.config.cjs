@@ -1,5 +1,6 @@
 const path = require("node:path");
 const fs = require("node:fs");
+const { execFileSync } = require("node:child_process");
 const webpack = require("webpack");
 const dotenv = require("dotenv");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
@@ -16,9 +17,35 @@ function loadEnv() {
   return Object.fromEntries(Object.entries(env).filter(([key]) => key.startsWith("APP_")));
 }
 
+/** Version, commit and day of this build: shown in Help and written into every file for SAP. */
+function buildInfo() {
+  const git = (args) => {
+    try {
+      return execFileSync("git", args, { cwd: __dirname, stdio: ["ignore", "pipe", "ignore"] })
+        .toString()
+        .trim();
+    } catch {
+      return "";
+    }
+  };
+  const changed = git(["status", "--porcelain", "--", "src", "public", "package.json"]) ? "+" : "";
+  const commit = git(["rev-parse", "--short=7", "HEAD"]);
+  return {
+    VERSION: require("./package.json").version,
+    COMMIT: commit ? commit + changed : "no git",
+    BUILT: new Date().toISOString().slice(0, 10),
+  };
+}
+
 const pdfWorker = require.resolve("pdfjs-dist/build/pdf.worker.min.mjs");
 
-module.exports = (_env, argv) => ({
+module.exports = (_env, argv) => {
+  const env = loadEnv();
+  const info = buildInfo();
+  return config(argv, env, info);
+};
+
+const config = (argv, env, info) => ({
   entry: path.resolve(__dirname, "src/main.tsx"),
   output: {
     path: path.resolve(__dirname, "dist"),
@@ -57,8 +84,22 @@ module.exports = (_env, argv) => ({
   },
   plugins: [
     new webpack.DefinePlugin({
-      "import.meta.env": JSON.stringify({ ...loadEnv(), MODE: argv.mode ?? "development" }),
+      "import.meta.env": JSON.stringify({ ...env, ...info, MODE: argv.mode ?? "development" }),
     }),
+    // read by `npm run publish`: a build with the data in the browser is never published
+    {
+      apply: (compiler) =>
+        compiler.hooks.thisCompilation.tap("BuildInfo", (c) =>
+          c.hooks.processAssets.tap("BuildInfo", () =>
+            c.emitAsset(
+              "build-info.json",
+              new webpack.sources.RawSource(
+                JSON.stringify({ ...info, BACKEND: env.APP_DATA_BACKEND ?? "local" }, null, 2),
+              ),
+            ),
+          ),
+        ),
+    },
     new CopyWebpackPlugin({
       patterns: [
         { from: path.resolve(__dirname, "public"), to: ".", noErrorOnMissing: true },

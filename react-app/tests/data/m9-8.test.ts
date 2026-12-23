@@ -1,6 +1,5 @@
 /**
- * M9.8 (decisions 92 to 94): one way of working, quotes go to the archive, the app starts empty and
- * "Delete all parts and quotes" keeps everything else.
+ * M9.8 (decisions 92 to 94): one way of working, quotes go to the archive, the app starts empty.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -24,8 +23,7 @@ import {
 } from "../../src/services/quote-service";
 import { createLocalDataService } from "../../src/services/service-factory";
 import { loadSettings } from "../../src/services/settings-service";
-import { deleteWorkData } from "../../src/services/work-data-service";
-import { sampleSeed, startData } from "../sample/sample-db";
+import { startData } from "../sample/sample-db";
 
 const today = new Date(2026, 11, 15, 9, 30);
 const all = () => true;
@@ -49,26 +47,6 @@ describe("start and delete", () => {
     expect(await ds.repo("parts").count()).toBe(0);
     expect(await ds.repo("quotes").count()).toBe(0);
     expect(await ds.repo("classes").count()).toBe(289);
-  });
-
-  it("deletes parts, quotes, files and their master list rows; everything else stays", async () => {
-    ds = createLocalDataService(new MemoryDriver(), { now: () => today, user: () => "kelly@x.invalid" });
-    await ensureSeeded(ds, async () => sampleSeed());
-    await takeStepan();
-    const parts = await ds.repo("parts").count();
-    const one = (await ds.repo("parts").all())[0]!;
-    await ds.repo("masterList").create({ sap_matnr: "1", part_id: one.id } as never);
-    await ds.repo("masterList").create({ sap_matnr: "2" } as never);
-    const keep = ["classes", "suppliers", "glossary", "toolLines", "roles", "users", "settings"] as const;
-    const before = await Promise.all(keep.map((k) => ds.repo(k).count()));
-
-    await expect(deleteWorkData(ds, () => false)).rejects.toThrow(/right/);
-    expect(await ds.repo("parts").count()).toBe(parts);
-    expect(await deleteWorkData(ds, all)).toEqual({ parts, quotes: 1 });
-    for (const k of ["parts", "quotes", "quoteLines", "handovers", "attachments"] as const)
-      expect(await ds.repo(k).count(), k).toBe(0);
-    expect((await ds.repo("masterList").all()).map((m) => m.sap_matnr)).toEqual(["2"]);
-    expect(await Promise.all(keep.map((k) => ds.repo(k).count()))).toEqual(before);
   });
 });
 

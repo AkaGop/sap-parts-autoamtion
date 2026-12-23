@@ -40,6 +40,9 @@ export const WRITE_RIGHTS: Record<EntityName, readonly Permission[]> = {
   roles: ["users.manage"],
   // only the app writes it, with DataService.log
   audit: [],
+  // only the app writes it, with DataService.keepError
+  errors: [],
+  machineNames: ["ref.edit"],
 };
 
 /** A backup replaces everything, users and roles too. */

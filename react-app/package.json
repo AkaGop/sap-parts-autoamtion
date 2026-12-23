@@ -5,7 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "webpack serve --config webpack.config.cjs --mode development",
+    "dev:local": "tsx tools/app.ts dev local",
+    "dev:sharepoint": "tsx tools/app.ts dev sharepoint",
     "build": "npm run typecheck && webpack --config webpack.config.cjs --mode production",
+    "build:local": "tsx tools/app.ts build local",
+    "build:sharepoint": "tsx tools/app.ts build sharepoint",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.test.json",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
@@ -18,7 +22,8 @@
     "seed": "tsx tools/build-seed.ts",
     "smoke": "npm run build && npm run smoke:dist",
     "smoke:dist": "playwright test -c playwright.smoke.config.ts --trace off",
-    "pa": "pa"
+    "pa": "pa",
+    "publish": "tsx tools/app.ts publish"
   },
   "dependencies": {
     "@microsoft/power-apps": "^1.6.0",

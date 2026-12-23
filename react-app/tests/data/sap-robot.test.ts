@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { robotSilent } from "../../src/domain/sap-monitor";
 import { LOG_MAGIC } from "../../src/domain/sap-request";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { MemoryListClient } from "../../src/repositories/sharepoint/list-client";
@@ -17,6 +18,7 @@ import { loadMonitor, setRunArchived } from "../../src/services/sap-monitor-serv
 import {
   cancelRobot,
   resultsFileName,
+  robotOn,
   startRobot,
   startRobotFor,
   takeRobotResults,
@@ -38,7 +40,7 @@ const PARTS = [
   ["Stainless Round Bar Pull(Female Screw)", "A-1042-C-6"],
 ];
 
-describe("SAP robot in the app (storage in memory)", () => {
+describe("SAP robot in the app (lists in memory)", () => {
   let ds: DataService;
   let ids: string[];
   let runId: string;
@@ -52,7 +54,7 @@ describe("SAP robot in the app (storage in memory)", () => {
   };
 
   beforeEach(async () => {
-    ds = createLocalDataService(new MemoryDriver(), { now: () => now, user: () => user.user });
+    ds = createSharePointDataService(new MemoryListClient(), { now: () => now, user: () => user.user });
     await ensureSeeded(ds, async () => structuredClone(sampleSeed()));
     const set = ["id", "version", "created_at", "created_by", "modified_at", "modified_by"];
     const ready = (await ds.repo("parts").all({ status: "ready_for_sap" } as never))[0]!;
@@ -80,6 +82,41 @@ describe("SAP robot in the app (storage in memory)", () => {
     await flow({ robot_state: "running", robot_started_at: later(1).toISOString() });
     await expect(cancelRobot(ds, runId, user)).rejects.toThrow("already started");
     await expect(setRunArchived(ds, runId, true, user)).rejects.toThrow("works on this run");
+  });
+
+  it("refused in local mode: no flow would ever see the run", async () => {
+    const local = createLocalDataService(new MemoryDriver(), { now: () => now, user: () => user.user });
+    await expect(startRobot(local, "HO-x", user)).rejects.toThrow("needs the app on SharePoint");
+    await ds.repo("settings").create({ key: "workflow.robot", value: true } as never);
+    expect(await robotOn(ds)).toBe(true);
+    await local.repo("settings").create({ key: "workflow.robot", value: true } as never);
+    expect(await robotOn(local)).toBe(false);
+  });
+
+  it("the robot never answers: after a while the run can be taken back, late results are still taken once", async () => {
+    await startRobot(ds, runId, user);
+    const silent = async (min: number) => {
+      const r = (await loadMonitor(ds)).runs[0]!;
+      return robotSilent(r.robot!, r.parts, later(min));
+    };
+    expect(await silent(10)).toBe(false);
+    expect(await silent(16)).toBe(true);
+    await flow({ robot_state: "running", robot_started_at: later(1).toISOString() });
+    // 30 minutes and 5 for each of the 5 parts
+    expect(await silent(50)).toBe(false);
+    expect(await silent(57)).toBe(true);
+    await expect(cancelRobot(ds, runId, { ...user, now: later(50) })).rejects.toThrow("already started");
+    await cancelRobot(ds, runId, { ...user, now: later(57) });
+    expect((await ds.repo("handovers").get(runId))!.robot_state).toBeNull();
+    expect((await ds.repo("parts").get(ids[0]!))!.status).toBe("in_handover");
+
+    await flow({
+      robot_state: "done",
+      robot_finished_at: later(90).toISOString(),
+      robot_result: results(),
+    });
+    expect((await takeRobotResults(ds, { ...user, now: later(91) })).created.length).toBeGreaterThan(0);
+    expect((await takeRobotResults(ds, { ...user, now: later(92) })).read).toEqual([]);
   });
 
   it("start is refused without the right, for an archived run, and when no part waits any more", async () => {

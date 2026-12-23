@@ -58,6 +58,70 @@ export const en = {
   "error.title": "Something went wrong on this page",
   "error.text": "The rest of the app still works. Details: {message}",
   "error.retry": "Try again",
+  "error.busy":
+    "SharePoint does not answer at the moment. What you typed is still here. Wait a minute, then try again.",
+  "error.noAccess":
+    "SharePoint refused it: you have no access to a list of this app. Ask the owner of the SharePoint site for Edit rights.",
+  "error.sharePoint":
+    "SharePoint could not do this step. Try again. If it stays, tell an admin: the details are in Settings > Error log.",
+  "error.notFound": "This entry does not exist any more. Open the list again.",
+  "error.damaged":
+    "A row of the SharePoint list {list} was changed by hand and cannot be read. Nothing was saved. An admin can restore it from the version history of the row in SharePoint.",
+  "error.listMissing":
+    "The SharePoint list {list} is not made yet. An admin can make it: go-live guide, step 2.",
+  "error.fault":
+    "Something in the app did not work. Try again. If it stays, tell an admin: the details are in Settings > Error log.",
+
+  "errors.tab": "Error log",
+  "errors.title": "Error log",
+  "errors.sub":
+    "What went wrong in the app: when, for whom, on which page and with which version. It stays in your SharePoint, nothing is sent anywhere else.",
+  "errors.noRight": "Viewing the error log needs the right “Change settings and the SAP profile”.",
+  "errors.missing":
+    "The SharePoint list {list} is not made yet, so errors are not kept. How to make it: go-live guide, step 2.",
+  "errors.none": "No errors",
+  "errors.detail": "Technical detail",
+  "errors.version": "App {app}, SAP script {script}",
+  "errors.more": "Show more ({count})",
+  "fresh.title": "Start fresh",
+  "fresh.sub":
+    "For the end of testing, before the first part goes to P50: deletes all test parts and quotes, so everybody starts with empty lists.",
+  "fresh.goes":
+    "Deleted: {parts} part(s), {quotes} quote(s), {runs} SAP run(s), their files, the change history and the error log.",
+  "fresh.stays":
+    "Stays: reference data, suppliers, SAP profile, settings, users, roles and imported master list rows. Parts made in C48 stay in C48.",
+  "fresh.p50":
+    "Not possible any more: parts were already sent to P50, the real SAP system. They must never be deleted here.",
+  "fresh.start": "Start fresh…",
+  "fresh.backup": "First a full backup is saved on your PC. Only then anything is deleted.",
+  "fresh.type": "Type {words} to go on",
+  "fresh.go": "Save backup and delete",
+  "fresh.done":
+    "Started fresh: {quotes} quote(s) and {parts} part(s) deleted. The backup is in your downloads.",
+  "fresh.noRight": "Start fresh needs the rights “Change settings and the SAP profile” and “Manage users”.",
+
+  "outside.title": "Changes made outside the app",
+  "outside.sub":
+    "People can open the SharePoint lists and change rows by hand. This check finds such rows: the app does not know about these changes.",
+  "outside.run": "Check now",
+  "outside.running": "Checking… this can take some minutes",
+  "outside.clean": "{count} rows checked, nothing was changed by hand.",
+  "outside.found": "{found} of {count} rows need a look.",
+  "outside.old":
+    "{count} rows were saved before this check existed. For them only the columns are compared; the next save adds the rest.",
+  "outside.colList": "List",
+  "outside.colName": "Name",
+  "outside.colWhat": "What was found",
+  "outside.colWho": "Last saved in SharePoint",
+  "outside.kind.changed": "The stored record was changed by hand",
+  "outside.kind.column": "Changed by hand in: {columns}. The app does not use it and shows its own value",
+  "outside.kind.damaged": "Damaged: the app cannot read this row and does not show it",
+  "outside.kind.added": "Added by hand: the app does not show it",
+  "outside.kind.twice": "The same record is there twice",
+  "outside.help":
+    "To undo a change: open the row in the SharePoint list, Version history, restore the last version saved by the app. Version history must be on for the list.",
+  "outside.noName": "(no name)",
+  "help.version": "App version {app} · SAP script {script}",
 
   "common.dismiss": "Dismiss",
   "common.save": "Save changes",
@@ -110,6 +174,8 @@ export const en = {
   "setting.workflow.fillIn.help":
     "Fill in the app: a table on the Parts page shows only the cells that are missing. Fill in Excel: the Excel to fill is saved on the PC and dropped back when it is filled.",
   "setting.workflow.robot.label": "SAP robot",
+  "setting.workflow.robot.noFlow":
+    "Only with the SharePoint lists: here in the browser no Power Automate flow can see the runs.",
   "setting.workflow.robot.help":
     "On: each SAP run in SAP Monitor gets the button “Start SAP robot”. A Power Automate flow then runs the SAP script on your PC and the results come back by themselves. Switch it on only when the robot flow is set up (docs/SAP_ROBOT.md). Downloading the text file stays.",
   "setting.workflow.cancelReasonMin.label": "Cancel reason - minimum length",
@@ -680,11 +746,6 @@ export const en = {
   "quotes.noActive": "No quote in work.",
   "quotes.noArchived": "No archived quotes.",
   "parts.backQuote": "Back to the quote",
-  "menu.deleteAll": "Delete all parts and quotes",
-  "menu.deleteAllAction": "Delete everything",
-  "menu.deleteAllConfirm":
-    "Delete all parts, quotes, attachments, text files and SAP results in this browser? There is no backup and it cannot be undone. Classes, suppliers, glossary, users and settings stay.",
-  "menu.deleteAllDone": "Deleted: {parts} part(s) and {quotes} quote(s)",
   "monitor.values": "Values for SAP",
   "monitor.valuesTitle":
     "All values screen by screen, to type them into SAP by hand when the script cannot run",
@@ -753,6 +814,11 @@ export const en = {
   "monitor.robot.failed": "Robot: failed {at}",
   "monitor.robotWaitingHint":
     "Waiting for the robot flow. It starts when your PC is on, signed in and Power Automate Desktop is running.",
+  "monitor.robotSilent":
+    "The robot does not answer. Is your PC on, unlocked and signed in, and Power Automate Desktop running? You can take the run back here and run the script by hand with the text file: the results file is dropped here as usual.",
+  "monitor.robotGiveUp": "Take the run back",
+  "monitor.robotGiveUpConfirm":
+    "The robot had already started. First stop it, so the parts are not made twice: in Power Automate open the flow SAP Robot and cancel the run that is still running. Then look in SAP which parts exist already. Take the run back now?",
   "monitor.robotFailed": "The SAP robot stopped: {message}",
   "monitor.robotFailedUnknown": "The SAP robot stopped without a message. Look at the run in Power Automate.",
   "monitor.robotSaved": "SAP robot results saved: {created} part(s) created, {failed} not created",

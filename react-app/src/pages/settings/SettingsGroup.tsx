@@ -1,4 +1,5 @@
 /** One settings group as a form: inline validation, save bar for unsaved changes, parallel-edit check. */
+import { errorText } from "../../ui/errors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import {
@@ -84,7 +85,7 @@ export function SettingsGroup({ group }: { group: SettingGroup }) {
         await reload();
       } else if (e instanceof ValidationError) {
         setServerErrors(Object.fromEntries(e.issues.map((i) => [i.field, i.message])));
-      } else toast("error", e instanceof Error ? e.message : String(e));
+      } else toast("error", errorText(e));
     } finally {
       setBusy(false);
     }
@@ -125,6 +126,9 @@ export function SettingsGroup({ group }: { group: SettingGroup }) {
                   <span className="hint" id={helpId}>
                     {t(`setting.${d.key}.help` as TextKey)}
                   </span>
+                  {d.key === "workflow.robot" && !ds.flows ? (
+                    <span className="warn-text">{t("setting.workflow.robot.noFlow")}</span>
+                  ) : null}
                   <span className="setting-meta">
                     <span>{t("common.default", { value: shown(d, d.default) })}</span>
                     {d.profileKey ? (
@@ -138,7 +142,7 @@ export function SettingsGroup({ group }: { group: SettingGroup }) {
                   <SettingControl
                     def={d}
                     value={draft[d.key]}
-                    disabled={!editable || busy}
+                    disabled={!editable || busy || (d.key === "workflow.robot" && !ds.flows)}
                     describedBy={helpId}
                     onChange={(v) => {
                       setDraft((x) => ({ ...x, [d.key]: v }));

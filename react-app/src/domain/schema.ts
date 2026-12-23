@@ -46,6 +46,10 @@ export interface EntityDef {
   /** Field shown as the record's name (SharePoint Title). */
   title: string;
   description: string;
+  /** The app also starts without this list; it is empty until the list is made (docs/GO_LIVE.md). */
+  optional?: boolean;
+  /** Not in a backup, and left as it is by a restore. */
+  noBackup?: boolean;
   fields: Record<string, FieldDef>;
 }
 
@@ -505,10 +509,43 @@ export const SCHEMA = {
       changes: { type: "json", label: "Changes (field: old -> new)" },
     },
   },
+  errors: {
+    list: "SAP_ErrorLog",
+    label: "Error log",
+    title: "message",
+    description: "What went wrong in the app, for support. Written by the app only; nothing leaves the site.",
+    optional: true,
+    noBackup: true,
+    fields: {
+      at: { type: "datetime", label: "At", required: true, indexed: true },
+      by: text("By", { required: true, indexed: true }),
+      app_version: text("App version", { required: true }),
+      script_version: text("SAP script version"),
+      page: text("Page"),
+      message: text("Message shown", { required: true }),
+      detail: { type: "note", label: "Technical detail" },
+    },
+  },
+  machineNames: {
+    list: "SAP_MachineNames",
+    label: "Machine manufacturers",
+    title: "use_for",
+    description: "Master list: the machine manufacturer that belongs to a Use for name.",
+    optional: true,
+    fields: {
+      use_for: text("Use for", { required: true, unique: true }),
+      manufacturer: text("Machine manufacturer", { required: true }),
+    },
+  },
 } as const satisfies Record<string, EntityDef>;
 
 export type EntityName = keyof typeof SCHEMA;
 export const ENTITY_NAMES = Object.keys(SCHEMA) as EntityName[];
+const defs: Record<string, EntityDef> = SCHEMA;
+/** Lists the app can start without. */
+export const isOptional = (table: string) => !!defs[table]?.optional;
+/** What a backup holds. */
+export const BACKUP_ENTITIES = ENTITY_NAMES.filter((e) => !defs[e]!.noBackup);
 
 /**
  * Fields taken out of SCHEMA (they were never filled): records and backups saved before 2026-12-21 still have them.

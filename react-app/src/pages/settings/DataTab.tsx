@@ -1,8 +1,9 @@
 /** Data (M1.4): download a JSON backup of everything; restore one after a full check + preview; start data (M7.4). */
+import { errorText } from "../../ui/errors";
 import { useState } from "react";
 import { useConfirm } from "../../ui/Confirm";
 import { useApp } from "../../app/AppContext";
-import { ENTITY_NAMES, SCHEMA } from "../../domain/schema";
+import { BACKUP_ENTITIES, SCHEMA } from "../../domain/schema";
 import { t } from "../../i18n/t";
 import {
   backupFileName,
@@ -17,7 +18,9 @@ import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
 import { CleanUpPanel } from "./CleanUpPanel";
+import { OutsidePanel } from "./OutsidePanel";
 import { StartDataPanel } from "./StartDataPanel";
+import { StartFreshPanel } from "./StartFreshPanel";
 
 export function DataTab() {
   const { ds, can, access, refreshAccess } = useApp();
@@ -48,7 +51,7 @@ export function DataTab() {
     const res = parseBackup(await f.text());
     if (!res.ok) return setFile({ name: f.name, issues: res.issues });
     const current: Record<string, number> = {};
-    for (const e of ENTITY_NAMES) current[e] = await ds.repo(e).count();
+    for (const e of BACKUP_ENTITIES) current[e] = await ds.repo(e).count();
     setFile({ name: f.name, backup: res.backup, current });
   }
 
@@ -67,7 +70,7 @@ export function DataTab() {
       await refreshAccess();
       toast("success", t("data.restored", { count: n }));
     } catch (e) {
-      toast("error", e instanceof Error ? e.message : String(e));
+      toast("error", errorText(e));
     } finally {
       setBusy(false);
     }
@@ -90,7 +93,9 @@ export function DataTab() {
         </button>
         {!editable ? <p className="notice">{t("common.readOnly")}</p> : null}
       </Panel>
+      <OutsidePanel />
       <CleanUpPanel />
+      <StartFreshPanel />
       <Panel title={t("data.restoreTitle")} icon="restore">
         <p className="hint group-sub">{ds.replaceAll ? t("data.restoreSub") : t("data.restoreLocalOnly")}</p>
         {ds.replaceAll && editable && can("users.manage") ? (
@@ -142,7 +147,7 @@ export function DataTab() {
                   </tr>
                 </thead>
                 <tbody>
-                  {ENTITY_NAMES.filter((e) => counts[e] || file.current?.[e]).map((e) => (
+                  {BACKUP_ENTITIES.filter((e) => counts[e] || file.current?.[e]).map((e) => (
                     <tr key={e} data-entity={e}>
                       <td>{SCHEMA[e].label}</td>
                       <td className="num">{file.current?.[e] ?? 0}</td>

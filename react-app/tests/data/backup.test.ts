@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { BACKUP_FORMAT, buildBackup, parseBackup, restoreBackup } from "../../src/services/backup-service";
 import type { DataService } from "../../src/services/data-service";
-import { createLocalDataService } from "../../src/services/service-factory";
+import { MemoryListClient } from "../../src/repositories/sharepoint/list-client";
+import { createLocalDataService, createSharePointDataService } from "../../src/services/service-factory";
 import { ensureSeeded } from "../../src/seed/load-seed";
 import { SMALL_SEED } from "../helpers/render-app";
 
@@ -38,6 +39,27 @@ describe("backup and restore", () => {
     expect(withoutRestoreEntry(again)).toEqual(backup.entities);
     const [entry] = await ds.repo("audit").all({ action: "restore" });
     expect(entry!.summary).toMatch(/Restored backup .* records/);
+  });
+
+  it("a backup of one storage restores in the other, both ways, with the files", async () => {
+    const ctx = { now: () => new Date("2026-12-23T11:00:00Z"), user: () => "a@x.invalid" };
+    const content = "PDF".repeat(50_000); // more than one piece in SharePoint
+    await ds.repo("quotes").create({ file_name: "a.pdf", kind: "pdf", content });
+    const read = (text: string) => {
+      const r = parseBackup(text);
+      if (!r.ok) throw new Error(r.issues.join());
+      return r.backup;
+    };
+    const fromLocal = JSON.stringify(await buildBackup(ds, "a"));
+    const lists = createSharePointDataService(new MemoryListClient(), ctx);
+    await restoreBackup(lists, read(fromLocal));
+    const fromLists = await buildBackup(lists, "a");
+    expect(withoutRestoreEntry(fromLists)).toEqual(read(fromLocal).entities);
+    expect(fromLists.entities.quotes![0]!.content).toBe(content);
+
+    const back = createLocalDataService(new MemoryDriver(), ctx);
+    await restoreBackup(back, read(JSON.stringify(fromLists)));
+    expect(withoutRestoreEntry(await buildBackup(back, "a"))).toEqual(read(fromLocal).entities);
   });
 
   it.each([

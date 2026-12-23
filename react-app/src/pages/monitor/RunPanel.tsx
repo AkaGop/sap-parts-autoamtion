@@ -1,6 +1,11 @@
 /** One run on SAP Monitor = one text file: its figures, its buttons and, when open, its parts. */
 import { useApp } from "../../app/AppContext";
-import { MONITOR_OUTCOMES, type MonitorOutcome, type RunSummary } from "../../domain/sap-monitor";
+import {
+  MONITOR_OUTCOMES,
+  robotSilent,
+  type MonitorOutcome,
+  type RunSummary,
+} from "../../domain/sap-monitor";
 import type { RecordOf } from "../../domain/types";
 import { t } from "../../i18n/t";
 import { Icon } from "../../ui/Icon";
@@ -73,6 +78,7 @@ export function RunPanel({
   const reason = r.info?.stopped === "?" ? t("monitor.stoppedUnknown") : (r.info?.stopped ?? "");
   const robot = r.robot;
   const robotWorking = robot?.state === "waiting" || robot?.state === "running";
+  const silent = !!robot && robotSilent(robot, r.parts, new Date());
   const robotAt = robot?.state === "running" ? robot.started : (robot?.finished ?? "");
   const canStart = robotOn && can("sap.create") && !r.archived && r.waiting > 0 && !robotWorking;
   return (
@@ -107,7 +113,10 @@ export function RunPanel({
           </span>
         ) : null}
         {robot ? (
-          <span className={`chip ${ROBOT_CHIP[robot.state] ?? "neutral"}`} data-testid="run-robot">
+          <span
+            className={`chip ${silent ? "warning" : (ROBOT_CHIP[robot.state] ?? "neutral")}`}
+            data-testid="run-robot"
+          >
             {t(`monitor.robot.${robot.state}`, { at: robotAt ? when(robotAt) : "" })}
           </span>
         ) : null}
@@ -142,7 +151,7 @@ export function RunPanel({
               {t(robot ? "monitor.robotAgain" : "monitor.robotStart")}
             </button>
           ) : null}
-          {robot?.state === "waiting" && can("sap.create") ? (
+          {(robot?.state === "waiting" || silent) && can("sap.create") ? (
             <button
               type="button"
               className="btn btn-sm"
@@ -151,7 +160,7 @@ export function RunPanel({
               onClick={() => onRobotCancel()}
             >
               <Icon name="close" size={14} />
-              {t("monitor.robotCancel")}
+              {t(robot?.state === "running" ? "monitor.robotGiveUp" : "monitor.robotCancel")}
             </button>
           ) : null}
           <button
@@ -174,7 +183,11 @@ export function RunPanel({
       </div>
       {open ? (
         <div className="panel-body">
-          {robot?.state === "waiting" ? (
+          {silent ? (
+            <p className="monitor-stopped" role="note" data-testid="robot-silent">
+              {t("monitor.robotSilent")}
+            </p>
+          ) : robot?.state === "waiting" ? (
             <p className="hint" role="note">
               {t("monitor.robotWaitingHint")}
             </p>

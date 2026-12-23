@@ -14,7 +14,7 @@ import { Empty, Panel } from "../../ui/kit";
 import { downloadBlob } from "../../ui/download";
 import { SpacerRow } from "../../ui/SpacerRow";
 import { useToast } from "../../ui/Toasts";
-import { problemText } from "../../ui/useLoad";
+import { errorText } from "../../ui/useLoad";
 import { START_ROW_H, useVirtualRows } from "../../ui/useVirtualRows";
 import { cellText, compareCells, matches, type Row } from "./ref-format";
 import { ImportDialog } from "./ImportDialog";
@@ -43,7 +43,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
       downloadBlob(new Blob([out.bytes as BlobPart], { type: out.mime }), out.fileName);
       toast("success", t("ref.exported", { count: out.rows, file: out.fileName }));
     } catch (e) {
-      toast("error", problemText(e));
+      toast("error", errorText(e));
     } finally {
       setExporting(false);
     }
@@ -216,7 +216,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
                 await reload();
                 return t("common.conflict");
               }
-              if (e instanceof ValidationError) return problemText(e);
+              if (e instanceof ValidationError) return errorText(e);
               throw e;
             }
           }}
@@ -248,7 +248,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
                       await reload();
                       return t("common.conflict");
                     }
-                    return problemText(e);
+                    return errorText(e);
                   }
                   toast("success", t("ref.deactivated", { name: title(deleting.row) }));
                   await reload();
@@ -272,7 +272,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
                 await reload();
                 return t("common.conflict");
               }
-              return problemText(e);
+              return errorText(e);
             }
             toast("success", t("ref.deleted", { name: title(deleting.row) }));
             await reload();

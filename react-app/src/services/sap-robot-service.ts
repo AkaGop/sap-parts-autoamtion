@@ -4,12 +4,14 @@
  * The flow writes running / done / failed, the times and the results text back on the run (SAP_Handovers). The app
  * takes the results like a dropped results file. The script by hand stays (download the text file).
  */
+import { robotSilent } from "../domain/sap-monitor";
 import type { Permission } from "../domain/permissions";
 import type { ROBOT_STATES } from "../domain/schema";
 import { isResultsText } from "../domain/sap-request";
 import type { RecordOf } from "../domain/types";
-import { ValidationError } from "../repositories/errors";
+import { ValidationError, reasonOf } from "../repositories/errors";
 import type { DataService } from "./data-service";
+import { getSetting } from "./settings-service";
 import { takeSapFiles, type TakenFiles } from "./sap-results-service";
 
 type Run = RecordOf<"handovers">;
@@ -31,6 +33,11 @@ const refuse = (message: string): never => {
 
 /** SAP_request_2026-12-22_1424_C48.txt -> SAP_results_2026-12-22_1424_C48.txt (the name the script gives it). */
 export const resultsFileName = (request: string) => request.replace(/^SAP_request_/i, "SAP_results_");
+
+/** The button is there when the robot is switched on and a flow can see the runs. */
+export async function robotOn(ds: DataService): Promise<boolean> {
+  return ds.flows && (await getSetting<boolean>(ds, "workflow.robot")) === true;
+}
 
 /** Why the robot cannot start this run now, or "". */
 export function robotStartProblem(run: Run | null, waitingParts: number): string {
@@ -55,6 +62,8 @@ async function setRobot(ds: DataService, run: Run, state: RobotState | null) {
 /** Hand the run to the robot: it waits until the flow takes it. */
 export async function startRobot(ds: DataService, runId: string, input: Input): Promise<void> {
   if (!input.can("sap.create")) refuse("You do not have the right to create parts in SAP");
+  if (!ds.flows)
+    refuse("The SAP robot needs the app on SharePoint - download the text file and run the script by hand");
   const run = await ds.repo("handovers").get(runId);
   const ids = new Set(Array.isArray(run?.part_ids) ? run.part_ids.map(String) : []);
   const waiting = (await ds.repo("parts").all({ status: "in_handover" })).filter(
@@ -66,12 +75,25 @@ export async function startRobot(ds: DataService, runId: string, input: Input): 
   await setRobot(ds, run!, "waiting");
 }
 
-/** Take the run back while the robot has not started it yet. */
+/**
+ * Take the run back: while the robot has not started it yet, or when it does not answer any more. The parts stay "Sent
+ * to SAP"; the text file and the results file by hand go on as usual, and results that still come are taken.
+ */
 export async function cancelRobot(ds: DataService, runId: string, input: Input): Promise<void> {
   if (!input.can("sap.create")) refuse("You do not have the right to create parts in SAP");
   const run = await ds.repo("handovers").get(runId);
   if (!run) return refuse("This run was not found - open SAP Monitor again");
-  if (run.robot_state !== "waiting") refuse("The SAP robot has already started - wait for its results");
+  const silent = robotSilent(
+    {
+      state: run.robot_state ?? "done",
+      started: run.robot_started_at ?? "",
+      since: run.modified_at,
+    },
+    Array.isArray(run.part_ids) ? run.part_ids.length : 0,
+    input.now,
+  );
+  if (run.robot_state !== "waiting" && !silent)
+    refuse("The SAP robot has already started - wait for its results");
   await setRobot(ds, run, null);
 }
 
@@ -147,12 +169,7 @@ export async function startRobotFor(
       await startRobot(ds, runId!, input);
       out.started.push(f.fileName);
     } catch (e) {
-      const reason =
-        e instanceof ValidationError
-          ? e.issues.map((i) => i.message).join(" ")
-          : e instanceof Error
-            ? e.message
-            : String(e);
+      const reason = reasonOf(e);
       out.failed.push({ file: f.fileName, reason });
     }
   return out;

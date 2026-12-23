@@ -11,8 +11,13 @@ import { archiveQuote, isArchived, type Quote } from "../../services/quote-servi
 import { repairRuns, requestFilesFor, sentFile } from "../../services/sap-export-service";
 import { loadMonitor, setRunArchived } from "../../services/sap-monitor-service";
 import { takeSapFiles, type TakenFiles } from "../../services/sap-results-service";
-import { cancelRobot, robotBusy, startRobot, takeRobotResults } from "../../services/sap-robot-service";
-import { getSetting } from "../../services/settings-service";
+import {
+  cancelRobot,
+  robotBusy,
+  robotOn,
+  startRobot,
+  takeRobotResults,
+} from "../../services/sap-robot-service";
 import { useConfirm } from "../../ui/Confirm";
 import { downloadBlob } from "../../ui/download";
 import { useToast } from "../../ui/Toasts";
@@ -34,7 +39,7 @@ export function useSapRuns() {
     if (back) toast("info", t("monitor.repaired", { count: back }));
     return loadMonitor(ds);
   }, [ds]);
-  const robot = useLoad(() => getSetting<boolean>(ds, "workflow.robot"), [ds]);
+  const robot = useLoad(() => robotOn(ds), [ds]);
   const [busy, setBusy] = useState(false);
   /** what the dropped files held that was not taken, with the reason */
   const [notSaved, setNotSaved] = useState<string[]>([]);
@@ -144,6 +149,16 @@ export function useSapRuns() {
 
   const cancelRobotRun = (r: RunSummary) =>
     guarded(async () => {
+      // it had started: it may still be at work, or start later when the PC is on again
+      if (
+        r.robot?.state === "running" &&
+        !(await confirm({
+          message: t("monitor.robotGiveUpConfirm"),
+          action: t("monitor.robotGiveUp"),
+          danger: true,
+        }))
+      )
+        return;
       await cancelRobot(ds, r.id, { user, can, now: new Date() });
       toast("success", t("monitor.robotCancelled"));
       load.retry();

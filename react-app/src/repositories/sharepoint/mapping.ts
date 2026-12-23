@@ -168,12 +168,59 @@ export function toItem(
   }
   // the mark of this very save: read back afterwards, it tells whether this save or someone else's is stored
   if (mark) stored[MARK] = mark;
+  stored[SUM] = sumOf(stored);
   item.data_json = JSON.stringify(stored);
   return item;
 }
 
 /** Key in data_json for the mark of a save; not part of the record. */
 const MARK = "$save";
+/** Key for the checksum of the record: a record edited by hand in SharePoint does not match it any more (M12.4). */
+const SUM = "$sum";
+
+/** Not a secret: it finds edits by hand, not a forger who works out the sum again (decision 117: notice, not prevent). */
+function sumOf(stored: Record<string, unknown>): string {
+  const plain = { ...stored };
+  delete plain[MARK];
+  delete plain[SUM];
+  const text = JSON.stringify(plain);
+  return `${text.length.toString(36)}-${hashText(text)}`;
+}
+
+/** true = the record is as the app wrote it, false = edited, null = saved before there were checksums. */
+export function sumMatches(item: Record<string, unknown>): boolean | null {
+  const r = parsed(item);
+  return !r || typeof r[SUM] !== "string" ? null : r[SUM] === sumOf(r);
+}
+
+/** Columns that do not say what the record says. Long texts are left out: SharePoint may tidy them. */
+export function differingColumns(
+  table: string,
+  item: Record<string, unknown>,
+  row: Record<string, unknown>,
+): string[] {
+  const out: string[] = [];
+  for (const { name, def } of columnsOf(table)) {
+    if (def.flow || ["note", "json", "list"].includes(def.type) || !(name in item)) continue;
+    const want = columnValue(def, name === "app_id" ? row.id : row[name]);
+    if (asSeen(def, item[name]) !== asSeen(def, want)) out.push(name);
+  }
+  return out;
+}
+
+/** A column's value in one form, however SharePoint gives it back. */
+function asSeen(def: FieldDef, v: unknown): string {
+  const x = v && typeof v === "object" && "Value" in v ? (v as { Value?: unknown }).Value : v;
+  if (def.type === "bool") return String(x === true || x === 1 || x === "true" || x === "1");
+  if (x === null || x === undefined || x === "") return "";
+  if (def.type === "number") return String(Math.round(Number(x) * 1e6) / 1e6);
+  if (def.type === "date") return String(x).slice(0, 10);
+  if (def.type === "datetime") {
+    const d = Date.parse(String(x));
+    return Number.isNaN(d) ? String(x) : String(Math.floor(d / 1000));
+  }
+  return String(x).replace(/\s+/g, " ").trim();
+}
 
 function parsed(item: Record<string, unknown>): Record<string, unknown> | null {
   const raw = item.data_json;
@@ -189,7 +236,10 @@ function parsed(item: Record<string, unknown>): Record<string, unknown> | null {
 /** The record in an item (file fields still as markers), or null when data_json is missing or broken. */
 export function fromItem(item: Record<string, unknown>): Record<string, unknown> | null {
   const r = parsed(item);
-  if (r) delete r[MARK];
+  if (r) {
+    delete r[MARK];
+    delete r[SUM];
+  }
   return r;
 }
 

@@ -451,6 +451,41 @@
   ]
  },
  {
+  "title": "SAP_ErrorLog",
+  "description": "What went wrong in the app, for support. Written by the app only; nothing leaves the site.",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='created_at' StaticName='created_at' DisplayName='created_at' Type='DateTime' Format='DateTime' />",
+   "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />",
+   "<Field Name='modified_at' StaticName='modified_at' DisplayName='modified_at' Type='DateTime' Format='DateTime' Indexed='TRUE' />",
+   "<Field Name='modified_by' StaticName='modified_by' DisplayName='modified_by' Type='Text' MaxLength='255' />",
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' />",
+   "<Field Name='at' StaticName='at' DisplayName='at' Type='DateTime' Format='DateTime' Indexed='TRUE' />",
+   "<Field Name='by' StaticName='by' DisplayName='by' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='app_version' StaticName='app_version' DisplayName='app_version' Type='Text' MaxLength='255' />",
+   "<Field Name='script_version' StaticName='script_version' DisplayName='script_version' Type='Text' MaxLength='255' />",
+   "<Field Name='page' StaticName='page' DisplayName='page' Type='Text' MaxLength='255' />",
+   "<Field Name='message' StaticName='message' DisplayName='message' Type='Text' MaxLength='255' />",
+   "<Field Name='detail' StaticName='detail' DisplayName='detail' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
+  ]
+ },
+ {
+  "title": "SAP_MachineNames",
+  "description": "Master list: the machine manufacturer that belongs to a Use for name.",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='created_at' StaticName='created_at' DisplayName='created_at' Type='DateTime' Format='DateTime' />",
+   "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />",
+   "<Field Name='modified_at' StaticName='modified_at' DisplayName='modified_at' Type='DateTime' Format='DateTime' Indexed='TRUE' />",
+   "<Field Name='modified_by' StaticName='modified_by' DisplayName='modified_by' Type='Text' MaxLength='255' />",
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' />",
+   "<Field Name='use_for' StaticName='use_for' DisplayName='use_for' Type='Text' MaxLength='255' />",
+   "<Field Name='manufacturer' StaticName='manufacturer' DisplayName='manufacturer' Type='Text' MaxLength='255' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
+  ]
+ },
+ {
   "title": "SAP_Files",
   "description": "File content of quotes, hand-overs and attachments, base64 in parts of 60,000 characters.",
   "fields": [

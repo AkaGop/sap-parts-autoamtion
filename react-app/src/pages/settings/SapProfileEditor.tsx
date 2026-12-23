@@ -1,4 +1,5 @@
 /** SAP profile editor (M1.2): the Defaults values in MM01 order, with "check!" notes and SAP field rules. */
+import { errorText } from "../../ui/errors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import {
@@ -102,7 +103,7 @@ export function SapProfileEditor() {
         await reload();
       } else if (e instanceof ValidationError)
         setServerErrors(Object.fromEntries(e.issues.map((i) => [i.field, i.message])));
-      else toast("error", e instanceof Error ? e.message : String(e));
+      else toast("error", errorText(e));
     } finally {
       setBusy(false);
     }

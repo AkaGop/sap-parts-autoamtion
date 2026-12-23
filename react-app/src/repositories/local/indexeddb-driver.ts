@@ -29,7 +29,11 @@ export class IndexedDbDriver implements StorageDriver {
       for (const t of [...tables, META])
         if (!db.objectStoreNames.contains(t)) db.createObjectStore(t, { keyPath: "id" });
     };
-    this.db = req(open);
+    this.db = req(open).then((db) => {
+      // another tab opened a newer app: let it add its lists instead of blocking it
+      db.onversionchange = () => db.close();
+      return db;
+    });
   }
 
   private async store(table: string, mode: IDBTransactionMode) {
@@ -62,6 +66,9 @@ export class IndexedDbDriver implements StorageDriver {
   async clear(table?: string) {
     for (const t of table ? [table] : [...this.tables, META])
       await req((await this.store(t, "readwrite")).clear());
+  }
+  async resetCounters() {
+    await this.clear(META);
   }
   async nextCounter(name: string) {
     // Read and write in one transaction, so two quick creates never get the same number.

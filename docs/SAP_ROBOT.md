@@ -211,6 +211,11 @@ Click **Save**.
 5. If it shows **Robot: failed**: open the run; it says why. Correct it, then click **Start SAP robot again**. Parts
    already created are skipped by the script.
 
+6. If the robot **does not answer** (after 15 minutes of "waiting", or 30 minutes and 5 more for each part of
+   "working"), the run says so. Check the PC. To go on by hand: first cancel the run of the flow **SAP Robot** in Power
+   Automate (otherwise it may start later and make the parts twice), then click **Take the run back** in SAP Monitor,
+   download the text file, run the script and drop the results file.
+
 For **P50** the app asks first, and the cloud flow passes `/confirm-p50` to the script. Use P50 only when C48 runs
 were fine.
 

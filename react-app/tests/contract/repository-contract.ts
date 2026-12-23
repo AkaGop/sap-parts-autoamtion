@@ -3,6 +3,8 @@
  * must pass exactly these tests. Call runRepositoryContract with a factory for a fresh service.
  */
 import { ConflictError, NotFoundError, ValidationError } from "../../src/repositories/errors";
+import { buildBackup, type Backup } from "../../src/services/backup-service";
+import { freshState, startFresh } from "../../src/services/start-fresh-service";
 import type { DataService } from "../../src/services/data-service";
 
 export function runRepositoryContract(name: string, fresh: () => Promise<DataService>) {
@@ -214,6 +216,56 @@ export function runRepositoryContract(name: string, fresh: () => Promise<DataSer
       expect(entry).toMatchObject({ action: "transition", entity: "parts" });
       await expect(ds.repo("audit").update(entry!.id, {}, 1)).rejects.toThrow(/cannot be changed/);
       await expect(ds.repo("audit").remove(entry!.id, 1)).rejects.toThrow(/cannot be changed/);
+    });
+
+    it("start fresh: the work and the logs go, the rest stays, part numbers start again", async () => {
+      const part = { status: "to_fill", plant: "0230", sap_system: "C48", de_state: "empty" } as const;
+      const q = await ds.repo("quotes").create({ file_name: "a.pdf", kind: "pdf", content: "PDF1" });
+      const first = await ds.repo("parts").create({ ...part, quote_id: q.id });
+      await ds.repo("quoteLines").create({ quote_id: q.id, check: "OK", part_id: first.id } as never);
+      await ds.repo("suppliers").create(supplier("100"));
+      await ds.repo("masterList").create({ sap_matnr: "1", part_id: first.id } as never);
+      await ds.repo("masterList").create({ sap_matnr: "2" } as never);
+      await ds.keepError({ at: "2026-12-02T10:00:00Z", by: "x", app_version: "dev", message: "m" });
+      const now = new Date("2026-12-23T11:00:00Z");
+      const go = async (typed: string, backup: Backup | null) =>
+        startFresh(ds, { typed, backup, user: "Kelly", now });
+
+      await expect(go("start fresh", await buildBackup(ds, "x"))).rejects.toThrow(/START FRESH/);
+      await expect(go("START FRESH", null)).rejects.toThrow(/backup/);
+      const old = await buildBackup(ds, "x");
+      await ds.repo("parts").update(first.id, { desc_en: "New" }, first.version);
+      await expect(go("START FRESH", old)).rejects.toThrow(/older/);
+      expect(await ds.repo("parts").count()).toBe(1);
+
+      expect(await go("START FRESH", await buildBackup(ds, "x"))).toMatchObject({ parts: 1, quotes: 1 });
+      for (const e of ["parts", "quotes", "quoteLines", "handovers", "attachments", "errors"] as const)
+        expect(await ds.repo(e).count(), e).toBe(0);
+      expect(await ds.repo("suppliers").count()).toBe(1);
+      expect((await ds.repo("masterList").all()).map((m) => m.sap_matnr)).toEqual(["2"]);
+      expect((await ds.repo("audit").all()).map((a) => a.summary)).toEqual([
+        "Started fresh by Kelly on 2026-12-23: 1 quote(s) and 1 part(s) deleted",
+      ]);
+      expect((await ds.repo("parts").create(part)).id).toBe(first.id);
+    });
+
+    it("start fresh is refused as soon as a part went to P50", async () => {
+      const base = { plant: "0230", de_state: "empty" } as const;
+      await ds.repo("parts").create({ ...base, status: "ready_for_sap", sap_system: "P50" });
+      expect((await freshState(ds)).p50).toBe(false);
+      for (const status of ["in_handover", "created"] as const) {
+        const p = await ds.repo("parts").create({ ...base, status, sap_system: "P50" });
+        await expect(
+          startFresh(ds, {
+            typed: "START FRESH",
+            backup: await buildBackup(ds, "x"),
+            user: "K",
+            now: new Date(),
+          }),
+        ).rejects.toThrow(/P50/);
+        expect(await ds.repo("parts").count()).toBe(2);
+        await ds.repo("parts").remove(p.id, p.version);
+      }
     });
   });
 }

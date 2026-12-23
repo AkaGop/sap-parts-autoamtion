@@ -24,7 +24,7 @@ import {
   type QuoteLineRec,
 } from "../../services/quote-service";
 import { requestFilesFor, type SapFiles } from "../../services/sap-export-service";
-import { startRobotFor } from "../../services/sap-robot-service";
+import { robotOn as isRobotOn, startRobotFor } from "../../services/sap-robot-service";
 import { getSetting } from "../../services/settings-service";
 import {
   applyToFill,
@@ -85,7 +85,7 @@ export function PartsHome() {
       listQuotes(ds),
       loadPartRules(ds, p),
       getSetting<string>(ds, "workflow.fillIn"),
-      getSetting<boolean>(ds, "workflow.robot"),
+      isRobotOn(ds),
     ]);
     setError(null);
     setParts(p);

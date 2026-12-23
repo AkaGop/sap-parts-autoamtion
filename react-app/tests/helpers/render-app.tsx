@@ -1,11 +1,13 @@
 import { render } from "@testing-library/react";
 import { App } from "../../src/App";
 import { AppRoot, type Actor } from "../../src/app/AppRoot";
+import type { ServiceContext } from "../../src/services/data-service";
 import type { AppConfig } from "../../src/config/app-config";
 import { SEED_ROLES } from "../../src/domain/permissions";
 import { MemoryDriver } from "../../src/repositories/local/driver";
+import { MemoryListClient } from "../../src/repositories/sharepoint/list-client";
 import type { SeedFile } from "../../src/seed/seed-format";
-import { createLocalDataService } from "../../src/services/service-factory";
+import { createLocalDataService, createSharePointDataService } from "../../src/services/service-factory";
 
 export const TEST_CONFIG: AppConfig = {
   backend: "local",
@@ -27,13 +29,17 @@ export const SMALL_SEED: SeedFile = {
   },
 };
 
-export function renderApp(seed: SeedFile = SMALL_SEED) {
+/** `lists`: on SharePoint lists in memory (what exists only there: the SAP robot). */
+export function renderApp(seed: SeedFile = SMALL_SEED, { lists = false } = {}) {
   let actor: Actor = { email: TEST_CONFIG.devUserEmail, can: () => true };
-  const ds = createLocalDataService(new MemoryDriver(), {
+  const ctx: ServiceContext = {
     now: () => new Date("2026-12-02T10:00:00Z"),
     user: () => actor.email,
     can: (p) => actor.can(p),
-  });
+  };
+  const ds = lists
+    ? createSharePointDataService(new MemoryListClient(), ctx)
+    : createLocalDataService(new MemoryDriver(), ctx);
   const view = render(
     <AppRoot
       config={TEST_CONFIG}

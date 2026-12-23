@@ -1,4 +1,5 @@
 /** Import from Excel (M2.3): choose the file -> preview new / changed / deleted -> import. */
+import { errorText } from "../../ui/errors";
 import { useState } from "react";
 import { useApp } from "../../app/AppContext";
 import type { RefEntity } from "../../domain/reference-config";
@@ -44,7 +45,7 @@ export function ImportDialog({
     try {
       setP(await previewImport(ds, entity, { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
     } finally {
       setReading(false);
     }

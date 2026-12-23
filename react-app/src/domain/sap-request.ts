@@ -101,6 +101,8 @@ export interface RequestInput {
   /** "2026-12-07 09:30" */
   created: string;
   by: string;
+  /** version of the app that made the file */
+  app?: string;
   settings: Record<string, string>;
   parts: RequestPart[];
 }
@@ -114,6 +116,8 @@ export function buildRequestFile(r: RequestInput): string {
     line("logon", r.logon),
     line("created", r.created),
     line("by", r.by),
+    // for support only: the script does not read it
+    ...(r.app ? [line("app", r.app)] : []),
   ];
   for (const k of Object.keys(r.settings).sort()) out.push(line("setting", k, r.settings[k]));
   for (const p of r.parts) {

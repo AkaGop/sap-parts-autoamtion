@@ -13,7 +13,7 @@ import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { SaveBar } from "../../ui/SaveBar";
 import { useToast } from "../../ui/Toasts";
-import { problemText } from "../../ui/useLoad";
+import { errorText } from "../../ui/useLoad";
 
 export function RolesTab() {
   const { ds, can, refreshAccess } = useApp();
@@ -63,7 +63,7 @@ export function RolesTab() {
     } catch (e) {
       toast(
         e instanceof ConflictError ? "warning" : "error",
-        e instanceof ConflictError ? t("common.conflict") : problemText(e),
+        e instanceof ConflictError ? t("common.conflict") : errorText(e),
       );
       if (e instanceof ConflictError) await reload();
     } finally {
@@ -228,7 +228,7 @@ function AddRoleDialog({
         try {
           await onSave(name, copy || undefined);
         } catch (e) {
-          return problemText(e);
+          return errorText(e);
         }
       }}
     >
@@ -272,7 +272,7 @@ function EditRoleDialog({
         try {
           await onRename(name);
         } catch (e) {
-          return problemText(e);
+          return errorText(e);
         }
       }}
     >
@@ -289,7 +289,7 @@ function EditRoleDialog({
             await onDelete();
             onClose();
           } catch (e) {
-            setError(problemText(e));
+            setError(errorText(e));
           }
         }}
       >

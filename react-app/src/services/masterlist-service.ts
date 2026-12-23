@@ -15,7 +15,7 @@ import {
 import type { Permission } from "../domain/permissions";
 import { partToRow } from "../domain/sap-values";
 import type { RecordOf } from "../domain/types";
-import { ValidationError } from "../repositories/errors";
+import { ValidationError, reasonOf } from "../repositories/errors";
 import type { DataService } from "./data-service";
 import { HEADER_FILL } from "./export-service";
 import { loadSettings } from "./settings-service";
@@ -75,7 +75,7 @@ export async function addToMasterList(
     });
     return `master list: added (item ${itemNo})`;
   } catch (e) {
-    return `master list: could not write (${e instanceof Error ? e.message : String(e)})`;
+    return `master list: could not write (${reasonOf(e)})`;
   }
 }
 

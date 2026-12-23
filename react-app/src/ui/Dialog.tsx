@@ -1,4 +1,5 @@
 /** Modal dialog on the native <dialog> element (ported from ABF Tracker ui/Dialog.tsx): Esc closes, one error line. */
+import { errorText } from "./errors";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "../i18n/t";
 import { Icon } from "./Icon";
@@ -40,7 +41,7 @@ export function Dialog({ title, onClose, onSubmit, submitLabel, danger, wide, ch
       if (msg) setError(msg);
       else onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }

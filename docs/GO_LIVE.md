@@ -29,11 +29,18 @@ Use it to show the app to the users and to check the reference data. Nothing of 
 ## 2. Create the SharePoint lists (you, once, ~20 min)
 
 Follow [sharepoint/CREATE_LISTS.md](../sharepoint/CREATE_LISTS.md) (one Power Automate flow).
-It creates the 21 lists from `sharepoint/sap-lists.json`: one `SAP_*` list per kind of record, plus
+It creates the 23 lists from `sharepoint/sap-lists.json`: one `SAP_*` list per kind of record, plus
 `SAP_Files` (file content of quotes, attachments and hand-over files) and `SAP_Counters` (readable part ids).
 
-Check: Site contents shows `SAP_Parts` ... `SAP_Files`, `SAP_Counters` (21 lists).
+Check: Site contents shows `SAP_Parts` ... `SAP_Files`, `SAP_Counters` (23 lists).
 Every column is listed in [SAP_LIST_BLUEPRINT.md](../sharepoint/SAP_LIST_BLUEPRINT.md).
+
+**Lists made before 2026-12-23?** Two are new: `SAP_ErrorLog` (errors, for support) and `SAP_MachineNames` (machine
+manufacturers of the master list). The app also runs without them.
+
+1. Open the flow **SAP Create Lists**, paste the new `sharepoint/sap-lists.json` into **Compose**, save, run it once
+   more. Lists that exist stay as they are; the two new ones are added.
+2. Do step 3 (connect) and step 4 (publish) again.
 
 ---
 
@@ -54,7 +61,7 @@ pac code init --environment <environment-id>    # only the first time; creates p
 
 After `pac code init`, open `power.config.json` and check `buildPath` is `./dist` (where `npm run build`
 puts the app) and the display name is "SAP Parts Automation".
-The script connects every list in `sharepoint/sap-lists.json` and must end with "All 21 lists connected."
+The script connects every list in `sharepoint/sap-lists.json` and must end with "All 23 lists connected."
 
 **With the `pa` CLI instead of `pac`** (it comes with `npm install`): `npm run pa -- auth login`,
 `npm run pa -- app init ...`, then `..\sharepoint\connect-lists.ps1 -Site <url> -Tool pa` and
@@ -74,9 +81,11 @@ package called "pa". Both tools write the same `power.config.json` and `.power` 
 2. Build and publish:
 
    ```powershell
-   npm run build
-   pac code push
+   npm run publish
    ```
+
+   It always builds for SharePoint and stops when something is not committed. (With `pac` instead:
+   `npm run build:sharepoint`, then `pac code push`.)
 
 3. Open make.powerapps.com > Apps > SAP Parts Automation > Play.
    The menu now shows "SharePoint lists" instead of "Test data (this browser)".
@@ -106,7 +115,25 @@ the named lists, then step 4.
 
 ---
 
-## 6. Go live (you)
+## 6. Before go-live: start fresh (you, once)
+
+While you test, let the app create parts only in C48. When testing is over:
+
+1. Settings > Data > **Start fresh**. It saves a full backup on your PC, then you type `START FRESH`.
+2. All test parts, quotes, SAP runs, their files, the change history and the error log are gone. Reference data,
+   suppliers, settings, SAP profile, users and imported master list rows stay. The SharePoint lists themselves stay, you
+   make nothing new.
+3. Parts created in C48 stay in C48. That is fine, C48 is the test system.
+4. Only now create the first part in P50. From then on Start fresh is not possible any more.
+
+If it stops half way (network, closed browser): press Start fresh again, it finishes the job.
+
+Also switch on **version history** for every `SAP_*` list (list > Settings > Versioning settings > Create a version each
+time: Yes). It is the way back when a row was changed by hand.
+
+---
+
+## 7. Go live (you)
 
 1. Settings > Data > **Download backup** (keep it; repeat before every app update).
 2. Give users access:
@@ -126,9 +153,12 @@ the named lists, then step 4.
 | "Someone else saved in the meantime"                           | Two people edited the same record. The newest values are shown - check and save again.          |
 | A quote or attachment shows no file                            | Its file content in `SAP_Files` is incomplete (a save stopped half way). Upload the file again. |
 | "Start data is only for an empty site"                         | The site already has data. Use Restore a backup, or import reference data in Reference data.    |
+| "SharePoint could not do this step"                             | Settings > **Error log** (admin) shows the technical detail, the page and the app version.      |
 | Someone has no rights                                          | An admin adds them in Settings > Users with the e-mail they sign in with.                       |
 | "Your Microsoft sign-in could not be read" with Try again      | Try again. Stays: close the app and open it from Power Apps, not from a saved page.             |
 | No admin is left, nobody can open Settings                     | See "No admin left" below.                                                                      |
+
+**Rows changed by hand** are found with Settings > Data > **Check now** (admin).
 
 **Do not edit the `SAP_*` lists by hand** in SharePoint: the app keeps the whole record in the column
 `data_json` and the other columns only mirror it for views and filters. Change data in the app.

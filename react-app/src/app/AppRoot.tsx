@@ -9,8 +9,10 @@ import { loadSignedInUser, SignInError, type SignedInUser } from "../identity/cu
 import { ensureSeeded, fetchSeed } from "../seed/load-seed";
 import type { SeedFile } from "../seed/seed-format";
 import type { DataService } from "../services/data-service";
-import { deleteWorkData } from "../services/work-data-service";
 import { AppContext, type AppState } from "./AppContext";
+import { APP_VERSION } from "../config/version";
+import { SCRIPT_VERSION } from "../domain/sap-request";
+import { errorText, keepErrorsWith, noteError } from "../ui/errors";
 import { readStored } from "../ui/storage";
 
 /** Local mode: the automatic tests start as a user with fewer rights by writing the email here. */
@@ -35,6 +37,12 @@ export interface AppRootProps {
   children: ReactNode;
 }
 
+/** "parts/SP-2026-00042" -> "parts": the page, without what was open on it. */
+const pageName = (hash: string) => hash.replace(/^#\/?/, "").split("/")[0] || "dashboard";
+
+const detailOf = (e: unknown) =>
+  (e instanceof Error ? `${e.name}: ${e.message}\n${e.stack ?? ""}` : String(e)).slice(0, 4000);
+
 type Phase = { kind: "starting" } | { kind: "error"; message: string; retry: boolean } | { kind: "ready" };
 
 export function AppRoot({
@@ -56,6 +64,31 @@ export function AppRoot({
   const started = useRef(false);
   const isLocal = config.backend === "local";
 
+  // every error a person sees, and every one that nobody caught, goes to the error log
+  const email = useRef("");
+  useEffect(() => {
+    keepErrorsWith((e, message) => {
+      void ds.keepError({
+        at: new Date().toISOString(),
+        by: email.current || "not signed in",
+        app_version: APP_VERSION,
+        script_version: SCRIPT_VERSION,
+        page: pageName(window.location.hash),
+        message: message.slice(0, 255),
+        detail: detailOf(e),
+      });
+    });
+    const failed = (e: ErrorEvent) => noteError(e.error ?? e.message);
+    const rejected = (e: PromiseRejectionEvent) => noteError(e.reason);
+    window.addEventListener("error", failed);
+    window.addEventListener("unhandledrejection", rejected);
+    return () => {
+      keepErrorsWith(() => {});
+      window.removeEventListener("error", failed);
+      window.removeEventListener("unhandledrejection", rejected);
+    };
+  }, [ds]);
+
   const refreshAccess = useCallback(async () => {
     const [u, r] = await Promise.all([ds.repo("users").all(), ds.repo("roles").all()]);
     setUsers(u);
@@ -69,14 +102,14 @@ export function AppRoot({
       const who = await signIn(isLocal ? local : null);
       if (!isLocal && who.source !== "power-apps") throw new SignInError();
       setSignedIn(who);
+      email.current = who.email;
       // no rights yet: only local mode writes its start data now
       setActor({ email: who.email, can: () => isLocal });
       if (isLocal) await ensureSeeded(ds, loadSeed);
       await refreshAccess();
       setPhase({ kind: "ready" });
     } catch (e) {
-      const message =
-        e instanceof SignInError ? t("start.noSignIn") : e instanceof Error ? e.message : String(e);
+      const message = e instanceof SignInError ? t("start.noSignIn") : errorText(e);
       setPhase({ kind: "error", message, retry: true });
     }
   }, [config, ds, isLocal, loadSeed, refreshAccess, setActor, signIn]);
@@ -104,9 +137,8 @@ export function AppRoot({
       access,
       can: (p) => access.permissions.has(p),
       refreshAccess,
-      deleteWorkData: isLocal ? () => deleteWorkData(ds, (p) => access.permissions.has(p)) : undefined,
     };
-  }, [access, signedIn, ds, refreshAccess, isLocal]);
+  }, [access, signedIn, ds, refreshAccess]);
 
   if (phase.kind === "error")
     return (

@@ -6,7 +6,7 @@ import { checkForm } from "../domain/fill-table";
 import { fromForm, PART_FIELD_DEFS, toForm, type FormValues } from "../domain/part-form";
 import type { NewRecord, RecordOf } from "../domain/types";
 import { validateRecord, type FieldIssue } from "../domain/validate-record";
-import { ValidationError } from "../repositories/errors";
+import { ValidationError, reasonOf } from "../repositories/errors";
 import type { DataService } from "./data-service";
 import type { PartLists } from "./part-rules";
 import { savePartForm } from "./parts-service";
@@ -153,7 +153,7 @@ export async function saveFillRows(
         : await createDraft(ds, draft!, data);
       out.saved.set(row.key, part);
     } catch (e) {
-      out.failed.push({ key: row.key, reason: e instanceof Error ? e.message : String(e) });
+      out.failed.push({ key: row.key, reason: reasonOf(e) });
     }
   return out;
 }

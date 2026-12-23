@@ -87,9 +87,11 @@ describe("App shell", () => {
     ).rejects.toThrow(/do not have the right/);
   });
 
-  it("deletes all parts and quotes after confirming; the reference data stays", async () => {
+  it("Start fresh: only after typing the words, with a backup; the reference data stays", async () => {
+    window.location.hash = "#/settings/data";
     const { ds } = renderApp();
-    await screen.findByRole("navigation");
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
     await ds.repo("parts").create({
       status: "to_fill",
       desc_en: "Pump",
@@ -97,13 +99,15 @@ describe("App shell", () => {
       sap_system: "C48",
       de_state: "empty",
     } as never);
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(t("topbar.userMenu")) }));
-    fireEvent.click(screen.getByRole("menuitem", { name: t("menu.deleteAll") }));
-    // the app's own confirm dialog (not window.confirm)
-    const dlg = await screen.findByRole("dialog", { hidden: true });
-    expect(await ds.repo("parts").count()).toBe(1);
-    fireEvent.click(within(dlg).getByRole("button", { name: t("menu.deleteAllAction"), hidden: true }));
+    fireEvent.click(await screen.findByRole("button", { name: t("fresh.start") }));
+    const go = screen.getByRole("button", { name: t("fresh.go") });
+    expect(go).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(t("fresh.type", { words: "START FRESH" })), {
+      target: { value: "START FRESH" },
+    });
+    fireEvent.click(go);
     await waitFor(async () => expect(await ds.repo("parts").count()).toBe(0));
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     expect(await ds.repo("classes").count()).toBe(1);
   });
 });

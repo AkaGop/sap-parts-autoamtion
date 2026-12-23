@@ -17,13 +17,15 @@
  * - Readable ids: claims in SAP_Counters - every client adds its claim, the lowest SharePoint ID wins, the others
  *   take the next value. Safe with several people creating parts at the same time.
  */
-import { ENTITY_NAMES, SCHEMA, type EntityName } from "../../domain/schema";
-import { ConflictError, DamagedRecordError } from "../errors";
+import { ENTITY_NAMES, isOptional, SCHEMA, type EntityName } from "../../domain/schema";
+import type { OutsideReport, OutsideRow } from "../../domain/outside-check";
+import { ConflictError, DamagedRecordError, ListMissingError } from "../errors";
 import type { ReadOptions, Row, StorageDriver } from "../local/driver";
 import type { ListClient, ListItem } from "./list-client";
 import {
   COUNTERS_LIST,
   FILES_LIST,
+  differingColumns,
   fileFields,
   flowFields,
   flowNotes,
@@ -36,6 +38,7 @@ import {
   PART_CHARS,
   savedMark,
   savesOf,
+  sumMatches,
   toItem,
   withFlow,
   type FileMarker,
@@ -108,7 +111,17 @@ export class SharePointDriver implements StorageDriver {
   }
 
   ensureLists() {
-    this.client.ensureLists(SharePointDriver.lists());
+    const optional = new Set(ENTITY_NAMES.filter(isOptional).map((e) => listOf(e)));
+    this.client.ensureLists(SharePointDriver.lists().filter((l) => !optional.has(l)));
+  }
+
+  /** false = an optional list that is not made yet: it reads as empty and cannot be written. */
+  has(table: string) {
+    return !isOptional(table) || this.client.has(listOf(table));
+  }
+
+  private mustHave(table: string) {
+    if (!this.has(table)) throw new ListMissingError(listOf(table));
   }
 
   /** Record without file content (markers -> null) and without a flow's text from pieces. */
@@ -133,6 +146,7 @@ export class SharePointDriver implements StorageDriver {
   }
 
   async getAll(table: string, { where, fresh }: ReadOptions = {}): Promise<Row[]> {
+    if (!this.has(table)) return [];
     const reference = REFERENCE.has(table);
     const keep = reference && !fresh ? this.referenceMs : this.cacheMs;
     const c = this.cache.get(table);
@@ -189,6 +203,7 @@ export class SharePointDriver implements StorageDriver {
   }
 
   async get(table: string, id: string): Promise<Row | null> {
+    if (!this.has(table)) return null;
     const writes = this.writesOf(table);
     const found = await this.item(table, id);
     if (!found) {
@@ -290,6 +305,7 @@ export class SharePointDriver implements StorageDriver {
   }
 
   async put(table: string, row: Row): Promise<void> {
+    this.mustHave(table);
     const based = Number(row.version) - 1;
     const isNew = based <= 0;
     const read = async () => {
@@ -365,6 +381,7 @@ export class SharePointDriver implements StorageDriver {
   /** Many rows (restore, imports): one list read for the whole batch, no version check (new or replaced rows). */
   async putMany(table: string, rows: Row[], { added = false } = {}): Promise<void> {
     if (!rows.length) return;
+    this.mustHave(table);
     const index = new Map<string, { itemId: string; stored: Record<string, unknown> }>();
     const items = added ? [] : await this.client.read(listOf(table));
     for (const it of items.sort((a, b) => Number(b.ID) - Number(a.ID))) {
@@ -397,6 +414,7 @@ export class SharePointDriver implements StorageDriver {
 
   /** File pieces first: when this stops on the way, the row is still there and it can be done again. */
   async delete(table: string, id: string): Promise<void> {
+    if (!this.has(table)) return;
     await this.removeFiles(
       [...fileFields(table), ...flowNotes(table)].map((f) => ({ key: fileKey(table, id, f), keepRev: -1 })),
     );
@@ -415,7 +433,7 @@ export class SharePointDriver implements StorageDriver {
     const kept = new Set<string>();
     for (const table of ENTITY_NAMES) {
       const fields = fileFields(table);
-      if (!fields.length && !flowNotes(table).length) continue;
+      if ((!fields.length && !flowNotes(table).length) || !this.has(table)) continue;
       for (const it of await this.client.read(listOf(table))) {
         const r = fromItem(it);
         const id = r ? String(r.id) : String(it.app_id ?? "");
@@ -438,18 +456,90 @@ export class SharePointDriver implements StorageDriver {
     return n;
   }
 
+  readonly flows = true;
+
+  refresh() {
+    this.cache.clear();
+  }
+
+  /** Rows that were changed in SharePoint itself (M12.4). */
+  async checkOutside(): Promise<OutsideReport> {
+    const report: OutsideReport = { rows: [], checked: 0, withoutChecksum: 0 };
+    for (const table of ENTITY_NAMES) {
+      if (!this.has(table)) continue;
+      const title = SCHEMA[table].title;
+      const ids = new Set<string>();
+      for (const it of await this.client.read(listOf(table))) {
+        report.checked++;
+        const r = fromItem(it);
+        const found = (kind: OutsideRow["kind"], columns: string[] = []) => {
+          const editor = it.Editor as { DisplayName?: string; Email?: string } | undefined;
+          const name = r?.[title] ?? it[title];
+          report.rows.push({
+            entity: table,
+            name: typeof name === "string" ? name : "",
+            kind,
+            columns,
+            by: editor?.DisplayName || editor?.Email || "",
+            at: String(it.Modified ?? ""),
+          });
+        };
+        if (!r) {
+          found(it.app_id || it.data_json ? "damaged" : "added");
+          continue;
+        }
+        const id = String(r.id);
+        if (ids.has(id)) found("twice");
+        ids.add(id);
+        const same = sumMatches(it);
+        if (same === null) report.withoutChecksum++;
+        const columns = differingColumns(table, it, r);
+        if (same === false) found("changed", columns);
+        else if (columns.length) found("column", columns);
+      }
+    }
+    return report;
+  }
+
+  /** A few at a time: thousands of rows one after the other would take an hour, all at once SharePoint refuses. */
+  private async removeAll(list: string, ids: string[]) {
+    const next = ids.values();
+    await Promise.all(
+      Array.from({ length: 5 }, async () => {
+        for (const id of next) await this.client.remove(list, id);
+      }),
+    );
+  }
+
   async clear(table?: string): Promise<void> {
-    const lists = table ? [listOf(table)] : SharePointDriver.lists();
-    for (const list of lists)
-      for (const it of await this.client.read(list)) await this.client.remove(list, String(it.ID));
-    for (const t of table ? [table] : ENTITY_NAMES) this.written(t);
-    if (table) {
-      for (const f of [...fileFields(table), ...flowNotes(table)])
-        for (const p of await this.client.read(FILES_LIST))
-          if (String(p.file_key).startsWith(`${table}/`) && String(p.file_key).endsWith(`/${f}`))
-            await this.client.remove(FILES_LIST, String(p.ID));
-      this.cache.delete(table);
-    } else this.cache.clear();
+    const tables = (table ? [table] : ENTITY_NAMES).filter((t) => this.has(t));
+    const withFiles = tables.filter((t) => fileFields(t).length || flowNotes(t).length);
+    if (withFiles.length) {
+      const pieces = await this.client.read(FILES_LIST, undefined, ["ID", "file_key"]);
+      const mine = pieces.filter((p) => withFiles.some((t) => String(p.file_key).startsWith(`${t}/`)));
+      await this.removeAll(
+        FILES_LIST,
+        (table ? mine : pieces).map((p) => String(p.ID)),
+      );
+    }
+    for (const t of tables) {
+      const items = await this.client.read(listOf(t), undefined, ["ID"]);
+      await this.removeAll(
+        listOf(t),
+        items.map((i) => String(i.ID)),
+      );
+      this.written(t);
+      this.cache.delete(t);
+    }
+    if (!table) await this.resetCounters();
+  }
+
+  async resetCounters() {
+    const items = await this.client.read(COUNTERS_LIST, undefined, ["ID"]);
+    await this.removeAll(
+      COUNTERS_LIST,
+      items.map((i) => String(i.ID)),
+    );
   }
 
   /** Next value of a counter: add a claim, the lowest SharePoint ID among equal claims wins. */

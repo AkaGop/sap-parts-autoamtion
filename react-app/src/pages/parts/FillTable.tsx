@@ -21,7 +21,7 @@ import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
 import { useLeaveGuard } from "../../ui/useLeaveGuard";
-import { problemText } from "../../ui/useLoad";
+import { errorText } from "../../ui/useLoad";
 import { quoteTitle } from "../quotes/quote-format";
 import { partLabel, statusLabel } from "./part-format";
 import { PartFieldHelp, PartFieldInput, PartFieldLists } from "./PartFieldInput";
@@ -324,7 +324,7 @@ export function FillTable({
         if (send) await onSend(parts, robot);
         else toast("success", t("table.saved", { count: parts.length }));
       } catch (e) {
-        setError(problemText(e));
+        setError(errorText(e));
       } finally {
         setBusy(false);
       }

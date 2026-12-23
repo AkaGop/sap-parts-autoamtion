@@ -7,7 +7,8 @@ import type { Permission } from "../domain/permissions";
 import { buildRequestFile, type RequestPart } from "../domain/sap-request";
 import { defaultsOf, defaultsRows, exportProblem } from "../domain/sap-export";
 import type { RecordOf } from "../domain/types";
-import { ValidationError } from "../repositories/errors";
+import { APP_VERSION } from "../config/version";
+import { ValidationError, reasonOf } from "../repositories/errors";
 import { fromBase64, toBase64 } from "./base64";
 import type { DataService } from "./data-service";
 import { nameOf } from "./part-name";
@@ -115,6 +116,7 @@ export async function exportForSap(
       logon: logonEntry(defaultsOf(defaults), input.system),
       created: when,
       by: input.user,
+      app: APP_VERSION,
       settings: defaultsOf(defaults),
       parts: await requestParts(ds, parts, input.now),
     }),
@@ -252,12 +254,7 @@ export async function requestFilesFor(
     try {
       out.files.push(await exportForSap(ds, { ...input, system, partIds: ids }));
     } catch (e) {
-      const reason =
-        e instanceof ValidationError
-          ? [...new Set(e.issues.map((i) => i.message))].join(" ")
-          : e instanceof Error
-            ? e.message
-            : String(e);
+      const reason = reasonOf(e);
       out.failed.push({ system, reason });
     }
   return out;

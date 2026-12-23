@@ -48,7 +48,8 @@ describe("every list refuses a change without its right", () => {
       update(id: string, x: object, v: number): Promise<unknown>;
       remove(id: string, v: number): Promise<unknown>;
     };
-    const refused = entity === "audit" ? /audit log/ : NO_RIGHT;
+    const refused =
+      entity === "audit" || entity === "errors" ? /by the app only|cannot be changed/ : NO_RIGHT;
     await expect(repo.create({})).rejects.toThrow(refused);
     await expect(repo.bulkCreate([{}])).rejects.toThrow(refused);
     await expect(repo.update("x", {}, 1)).rejects.toThrow(refused);

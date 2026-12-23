@@ -136,7 +136,7 @@ describe("fill table", () => {
   });
 
   it("with the SAP robot on, Save and start SAP robot hands the run to the robot: nothing is downloaded", async () => {
-    const { ds } = renderApp(seed([{ key: "workflow.robot", value: true }]));
+    const { ds } = renderApp(seed([{ key: "workflow.robot", value: true }]), { lists: true });
     await open();
     fireEvent.change(screen.getByLabelText(t("parts.system")), { target: { value: "C48" } });
     await fillGuideRoller(ds);

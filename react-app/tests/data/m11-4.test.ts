@@ -14,7 +14,8 @@ import { deleteQuote } from "../../src/services/quote-service";
 import { exportForSap, repairRuns } from "../../src/services/sap-export-service";
 import { createSharePointDataService } from "../../src/services/service-factory";
 import { renameRole } from "../../src/services/users-service";
-import { cleanUpParts, deleteWorkData } from "../../src/services/work-data-service";
+import { startFresh } from "../../src/services/start-fresh-service";
+import { cleanUpParts } from "../../src/services/work-data-service";
 import { readyParts, sampleSeed } from "../sample/sample-db";
 
 const NOW = new Date("2026-12-23T11:00:00Z");
@@ -169,7 +170,7 @@ describe("stopped at every write, then done again", () => {
     });
   });
 
-  it("clean up, and delete all work", async () => {
+  it("clean up, and start fresh", async () => {
     const clean = (ds: DataService) => cleanUpParts(ds, () => true);
     await stopEverywhere(clean, clean, async (ds, client) => {
       const known = new Set((await ds.repo("quotes").all()).map((q) => q.id));
@@ -177,12 +178,19 @@ describe("stopped at every write, then done again", () => {
         expect(p.status === "created" || p.status === "cancelled" || known.has(p.quote_id ?? "")).toBe(true);
       await tidy(client);
     });
-    const all = (ds: DataService) => deleteWorkData(ds, () => true);
-    await stopEverywhere(all, all, async (ds) => {
+    // no part in P50 yet (the sample has some), otherwise it is refused
+    const parts = start.find(([list]) => list === "SAP_Parts")![1];
+    for (const [, item] of parts)
+      item.data_json = String(item.data_json).replace('"sap_system":"P50"', '"sap_system":"C48"');
+    const all = async (ds: DataService) =>
+      startFresh(ds, { typed: "START FRESH", backup: await buildBackup(ds, me), user: me, now: NOW });
+    await stopEverywhere(all, all, async (ds, client) => {
+      expect(await client.read(FILES_LIST)).toEqual([]);
+      expect(await ds.repo("audit").count()).toBe(1);
       for (const e of ["parts", "quotes", "quoteLines", "attachments", "handovers"] as const)
         expect(await ds.repo(e).count(), e).toBe(0);
     });
-  }, 30_000);
+  }, 60_000);
 
   it("import a reference list", async () => {
     const file = {

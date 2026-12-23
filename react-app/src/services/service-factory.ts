@@ -1,5 +1,5 @@
 import type { AppConfig } from "../config/app-config";
-import { ENTITY_NAMES } from "../domain/schema";
+import { BACKUP_ENTITIES, ENTITY_NAMES, type EntityName } from "../domain/schema";
 import { MemoryDriver, type Row, type StorageDriver } from "../repositories/local/driver";
 import { IndexedDbDriver } from "../repositories/local/indexeddb-driver";
 import { LocalRepository } from "../repositories/local/local-repository";
@@ -26,6 +26,7 @@ export function createSharePointDataService(client: ListClient, ctx: ServiceCont
 
 function createDriverDataService(backend: string, driver: StorageDriver, ctx: ServiceContext): DataService {
   const newId = makeIdGenerator(driver, ctx.now);
+  const has = (table: EntityName) => driver.has?.(table) ?? true;
   return createDataService(
     backend,
     (entity) => new LocalRepository(entity, driver, { ...ctx, newId }),
@@ -33,14 +34,24 @@ function createDriverDataService(backend: string, driver: StorageDriver, ctx: Se
     async (tables) => {
       // first everything of the backup, then what is not in it goes: a stop on the way never leaves empty lists
       for (const [table, rows] of Object.entries(tables))
-        if (rows?.length) await driver.putMany(table, rows as Row[]);
-      for (const table of ENTITY_NAMES) {
+        if (rows?.length && has(table as EntityName)) await driver.putMany(table, rows as Row[]);
+      for (const table of BACKUP_ENTITIES) {
         const keep = new Set((tables[table] ?? []).map((r) => r.id));
         for (const r of await driver.getAll(table, { fresh: true }))
           if (!keep.has(r.id)) await driver.delete(table, r.id);
       }
     },
-    driver.cleanUp ? () => driver.cleanUp!() : undefined,
+    {
+      cleanUpFiles: driver.cleanUp ? () => driver.cleanUp!() : undefined,
+      hasList: has,
+      checkOutside: driver.checkOutside ? () => driver.checkOutside!() : undefined,
+      flows: driver.flows,
+      refresh: () => driver.refresh?.(),
+      wipe: async (entities, counters) => {
+        for (const e of entities) if (has(e)) await driver.clear(e);
+        if (counters) await driver.resetCounters();
+      },
+    },
   );
 }
 

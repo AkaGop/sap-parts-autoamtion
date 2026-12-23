@@ -47,6 +47,7 @@ export interface MonitorRun {
   robot_started_at?: string | null;
   robot_finished_at?: string | null;
   robot_result?: string | null;
+  modified_at?: string | null;
 }
 
 /** What the SAP robot did with a run; null = never started (the script by hand). */
@@ -54,6 +55,8 @@ export interface RobotInfo {
   state: (typeof ROBOT_STATES)[number];
   started: string;
   finished: string;
+  /** waiting: when the app handed the run over */
+  since: string;
   /** the flow's message when it failed without a results file */
   message: string;
 }
@@ -66,12 +69,26 @@ const robotOf = (h: MonitorRun): RobotInfo | null =>
         state: h.robot_state,
         started: h.robot_started_at ?? "",
         finished: h.robot_finished_at ?? "",
+        since: h.modified_at ?? "",
         message:
           h.robot_state === "failed" && h.robot_result && !isResultsText(h.robot_result)
             ? h.robot_result.trim().slice(0, 500)
             : "",
       }
     : null;
+
+/** The flow takes a waiting run within a minute or two; a part takes the script one to two minutes. */
+const TAKE_MINUTES = 15;
+const RUN_MINUTES = 30;
+const PART_MINUTES = 5;
+
+/** true = the robot does not answer: PC off or locked, nobody signed in, or the flow stopped without a word. */
+export function robotSilent(robot: Pick<RobotInfo, "state" | "started" | "since">, parts: number, now: Date) {
+  if (robot.state !== "waiting" && robot.state !== "running") return false;
+  const from = Date.parse((robot.state === "running" && robot.started) || robot.since);
+  const limit = robot.state === "waiting" ? TAKE_MINUTES : RUN_MINUTES + parts * PART_MINUTES;
+  return Number.isNaN(from) || now.getTime() - from > limit * 60_000;
+}
 
 export interface MonitorPart {
   id: string;

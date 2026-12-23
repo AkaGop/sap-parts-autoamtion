@@ -1,4 +1,5 @@
 /** Settings -> Data on SharePoint (M7.4, decision 72): load the start data into an empty site. */
+import { errorText } from "../../ui/errors";
 import { useEffect, useState } from "react";
 import { useConfirm } from "../../ui/Confirm";
 import { useApp } from "../../app/AppContext";
@@ -38,7 +39,7 @@ export function StartDataPanel({ loadSeed = fetchSeed }: { loadSeed?: () => Prom
       await refreshAccess();
       toast("success", t("data.startDone", { count: n }));
     } catch (e) {
-      toast("error", e instanceof Error ? e.message : String(e));
+      toast("error", errorText(e));
     } finally {
       setBusy(null);
     }
