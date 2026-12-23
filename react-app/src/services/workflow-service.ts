@@ -26,11 +26,11 @@ export interface ActionInput {
 }
 
 /** Red check errors of a saved part (the same checks as the form). */
-export function partErrors(part: Part, rules: PartRules): number {
+export function partIssues(part: Part, rules: PartRules) {
   const row = part as unknown as Record<string, unknown>;
-  return [...suggestionIssues(row), ...checkPart(row, rules).issues].filter((i) => i.level === "error")
-    .length;
+  return [...suggestionIssues(row), ...checkPart(row, rules).issues].filter((i) => i.level === "error");
 }
+export const partErrors = (part: Part, rules: PartRules): number => partIssues(part, rules).length;
 
 export async function runAction(
   ds: DataService,

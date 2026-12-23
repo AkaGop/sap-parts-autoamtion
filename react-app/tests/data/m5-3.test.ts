@@ -54,7 +54,7 @@ const allCreated = () =>
       nw: "OK",
       unv: "OK",
       status: "OK",
-      time: "2026-12-03 09:15",
+      time: "2026-12-03 12:15",
     }),
     resultLine({
       id: ids[1]!,
@@ -127,7 +127,7 @@ describe("drop the results file", () => {
     expect(pre.rows.map((r) => r.outcome)).toEqual(["created", "created"]);
     const res = await applyResults(ds, allCreated(), {
       ...user,
-      fileName: "SAP_results_2026-12-03_0915_P50.txt",
+      fileName: "SAP_results_2026-12-03_1200_P50.txt",
     });
     expect(res.created).toEqual(ids);
     const a = await part(ids[0]!);
@@ -138,7 +138,7 @@ describe("drop the results file", () => {
       sap_new: "ok",
       sap_unv: "ok",
       sap_created_by: "kelly@x.invalid",
-      sap_created_at: new Date(2026, 11, 3, 9, 15).toISOString(),
+      sap_created_at: new Date(2026, 11, 3, 12, 15).toISOString(),
     });
     expect((await part(ids[1]!)).sap_message).toMatch(/PO TEXT MISSING/);
     const learned = await ds.repo("glossary").all({ source: "learned" } as never);

@@ -136,6 +136,52 @@ export function readResults(lines: readonly string[][], parts: readonly ResultPa
   return { problem: "", rows };
 }
 
+/**
+ * What names a run in a file name: date, time and SAP system of "SAP_request_2026-12-15_1147_C48.txt". The results
+ * file of the run has the same ones, also downloaded twice ("... (1).txt") or copied. "" = the name says nothing.
+ */
+export function runKey(fileName: string | null | undefined): string {
+  const m = /SAP_(?:request|results)_(\d{4}-\d{2}-\d{2}_\d{4}(?:-\d+)?_(?:C48|P50))/i.exec(fileName ?? "");
+  return m ? m[1]!.toUpperCase() : "";
+}
+
+export interface RowRun {
+  /** runKey of the file the row is in, "" when the file does not say it */
+  file: string;
+  /** the app made the file of that run */
+  known: boolean;
+  /** runKey of the run the part was sent in */
+  own: string;
+  /** when that run was made (ISO) */
+  sentAt: string;
+  system: string;
+  /** the part still waits for its result */
+  waiting: boolean;
+}
+
+/** The PC of the script and the app may be a little apart; the script writes no seconds. */
+const CLOCK_SLACK = 2 * 60_000;
+
+/**
+ * Why a row is not about the run its part is in now ("" = it is). A part SAP refused is sent again in a new run: the
+ * results file of the first run, still in Downloads, must not decide about the second one.
+ */
+export function wrongRun(row: Pick<ResultRow, "time" | "matnr">, run: RowRun): string {
+  const say = (why: string) =>
+    row.matnr && run.waiting
+      ? `${why}. It says SAP number ${row.matnr}: check in SAP before this part is created twice`
+      : why;
+  if (run.file && run.known && run.own)
+    return run.file === run.own ? "" : say("This row is from another or an earlier run of the part");
+  const system = run.file.split("_").at(-1) ?? "";
+  if (system && system !== run.system)
+    return `This file is from ${system}, the part was sent to ${run.system}`;
+  const at = processedAt(row.time);
+  if (run.waiting && at && run.sentAt && Date.parse(at) + CLOCK_SLACK < Date.parse(run.sentAt))
+    return say("This row is from an earlier run: it was processed before the part was sent");
+  return "";
+}
+
 export function resultSummary(rows: readonly { outcome: ResultOutcome }[]): string {
   const n = (o: ResultOutcome) => rows.filter((r) => r.outcome === o).length;
   const bits = [`${n("created")} created`];

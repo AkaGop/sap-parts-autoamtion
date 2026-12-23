@@ -11,8 +11,10 @@ import { ValidationError } from "../repositories/errors";
 import { fromBase64, toBase64 } from "./base64";
 import type { DataService } from "./data-service";
 import { nameOf } from "./part-name";
+import { loadCheckRules } from "./part-rules";
 import { loadSapContext, partScreens } from "./sap-service";
 import { loadSettings } from "./settings-service";
+import { partIssues } from "./workflow-service";
 
 type Part = RecordOf<"parts">;
 
@@ -65,7 +67,11 @@ export async function exportForSap(
   if (!input.partIds.length) issues.push({ field: "parts", message: "Choose at least one part" });
   if (issues.length) throw new ValidationError("handovers", issues);
 
-  const [snap, profiles] = await Promise.all([loadSettings(ds), ds.repo("sapProfiles").all()]);
+  const [snap, profiles, rules] = await Promise.all([
+    loadSettings(ds),
+    ds.repo("sapProfiles").all(),
+    loadCheckRules(ds),
+  ]);
   const allowedRaw = snap.values["export.allowedSystems"]?.value;
   const allowed = Array.isArray(allowedRaw) ? allowedRaw.map(String) : [];
   const parts: Part[] = [];
@@ -75,6 +81,13 @@ export async function exportForSap(
     else {
       const why = exportProblem(p, input.system, allowed);
       if (why) issues.push({ field: "parts", message: why });
+      // checked again: the list in SharePoint can be edited without the app
+      const [wrong] = why ? [] : partIssues(p, rules);
+      if (wrong)
+        issues.push({
+          field: "parts",
+          message: `"${nameOf(p)}" does not pass the checks any more: ${wrong.message}. Send it back to To fill and correct it`,
+        });
       parts.push(p);
     }
   }

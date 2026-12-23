@@ -5,7 +5,15 @@
  * message. Not processed: stays waiting. Only parts still waiting change.
  */
 import type { Permission } from "../domain/permissions";
-import { checkMatnr, processedAt, readResults, resultSummary, type ResultRow } from "../domain/sap-results";
+import {
+  checkMatnr,
+  processedAt,
+  readResults,
+  resultSummary,
+  runKey,
+  wrongRun,
+  type ResultRow,
+} from "../domain/sap-results";
 import { explain, isLogText, logInfo, parseSapLog, type LogPart } from "../domain/sap-log";
 import { MAX_MESSAGE, type StoredResult } from "../domain/sap-monitor";
 import { isResultsText, readResultLines, splitResults } from "../domain/sap-request";
@@ -35,8 +43,42 @@ async function resultParts(ds: DataService): Promise<Part[]> {
   return [...waiting, ...created];
 }
 
+/** Rows of another run than the one the part is in now are not taken; their note says why. */
+async function onlyOwnRun(
+  ds: DataService,
+  rows: readonly ResultRow[],
+  parts: ReadonlyMap<string, Part>,
+  text: string,
+  fileName: string,
+): Promise<ResultRow[]> {
+  const runs = await ds.repo("handovers").all();
+  const byId = new Map(runs.map((h) => [h.id, h]));
+  const known = new Set(runs.map((h) => runKey(h.file_name)).filter(Boolean));
+  // the log inside the file names the text file the script ran with; a file name can be changed
+  const names = [runKey(parseSapLog(splitResults(text).log).file), runKey(fileName)].filter(Boolean);
+  const file = names.find((k) => known.has(k)) ?? names[0] ?? "";
+  return rows.map((r) => {
+    const p = r.part_id ? parts.get(r.part_id) : undefined;
+    if (!p) return r;
+    const own = p.handover_batch_id ? byId.get(p.handover_batch_id) : undefined;
+    const note = wrongRun(r, {
+      file,
+      known: known.has(file),
+      own: runKey(own?.file_name),
+      sentAt: own?.exported_at ?? "",
+      system: p.sap_system,
+      waiting: p.status === "in_handover",
+    });
+    return note ? { ...r, part_id: null, outcome: "extra" as const, note } : r;
+  });
+}
+
 /** Read the file and say per row what would happen (nothing is changed). */
-export async function previewResults(ds: DataService, bytes: Uint8Array): Promise<ResultPreview> {
+export async function previewResults(
+  ds: DataService,
+  bytes: Uint8Array,
+  fileName = "",
+): Promise<ResultPreview> {
   if (bytes.length > MAX_RESULT_BYTES) return { problem: "The file is larger than 15 MB", rows: [] };
   const text = new TextDecoder().decode(bytes);
   if (!isResultsText(text))
@@ -51,10 +93,11 @@ export async function previewResults(ds: DataService, bytes: Uint8Array): Promis
   if (!res.problem && !res.rows.some((r) => r.part_id))
     res.problem = "No row of this file matches a part sent to SAP";
   const byId = new Map(parts.map((p) => [p.id, p]));
+  const rows = await onlyOwnRun(ds, res.rows, byId, text, fileName);
   return {
     problem: res.problem,
-    rows: res.rows.map((r) => {
-      const p = r.part_id ? byId.get(r.part_id) : undefined;
+    rows: rows.map((r, i) => {
+      const p = byId.get(res.rows[i]!.part_id ?? "");
       return { ...r, current: p?.status ?? "", name: p ? nameOf(p) : r.desc_en };
     }),
   };
@@ -189,7 +232,7 @@ export async function applyResults(
 ): Promise<ApplyResult> {
   if (!input.can("sap.import_results"))
     throw new ValidationError("parts", [{ field: "file", message: "You cannot import SAP results" }]);
-  const pre = await previewResults(ds, bytes);
+  const pre = await previewResults(ds, bytes, input.fileName);
   if (pre.problem) throw new ValidationError("parts", [{ field: "file", message: pre.problem }]);
   const out: ApplyResult = { created: [], failed: [], unchanged: [], notTaken: [], runs: [] };
   const via = `file ${input.fileName ?? ""}`.trim();
@@ -210,12 +253,19 @@ export async function applyResults(
         (p.status !== "in_handover" && !again) ||
         (outcome !== "created" && outcome !== "failed" && outcome !== "duplicate")
       ) {
+        // two numbers for one part: there may be a second material in SAP
+        if (p?.status === "created" && r.outcome === "created")
+          out.notTaken.push({
+            name: nameOf(p),
+            note: `The file says SAP number ${r.matnr}, but this part already has ${p.sap_matnr}: check both in SAP`,
+          });
         out.unchanged.push(r.part_id);
         continue;
       }
       if (again) {
         out.unchanged.push(p.id);
-        // the row is missing when it could not be written the first time; a row that is there stays as it is
+        // what could not be written the first time; what is there stays as it is
+        await learnPair(ds, p.desc_en ?? "", p.desc_de ?? "", r.matnr);
         await addToMasterList(ds, p, { user: input.user, now: new Date(at) });
       } else if (outcome === "created") {
         try {

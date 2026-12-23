@@ -3,6 +3,14 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M11.5 A results file only counts for its own run (2026-12-23)
+
+- Risk removed: SAP refuses a part, it is corrected and sent again, and the old results file is dropped once more: the part went back to Ready for SAP although SAP was creating it, so it could be created twice.
+- A row is taken only from the run the part is in now: by the text file named in the log, else by the file name (also "... (1).txt"), else by the time. A file of C48 never counts for a part in P50. The other rows are listed as not taken with the reason, and the SAP number if the file has one (`wrongRun` in `domain/sap-results.ts`).
+- A second SAP number for a created part is said instead of being ignored. The same file again also finishes a glossary entry that could not be written.
+- Every part is checked again with all rules before the text file for SAP is made, so a part edited directly in the SharePoint list cannot reach SAP unchecked.
+- Tests: `tests/data/m11-5.test.ts` (failed before). One time in `m5-3.test.ts` was impossible (SAP was done before the part was sent) and is corrected.
+
 ## M9.26 Save and start SAP robot on the Parts page (2026-12-22)
 
 - With the SAP robot switched on, the fill table and the filled Excel get **Save and start SAP robot** next to "Save and get text file" (user): it saves, makes the run and hands it to the robot, nothing is downloaded. A run the robot cannot take is saved on the PC instead and the result says why. P50 asks first.

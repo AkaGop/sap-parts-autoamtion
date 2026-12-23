@@ -55,6 +55,24 @@ meet, so don't add process for its own sake.
 | Quote ids on screen        | **Hide them** (`Q-2026-118`): name a quote by supplier and the supplier's quote number (section Q). |
 | Settings                   | **19 settings down to 5.** 13 are fixed in the code, 1 moves to Reference data; two of the fixed ones change what goes into SAP (section P). |
 
+### Final review of this plan (2026-12-23)
+
+The plan was checked line by line against the code. These points were wrong or missing and are corrected below:
+
+| Point | What the code shows | Change |
+| --- | --- | --- |
+| Old results file (was missing) | A results file is matched by App ID only. The old file of a first run, dropped again after the part was corrected and sent a second time, sets the part back to "failed" although SAP may be creating it. | **Critical**, first in M11.5 |
+| New lists stop the app (was missing) | At start `ensureLists()` wants every list of the schema. A new entity would stop the app on SharePoint until its list is made. | New lists are **optional**: the app starts without them and says what is missing (M12.1) |
+| Damaged rows (was missing) | A row whose `data_json` is broken disappears without a word (`fromItem` gives null), and the next save makes a second row. | High, M11.3 |
+| ETag | The Power Apps SDK has no ETag / `If-Match` at all. | No check by the user; read back after every write (M11.3) |
+| "15 swallowed catches" | There is no empty catch. Of the 15 `catch {` blocks, two matter: the sign-in fallback and the damaged row. | M13.5 is small |
+| `package-lock.json` | Is committed; `npm ci` works from it. Open question 8 is done. | Removed from M12.8 |
+| Hash chain over the audit log | Breaks as soon as two people save at the same time, and with Start fresh. | A checksum per row instead (section B) |
+| Cancel reason "optional" | Setting it to 0 is not enough: `blockReason` always wants 1 character, and the same setting guards the **admin correction of a locked part**. | Cancelling: optional. Admin correction keeps a reason of at least 5 characters |
+| Audit archive | No row can be older than 2 years before the end of 2028. | Moved after the document library (M15.5), so it needs no extra list |
+| Reading the audit log | The Audit tab reads every row; that gets slow within months, long before the archive helps. | Newest rows first, more on request (M13.1) |
+| Lists to create | Only **two**: `SAP_ErrorLog` and `SAP_MachineNames`. The runs of the SAP check are kept in `SAP_Settings`. | One step for the user, not several |
+
 ## 1. Baseline (before you change any code)
 
 In `react-app/`, run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`,
@@ -94,19 +112,23 @@ detect this, not block it:
 
 - Write down in `docs/GO_LIVE.md` what a user with direct list access could do. Require **SharePoint version history** on
   every list.
-- Add a check, in Settings and run on demand: items whose SharePoint `Modified`/`Editor` or content doesn't match the app's
-  own `version` and the latest `SAP_AuditLog` entry were changed outside the app. Show them with name (not id), who, when.
+- Add a check, in Settings and run on demand: items whose checksum is wrong, whose columns differ from `data_json`, or
+  whose `data_json` cannot be read, were changed outside the app. Show them with name (not id), and who and when from
+  SharePoint's `Editor` and `Modified`. Don't compare times: PC clocks differ, and a restore keeps the old dates.
 - Before writing a request file for SAP, re-check every part with the full rules (`part-checks`, `part-rules`) on a fresh
   read, so a part edited directly in the list can't reach SAP unchecked.
-- `SAP_AuditLog` can be edited too. Add a cheap way to make tampering visible (for example a hash over the previous entry,
-  checked by the same Settings check). Keep it simple: the goal is to notice, not to prevent.
+- `SAP_AuditLog` can be edited too. Every row the app writes carries a checksum of its content in `data_json`; the same
+  Settings check recomputes it. Rows from before the checksum are counted, not reported. No chain over the rows: two
+  people saving at the same time would break it. The goal is to notice, not to prevent.
 
 ### C. Data integrity on SharePoint
 
 - **[verify]** In `sharepoint-driver.ts` `put()`, the version check reads first and writes after, so it isn't atomic.
-  With 1-3 users the goal is to **detect and warn**: find out whether the connector supports ETag / `If-Match` and use it
-  if it's cheap. Otherwise, after each write re-read the item. If the stored version or content isn't yours, show the
-  `ConflictError` message ("someone else saved in the meantime") and log it. No locking.
+  With 1-3 users the goal is to **detect and warn**. The Power Apps SDK has no ETag / `If-Match`, so re-read the item after
+  each write. If the stored content isn't yours, show the `ConflictError` message ("someone else saved in the
+  meantime"). No locking.
+- A row whose `data_json` is broken must not disappear: saving over it is refused with a clear message, and the check of
+  section B lists it.
 - Steps that write many rows can stop half way, because SharePoint has no transactions: delete a quote, clean up, make an
   SAP run, imports, restore, file pieces in `SAP_Files`, the audit archive. For each one: running it again must finish the
   job, and it must leave no orphan rows or file pieces. Add a test that fails at every step and then re-runs to a
@@ -114,6 +136,9 @@ detect this, not block it:
 - Readable ids in `SAP_Counters`: test with simulated concurrent clients.
 - The status rules (`src/domain/workflow.ts`): add tests that no path skips a state, that `created` is locked in every
   service (not only on screen), and that what SAP refused goes back to `ready_for_sap`.
+- **Critical: a results file belongs to one run.** Today a row is taken when its part is "Sent to SAP", whichever run the
+  file is from. Take a row only when the file is from the run the part is waiting in: by the request file named in the
+  log inside the file, by the file name, and never when the row was processed before that run was made.
 - Results matched by `App ID`: a duplicate, missing, foreign or replayed results file must never mark the wrong part
   `created`. Results from P50 must never be applied to a C48 run, and the other way round.
 - Backup and restore: check the whole file (schema, versions, retired fields) before anything is replaced. A restore must
@@ -127,7 +152,8 @@ detect this, not block it:
 - SharePoint's list view threshold is 5,000 items. Every filtered read must use an indexed column, and `getAll` paging
   must work past 20,000 rows. If a page reads every part and filters in the browser, decide with numbers from the scale
   test whether it must ask SharePoint per tab (status).
-- **Audit archive (user decision: 2 years).** Add a step in Settings > Data (right `settings.edit`). It writes audit rows
+- **Audit log on screen:** the Audit tab reads the newest rows first and more on request, never the whole list.
+- **Audit archive (user decision: 2 years; M15.5, after the document library).** Add a step in Settings > Data (right `settings.edit`). It writes audit rows
   older than 2 years to a readable file in SharePoint (CSV or JSON, one file per period, listed and downloadable in the
   app), checks that the file is complete, and only then deletes those rows. Running it again must be safe. Test it.
 - Cache (lists 10 s, reference lists 5 min): every write decision must read with `{ fresh: true }` or `repo.get(id)`.
@@ -140,7 +166,8 @@ detect this, not block it:
 
 - Add an error log as a new entity in `src/domain/schema.ts` (for example `errors`, list `SAP_ErrorLog`): when, who, app
   version, script version, page, action, message, technical detail. Run `npm run blueprint` and `npm run lists`, and add
-  the "create this list" step to `docs/GO_LIVE.md`. Nothing is sent outside the tenant.
+  the "create this list" step to `docs/GO_LIVE.md`. Nothing is sent outside the tenant. The list is **optional**: without it
+  the app starts and works, and Settings says that the list is missing.
 - Write to it from the `ErrorBoundary`, from failed saves, from failed SharePoint calls (after retries) and from failed
   imports or exports. If writing the log fails, the app must not fail too.
 - Show it in Settings (an admin right) with filters. Old entries follow the same 2-year archive rule.
@@ -171,8 +198,7 @@ detect this, not block it:
 - Excel exports: a cell from supplier text that starts with `=`, `+`, `-`, `@`, TAB or CR must not become a formula
   (Excel formula injection). The app's own formulas stay.
 - `dangerouslySetInnerHTML` in `src/ui/Icon.tsx`: confirm the HTML only comes from the fixed icon map, and add a test.
-- Run `npm audit --omit=dev` and fix what it finds. Commit `package-lock.json` from a clean `npm ci` (see open question 8),
-  and write a short "how to update dependencies" note in `react-app/README.md`. Check the licences of production
+- Run `npm audit --omit=dev` and fix what it finds (`package-lock.json` is committed already), and write a short "how to update dependencies" note in `react-app/README.md`. Check the licences of production
   dependencies.
 - No secrets, tenant ids or more personal data than needed in the repo, logs, error log or audit summaries.
 
@@ -181,8 +207,8 @@ detect this, not block it:
 - Turn on stricter lint, **one rule per commit** with its fixes: from `typescript-eslint` type-checked rules at least
   `no-floating-promises`, `no-misused-promises`, `await-thenable` and `switch-exhaustiveness-check`, then
   `eslint-plugin-jsx-a11y`. Explain in each commit message what risk the rule removes.
-- Go through the 15 swallowed `catch` blocks. Each one either gets a one-line comment saying why ignoring the error is
-  right, or reports the error (section E).
+- The 15 `catch {` blocks were reviewed on 2026-12-23: none is empty. Only `current-user.ts` (section A) and
+  `mapping.ts` `fromItem` (section C) hide a real problem.
 - Go through the 7 `eslint-disable` lines, mostly `react-hooks/exhaustive-deps`, and look for stale-closure bugs.
 - Go through the about 60 non-null assertions (`!.`) in `src/`. Replace them with a check where the value can really be
   missing.
@@ -300,7 +326,7 @@ Nothing today compares what the app believes is in SAP with what SAP really has.
      doesn't match. Show field by field.
   4. **Parts still "Sent to SAP" in the app but already in SAP**: results file never dropped. Offer to open the part.
 - It **never changes SAP and never changes parts on its own.** Any fix is a normal, audited action by the user.
-- Each run is kept (date, file name, size, SHA-256, counts, who) so the trend is visible, and the last run date shows on the
+- Each run is kept in one row of `SAP_Settings` (no new list: date, file name, size, SHA-256, counts, who; the last 60) so the trend is visible, and the last run date shows on the
   Dashboard ("SAP check: 34 days ago").
 - The comparison rules are pure functions in `src/domain/sap-check.ts` with unit tests; reading the file is in a service.
   Normalise numbers the way the duplicate check does (leading zeros, spaces, case).
@@ -374,7 +400,7 @@ that only clutter the screen. Result:
 
 | Setting                                  | Fixed value                                                   |
 | ---------------------------------------- | ------------------------------------------------------------- |
-| `workflow.cancelReasonMin`               | 0: a cancel reason is **optional**                            |
+| `workflow.cancelReasonMin`               | cancelling: reason **optional**. Admin correction of a locked part: still at least 5 characters |
 | `checks.similarWords`                    | 2 words                                                       |
 | `checks.useForMaxLength`                 | 30 characters                                                 |
 | `checks.useForRequired`                  | always required (N/A allowed)                                 |
@@ -391,7 +417,8 @@ that only clutter the screen. Result:
 **Moved:** `masterList.machineNames` ("Use for" name → machine manufacturer, one long text line today) becomes a small
 reference list in Reference data (columns: name, machine manufacturer) with Add / Edit / Delete (right `ref.edit`). Move
 today's five pairs over once, as a step that is safe to run again. It needs a schema entity, `npm run blueprint`,
-`npm run lists` and the list in `docs/GO_LIVE.md` (approved by the user).
+`npm run lists` and the list in `docs/GO_LIVE.md` (approved by the user). The list is optional like `SAP_ErrorLog`: without
+it the five names of today apply.
 
 **Kept in Settings (5):** `workflow.fillIn`, `workflow.robot`, `checks.supplierStrict` (with a link next to it to
 Settings > Reference data > Suppliers, where suppliers are added and removed), `masterList.systems`,
@@ -477,34 +504,33 @@ and what was not run. A finding in the report that no milestone names goes into 
 | ------------------------ | ---------------------------------------------------------------------------------------- | -------- | --- |
 | M11.1 Sign-in            | SharePoint mode never uses the local user or act-as; error screen with Try again; last admin protected | A | |
 | M11.2 Rights             | Every service that changes data checks the right again                                  | A        |     |
-| M11.3 No lost changes    | A save over someone else's change is always detected and shown                           | C        | Check whether the connector supports ETag |
+| M11.3 No lost changes    | Read back after every write; damaged rows never disappear                               | C        |     |
 | M11.4 Repeatable steps   | Delete quote, clean up, SAP run, import, restore: after a stop, running again finishes  | C        |     |
-| M11.5 SAP results safe   | Wrong, double or old results files never mark the wrong part; C48 and P50 never mixed   | C        |     |
+| M11.5 SAP results safe   | **Do this one first.** A results file only counts for its own run; C48 and P50 never mixed | C     |     |
 | M11.6 Retries            | Bounded retries with waits when SharePoint is busy or the network drops                 | D        |     |
 
 ### Phase 3: Ready to support (M12)
 
 | Milestone                     | What                                                                                  | Sections | You |
 | ----------------------------- | ------------------------------------------------------------------------------------- | -------- | --- |
-| M12.1 Error log               | `SAP_ErrorLog`, shown in Settings; clear messages for users                           | E        | Create the list |
+| M12.1 Error log               | New lists are optional at start; `SAP_ErrorLog`, shown in Settings; clear messages    | E        | Create both new lists (once) |
 | M12.2 Version shown           | App version, commit and script version in Help and in every file                      | E        |     |
 | M12.3 Start fresh             | Settings > Data > Start fresh, both backends                                          | R        |     |
 | M12.4 Changes outside the app | Check for rows edited directly in SharePoint; audit log tampering visible             | B        | Switch on version history on the lists |
 | M12.5 Both backends           | Contract tests on both; `dev:`/`build:` scripts; `publish` guard; robot refused in local mode | J | |
 | M12.6 Robot path              | Stuck robot runs time out with cancel / manual way; results never saved twice or half | K        |     |
 | M12.7 SAP script review       | Text checks and the list of risky spots with proposed fixes; no behaviour change     | F        | Read the list, approve fixes |
-| M12.8 Input files             | PDF/Excel limits, no formula injection, `npm audit`, lockfile committed              | G        |     |
+| M12.8 Input files             | PDF/Excel limits, no formula injection, `npm audit`                                  | G        |     |
 | M12.9 Document library spike  | Prove whether the code app can create, read, replace and delete library files         | M        | Try it in Power Apps |
 
 ### Phase 4: Size and code quality (M13)
 
 | Milestone            | What                                                                         | Sections | You |
 | -------------------- | ---------------------------------------------------------------------------- | -------- | --- |
-| M13.1 Scale test     | 20,000 parts plus 2 years of audit log, with time budgets per page          | D        |     |
-| M13.2 Audit archive  | Audit rows older than 2 years to a file, then removed; safe to run again    | D        |     |
+| M13.1 Scale test     | 20,000 parts plus 2 years of audit log, with time budgets; Audit tab in steps | D      |     |
 | M13.3 Coverage 90 %  | Tests for `domain/` and `services/`; thresholds enforced in `npm test`      | H        |     |
 | M13.4 Stricter lint  | One rule per commit                                                          | H        |     |
-| M13.5 Cleanup        | Swallowed catches, non-null assertions, `exhaustive-deps` disables          | H        |     |
+| M13.5 Cleanup        | Non-null assertions, `exhaustive-deps` disables                              | H        |     |
 | M13.6 Runbooks       | Half-failed SAP run, SharePoint slow, restore, roll back app or script      | I        |     |
 
 ### Phase 5: Simpler app (M14)
@@ -514,7 +540,7 @@ Placed before the new features so the user's C48 runs can happen early.
 | Milestone                  | What                                                          | Sections | You |
 | -------------------------- | ------------------------------------------------------------- | -------- | --- |
 | M14.1 Settings 19 to 5     | 13 fixed values; the 5 kept on one tab                        | P        |     |
-| M14.2 "Use for" names      | Moved to Reference data as a small list                       | P        | Create the list |
+| M14.2 "Use for" names      | Moved to Reference data as a small list                       | P        |     |
 | M14.3 No Korean            | SAP gets German and English only                              | P        | C48 run |
 | M14.4 Reorder point = MOQ  | Field gone from the screens; SAP still gets the value         | P        | C48 run |
 | M14.5 Quote ids hidden     | Quotes named by supplier and the supplier's quote number      | Q        |     |
@@ -527,6 +553,7 @@ Placed before the new features so the user's C48 runs can happen early.
 | M15.2 Analytics          | Time per part, suppliers, number of parts, prices; Excel export              | O        | Confirm "too long" = 5 days |
 | M15.3 Document library   | Files move from `SAP_Files` to the library. Only if M12.9 proved it works   | M        | Create the library |
 | M15.4 Training sandbox   | Training build and app, banner, simulated results, Help exercise            | N        | Publish the training app |
+| M15.5 Audit archive      | Audit and error rows older than 2 years to a file, then removed. Not needed before the end of 2028 | D | |
 
 ### Go-live (the user)
 
@@ -579,4 +606,4 @@ gives the app its own environment.
 
 **Stop and ask the user before you:** change how the SAP script behaves, change an earlier user decision, add an outside
 service, add any direct connection to SAP, drop or weaken one of the two backends, delete data or SharePoint columns, add
-a SharePoint list or library beyond `SAP_ErrorLog` and the document library of section M, or do anything that needs real SharePoint, Power Apps or SAP access.
+a SharePoint list or library beyond `SAP_ErrorLog`, `SAP_MachineNames` and the document library of section M, or do anything that needs real SharePoint, Power Apps or SAP access.
