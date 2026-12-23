@@ -107,7 +107,7 @@ export function PartForm({
           e.issues.map((i) => `${PART_FIELD_DEFS[i.field]?.label ?? i.field}: ${i.message}`).join(" "),
         );
       else if (e instanceof ConflictError) setError(t("parts.conflict"));
-      else throw e;
+      else setError(errorText(e));
     } finally {
       setBusy(false);
     }

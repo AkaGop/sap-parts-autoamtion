@@ -151,6 +151,8 @@ time: Yes). It is the way back when a row was changed by hand.
 
 ## If something goes wrong
 
+Step by step for the larger cases (half an SAP run, slow SharePoint, restore, older version): [RUNBOOKS.md](RUNBOOKS.md).
+
 | Message                                                        | What to do                                                                                      |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | "These SharePoint lists are not connected to the app yet: ..." | Step 3 for the named lists, then step 4.                                                        |

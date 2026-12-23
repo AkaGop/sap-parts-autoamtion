@@ -14,7 +14,6 @@ import { Icon } from "../../ui/Icon";
 import { Empty, PageHead, Panel } from "../../ui/kit";
 import { LoadFailed, errorText } from "../../ui/useLoad";
 import { useToast } from "../../ui/Toasts";
-import { ValidationError } from "../../repositories/errors";
 import { enterSapNumber } from "../../services/sap-results-service";
 import { partLabel, STATUS_CHIP, statusLabel } from "../parts/part-format";
 
@@ -145,8 +144,7 @@ export function SapCopyView({ id }: { id: string }) {
       setPart(p);
       setMatnr("");
     } catch (err) {
-      if (!(err instanceof ValidationError)) throw err;
-      setSaveError(err.issues.map((i) => i.message).join(" "));
+      setSaveError(errorText(err));
     } finally {
       setSaving(false);
     }

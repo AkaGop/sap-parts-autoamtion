@@ -63,6 +63,16 @@ export function runRepositoryContract(name: string, fresh: () => Promise<DataSer
       expect(u.created_at).toBe(s.created_at);
     });
 
+    it("saves a record of a newer app version and keeps the field it does not know", async () => {
+      const s = await ds.repo("suppliers").create(supplier("100"));
+      await ds.replaceAll!({ suppliers: [{ ...s, colour: "red" }] } as never);
+      const u = await ds.repo("suppliers").update(s.id, { name: "New name" }, 1);
+      expect(u).toMatchObject({ name: "New name", colour: "red" });
+      await expect(ds.repo("suppliers").update(s.id, { shape: "round" } as never, 2)).rejects.toBeInstanceOf(
+        ValidationError,
+      );
+    });
+
     it("refuses an update based on an old version (parallel edit)", async () => {
       const s = await ds.repo("suppliers").create(supplier("100"));
       await ds.repo("suppliers").update(s.id, { city: "A" }, 1);

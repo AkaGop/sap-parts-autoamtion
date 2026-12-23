@@ -40,6 +40,20 @@ export function useLoad<T>(load: () => Promise<T>, deps: DependencyList): Loaded
   return { ...state, retry };
 }
 
+/**
+ * The same for a page that keeps its rows itself (a table people edit): `reload` runs on opening, and what fails is
+ * said. `again` also is the "Discard" of a save bar.
+ */
+export function useFirstLoad(reload: () => Promise<unknown>) {
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const again = useCallback(() => {
+    setLoadError(null);
+    reload().catch((e: unknown) => setLoadError(errorText(e)));
+  }, [reload]);
+  useEffect(again, [again]);
+  return { loadError, again };
+}
+
 /** Error box with the reason and a Try again button. */
 export function LoadFailed({ error, retry }: { error: string; retry: () => void }) {
   return (

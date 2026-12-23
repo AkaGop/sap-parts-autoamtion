@@ -9,3 +9,4 @@ public/seed/seed.json
 power.config.json
 .power
 src/generated
+coverage

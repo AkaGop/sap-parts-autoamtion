@@ -5,7 +5,7 @@ import { useApp } from "../../app/AppContext";
 import { ATTACHMENT_KINDS, type AttachmentKind } from "../../domain/schema";
 import type { RecordOf } from "../../domain/types";
 import { t, type TextKey } from "../../i18n/t";
-import { ConflictError, ValidationError } from "../../repositories/errors";
+import { ConflictError } from "../../repositories/errors";
 import {
   ACCEPT,
   addAttachment,
@@ -19,14 +19,10 @@ import { downloadBlob } from "../../ui/download";
 import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
+import { errorText } from "../../ui/useLoad";
 
 type Part = RecordOf<"parts">;
-const errText = (e: unknown) =>
-  e instanceof ValidationError
-    ? e.issues.map((i) => i.message).join(" ")
-    : e instanceof ConflictError
-      ? t("parts.conflict")
-      : null;
+const errText = (e: unknown) => (e instanceof ConflictError ? t("parts.conflict") : errorText(e));
 
 export function RemarksPanel({ part, onChanged }: { part: Part; onChanged: (p: Part) => void }) {
   const { ds, can, access } = useApp();
@@ -60,11 +56,7 @@ export function RemarksPanel({ part, onChanged }: { part: Part; onChanged: (p: P
                 setText("");
                 onChanged(p);
               })
-              .catch((err: unknown) => {
-                const m = errText(err);
-                if (m === null) throw err;
-                setError(m);
-              })
+              .catch((err: unknown) => setError(errText(err)))
               .finally(() => setBusy(false));
           }}
         >
@@ -108,9 +100,18 @@ export function AttachmentsPanel({ part }: { part: Part }) {
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const reload = useCallback(() => listAttachments(ds, part.id).then(setRows), [ds, part.id]);
+  /** Whatever goes wrong is said: nothing in this box may fail without a word. */
+  const guarded = useCallback(async (job: () => Promise<unknown>) => {
+    setError("");
+    try {
+      await job();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }, []);
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    void guarded(reload);
+  }, [guarded, reload]);
   const editable = can("parts.edit") && part.status !== "cancelled";
 
   async function upload(files: FileList | null) {
@@ -129,14 +130,13 @@ export function AttachmentsPanel({ part }: { part: Part }) {
         );
         toast("success", t("att.added", { name: f.name }));
       } catch (e) {
-        const m = errText(e);
-        if (m === null) throw e;
-        msgs.push(`${f.name}: ${m}`);
+        msgs.push(`${f.name}: ${errText(e)}`);
       }
     }
     setError(msgs.join(" "));
     if (input.current) input.current.value = "";
-    await reload();
+    await guarded(reload);
+    setError(msgs.join(" "));
     setBusy(false);
   }
 
@@ -150,9 +150,10 @@ export function AttachmentsPanel({ part }: { part: Part }) {
                 type="button"
                 className="link-btn"
                 onClick={() =>
-                  void attachmentBytes(ds, a.id).then((f) =>
-                    downloadBlob(new Blob([f.bytes as BlobPart], { type: f.mime }), f.name),
-                  )
+                  void guarded(async () => {
+                    const f = await attachmentBytes(ds, a.id);
+                    downloadBlob(new Blob([f.bytes as BlobPart], { type: f.mime }), f.name);
+                  })
                 }
               >
                 <Icon name="download" size={14} />
@@ -171,11 +172,15 @@ export function AttachmentsPanel({ part }: { part: Part }) {
                   type="button"
                   className="btn-icon"
                   aria-label={t("att.remove", { name: a.file_name })}
-                  onClick={async () => {
-                    const msg = t("att.removeConfirm", { name: a.file_name });
-                    if (!(await confirm({ message: msg, action: t("common.remove"), danger: true }))) return;
-                    void removeAttachment(ds, part, a, can).then(reload);
-                  }}
+                  onClick={() =>
+                    void guarded(async () => {
+                      const msg = t("att.removeConfirm", { name: a.file_name });
+                      if (!(await confirm({ message: msg, action: t("common.remove"), danger: true })))
+                        return;
+                      await removeAttachment(ds, part, a, can);
+                      await reload();
+                    })
+                  }
                 >
                   <Icon name="trash" size={14} />
                 </button>

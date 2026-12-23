@@ -1,5 +1,4 @@
 /** SAP profile editor (M1.2): the Defaults values in MM01 order, with "check!" notes and SAP field rules. */
-import { errorText } from "../../ui/errors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import {
@@ -20,6 +19,7 @@ import { loadProfile, saveProfile, type ProfileChange } from "../../services/sap
 import { Empty, Panel } from "../../ui/kit";
 import { SaveBar } from "../../ui/SaveBar";
 import { useToast } from "../../ui/Toasts";
+import { errorText, LoadFailed, useFirstLoad } from "../../ui/useLoad";
 
 type Draft = Record<string, { value: string; note: string }>;
 
@@ -52,11 +52,10 @@ export function SapProfileEditor() {
     setProfile(p);
     setServerErrors({});
   }, [ds]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  const { loadError, again } = useFirstLoad(reload);
   useEffect(() => setDraft(toDraft(values, allKeys)), [values, allKeys]);
 
+  if (loadError) return <LoadFailed error={loadError} retry={again} />;
   if (profile === undefined) return <p className="hint">{t("common.loading")}</p>;
   if (profile === null)
     return (

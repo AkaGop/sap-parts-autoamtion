@@ -1,5 +1,5 @@
 /** Rights matrix (M1.3): rows = rights by area, columns = roles. Save changes many roles at once. */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useConfirm } from "../../ui/Confirm";
 import { useApp } from "../../app/AppContext";
 import { PERMISSION_AREAS, permissionLabel, usersWithRole } from "../../domain/access-rules";
@@ -13,7 +13,7 @@ import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { SaveBar } from "../../ui/SaveBar";
 import { useToast } from "../../ui/Toasts";
-import { errorText } from "../../ui/useLoad";
+import { errorText, LoadFailed, useFirstLoad } from "../../ui/useLoad";
 
 export function RolesTab() {
   const { ds, can, refreshAccess } = useApp();
@@ -36,10 +36,9 @@ export function RolesTab() {
       ),
     );
   }, [ds]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  const { loadError, again } = useFirstLoad(reload);
 
+  if (loadError) return <LoadFailed error={loadError} retry={again} />;
   if (!roles) return <p className="hint">{t("common.loading")}</p>;
 
   const changed = roles.filter((r) => {
@@ -172,7 +171,7 @@ export function RolesTab() {
             count={changed.length}
             busy={busy}
             canSave={changed.length > 0 && !busy}
-            onDiscard={() => void reload()}
+            onDiscard={again}
           />
         ) : null}
       </form>
@@ -263,6 +262,18 @@ function EditRoleDialog({
   const [name, setName] = useState(role.name);
   const confirm = useConfirm();
   const [error, setError] = useState<string | null>(null);
+
+  async function remove() {
+    const msg = t("roles.deleteConfirm", { name: role.name });
+    if (!(await confirm({ message: msg, action: t("common.delete"), danger: true }))) return;
+    try {
+      await onDelete();
+      onClose();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
   return (
     <Dialog
       title={t("roles.editTitle", { name: role.name })}
@@ -279,20 +290,7 @@ function EditRoleDialog({
       <Field label={t("roles.name")} hint={t("roles.renameHint")} htmlFor="role-rename">
         <input id="role-rename" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <button
-        type="button"
-        className="btn-ghost danger-text"
-        onClick={async () => {
-          const msg = t("roles.deleteConfirm", { name: role.name });
-          if (!(await confirm({ message: msg, action: t("common.delete"), danger: true }))) return;
-          try {
-            await onDelete();
-            onClose();
-          } catch (e) {
-            setError(errorText(e));
-          }
-        }}
-      >
+      <button type="button" className="btn-ghost danger-text" onClick={() => void remove()}>
         <Icon name="trash" size={14} />
         {t("roles.deleteRole")}
       </button>

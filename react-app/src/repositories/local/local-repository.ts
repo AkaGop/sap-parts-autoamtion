@@ -177,7 +177,7 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
       modified_by: this.ctx.user(),
       version: current.version + 1,
     } as unknown as Row;
-    await this.check(row);
+    await this.check(row, current as unknown as Row);
     await this.driver.put(this.entity, row);
     return row as unknown as RecordOf<E>;
   }
@@ -208,8 +208,13 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
       );
   }
 
-  private async check(row: Row) {
-    const issues = validateRecord(this.entity, row);
+  /**
+   * `stored`: the record as it was. A field this version of the app does not know may be in it (saved by a newer
+   * version before going back to this one): it stays, and does not stop the save.
+   */
+  private async check(row: Row, stored?: Row) {
+    const newer = (name: string) => !(name in this.fields) && row[name] === stored?.[name];
+    const issues = validateRecord(this.entity, row).filter((i) => !stored || !newer(i.field));
     const uniques = Object.entries(this.fields).filter(([, d]) => d.unique);
     if (uniques.length) {
       const others = (await this.rows({ fresh: true })).filter((r) => r.id !== row.id) as unknown as Row[];

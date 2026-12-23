@@ -42,6 +42,8 @@ export function Popover({
     };
   }, []);
   return (
+    // clicks of the buttons inside arrive here; a button also clicks with the keyboard
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <details
       ref={root}
       className={className}

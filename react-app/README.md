@@ -9,7 +9,7 @@ npm run dev        # http://127.0.0.1:5175, local mode (no .env needed)
 
 | Command           | What it does                                                           |
 | ----------------- | ---------------------------------------------------------------------- |
-| `npm test`        | unit + component tests (Vitest)                                        |
+| `npm test`        | unit + component tests (Vitest), at least 90 % coverage                |
 | `npm run e2e`     | end-to-end tests in Chromium (Playwright)                              |
 | `npm run build`   | type check + production build into `dist/`                             |
 | `npm run lint`    | ESLint + Prettier check                                                |
@@ -33,3 +33,17 @@ The user menu shows which storage is used.
   the connection to SharePoint comes from there. Only the owner of the SharePoint site can check this.
 - A backup made with one storage can be restored with the other (Settings > Data).
 - Only with SharePoint: the SAP robot, the check for changes made outside the app, Load start data.
+
+## Update the packages
+
+Every few months, and at once when `npm audit --omit=dev` reports something (only these packages reach the app):
+
+1. `npm outdated` shows what is old; `npm audit --omit=dev` what has a known hole.
+2. Raise a few packages at a time: `npm install <name>@latest`. The Power Apps SDK and `pdfjs-dist` each on their own.
+3. `npm run check` must be green. The frozen answers in `tests/parity/` show at once when a new `pdfjs-dist` reads a PDF
+   differently: then go back to the old version, never change the frozen answers.
+4. Commit `package.json` together with `package-lock.json`.
+
+`overrides` in `package.json` raise packages that `exceljs` brings along; try to remove them when `exceljs` is updated.
+The packages that reach the app have open licences (MIT, ISC, BSD, Apache-2.0, BlueOak); `@microsoft/power-apps` comes
+with Microsoft's own licence text.

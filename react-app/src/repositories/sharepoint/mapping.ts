@@ -140,7 +140,7 @@ export function columnValue(def: FieldDef, v: unknown): unknown {
     }
     case "choice":
       return { Value: String(v) };
-    default:
+    case "text":
       return String(v).slice(0, 255);
   }
 }

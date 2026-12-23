@@ -81,14 +81,14 @@ Paths are below `react-app/`.
 
 ## Commands (in `react-app/`)
 
-| Command                                    | What it does                                                        |
-| ------------------------------------------ | ------------------------------------------------------------------- |
-| `npm run dev`                              | the app on http://127.0.0.1:5175, local mode without a `.env`       |
-| `npm test`                                 | all Vitest tests, about 80 seconds; `npx vitest run <file>` for one |
-| `npm run typecheck`, `npm run lint`        | types; ESLint and Prettier                                          |
-| `npx playwright test --project=e2e <file>` | browser tests; uses a running dev server                            |
-| `npm run publish`                          | builds for SharePoint, checks the build, publishes (user only)      |
-| `npm run check`                            | everything, the gate before a milestone is done                     |
+| Command                                    | What it does                                                                                   |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `npm run dev`                              | the app on http://127.0.0.1:5175, local mode without a `.env`                                  |
+| `npm test`                                 | all Vitest tests with coverage (90 % limit), about 45 seconds; `npx vitest run <file>` for one |
+| `npm run typecheck`, `npm run lint`        | types; ESLint and Prettier                                                                     |
+| `npx playwright test --project=e2e <file>` | browser tests; uses a running dev server                                                       |
+| `npm run publish`                          | builds for SharePoint, checks the build, publishes (user only)                                 |
+| `npm run check`                            | everything; must be green before a milestone is done and before go-live                        |
 
 What the tests are (all below `react-app/`):
 
@@ -162,3 +162,4 @@ Generated, never edit by hand:
 | [docs/SAP_ROBOT.md](docs/SAP_ROBOT.md)           | SAP robot: PAD and the cloud flow  |
 | [docs/GO_LIVE.md](docs/GO_LIVE.md)               | SharePoint go-live                 |
 | [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md)       | roles, settings, backup            |
+| [docs/RUNBOOKS.md](docs/RUNBOOKS.md)             | what to do when something breaks   |

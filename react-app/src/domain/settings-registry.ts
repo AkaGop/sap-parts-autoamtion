@@ -358,7 +358,8 @@ export function decodeProfile(
         .map((x) => (def.upper ? x.toUpperCase() : x))
         .filter(Boolean);
       break;
-    default:
+    case "text":
+    case "template":
       value = raw ?? "";
   }
   return validateSetting(def, value) === null

@@ -1,5 +1,5 @@
 /** Users list (M1.3): name, email, roles, active; add/edit dialog; first-time setup banner. */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import type { Role, User } from "../../domain/types";
 import { t } from "../../i18n/t";
@@ -9,6 +9,7 @@ import { Dialog, Field } from "../../ui/Dialog";
 import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { useToast } from "../../ui/Toasts";
+import { LoadFailed, useFirstLoad } from "../../ui/useLoad";
 
 export function UsersTab() {
   const { ds, can, access, refreshAccess } = useApp();
@@ -25,10 +26,9 @@ export function UsersTab() {
     setUsers(u);
     setRoles(r.sort((a, b) => a.name.localeCompare(b.name)));
   }, [ds]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  const { loadError, again } = useFirstLoad(reload);
 
+  if (loadError) return <LoadFailed error={loadError} retry={again} />;
   if (!users) return <p className="hint">{t("common.loading")}</p>;
   const q = search.trim().toLowerCase();
   const shown = users.filter((u) => !q || `${u.name} ${u.email}`.toLowerCase().includes(q));

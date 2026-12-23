@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { t, type TextKey } from "../../i18n/t";
-import { ValidationError } from "../../repositories/errors";
 import {
   archiveQuote,
   isArchived,
@@ -123,8 +122,7 @@ export function QuotesList() {
         const lines = qs.reduce((n, q) => n + (q.line_count ?? 0), 0);
         toast("success", t("quotes.read", { name: read.name, quotes: qs.length, lines }));
       } catch (e) {
-        if (!(e instanceof ValidationError)) throw e;
-        msgs.push(`${f.name}: ${e.issues.map((i) => i.message).join(" ")}`);
+        msgs.push(`${f.name}: ${errorText(e)}`);
       }
     }
     setBusy("");

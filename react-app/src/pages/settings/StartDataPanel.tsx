@@ -21,11 +21,14 @@ export function StartDataPanel({ loadSeed = fetchSeed }: { loadSeed?: () => Prom
 
   useEffect(() => {
     let live = true;
-    void startDataBlockers(ds).then((b) => live && setBlockers(b));
+    startDataBlockers(ds).then(
+      (b) => live && setBlockers(b),
+      (e: unknown) => live && toast("error", errorText(e)),
+    );
     return () => {
       live = false;
     };
-  }, [ds]);
+  }, [ds, toast]);
 
   async function load() {
     setBusy("start");

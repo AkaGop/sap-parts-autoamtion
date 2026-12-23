@@ -3,6 +3,14 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M13.3 Tests, M13.4 Stricter checks, M13.6 Runbooks (2026-12-23)
+
+- **Tests** (M13.3): `npm test` now measures `domain/` and `services/` and fails below 90 % of lines, statements, functions and branches. New tests are about empty, unusual and refused values, where the gaps were: `edge-cases.test.ts` (unit and data), `edge-cases-2.test.ts`.
+- **No failure stays silent** (F-23): the new lint rule for forgotten promises led to 11 places where a network error was not shown: saving a part, reading a quote, files of a part, exporting the master list, deleting a role, opening five settings pages. Each says what happened now, and a page that cannot load offers **Try again**. As a safety net, an error no page handled is shown as a message too (`Uncaught` in `App.tsx`). Tests: `no-silent-failure.test.tsx`.
+- **Stricter lint** (M13.4), one rule per commit: forgotten promises, forgotten cases of a choice, accessibility (`jsx-a11y`).
+- **Runbooks** (M13.6): `docs/RUNBOOKS.md`, what to do when something breaks. An app one version older no longer refuses to save a record of a newer version; it keeps the field it does not know (F-24).
+- **Cleanup** (M13.5): how to update packages is in `react-app/README.md`; the licences of all packages that reach the app were checked. The `!` in the code were all read: each stands right after the check that makes it safe, so they stay.
+
 ## M12.1 to M12.6 Ready to support (2026-12-23)
 
 - **Error log** (M12.1): every error a person sees, and every one nobody caught, goes to the new list `SAP_ErrorLog` (when, who, page, message, technical detail, app and script version). Settings > **Error log** shows it, newest first. Offline: it is written with the next one. Nothing leaves the site.

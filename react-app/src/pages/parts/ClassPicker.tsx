@@ -93,10 +93,12 @@ export function ClassPicker({
       />
       {shown ? (
         // the press must not take the focus from the input, or the list closes before the click
+        // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- the keyboard is handled in the input
         <div className="class-list" onMouseDown={(e) => e.preventDefault()}>
           <p className="class-list-title">{title}</p>
           <ul id={listId} role="listbox" aria-label={title}>
             {hits.map((c, i) => (
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- arrows and Enter: see the input
               <li
                 key={c.class_name}
                 id={`${listId}-${i}`}

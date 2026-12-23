@@ -279,3 +279,35 @@ describe("SAP robot on SharePoint: the flow writes columns and pieces", () => {
     expect(await client.read(FILES_LIST, { file_key: key })).toHaveLength(0);
   });
 });
+
+describe("SAP robot: what is refused", () => {
+  const make = async () => {
+    const ds = createSharePointDataService(new MemoryListClient(), { now: () => now, user: () => user.user });
+    const run = (extra: object) =>
+      ds.repo("handovers").create({
+        file_name: "SAP_request_1.txt",
+        sap_system: "C48",
+        part_ids: ["gone"],
+        exported_by: user.user,
+        exported_at: now.toISOString(),
+        ...extra,
+      } as never);
+    return { ds, run };
+  };
+
+  it("no right, a run that is gone, archived, without waiting parts or already started", async () => {
+    const { ds, run } = await make();
+    const none = { ...user, can: () => false };
+    await expect(startRobot(ds, "x", none)).rejects.toThrow(/do not have the right/);
+    await expect(cancelRobot(ds, "x", none)).rejects.toThrow(/do not have the right/);
+    await expect(startRobot(ds, "x", user)).rejects.toThrow(/not found/);
+    await expect(cancelRobot(ds, "x", user)).rejects.toThrow(/not found/);
+    await expect(startRobot(ds, (await run({})).id, user)).rejects.toThrow(/No part of this run/);
+    const old = await run({ archived_at: now.toISOString() });
+    await expect(startRobot(ds, old.id, user)).rejects.toThrow(/archived/);
+    await expect(startRobot(ds, (await run({ robot_state: "running" })).id, user)).rejects.toThrow(/already/);
+    expect((await takeRobotResults(ds, none)).read).toEqual([]);
+    const out = await startRobotFor(ds, [{ fileName: "a.txt", parts: [{}] }], user);
+    expect(out.failed).toEqual([{ file: "a.txt", reason: expect.stringContaining("not found") as string }]);
+  });
+});

@@ -1,5 +1,5 @@
 /** One reference list: search, sortable columns, add / edit / delete (right ref.edit). */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { refTable, type RefEntity } from "../../domain/reference-config";
 import { SCHEMA, type FieldDef } from "../../domain/schema";
@@ -14,7 +14,7 @@ import { Empty, Panel } from "../../ui/kit";
 import { downloadBlob } from "../../ui/download";
 import { SpacerRow } from "../../ui/SpacerRow";
 import { useToast } from "../../ui/Toasts";
-import { errorText } from "../../ui/useLoad";
+import { errorText, LoadFailed, useFirstLoad } from "../../ui/useLoad";
 import { START_ROW_H, useVirtualRows } from "../../ui/useVirtualRows";
 import { cellText, compareCells, matches, type Row } from "./ref-format";
 import { ImportDialog } from "./ImportDialog";
@@ -57,9 +57,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
   const reload = useCallback(async () => {
     setRows((await ds.repo(entity).all()) as unknown as Row[]);
   }, [ds, entity]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  const { loadError, again } = useFirstLoad(reload);
 
   const shown = useMemo(() => {
     const list = (rows ?? []).filter((r) => matches(r, cfg.search, search));
@@ -72,6 +70,7 @@ export function RefTab({ entity }: { entity: RefEntity }) {
 
   const { win, bind } = useVirtualRows(!!cfg.big, shown.length, [search, sort]);
 
+  if (loadError) return <LoadFailed error={loadError} retry={again} />;
   if (!rows) return <p className="hint">{t("common.loading")}</p>;
   const colCount = cfg.columns.length + (editable ? 1 : 0);
   const title = (r: Row) => cellText(undefined, r[def.title]);
@@ -179,9 +178,12 @@ export function RefTab({ entity }: { entity: RefEntity }) {
                           className="btn-icon"
                           title={t("ref.deleteRow", { name: title(r) })}
                           aria-label={t("ref.deleteRow", { name: title(r) })}
-                          onClick={() =>
-                            void refUsage(ds, entity, r).then((used) => setDeleting({ row: r, used }))
-                          }
+                          onClick={() => {
+                            refUsage(ds, entity, r).then(
+                              (used) => setDeleting({ row: r, used }),
+                              (e: unknown) => toast("error", errorText(e)),
+                            );
+                          }}
                         >
                           <Icon name="trash" size={14} />
                         </button>

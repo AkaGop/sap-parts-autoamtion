@@ -11,7 +11,8 @@ import { QuotesPage } from "./pages/quotes/QuotesPage";
 import { SapMonitorPage } from "./pages/monitor/SapMonitorPage";
 import { SapPage } from "./pages/sap/SapPage";
 import { ConfirmProvider } from "./ui/Confirm";
-import { ToastProvider } from "./ui/Toasts";
+import { errorText } from "./ui/errors";
+import { ToastProvider, useToast } from "./ui/Toasts";
 import { PartsPage } from "./pages/parts/PartsPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { hrefFor, MENU, referenceHref, type Route } from "./shell/routes";
@@ -50,10 +51,22 @@ export function App() {
   return (
     <ToastProvider>
       <ConfirmProvider>
+        <Uncaught />
         <Shell />
       </ConfirmProvider>
     </ToastProvider>
   );
+}
+
+/** The safety net: an error that no page handled is told to the person, not only written to the error log. */
+function Uncaught() {
+  const toast = useToast();
+  useEffect(() => {
+    const tell = (e: PromiseRejectionEvent) => toast("error", errorText(e.reason));
+    window.addEventListener("unhandledrejection", tell);
+    return () => window.removeEventListener("unhandledrejection", tell);
+  }, [toast]);
+  return null;
 }
 
 function Shell() {

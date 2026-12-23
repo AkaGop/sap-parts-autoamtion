@@ -1,7 +1,7 @@
 /** Shows one PDF page (pdf.js canvas) with the selected line's row highlighted (M4.4). */
 import { errorText } from "../../ui/errors";
 import { useEffect, useRef, useState } from "react";
-import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { t } from "../../i18n/t";
 import type { SourceArea } from "../../services/quote-service";
 import { Icon } from "../../ui/Icon";
@@ -41,7 +41,7 @@ export function PdfView({ bytes, area }: { bytes: Uint8Array; area: SourceArea |
     if (!doc || !canvas.current || !box.current) return;
     let task: { cancel(): void; promise: Promise<void> } | null = null;
     let live = true;
-    void doc.getPage(Math.min(page, doc.numPages)).then((p) => {
+    const draw = (p: PDFPageProxy) => {
       if (!live || !canvas.current || !box.current) return;
       const base = p.getViewport({ scale: 1 });
       const s = Math.max(0.5, Math.min(2, (box.current.clientWidth || 600) / base.width));
@@ -58,9 +58,13 @@ export function PdfView({ bytes, area }: { bytes: Uint8Array; area: SourceArea |
       task = p.render({ canvasContext: ctx, viewport: vp, canvas: c });
       task.promise.then(
         () => live && setScale(s),
-        () => undefined,
+        () => undefined, // cancelled: another page was chosen
       );
-    });
+    };
+    doc
+      .getPage(Math.min(page, doc.numPages))
+      .then(draw)
+      .catch((e: unknown) => live && setError(errorText(e)));
     return () => {
       live = false;
       task?.cancel();

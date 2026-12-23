@@ -1,6 +1,5 @@
 /** One settings group as a form: inline validation, save bar for unsaved changes, parallel-edit check. */
-import { errorText } from "../../ui/errors";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import {
   SETTINGS,
@@ -17,6 +16,7 @@ import { loadSettings, saveSetting, type SettingsSnapshot } from "../../services
 import { Panel } from "../../ui/kit";
 import { SaveBar } from "../../ui/SaveBar";
 import { useToast } from "../../ui/Toasts";
+import { errorText, LoadFailed, useFirstLoad } from "../../ui/useLoad";
 import { SettingControl } from "./SettingControl";
 
 const GROUP_ICON: Record<SettingGroup, string> = {
@@ -50,10 +50,9 @@ export function SettingsGroup({ group }: { group: SettingGroup }) {
     setDraft(Object.fromEntries(Object.entries(s.values).map(([k, v]) => [k, v.value])));
     setServerErrors({});
   }, [ds]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  const { loadError, again } = useFirstLoad(reload);
 
+  if (loadError) return <LoadFailed error={loadError} retry={again} />;
   if (!snap) return <p className="hint">{t("common.loading")}</p>;
 
   const changed = defs.filter(
@@ -172,9 +171,7 @@ export function SettingsGroup({ group }: { group: SettingGroup }) {
           })}
         </div>
       </Panel>
-      {editable ? (
-        <SaveBar count={changed.length} busy={busy} canSave={canSave} onDiscard={() => void reload()} />
-      ) : null}
+      {editable ? <SaveBar count={changed.length} busy={busy} canSave={canSave} onDiscard={again} /> : null}
     </form>
   );
 }

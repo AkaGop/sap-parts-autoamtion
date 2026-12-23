@@ -46,6 +46,8 @@ export function Tabs<T extends string>({
     return () => ro.disconnect();
   }, []);
   return (
+    // the chosen tab has the focus, not the row (WAI-ARIA tabs pattern)
+    // eslint-disable-next-line jsx-a11y/interactive-supports-focus
     <div
       ref={bar}
       className="tab-bar"

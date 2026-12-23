@@ -2,7 +2,6 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { t } from "../../i18n/t";
-import { ValidationError } from "../../repositories/errors";
 import {
   exportMasterList,
   listMaster,
@@ -17,7 +16,7 @@ import { Icon } from "../../ui/Icon";
 import { SpacerRow } from "../../ui/SpacerRow";
 import { useVirtualRows } from "../../ui/useVirtualRows";
 import { Empty, PageHead, Panel } from "../../ui/kit";
-import { LoadFailed, useLoad } from "../../ui/useLoad";
+import { errorText, LoadFailed, useLoad } from "../../ui/useLoad";
 import { useToast } from "../../ui/Toasts";
 
 /** Columns shown (the export has all 24 columns of the master file). */
@@ -84,18 +83,20 @@ export function MasterListPage() {
   const { win, bind } = useVirtualRows(true, shown.length, [q]);
   const editable = can("masterlist.edit");
 
+  async function download() {
+    try {
+      const r = await exportMasterList(ds, new Date());
+      downloadBlob(new Blob([r.bytes as BlobPart], { type: XLSX_MIME }), r.fileName);
+      toast("success", t("ml.exported", { count: r.rows, file: r.fileName }));
+    } catch (e) {
+      toast("error", errorText(e));
+    }
+  }
+
   return (
     <>
       <PageHead title={t("nav.masterList")} sub={t("page.masterList.sub")}>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={async () => {
-            const r = await exportMasterList(ds, new Date());
-            downloadBlob(new Blob([r.bytes as BlobPart], { type: XLSX_MIME }), r.fileName);
-            toast("success", t("ml.exported", { count: r.rows, file: r.fileName }));
-          }}
-        >
+        <button type="button" className="btn btn-primary" onClick={() => void download()}>
           <Icon name="download" size={14} />
           {t("ml.export")}
         </button>
@@ -110,8 +111,7 @@ export function MasterListPage() {
               toast("success", t("ml.saved", { item: editing.item_no ?? "" }));
               retry();
             } catch (e) {
-              if (e instanceof ValidationError) return e.issues.map((i) => i.message).join(" ");
-              throw e;
+              return errorText(e);
             }
           }}
         />

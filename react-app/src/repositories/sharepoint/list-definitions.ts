@@ -34,7 +34,7 @@ export function fieldXml(c: Column | { name: string; def: FieldDef }): string {
     case "list":
     case "json":
       return `<Field ${base} Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />`;
-    default:
+    case "text":
       return `<Field ${base} Type='Text' MaxLength='255'${idx} />`;
   }
 }
