@@ -3,7 +3,11 @@ import { ENTITY_NAMES } from "../domain/schema";
 import { MemoryDriver, type Row, type StorageDriver } from "../repositories/local/driver";
 import { IndexedDbDriver } from "../repositories/local/indexeddb-driver";
 import { LocalRepository } from "../repositories/local/local-repository";
-import { PowerAppsListClient, type ListClient } from "../repositories/sharepoint/list-client";
+import {
+  PowerAppsListClient,
+  RetryingListClient,
+  type ListClient,
+} from "../repositories/sharepoint/list-client";
 import { SharePointDriver } from "../repositories/sharepoint/sharepoint-driver";
 import { createDataService, type DataService, type ServiceContext } from "./data-service";
 import { makeIdGenerator } from "./ids";
@@ -36,6 +40,7 @@ function createDriverDataService(backend: string, driver: StorageDriver, ctx: Se
           if (!keep.has(r.id)) await driver.delete(table, r.id);
       }
     },
+    driver.cleanUp ? () => driver.cleanUp!() : undefined,
   );
 }
 
@@ -48,5 +53,5 @@ export function createAppDataService(
     const driver = typeof indexedDB === "undefined" ? new MemoryDriver() : new IndexedDbDriver(ENTITY_NAMES);
     return createLocalDataService(driver, ctx);
   }
-  return createSharePointDataService(new PowerAppsListClient(), ctx);
+  return createSharePointDataService(new RetryingListClient(new PowerAppsListClient()), ctx);
 }

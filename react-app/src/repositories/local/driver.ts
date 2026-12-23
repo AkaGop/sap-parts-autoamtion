@@ -13,10 +13,12 @@ export interface StorageDriver {
   getAll(table: string, options?: ReadOptions): Promise<Row[]>;
   get(table: string, id: string): Promise<Row | null>;
   put(table: string, row: Row): Promise<void>;
-  /** Many rows in one transaction. */
-  putMany(table: string, rows: Row[]): Promise<void>;
+  /** Many rows in one transaction. `added`: all of them are new, nothing stored needs to be looked up. */
+  putMany(table: string, rows: Row[], options?: { added?: boolean }): Promise<void>;
   delete(table: string, id: string): Promise<void>;
   clear(table?: string): Promise<void>;
+  /** Removes file content that belongs to no row (only a storage that keeps files apart from the rows). */
+  cleanUp?(): Promise<number>;
   /** Returns the next value of a named counter (1, 2, 3 ...). */
   nextCounter(name: string): Promise<number>;
 }

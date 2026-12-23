@@ -19,6 +19,8 @@ export interface DataService {
   repo<E extends EntityName>(entity: E): Repository<E>;
   /** Local mode only: replace every table with these rows as they are (ids, versions kept) - backup restore. */
   replaceAll?: (tables: Partial<Record<EntityName, Record<string, unknown>[]>>) => Promise<void>;
+  /** File content that belongs to no row any more is removed (SharePoint only). */
+  cleanUpFiles?: () => Promise<number>;
   /** Extra audit entries written by services (status changes, imports, exports). */
   log(entry: {
     entity: EntityName;
@@ -208,6 +210,7 @@ export function createDataService(
   makeRepo: <E extends EntityName>(entity: E) => Repository<E>,
   ctx: ServiceContext,
   replaceAll?: DataService["replaceAll"],
+  cleanUpFiles?: DataService["cleanUpFiles"],
 ): DataService {
   const raw = new Map<EntityName, Repository<EntityName>>();
   const rawRepo = <E extends EntityName>(e: E) => {
@@ -236,6 +239,7 @@ export function createDataService(
           await replaceAll(tables);
         }
       : undefined,
+    cleanUpFiles,
     log,
     repo<E extends EntityName>(entity: E): Repository<E> {
       if (!ENTITY_NAMES.includes(entity)) throw new Error(`Unknown entity ${entity}`);

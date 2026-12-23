@@ -6,35 +6,49 @@
  *   the rows of one value of an indexed text column (the lines of a quote), it reads only those. Two reads of a
  *   list at the same time are one. `get` always reads the one item fresh (indexed app_id) and adds file content.
  * - Writes: the item is read fresh first; if its version is not the one the change was based on, nothing is
- *   written (ConflictError, "someone else saved in the meantime").
+ *   written (ConflictError, "someone else saved in the meantime"). SharePoint cannot be asked to write only when
+ *   nothing changed, so every save carries its own mark and is read back: if another save won, or was written over
+ *   in the same moment, the person is told (M11.3). A new record never replaces one with the same id.
+ * - A row whose data_json is broken (edited by hand) is not written over: DamagedRecordError.
  * - Files (quotes, hand-overs, attachments): in SAP_Files, parts of 60,000 characters; a new revision is written
- *   completely before the old one is removed, unchanged content is not written again.
+ *   completely before the older ones are removed, unchanged content is not written again.
  * - Fields of the SAP robot flow (FieldDef.flow): read from their columns. A long text comes in pieces in SAP_Files
  *   (key handovers/<id>/robot_result, part_no 1..part_count); `get` joins them.
  * - Readable ids: claims in SAP_Counters - every client adds its claim, the lowest SharePoint ID wins, the others
  *   take the next value. Safe with several people creating parts at the same time.
  */
-import { ENTITY_NAMES, type EntityName } from "../../domain/schema";
-import { ConflictError } from "../errors";
+import { ENTITY_NAMES, SCHEMA, type EntityName } from "../../domain/schema";
+import { ConflictError, DamagedRecordError } from "../errors";
 import type { ReadOptions, Row, StorageDriver } from "../local/driver";
 import type { ListClient, ListItem } from "./list-client";
 import {
   COUNTERS_LIST,
   FILES_LIST,
   fileFields,
+  flowFields,
   flowNotes,
+  fromColumn,
   fromItem,
   hashText,
   indexFilter,
   listOf,
   markerOf,
   PART_CHARS,
+  savedMark,
+  savesOf,
   toItem,
   withFlow,
   type FileMarker,
 } from "./mapping";
 
 type Rows = Map<string, { itemId: string; row: Row }>;
+
+/** A stored item: `saves` = SharePoint's own count of its versions. */
+interface Stored {
+  itemId: string;
+  stored: Record<string, unknown>;
+  saves: number | null;
+}
 
 interface Cached {
   at: number;
@@ -59,6 +73,11 @@ export interface SharePointDriverOptions {
   clock?: () => number;
 }
 
+/** Ids counted up (SP-2026-00042) could be taken twice; the random ones cannot. */
+const hasCountedId = (table: string) => !!(SCHEMA as Record<string, { idPrefix?: string }>)[table]?.idPrefix;
+
+const newMark = () => crypto.randomUUID();
+
 const fileKey = (table: string, id: string, field: string) => `${table}/${id}/${field}`;
 
 export class SharePointDriver implements StorageDriver {
@@ -71,6 +90,8 @@ export class SharePointDriver implements StorageDriver {
   private readonly cacheMs: number;
   private readonly referenceMs: number;
   private readonly clock: () => number;
+  /** seen that SharePoint counts one version per save: only then a jump means that someone saved in between */
+  private countsSaves = false;
 
   constructor(
     private readonly client: ListClient,
@@ -153,16 +174,17 @@ export class SharePointDriver implements StorageDriver {
     return rows;
   }
 
-  /** The stored item of an id, read fresh. */
-  private async item(
-    table: string,
-    id: string,
-  ): Promise<{ itemId: string; stored: Record<string, unknown> } | null> {
-    const items = await this.client.read(listOf(table), { app_id: id });
+  /** The stored item of an id, read fresh. The oldest one, should there be two. */
+  private async item(table: string, id: string): Promise<Stored | null> {
+    const items = (await this.client.read(listOf(table), { app_id: id })).sort(
+      (a, b) => Number(a.ID) - Number(b.ID),
+    );
     for (const it of items) {
       const r = fromItem(it);
-      if (r && r.id === id) return { itemId: String(it.ID), stored: withFlow(table, r, it) };
+      if (r && r.id === id)
+        return { itemId: String(it.ID), stored: withFlow(table, r, it), saves: savesOf(it) };
     }
+    if (items.length) throw new DamagedRecordError(table, id, listOf(table));
     return null;
   }
 
@@ -211,6 +233,7 @@ export class SharePointDriver implements StorageDriver {
   private async writeFiles(table: string, row: Row, before: Record<string, unknown> | null) {
     const markers: Record<string, FileMarker | null> = {};
     const stale: { key: string; keepRev: number }[] = [];
+    const added: { key: string; rev: number }[] = [];
     for (const f of fileFields(table)) {
       const key = fileKey(table, row.id, f);
       const old = before ? markerOf(before[f]) : null;
@@ -225,7 +248,12 @@ export class SharePointDriver implements StorageDriver {
         markers[f] = old;
         continue;
       }
-      const rev = (old?.rev ?? 0) + 1;
+      // two people saving the same file at once must not share a revision: the time, and a random part
+      const rev = Math.max(
+        (old?.rev ?? 0) + 1,
+        Math.floor(this.clock() / 1000) * 1000 + Math.floor(Math.random() * 1000),
+      );
+      added.push({ key, rev });
       const count = Math.max(1, Math.ceil(v.length / PART_CHARS));
       for (let i = 0; i < count; i++)
         await this.client.create(FILES_LIST, {
@@ -239,59 +267,175 @@ export class SharePointDriver implements StorageDriver {
       markers[f] = { rev, parts: count, length: v.length, hash };
       stale.push({ key, keepRev: rev });
     }
-    return { markers, stale };
+    return { markers, stale, added };
   }
 
+  /** Removes the revisions before the one to keep (-1 = all); a newer one belongs to someone else's save. */
   private async removeFiles(stale: { key: string; keepRev: number }[]) {
     for (const s of stale)
       for (const p of await this.client.read(FILES_LIST, { file_key: s.key }))
-        if (Number(p.rev) !== s.keepRev) await this.client.remove(FILES_LIST, String(p.ID));
+        if (s.keepRev < 0 || Number(p.rev) < s.keepRev) await this.client.remove(FILES_LIST, String(p.ID));
+  }
+
+  /** The pieces of a save that did not win. */
+  private async dropAdded(added: { key: string; rev: number }[]) {
+    for (const a of added)
+      for (const p of await this.client.read(FILES_LIST, { file_key: a.key }))
+        if (Number(p.rev) === a.rev) await this.client.remove(FILES_LIST, String(p.ID));
+  }
+
+  private conflict(table: string, id: string, based: number, now: Stored | null) {
+    this.cache.delete(table); // read the list again
+    return new ConflictError(table, id, based, now ? this.plain(table, now.stored) : null);
   }
 
   async put(table: string, row: Row): Promise<void> {
-    const found = await this.item(table, row.id);
-    const have = Number(found?.stored.version ?? 0);
     const based = Number(row.version) - 1;
-    if (found ? have !== based && based > 0 : based > 0) {
-      this.cache.delete(table); // someone else saved: read the list again
-      throw new ConflictError(table, row.id, based, found ? this.plain(table, found.stored) : null);
+    const isNew = based <= 0;
+    const read = async () => {
+      const found = isNew && !hasCountedId(table) ? null : await this.item(table, row.id);
+      if (isNew ? found : Number(found?.stored.version ?? -1) !== based)
+        throw this.conflict(table, row.id, based, found);
+      return found;
+    };
+    let found = await read();
+    const files = await this.writeFiles(table, row, found?.stored ?? null);
+    const mark = newMark();
+    let itemId: string;
+    try {
+      // writing a file takes seconds: look again, right before the row itself is written
+      if (files.added.length) found = await read();
+      itemId = await this.writeItem(table, row, files.markers, mark, found);
+      await this.readBack(table, row, based, mark, itemId, found);
+    } catch (e) {
+      if (e instanceof ConflictError) await this.dropAdded(files.added);
+      throw e;
     }
-    await this.write(table, row, found);
-  }
-
-  private async write(
-    table: string,
-    row: Row,
-    found: { itemId: string; stored: Record<string, unknown> } | null,
-  ) {
-    const { markers, stale } = await this.writeFiles(table, row, found?.stored ?? null);
-    const fields = toItem(table, row, markers);
-    let itemId = found?.itemId;
-    if (itemId) await this.client.update(listOf(table), itemId, fields);
-    else itemId = await this.client.create(listOf(table), fields);
     this.written(table);
     this.remember(table, itemId, row);
-    await this.removeFiles(stale);
+    await this.removeFiles(files.stale);
+  }
+
+  private async writeItem(
+    table: string,
+    row: Row,
+    markers: Record<string, FileMarker | null>,
+    mark: string,
+    found: Pick<Stored, "itemId" | "stored"> | null,
+  ): Promise<string> {
+    const fields = toItem(table, row, markers, mark);
+    if (!found) return this.client.create(listOf(table), fields);
+    // what the robot flow wrote stays as it is when this save does not change it
+    for (const c of flowFields(table))
+      if (c.name in fields && fromColumn(c.def, fields[c.name]) === (found.stored[c.name] ?? null))
+        delete fields[c.name];
+    await this.client.update(listOf(table), found.itemId, fields);
+    return found.itemId;
+  }
+
+  /** Is this very save stored now? ConflictError when another one won or was written over in the same moment. */
+  private async readBack(
+    table: string,
+    row: Row,
+    based: number,
+    mark: string,
+    itemId: string,
+    before: Stored | null,
+  ) {
+    if (!before && !hasCountedId(table)) return;
+    const items = (await this.client.read(listOf(table), { app_id: row.id })).sort(
+      (a, b) => Number(a.ID) - Number(b.ID),
+    );
+    const now = items[0];
+    if (!before) {
+      if (String(now?.ID) === itemId) return;
+      if (now) await this.client.remove(listOf(table), itemId); // two new records with one id: the first one stays
+      throw this.conflict(table, row.id, based, now ? await this.item(table, row.id) : null);
+    }
+    const mine = items.find((i) => String(i.ID) === itemId);
+    if (!mine || savedMark(mine) !== mark)
+      throw this.conflict(table, row.id, based, mine ? await this.item(table, row.id) : null);
+    const after = savesOf(mine);
+    const more = after !== null && before.saves !== null ? after - before.saves : 0;
+    if (more === 1) this.countsSaves = true;
+    if (more > 1 && this.countsSaves)
+      throw this.conflict(table, row.id, based, await this.item(table, row.id));
   }
 
   /** Many rows (restore, imports): one list read for the whole batch, no version check (new or replaced rows). */
-  async putMany(table: string, rows: Row[]): Promise<void> {
+  async putMany(table: string, rows: Row[], { added = false } = {}): Promise<void> {
+    if (!rows.length) return;
     const index = new Map<string, { itemId: string; stored: Record<string, unknown> }>();
-    for (const it of await this.client.read(listOf(table))) {
+    const items = added ? [] : await this.client.read(listOf(table));
+    for (const it of items.sort((a, b) => Number(b.ID) - Number(a.ID))) {
       const r = fromItem(it);
-      if (r) index.set(String(r.id), { itemId: String(it.ID), stored: r });
+      // a damaged row is found by its column, so a restore repairs it instead of adding a second one
+      const id = r ? r.id : it.app_id;
+      if (typeof id === "string" && id) index.set(id, { itemId: String(it.ID), stored: r ?? {} });
     }
-    for (const row of rows) await this.write(table, row, index.get(row.id) ?? null);
+    const mark = newMark();
+    const replaced: string[] = [];
+    for (const row of rows) {
+      const found = index.get(row.id) ?? null;
+      const { markers, stale } = await this.writeFiles(table, row, found?.stored ?? null);
+      const itemId = await this.writeItem(table, row, markers, mark, found);
+      if (found) replaced.push(itemId);
+      this.written(table);
+      this.remember(table, itemId, row);
+      await this.removeFiles(stale);
+    }
+    if (!replaced.length) return;
+    const stored = new Map((await this.client.read(listOf(table))).map((i) => [String(i.ID), savedMark(i)]));
+    const lost = replaced.filter((i) => stored.get(i) !== mark).length;
+    if (!lost) return;
+    this.cache.delete(table);
+    throw new Error(
+      `${lost} of ${rows.length} rows of ${listOf(table)} were changed by someone else while they were saved - ` +
+        "please run it again.",
+    );
   }
 
+  /** File pieces first: when this stops on the way, the row is still there and it can be done again. */
   async delete(table: string, id: string): Promise<void> {
+    await this.removeFiles(
+      [...fileFields(table), ...flowNotes(table)].map((f) => ({ key: fileKey(table, id, f), keepRev: -1 })),
+    );
     for (const it of await this.client.read(listOf(table), { app_id: id }))
       await this.client.remove(listOf(table), String(it.ID));
     this.written(table);
     this.cache.get(table)?.rows.delete(id);
-    await this.removeFiles(
-      [...fileFields(table), ...flowNotes(table)].map((f) => ({ key: fileKey(table, id, f), keepRev: -1 })),
-    );
+  }
+
+  /**
+   * File pieces that belong to no row any more (the app was closed while a file was saved). Pieces younger than an
+   * hour may belong to a save that is running.
+   */
+  async cleanUp(): Promise<number> {
+    const pieces = await this.client.read(FILES_LIST, undefined, ["ID", "file_key", "rev"]);
+    const kept = new Set<string>();
+    for (const table of ENTITY_NAMES) {
+      const fields = fileFields(table);
+      if (!fields.length && !flowNotes(table).length) continue;
+      for (const it of await this.client.read(listOf(table))) {
+        const r = fromItem(it);
+        const id = r ? String(r.id) : String(it.app_id ?? "");
+        // a damaged row may come back from its version history: its files stay
+        for (const f of fields) {
+          const m = r ? markerOf(r[f]) : null;
+          kept.add(r ? `${fileKey(table, id, f)} ${m?.rev}` : fileKey(table, id, f));
+        }
+        for (const f of flowNotes(table)) kept.add(fileKey(table, id, f));
+      }
+    }
+    const young = this.clock() - 3_600_000;
+    let n = 0;
+    for (const p of pieces) {
+      const key = String(p.file_key ?? "");
+      if (kept.has(key) || kept.has(`${key} ${Number(p.rev)}`) || Number(p.rev) > young) continue;
+      await this.client.remove(FILES_LIST, String(p.ID));
+      n++;
+    }
+    return n;
   }
 
   async clear(table?: string): Promise<void> {

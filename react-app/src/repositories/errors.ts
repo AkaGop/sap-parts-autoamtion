@@ -36,3 +36,18 @@ export class ValidationError extends Error {
     this.name = "ValidationError";
   }
 }
+
+/** The row is there, but its content cannot be read (edited by hand in SharePoint): never overwritten silently. */
+export class DamagedRecordError extends Error {
+  constructor(
+    readonly entity: string,
+    readonly id: string,
+    list: string,
+  ) {
+    super(
+      `A row of the SharePoint list ${list} is damaged (its column data_json was changed outside the app). ` +
+        "Nothing was saved. Restore the row from its version history in SharePoint, then try again.",
+    );
+    this.name = "DamagedRecordError";
+  }
+}

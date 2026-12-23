@@ -152,6 +152,7 @@ export function toItem(
   table: string,
   row: Record<string, unknown>,
   markers: Record<string, FileMarker | null>,
+  mark?: string,
 ): Record<string, unknown> {
   const stored: Record<string, unknown> = { ...row };
   for (const f of fileFields(table)) stored[f] = markers[f] ? { $file: markers[f] } : null;
@@ -165,12 +166,16 @@ export function toItem(
     }
     item[c.name] = columnValue(c.def, v);
   }
+  // the mark of this very save: read back afterwards, it tells whether this save or someone else's is stored
+  if (mark) stored[MARK] = mark;
   item.data_json = JSON.stringify(stored);
   return item;
 }
 
-/** The record in an item (file fields still as markers), or null when data_json is missing or broken. */
-export function fromItem(item: Record<string, unknown>): Record<string, unknown> | null {
+/** Key in data_json for the mark of a save; not part of the record. */
+const MARK = "$save";
+
+function parsed(item: Record<string, unknown>): Record<string, unknown> | null {
   const raw = item.data_json;
   if (typeof raw !== "string" || !raw.trim()) return null;
   try {
@@ -179,6 +184,22 @@ export function fromItem(item: Record<string, unknown>): Record<string, unknown>
   } catch {
     return null;
   }
+}
+
+/** The record in an item (file fields still as markers), or null when data_json is missing or broken. */
+export function fromItem(item: Record<string, unknown>): Record<string, unknown> | null {
+  const r = parsed(item);
+  if (r) delete r[MARK];
+  return r;
+}
+
+/** The mark of the save an item holds, or null. */
+export const savedMark = (item: Record<string, unknown>) => (parsed(item)?.[MARK] as string) ?? null;
+
+/** How often SharePoint has saved this item (its own version history), or null when it does not say. */
+export function savesOf(item: Record<string, unknown>): number | null {
+  const n = parseInt(String(item["{VersionNumber}"] ?? ""), 10);
+  return Number.isNaN(n) ? null : n;
 }
 
 export const markerOf = (v: unknown): FileMarker | null =>

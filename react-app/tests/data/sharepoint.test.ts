@@ -77,7 +77,7 @@ describe("items", () => {
       price: 12.5,
       version: 1,
     });
-    expect(JSON.parse(String(item!.data_json))).toEqual(p);
+    expect(JSON.parse(String(item!.data_json))).toEqual({ ...p, $save: expect.any(String) });
     expect(await ds.repo("parts").get(p.id)).toEqual(p);
   });
 
@@ -98,7 +98,7 @@ describe("items", () => {
     expect((await client.read(FILES_LIST)).map((x) => x.ID)).toEqual(parts); // unchanged file: no new parts
 
     await ds.repo("quotes").update(q.id, { content: "B".repeat(10) } as never, cur.version + 1);
-    expect((await client.read(FILES_LIST)).map((p) => p.rev)).toEqual([2]); // old revision removed after
+    expect((await client.read(FILES_LIST)).map((p) => p.content)).toEqual(["B".repeat(10)]); // old one removed after
     expect((await ds.repo("quotes").get(q.id))!.content).toBe("B".repeat(10));
 
     await ds.repo("quotes").remove(q.id, cur.version + 2);

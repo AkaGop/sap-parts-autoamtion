@@ -132,8 +132,9 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
       for (const issue of validateRecord(this.entity, row))
         issues.push({ field: issue.field, message: `Row ${i + 1}: ${issue.message}` });
     });
-    const existing = (await this.rows({ fresh: true })) as unknown as Row[];
-    for (const [name, def] of Object.entries(this.fields).filter(([, d]) => d.unique)) {
+    const uniques = Object.entries(this.fields).filter(([, d]) => d.unique);
+    const existing = uniques.length ? ((await this.rows({ fresh: true })) as unknown as Row[]) : [];
+    for (const [name, def] of uniques) {
       const seen = new Set(existing.map((r) => norm(r[name])));
       rows.forEach((row, i) => {
         const v = norm(row[name]);
@@ -147,7 +148,7 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
       });
     }
     if (issues.length) throw new ValidationError(this.entity, issues);
-    await this.driver.putMany(this.entity, rows);
+    await this.driver.putMany(this.entity, rows, { added: true });
     return rows.length;
   }
 
