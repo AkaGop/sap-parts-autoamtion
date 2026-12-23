@@ -51,6 +51,7 @@ meet, so don't add process for its own sake.
 | Training                   | **Local mode as a training sandbox** (section N), with a Help page. Nothing may reach SharePoint or SAP. |
 | Analytics                  | **Build the 4 areas in section O now**: time per part, suppliers, number of parts, prices. No waiting for more topics. |
 | After the audit report     | **Don't stop.** Write the report, then go on and fix everything, Critical first. |
+| Start fresh                | **Add a Start fresh button for SharePoint** (section R): the user tests on the real lists and cleans them before go-live. |
 | Quote ids on screen        | **Hide them** (`Q-2026-118`): name a quote by supplier and the supplier's quote number (section Q). |
 | Settings                   | **19 settings down to 5.** 13 are fixed in the code, 1 moves to Reference data; two of the fixed ones change what goes into SAP (section P). |
 
@@ -426,6 +427,34 @@ the other tabs (SAP profile, Reference data, Roles, Users, Audit log, Data) with
   already are. Name a quote by supplier and the supplier's own quote number ("Stepan GmbH · 16621-1"); without a quote
   number, by supplier and file name. Use one helper like `nameOf`, with a test that no screen shows a `Q-` id.
 
+### R. Start fresh on SharePoint (user decision)
+
+The user tests on the real SharePoint lists (in C48) and needs one button to clean them before go-live. Today
+**Delete work data** exists only in local mode (`src/services/work-data-service.ts`, user menu).
+
+- **Where:** Settings > Data > **Start fresh**, on both backends (in local mode it replaces Delete work data, so there is
+  one way, not two). Right: `settings.edit` **and** `users.manage` (Admin only), checked again in the service.
+- **What it deletes:** all quotes, quote lines, parts (in every status, also "created" in C48), attachments, SAP runs
+  (`SAP_Handovers`, including robot runs that are waiting), their files and file pieces in `SAP_Files`, the **audit log**
+  and the error log. Readable-id counters start again.
+- **What it keeps:** reference data (classes, tool lines, suppliers, aliases, glossary, CharMap, material groups,
+  exchange rates, "Use for" names), SAP profile, settings, users and roles, and master list rows that were **imported**.
+- **Afterwards:** one audit entry "Started fresh by <name> on <date>, N quotes and M parts deleted", so the history isn't
+  silently empty.
+- **Safety, all required:**
+  - **Only before go-live:** refused, and the button hidden, as soon as **any part was created in P50**. From then on,
+    parts made in SAP must never be deleted by the app (decision 110). Test with a P50 part present.
+  - **Backup first:** the app makes and downloads a full backup before anything is deleted. If the download fails, nothing
+    is deleted.
+  - **Confirm by typing:** the dialog lists what will go and what stays, with counts, and the user types `START FRESH`.
+  - **Safe to run again:** SharePoint has no transactions. Delete in an order that never leaves broken links (lines and
+    files before quotes, runs before parts, as in `WORK_LISTS`), and if it stops half way, pressing Start fresh again
+    finishes the job. Test with a failure injected at every step.
+  - It reads with `{ fresh: true }` so the 10-second cache can't hide rows.
+- **Help and docs:** a short section in `docs/GO_LIVE.md` ("Before go-live: start fresh"): lock Allowed SAP systems to C48
+  while testing, press Start fresh, then open P50. Remind the user that parts created in C48 stay in C48; that's fine.
+- Tests in `tests/data/` on both backends, plus one e2e.
+
 ## 4. Fix, in severity order
 
 - Work through **all** findings, Critical first. Commit one finding (or one tight group) per commit on
@@ -456,6 +485,8 @@ the other tabs (SAP profile, Reference data, Roles, Users, Audit log, Data) with
 - SAP is still reached only through the script, by hand or by the robot. The manual path works with the robot on, and a
   stuck or duplicated robot run is handled.
 - The SAP check, the document library (or a proven reason it can't be used) and the training sandbox are built and tested.
+- Start fresh cleans every work list and the audit log on both backends, is refused once a part exists in P50, and can
+  run again after a stop.
 - Settings shows only the 5 kept settings; the fixed values are constants with tests; the Korean and Reorder point
   changes wait for a C48 run.
 
