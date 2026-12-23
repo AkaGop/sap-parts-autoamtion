@@ -1,6 +1,7 @@
 /** App shell (ABF layout): top bar, left menu, main area with one error boundary per page. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "./app/AppContext";
+import { SapFilesProvider } from "./app/SapFiles";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { t } from "./i18n/t";
 import { DashboardPage } from "./pages/dashboard/DashboardPage";
@@ -17,6 +18,7 @@ import { PartsPage } from "./pages/parts/PartsPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { hrefFor, MENU, referenceHref, type Route } from "./shell/routes";
 import { useHashRoute } from "./shell/useHashRoute";
+import { TrainingBanner } from "./shell/TrainingBanner";
 import { UserMenu } from "./shell/UserMenu";
 import { Icon } from "./ui/Icon";
 import { readStored, writeStored } from "./ui/storage";
@@ -51,8 +53,10 @@ export function App() {
   return (
     <ToastProvider>
       <ConfirmProvider>
-        <Uncaught />
-        <Shell />
+        <SapFilesProvider>
+          <Uncaught />
+          <Shell />
+        </SapFilesProvider>
       </ConfirmProvider>
     </ToastProvider>
   );
@@ -74,6 +78,8 @@ function Shell() {
   const { ds } = useApp();
   const [theme, setTheme] = useState<Theme["key"]>(savedTheme);
   const [collapsed, setCollapsed] = useState(() => readFlag(NAV_KEY));
+  // training started again: the page loads what is new
+  const [round, setRound] = useState(0);
 
   useEffect(() => applyTheme(theme), [theme]);
   // keyboard users: when the page changes and the focused element went away with the old page, start the new
@@ -146,6 +152,7 @@ function Shell() {
           <UserMenu theme={theme} onTheme={pickTheme} />
         </div>
       </header>
+      <TrainingBanner onReset={() => setRound((n) => n + 1)} />
       <div className="body">
         <nav className="nav" aria-label={t("nav.main")}>
           {MENU.map((v) => (
@@ -183,7 +190,9 @@ function Shell() {
               {t("page.unknown", { path: route.unknown })}
             </p>
           ) : null}
-          <ErrorBoundary resetKey={route.view.key}>{pageFor(route)}</ErrorBoundary>
+          <ErrorBoundary key={round} resetKey={route.view.key}>
+            {pageFor(route)}
+          </ErrorBoundary>
         </main>
       </div>
     </div>

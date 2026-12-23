@@ -78,6 +78,7 @@ Paths are below `react-app/`.
 | Start fresh                     | `src/services/start-fresh-service.ts`, `src/pages/settings/StartFreshPanel.tsx`                       | `tests/contract/`, `tests/data/m11-4.test.ts`                |
 | Errors: texts and error log     | `src/ui/errors.ts`, `keepError` in `src/services/data-service.ts`, `src/pages/settings/ErrorsTab.tsx` | `tests/unit/error-log.test.tsx`                              |
 | Changes made outside the app    | `checkOutside` in `sharepoint-driver.ts`, checksum in `mapping.ts`                                    | `tests/data/m12-4.test.ts`                                   |
+| Training app                    | `src/services/training-service.ts`, `src/app/SapFiles.tsx`, `tools/training-data.ts`                  | `tests/data/training.test.ts`, `e2e/training.training.ts`    |
 | Backup and restore              | `src/services/backup-service.ts`                                                                      | `tests/data/backup.test.ts`                                  |
 | Screen texts and Help           | `src/i18n/en.ts`, `src/i18n/help.en.ts`                                                               | `tests/unit/i18n.test.ts`, `tests/unit/help.test.tsx`        |
 
@@ -89,6 +90,7 @@ Paths are below `react-app/`.
 | `npm test`                                 | all Vitest tests with coverage (90 % limit), about 45 seconds; `npx vitest run <file>` for one |
 | `npm run typecheck`, `npm run lint`        | types; ESLint and Prettier                                                                     |
 | `npx playwright test --project=e2e <file>` | browser tests; uses a running dev server                                                       |
+| `npm run dev:training`                     | the training app: made-up data, SAP is played                                                  |
 | `npm run publish`                          | builds for SharePoint, checks the build, publishes (user only)                                 |
 | `npm run check`                            | everything; must be green before a milestone is done and before go-live                        |
 
@@ -113,6 +115,7 @@ Generated, never edit by hand:
 | `sharepoint/SAP_LIST_BLUEPRINT.md`                                             | `npm run blueprint`, from the schema                                              |
 | `sharepoint/sap-lists.json`                                                    | `npm run lists`, from the schema                                                  |
 | `react-app/public/seed/seed.json`                                              | `npm run seed`, from `samples/reference/`                                         |
+| `react-app/training/training-data.json`                                        | `npm run training-data`, from `tools/training-data.ts` and `tests/sample/`        |
 | `react-app/power.config.json`, `react-app/.power/`, `react-app/src/generated/` | Power Apps CLI: `npm run pa -- app init`, `sharepoint/connect-lists.ps1 -Tool pa` |
 
 ## Rules
@@ -126,7 +129,8 @@ Generated, never edit by hand:
 - Both ways to fill stay: in the app and in an Excel (setting `workflow.fillIn`).
 - Script version: `SCRIPT_VERSION` in `create_in_sap.vbs` and in `src/domain/sap-request.ts` are raised together. The
   script is plain ASCII with CRLF line endings. No test runs it: a change is only proven by a run in C48.
-- No demo data in the app (decision 94). Sample parts are in `tests/sample/`.
+- No demo data in the app (decision 94). Sample parts are in `tests/sample/`; only the training build has them.
+- A text file for SAP reaches the PC only through `useSaveSapFiles` (`app/SapFiles.tsx`): training just shows it.
 - A new schema field needs `npm run blueprint` and `npm run lists`, and the column in the SharePoint list.
 - Finished work gets an entry at the top of `docs/PROGRESS.md`; a decision of the user goes to `docs/APP_DECISIONS.md`.
 

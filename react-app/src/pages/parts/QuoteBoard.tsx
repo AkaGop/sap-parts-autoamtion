@@ -4,6 +4,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { useApp } from "../../app/AppContext";
+import { useSaveSapFiles, type SapFile } from "../../app/SapFiles";
 import type { QuoteStage } from "../../domain/quote-stage";
 import type { RecordOf } from "../../domain/types";
 import { t } from "../../i18n/t";
@@ -12,14 +13,12 @@ import { requestFilesFor, sentFile } from "../../services/sap-export-service";
 import { downloadToFill } from "../../services/to-fill-service";
 import { hrefFor } from "../../shell/routes";
 import { useConfirm } from "../../ui/Confirm";
-import { downloadBlob } from "../../ui/download";
 import { Icon } from "../../ui/Icon";
 import { Empty, Panel } from "../../ui/kit";
 import { errorText } from "../../ui/useLoad";
 import { useToast } from "../../ui/Toasts";
 import { quoteTitle } from "../quotes/quote-format";
 import { useDeleteQuote } from "../quotes/use-delete-quote";
-import { saveSapFile } from "./sap-file";
 
 type Part = RecordOf<"parts">;
 
@@ -70,6 +69,7 @@ export function QuoteBoard({
   onChanged: () => void;
 }) {
   const { ds, can, access } = useApp();
+  const saveSapFiles = useSaveSapFiles();
   const toast = useToast();
   const confirm = useConfirm();
   const deleteQuote = useDeleteQuote();
@@ -92,17 +92,19 @@ export function QuoteBoard({
     });
   const textAgain = (runs: string[]) =>
     run(async () => {
+      const files: SapFile[] = [];
       for (const id of runs) {
         const f = await sentFile(ds, { handover_batch_id: id });
-        downloadBlob(new Blob([f.bytes as BlobPart], { type: f.mime }), f.name);
+        files.push({ fileName: f.name, bytes: f.bytes, mime: f.mime });
       }
+      saveSapFiles(files);
     });
   const makeText = (ids: string[]) =>
     run(async () => {
       const p50 = ids.some((id) => parts.get(id)?.sap_system === "P50");
       if (p50 && !(await confirm({ message: t("toFill.sapP50"), action: t("board.makeText") }))) return;
       const r = await requestFilesFor(ds, ids, { user: access.email || "local", can, now: new Date() });
-      r.files.forEach(saveSapFile);
+      saveSapFiles(r.files);
       if (r.files.length)
         toast("success", t("board.textSaved", { file: r.files.map((f) => f.fileName).join(", ") }));
       for (const f of r.failed) toast("error", t("toFill.sapFailed", f));

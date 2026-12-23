@@ -8,6 +8,7 @@ import { managers } from "../domain/access-rules";
 import { ADMIN_ROLE, ALL_PERMISSIONS, isAdminRole } from "../domain/permissions";
 import type { Role, User } from "../domain/types";
 import { validateRecord } from "../domain/validate-record";
+import { ValidationError } from "../repositories/errors";
 import { requireRight, type DataService } from "./data-service";
 
 export const BACKUP_FORMAT = "sap-parts-automation-backup";
@@ -20,6 +21,8 @@ export interface Backup {
   created_at: string;
   created_by: string;
   backend: string;
+  /** made in the training app */
+  training?: boolean;
   entities: Partial<Record<EntityName, Record<string, unknown>[]>>;
 }
 
@@ -46,6 +49,7 @@ export async function buildBackup(ds: DataService, by: string, now = new Date())
     created_at: now.toISOString(),
     created_by: by,
     backend: ds.backend,
+    ...(ds.training ? { training: true } : {}),
     entities,
   };
 }
@@ -164,6 +168,13 @@ export async function restoreBackup(
   now = new Date(),
 ): Promise<number> {
   if (!ds.replaceAll) throw new Error("Restore is only possible in local mode.");
+  if (backup.training && !ds.training)
+    throw new ValidationError("settings", [
+      {
+        field: "backup",
+        message: "This backup is from the training app: its parts and SAP numbers are made up",
+      },
+    ]);
   const { entities, added } = me?.email.trim()
     ? keepMeAdmin(backup.entities, me, now.toISOString())
     : { entities: backup.entities, added: false };

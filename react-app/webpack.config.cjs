@@ -94,7 +94,15 @@ const config = (argv, env, info) => ({
             c.emitAsset(
               "build-info.json",
               new webpack.sources.RawSource(
-                JSON.stringify({ ...info, BACKEND: env.APP_DATA_BACKEND ?? "local" }, null, 2),
+                JSON.stringify(
+                  {
+                    ...info,
+                    BACKEND: env.APP_DATA_BACKEND ?? "local",
+                    TRAINING: env.APP_TRAINING === "true",
+                  },
+                  null,
+                  2,
+                ),
               ),
             ),
           ),
@@ -105,6 +113,10 @@ const config = (argv, env, info) => ({
         { from: path.resolve(__dirname, "public"), to: ".", noErrorOnMissing: true },
         // pdf.js runs its parser in a web worker; ship it next to the app (no CDN).
         { from: pdfWorker, to: "assets/pdf.worker.min.mjs" },
+        // sample parts and quotes: only the training app has them (decision 94)
+        ...(env.APP_TRAINING === "true"
+          ? [{ from: path.resolve(__dirname, "training"), to: "training" }]
+          : []),
       ],
     }),
     new HtmlWebpackPlugin({ template: path.resolve(__dirname, "index.html") }),

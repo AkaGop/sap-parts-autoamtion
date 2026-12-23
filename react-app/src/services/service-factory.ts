@@ -59,9 +59,12 @@ export function createAppDataService(
   config: AppConfig,
   who: Required<Pick<ServiceContext, "user" | "can">>,
 ): DataService {
-  const ctx: ServiceContext = { now: () => new Date(), ...who };
+  const ctx: ServiceContext = { now: () => new Date(), training: config.training, ...who };
   if (config.backend === "local") {
-    const driver = typeof indexedDB === "undefined" ? new MemoryDriver() : new IndexedDbDriver(ENTITY_NAMES);
+    const driver =
+      typeof indexedDB === "undefined"
+        ? new MemoryDriver()
+        : new IndexedDbDriver(ENTITY_NAMES, config.training ? "sap-parts-training" : undefined);
     return createLocalDataService(driver, ctx);
   }
   return createSharePointDataService(new RetryingListClient(new PowerAppsListClient()), ctx);

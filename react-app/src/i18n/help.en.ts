@@ -217,6 +217,29 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "training",
+    title: "Practise in training",
+    summary:
+      "The app SAP Parts - Training works like the real one, with made-up data. Nothing goes to SharePoint or SAP.",
+    steps: [
+      "Open SAP Parts - Training. The yellow banner on every page says that you are in training. Click Load training data.",
+      "Parts: find the quote Sample Pneumatics, TR-300 in the list. It is new: nothing was picked yet. Click Fill in.",
+      "Choose C48 (test) as SAP system. Untick the last two parts: the seal kit is not needed now, and freight is no spare part. The numbers below the part take you there.",
+      "Back on part 1: click OK for the German description, SAP supplier no. 465520, material group 3602, click the suggested class, use for DSM, country of origin DE. Click Same for all next to supplier no., material group, use for and country.",
+      "Parts 2 and 3: only the German description and the class are left. Then click Save and get text file. In training the text file is shown, not saved on your PC. Look at it and close it.",
+      "Open SAP Monitor. Your run is at the top, its parts wait for SAP. Click Simulate SAP results: the app plays SAP.",
+      "Read the results: one part is created, one is created but asks you to check something, one was refused with a reason.",
+      "Click New text file for the refused part, then Simulate SAP results again. Now it is created too.",
+      "Open the Dashboard and look at the tabs: your parts are counted. Choose C48 and P50 under SAP system.",
+      "Click Reset training in the banner to start again as often as you like.",
+    ],
+    tips: [
+      "Different in the real app: the text file is saved on your PC, you drag it onto the SAP script, SAP takes minutes, and you drop the results file on SAP Monitor.",
+      "Made-up SAP numbers start with 999. They are in no SAP system.",
+      "Your training data is only in your own browser. You can drop your own PDF there; it stays on your PC.",
+    ],
+  },
+  {
     id: "trouble",
     title: "When something goes wrong",
     summary: "Messages you may see and what to do.",

@@ -7,14 +7,15 @@ npm install
 npm run dev        # http://127.0.0.1:5175, local mode (no .env needed)
 ```
 
-| Command           | What it does                                                           |
-| ----------------- | ---------------------------------------------------------------------- |
-| `npm test`        | unit + component tests (Vitest), at least 90 % coverage                |
-| `npm run e2e`     | end-to-end tests in Chromium (Playwright)                              |
-| `npm run build`   | type check + production build into `dist/`                             |
-| `npm run lint`    | ESLint + Prettier check                                                |
-| `npm run check`   | all of the above - the milestone gate                                  |
-| `npm run publish` | builds for SharePoint, checks the build and publishes it to Power Apps |
+| Command                | What it does                                                           |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `npm test`             | unit + component tests (Vitest), at least 90 % coverage                |
+| `npm run e2e`          | end-to-end tests in Chromium (Playwright)                              |
+| `npm run build`        | type check + production build into `dist/`                             |
+| `npm run lint`         | ESLint + Prettier check                                                |
+| `npm run check`        | all of the above - the milestone gate                                  |
+| `npm run publish`      | builds for SharePoint, checks the build and publishes it to Power Apps |
+| `npm run e2e:training` | the training app in Chromium                                           |
 
 ## Where the data is: two storages
 
@@ -33,6 +34,13 @@ The user menu shows which storage is used.
   the connection to SharePoint comes from there. Only the owner of the SharePoint site can check this.
 - A backup made with one storage can be restored with the other (Settings > Data).
 - Only with SharePoint: the SAP robot, the check for changes made outside the app, Load start data.
+
+## The training app
+
+`npm run dev:training` / `npm run build:training`: local storage plus `APP_TRAINING=true`. A banner says so on every page,
+text files for SAP are only shown, SAP Monitor plays SAP (**Simulate SAP results**), and the sample parts and quotes
+(`training/training-data.json`, made by `npm run training-data`) are in this build only. Publishing it as an app of its own:
+`docs/GO_LIVE.md`, The training app.
 
 ## Update the packages
 

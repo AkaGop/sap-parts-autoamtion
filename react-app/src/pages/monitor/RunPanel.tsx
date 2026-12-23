@@ -47,6 +47,7 @@ export function RunPanel({
   onRobotStart,
   onRobotCancel,
   onArchive,
+  onSimulate,
   onEnter,
   onNotCreated,
 }: {
@@ -64,6 +65,8 @@ export function RunPanel({
   /** hand the run to the SAP robot, or take it back while it waits */
   onRobotStart: () => void;
   onRobotCancel: () => void;
+  /** training only: play SAP */
+  onSimulate?: () => void;
   /** archive the run or bring it back */
   onArchive: () => void;
   onEnter: (p: Part) => void;
@@ -136,6 +139,18 @@ export function RunPanel({
             >
               <Icon name="download" size={14} />
               {t("monitor.newFile", { count: again.length })}
+            </button>
+          ) : null}
+          {onSimulate && r.waiting > 0 && !r.archived ? (
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              disabled={busy}
+              data-testid="simulate"
+              onClick={() => onSimulate()}
+            >
+              <Icon name="activity" size={14} />
+              {t("training.simulate")}
             </button>
           ) : null}
           {canStart ? (

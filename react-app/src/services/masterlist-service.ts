@@ -179,7 +179,7 @@ export async function exportMasterList(
   const rows = await listMaster(ds);
   const audit = await ds.repo("audit").all({ entity: "masterList" });
   const version = audit.filter((a) => a.action === "export").length + 1;
-  const fileName = `${MASTER_FILE_STEM}_${localDate(now)}_v${version}.xlsx`;
+  const fileName = `${ds.training ? "TRAINING_" : ""}${MASTER_FILE_STEM}_${localDate(now)}_v${version}.xlsx`;
   const bytes = await buildMasterWorkbook(rows);
   await ds.log({
     entity: "masterList",

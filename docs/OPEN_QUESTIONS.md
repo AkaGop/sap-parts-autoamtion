@@ -61,6 +61,14 @@ after go-live.
     - If one is different: send me the results file. Create nothing in P50 with this version before that.
 25. **When does a part wait too long?** The dashboard (Time per part) lists open parts that are more than **5 days** in the
     same step. Is 5 right? It is one number in `react-app/src/domain/analytics.ts` (`WAIT_LIMIT_DAYS`).
+26. **One real MB52 file for the check against SAP** (you, 10 minutes). The app can then tell you which parts are in SAP but
+    not in the app, the other way round, or different. In P50: `/nMB52`, plant 0230, material groups 3601 to 3608, untick
+    **No zero stock lines**, run it, save the list as Excel. Put the file into the chat. Without it I would have to guess
+    its columns.
+27. **Publish the training app?** (you, about 15 minutes, only if you want it): `docs/GO_LIVE.md`, The training app. To look at
+    it on your PC: `npm run dev:training`.
+28. **Archive of the audit log** waits for the document library (22). It is not needed before the end of 2028: only then the
+    first entries are 2 years old.
 
 ## Decisions I took (tell me if you want them differently)
 

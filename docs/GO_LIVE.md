@@ -150,6 +150,31 @@ time: Yes). It is the way back when a row was changed by hand.
 
 ---
 
+## The training app (optional, you, once, ~15 min)
+
+An app of its own, "SAP Parts - Training": people practise the whole way with made-up data. It uses no SharePoint list, no
+SAP and no robot; everyone has their own data in their own browser.
+
+Try it on your PC first: `npm run dev:training`, then open <http://127.0.0.1:5175>.
+
+To give it to others:
+
+1. Make a **second copy** of the repository in another folder. Never do this in the folder of the real app: its
+   `power.config.json` says which app is replaced when you publish.
+2. In the second copy, in `react-app/`: delete `power.config.json`, run `npm install`, then `npm run pa -- app init` and
+   name the app **SAP Parts - Training**. Connect no lists.
+3. Commit the change in the second copy only (do not push it), then:
+
+   ```powershell
+   npm run publish:training
+   ```
+
+   It stops when the app in `power.config.json` has no "Training" in its name. The other way round, `npm run publish`
+   refuses to publish to the training app.
+4. Share the training app with the people who need it. Everyone clicks **Load training data** once.
+
+Not tried yet with your Power Apps environment: tell me what step 2 shows if it is different.
+
 ## If something goes wrong
 
 Step by step for the larger cases (half an SAP run, slow SharePoint, restore, older version): [RUNBOOKS.md](RUNBOOKS.md).

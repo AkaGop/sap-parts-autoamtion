@@ -4,6 +4,8 @@ import { t } from "../../i18n/t";
 import { Empty, Panel } from "../../ui/kit";
 
 const SHOWN = 25;
+/** A wide table scrolls: with the arrow keys too. */
+const scrollable = { role: "group", tabIndex: 0 };
 type Kind = StatTable["columns"][number]["kind"];
 
 export function showCell(v: string | number | null | undefined, kind?: Kind): string {
@@ -24,7 +26,7 @@ export function StatTableView({ table, hint, wide }: { table: StatTable; hint?: 
       {!rows.length ? (
         <Empty icon="inbox" title={t("stats.none")} />
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap" {...scrollable} aria-label={table.title}>
           <table className="grid ref-grid stats-table" data-testid={`stats-${table.key}`}>
             <thead>
               <tr>

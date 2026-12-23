@@ -3,6 +3,14 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M15.4 Training app (2026-12-23)
+
+- `npm run dev:training` / `build:training`: the app with data in the browser and made-up parts and quotes, to practise the whole way. A banner on every page says that nothing goes to SharePoint or SAP, with **Load training data**, **Reset training** and the exercise in 10 steps (Help).
+- **Nothing reaches SAP:** the text file is only shown, not saved; its first line makes the script refuse it, should somebody copy it; no script to download, no robot. **Simulate SAP results** answers for SAP: most parts created (made-up numbers 999...), one with "please check", one refused.
+- **Nothing gets into the real app:** a backup from training is refused there, its master list is called `TRAINING_...`, its data is in a browser database of its own.
+- **Publishing:** `npm run publish:training` only to an app with "Training" in its name, `npm run publish` never to that one. The sample data is only in the training build (decision 94). Steps: `docs/GO_LIVE.md`, The training app.
+- Tests: `training.test.ts`, `publish-check.test.ts`, `npm run e2e:training`.
+
 ## M15.2 Business figures on the dashboard (2026-12-23)
 
 - Four new tabs next to **Today**: **Time per part** (days from quote to SAP, per step and month, slowest step, open parts that wait more than 5 days), **Suppliers** (quotes, new parts, share, quoted value, new this year), **Number of parts** (created in SAP per month, year, tool line, type, manufacturer) and **Prices** (quoted value per month and supplier; the same part number offered more than once, lowest and highest price).

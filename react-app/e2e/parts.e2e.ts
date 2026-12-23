@@ -20,7 +20,7 @@ test("a part is opened from its quote and goes back there; the page passes axe",
 test("part form: live checks, pickers, save, locked part", async ({ page }) => {
   await page.goto("/#/parts/SP-2026-00002");
   const checks = page.getByTestId("part-checks");
-  await expect(checks).toContainText("10 of 12 required fields filled");
+  await expect(checks).toContainText("11 of 12 required fields filled");
   await expect(page.locator('[data-field="desc_de"]')).toHaveClass(/missing/); // empty = amber, not red
   await page.getByLabel("Description DE *").fill("Pneumatikzylinder DSBC-32-100");
   await page.getByLabel("MOQ *").fill("2");

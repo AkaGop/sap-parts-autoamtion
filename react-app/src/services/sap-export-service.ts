@@ -11,6 +11,7 @@ import type { RecordOf } from "../domain/types";
 import { APP_VERSION } from "../config/version";
 import { ValidationError, reasonOf } from "../repositories/errors";
 import { fromBase64, toBase64 } from "./base64";
+import { TRAINING_MARK } from "../domain/training";
 import type { DataService } from "./data-service";
 import { nameOf } from "./part-name";
 import { loadCheckRules } from "./part-rules";
@@ -112,15 +113,16 @@ export async function exportForSap(
   );
   const when = input.now.toISOString().slice(0, 16).replace("T", " ");
   const bytes = new TextEncoder().encode(
-    buildRequestFile({
-      system: input.system,
-      logon: logonEntry(defaultsOf(defaults), input.system),
-      created: when,
-      by: input.user,
-      app: APP_VERSION,
-      settings: { ...defaultsOf(defaults), ...FIXED_PROFILE },
-      parts: await requestParts(ds, parts, input.now),
-    }),
+    (ds.training ? `${TRAINING_MARK}\r\n` : "") +
+      buildRequestFile({
+        system: input.system,
+        logon: logonEntry(defaultsOf(defaults), input.system),
+        created: when,
+        by: input.user,
+        app: APP_VERSION,
+        settings: { ...defaultsOf(defaults), ...FIXED_PROFILE },
+        parts: await requestParts(ds, parts, input.now),
+      }),
   );
   // the text file is kept last: when the app stops on the way there is no file yet, so no part can get into SAP
   // twice, and repairRuns puts the parts back

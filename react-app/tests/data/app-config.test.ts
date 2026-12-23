@@ -4,6 +4,7 @@ describe("app config", () => {
   it("defaults to local mode with a stand-in user", () => {
     expect(loadAppConfig({})).toEqual({
       backend: "local",
+      training: false,
       devUserName: "Local Admin",
       devUserEmail: "local.admin@example.invalid",
     });

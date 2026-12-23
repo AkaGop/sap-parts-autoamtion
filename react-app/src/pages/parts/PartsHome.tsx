@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../../app/AppContext";
+import { useSaveSapFiles } from "../../app/SapFiles";
 import { quoteStages } from "../../domain/quote-stage";
 import { TO_FILL_SHEET } from "../../domain/to-fill";
 import type { RecordOf } from "../../domain/types";
@@ -44,7 +45,6 @@ import { takeFillRequest } from "./fill-request";
 import { FillTable } from "./FillTable";
 import { QuoteBoard } from "./QuoteBoard";
 import { QuoteLinesDialog } from "./QuoteLinesDialog";
-import { saveSapFile } from "./sap-file";
 
 type Part = RecordOf<"parts">;
 interface Picking {
@@ -59,6 +59,7 @@ interface Filling {
 
 export function PartsHome() {
   const { ds, access, can } = useApp();
+  const saveSapFiles = useSaveSapFiles();
   const toast = useToast();
   const confirm = useConfirm();
   const [parts, setParts] = useState<Part[] | null>(null);
@@ -163,12 +164,12 @@ export function PartsHome() {
   /** The new text files: saved on the PC, or handed to the SAP robot (a file it cannot take is saved on the PC). */
   async function deliver(sap: SapFiles, robot: boolean): Promise<SapFiles> {
     if (!robot || !sap.files.length) {
-      sap.files.forEach(saveSapFile);
+      saveSapFiles(sap.files);
       return sap;
     }
     const r = await startRobotFor(ds, sap.files, { user: access.email || "local", can, now: new Date() });
     const failed = new Set(r.failed.map((f) => f.file));
-    sap.files.filter((f) => failed.has(f.fileName)).forEach(saveSapFile);
+    saveSapFiles(sap.files.filter((f) => failed.has(f.fileName)));
     return { ...sap, robot: r };
   }
 

@@ -5,6 +5,7 @@
  */
 import { Fragment, useState } from "react";
 import { useApp } from "../../app/AppContext";
+import { useSaveSapFiles } from "../../app/SapFiles";
 import { permissionLabel } from "../../domain/access-rules";
 import { FIELD_COLUMNS } from "../../domain/to-fill";
 import { t } from "../../i18n/t";
@@ -21,7 +22,6 @@ import { Icon } from "../../ui/Icon";
 import { Panel } from "../../ui/kit";
 import { errorText } from "../../ui/useLoad";
 import { partLabel } from "./part-format";
-import { saveSapFile } from "./sap-file";
 
 /** The description is the first column; the others in the order of the Excel. */
 const COLUMNS = FIELD_COLUMNS.filter((c) => c.field !== "desc_en");
@@ -236,6 +236,8 @@ export function FillPreview({
 
 /** After saving: the text file, and what is still open. Also used by the part page (Save and get text file). */
 export function SapFilesInfo({ sap }: { sap: SapFiles }) {
+  const { ds } = useApp();
+  const saveSapFiles = useSaveSapFiles();
   const robot = new Set(sap.robot?.started ?? []);
   const onPc = sap.files.filter((f) => !robot.has(f.fileName));
   const toRobot = sap.files.filter((f) => robot.has(f.fileName));
@@ -267,18 +269,18 @@ export function SapFilesInfo({ sap }: { sap: SapFiles }) {
       ) : null}
       {onPc.length ? (
         <>
-          <p>{t("toFill.sapSaved")}</p>
+          <p>{t(ds.training ? "training.sapSaved" : "toFill.sapSaved")}</p>
           <ul className="issue-list">
             {onPc.map((f) => (
               <li key={f.fileName}>
                 <strong>{f.fileName}</strong> {t("toFill.sapParts", { count: f.parts.length })}{" "}
-                <button type="button" className="link-btn" onClick={() => saveSapFile(f)}>
-                  {t("toFill.sapAgain")}
+                <button type="button" className="link-btn" onClick={() => saveSapFiles([f])}>
+                  {t(ds.training ? "training.show" : "toFill.sapAgain")}
                 </button>
               </li>
             ))}
           </ul>
-          <p className="hint">{t("toFill.sapNext")}</p>
+          <p className="hint">{t(ds.training ? "training.sapNext" : "toFill.sapNext")}</p>
           <a className="script-link" href={hrefFor("sap-monitor")}>
             <Icon name="activity" size={14} />
             {t("excel.openMonitor")}

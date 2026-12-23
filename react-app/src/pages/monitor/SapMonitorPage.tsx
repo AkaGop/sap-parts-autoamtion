@@ -32,7 +32,7 @@ const RESULT_TYPES = ".txt,text/plain";
 const PAGE = 20;
 
 export function SapMonitorPage({ sub }: { sub?: string }) {
-  const { can } = useApp();
+  const { ds, can } = useApp();
   const toast = useToast();
   const sap = useSapRuns();
   const { busy, load } = sap;
@@ -101,7 +101,13 @@ export function SapMonitorPage({ sub }: { sub?: string }) {
         ) : (
           noRight("sap.import_results")
         )}
-        {can("sap.create") ? (
+        {ds.training ? (
+          <div className="step-box tile" data-testid="training-no-script">
+            <Icon name="activity" size={20} />
+            <strong>{t("training.noScript")}</strong>
+            <span className="hint">{t("training.noScriptHint")}</span>
+          </div>
+        ) : can("sap.create") ? (
           <a
             className="step-box tile"
             href={SCRIPT_URL}
@@ -177,6 +183,7 @@ export function SapMonitorPage({ sub }: { sub?: string }) {
           onRobotStart={() => void sap.startRobotRun(r)}
           onRobotCancel={() => void sap.cancelRobotRun(r)}
           onArchive={() => void archive(r)}
+          onSimulate={ds.training ? () => void sap.simulate(r.id, showRuns) : undefined}
           {...byHand}
         />
       ))}

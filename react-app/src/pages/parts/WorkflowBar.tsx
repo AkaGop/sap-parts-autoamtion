@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { useApp } from "../../app/AppContext";
+import { useSaveSapFiles } from "../../app/SapFiles";
 import type { RecordOf } from "../../domain/types";
 import { ACTIONS, visibleActions, type PartAction } from "../../domain/workflow";
 import { t, type TextKey } from "../../i18n/t";
@@ -20,7 +21,6 @@ import { useToast } from "../../ui/Toasts";
 import { errorText } from "../../ui/useLoad";
 import type { FormActionsState } from "./PartForm";
 import { partLabel } from "./part-format";
-import { saveSapFile } from "./sap-file";
 
 const ICON: Record<PartAction, string> = {
   submit: "download",
@@ -69,6 +69,7 @@ export function WorkflowActions({
   onChanged: (p: RecordOf<"parts">) => void;
 }) {
   const { ds, can, access } = useApp();
+  const saveSapFiles = useSaveSapFiles();
   const toast = useToast();
   const confirm = useConfirm();
   const [ask, setAsk] = useState<PartAction | null>(null);
@@ -95,7 +96,7 @@ export function WorkflowActions({
       }
       // a complete part gets its text file at once, like the parts of a filled Excel
       const sap = await requestFilesFor(ds, [p.id], { user: access.email || "local", can, now: new Date() });
-      sap.files.forEach(saveSapFile);
+      saveSapFiles(sap.files);
       if (sap.files[0]) toast("success", t("board.textSaved", { file: sap.files[0].fileName }));
       for (const f of sap.failed) toast("error", t("toFill.sapFailed", f));
       if (sap.noRight) toast("warning", t("toFill.sapNoRight"));

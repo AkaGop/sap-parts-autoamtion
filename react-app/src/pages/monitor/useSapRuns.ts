@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { useApp } from "../../app/AppContext";
+import { useSaveSapFiles } from "../../app/SapFiles";
 import { quoteStages } from "../../domain/quote-stage";
 import type { RunSummary } from "../../domain/sap-monitor";
 import { t } from "../../i18n/t";
@@ -11,6 +12,7 @@ import { archiveQuote, isArchived, type Quote } from "../../services/quote-servi
 import { repairRuns, requestFilesFor, sentFile } from "../../services/sap-export-service";
 import { loadMonitor, setRunArchived } from "../../services/sap-monitor-service";
 import { takeSapFiles, type TakenFiles } from "../../services/sap-results-service";
+import { simulateSap } from "../../services/training-service";
 import {
   cancelRobot,
   robotBusy,
@@ -19,10 +21,8 @@ import {
   takeRobotResults,
 } from "../../services/sap-robot-service";
 import { useConfirm } from "../../ui/Confirm";
-import { downloadBlob } from "../../ui/download";
 import { useToast } from "../../ui/Toasts";
 import { errorText, useLoad } from "../../ui/useLoad";
-import { saveSapFile } from "../parts/sap-file";
 import { quoteTitle } from "../quotes/quote-format";
 import { when } from "./RunPanel";
 
@@ -33,6 +33,7 @@ export function useSapRuns() {
   const { ds, can, access } = useApp();
   const toast = useToast();
   const confirm = useConfirm();
+  const saveSapFiles = useSaveSapFiles();
   const load = useLoad(async () => {
     // parts of a text file that was never finished (the app was closed) come back first
     const back = await repairRuns(ds, { can, now: new Date() });
@@ -81,16 +82,23 @@ export function useSapRuns() {
       const dropped = await Promise.all(
         files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
       );
-      const r = await takeSapFiles(ds, dropped, { user, can, now: new Date() });
-      showNotSaved(r);
-      if (r.created.length || r.failed.length)
-        toast("success", t("monitor.saved", { created: r.created.length, failed: r.failed.length }));
-      else if (r.logs.length) toast("success", t("monitor.logSaved"));
-      else if (!r.problems.length && !r.notTaken.length) toast("info", t("monitor.nothingNew"));
-      onRuns(r.runs);
-      load.retry();
-      await findFinished([...r.created, ...r.failed]);
+      await taken(await takeSapFiles(ds, dropped, { user, can, now: new Date() }), onRuns);
     });
+
+  /** Training: SAP is played, its answers are taken like a dropped file. */
+  const simulate = (runId: string, onRuns: (runIds: string[]) => void) =>
+    guarded(async () => taken(await simulateSap(ds, runId, { user, can, now: new Date() }), onRuns));
+
+  async function taken(r: TakenFiles, onRuns: (runIds: string[]) => void) {
+    showNotSaved(r);
+    if (r.created.length || r.failed.length)
+      toast("success", t("monitor.saved", { created: r.created.length, failed: r.failed.length }));
+    else if (r.logs.length) toast("success", t("monitor.logSaved"));
+    else if (!r.problems.length && !r.notTaken.length) toast("info", t("monitor.nothingNew"));
+    onRuns(r.runs);
+    load.retry();
+    await findFinished([...r.created, ...r.failed]);
+  }
 
   /** Not created last time: a new text file, when the reason is out of the way. */
   const newFile = (ids: string[]) =>
@@ -99,7 +107,7 @@ export function useSapRuns() {
       if (p50 && !(await confirm({ message: t("toFill.sapP50"), action: t("monitor.newFileAction") })))
         return;
       const r = await requestFilesFor(ds, ids, { user, can, now: new Date() });
-      r.files.forEach(saveSapFile);
+      saveSapFiles(r.files);
       if (r.files.length)
         toast("success", t("board.textSaved", { file: r.files.map((f) => f.fileName).join(", ") }));
       for (const f of r.failed) toast("error", t("toFill.sapFailed", f));
@@ -167,7 +175,7 @@ export function useSapRuns() {
   const download = (runId: string) =>
     guarded(async () => {
       const f = await sentFile(ds, { handover_batch_id: runId });
-      downloadBlob(new Blob([f.bytes as BlobPart], { type: f.mime }), f.name);
+      saveSapFiles([{ fileName: f.name, bytes: f.bytes, mime: f.mime }]);
     });
 
   /** `onDone`: the run is in the archive, or back. */
@@ -204,6 +212,7 @@ export function useSapRuns() {
     closeNotSaved: () => setNotSaved([]),
     finished,
     takeFiles,
+    simulate,
     newFile,
     download,
     archiveRun,

@@ -99,7 +99,8 @@ export function AppRoot({
     setPhase({ kind: "starting" });
     try {
       const local: SignedInUser = { name: config.devUserName, email: config.devUserEmail, source: "local" };
-      const who = await signIn(isLocal ? local : null);
+      // training: everybody is the admin of their own data, whoever signed in
+      const who = config.training ? local : await signIn(isLocal ? local : null);
       if (!isLocal && who.source !== "power-apps") throw new SignInError();
       setSignedIn(who);
       email.current = who.email;

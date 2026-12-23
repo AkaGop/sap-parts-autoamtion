@@ -1600,6 +1600,21 @@ table.grid td.num {
   --series-1: #338ced;
   --series-2: #e76624;
 }
+.training-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 6px 16px;
+  background: var(--warning-bg);
+  border-bottom: 2px solid var(--warning);
+}
+.training-file {
+  width: 100%;
+  font-family: var(--font-mono, monospace);
+  white-space: pre;
+  font-size: 12px;
+}
 .stats-filters {
   margin-bottom: 16px;
 }

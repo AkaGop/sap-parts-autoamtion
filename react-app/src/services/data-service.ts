@@ -28,6 +28,8 @@ export interface DataService {
   checkOutside?: () => Promise<OutsideReport>;
   /** true = Power Automate flows can see the runs, so the SAP robot can work (SharePoint only). */
   readonly flows: boolean;
+  /** true = the training app: nothing may reach SAP (M15.4). */
+  readonly training: boolean;
   /** The next read of every list comes from the storage, not from what was read seconds ago. */
   refresh(): void;
   /**
@@ -58,6 +60,8 @@ export interface ServiceContext {
   user(): string;
   /** left out: every right (tools and tests) */
   can?(p: Permission): boolean;
+  /** the training app (local storage only) */
+  training?: boolean;
 }
 
 /** Refuses a step without the right for it. */
@@ -281,7 +285,8 @@ export function createDataService(
       : undefined,
     cleanUpFiles: storage.cleanUpFiles,
     checkOutside: storage.checkOutside,
-    flows: storage.flows ?? false,
+    flows: !ctx.training && (storage.flows ?? false),
+    training: ctx.training ?? false,
     refresh: storage.refresh ?? (() => {}),
     wipe: storage.wipe
       ? async (entities, counters) => {
