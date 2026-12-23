@@ -46,6 +46,15 @@ describe("first start on an empty SharePoint site", () => {
     expect(screen.getByRole("button", { name: t("data.startLoad") })).toBeInTheDocument();
   });
 
+  it("without a SAP profile, its page leads to the start data", async () => {
+    renderOnSharePoint();
+    await screen.findByText(t("nav.dataSharePoint"));
+    window.location.hash = "#/settings/sapProfile";
+    expect(await screen.findByText(t("profile.noProfile"))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: t("profile.openData") }));
+    expect(await screen.findByRole("heading", { name: t("data.startTitle") })).toBeInTheDocument();
+  });
+
   it("loads the start data from the panel", async () => {
     const { ds } = renderOnSharePoint();
     await screen.findByRole("heading", { name: t("data.startTitle") });
@@ -74,9 +83,7 @@ describe("first start on an empty SharePoint site", () => {
     expect((await ds.repo("users").all()).map((u) => u.email)).toEqual(["kelly@ats.net"]);
     expect(await ds.repo("suppliers").count()).toBe(3552);
     await waitFor(() => expect(btn).toBeDisabled());
-    expect(screen.getByTestId("injected").textContent).toContain(
-      t("data.startBlocked").split("(")[0]!.trim(),
-    );
+    expect(screen.getByTestId("injected")).toHaveTextContent(t("data.startComplete"));
   }, 30_000);
 
   it("a list that is not connected stops the start with its name (not a blank page)", async () => {

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { resolveAccess } from "../../src/identity/access";
 import { MemoryListClient } from "../../src/repositories/sharepoint/list-client";
-import { loadStartData, startDataBlockers, startDataPlan } from "../../src/seed/start-data";
+import { loadStartData, START_LISTS, startDataMissing, startDataPlan } from "../../src/seed/start-data";
 import type { SeedFile } from "../../src/seed/seed-format";
 import { createSharePointDataService } from "../../src/services/service-factory";
 
@@ -17,6 +17,7 @@ describe("start data", () => {
     const plan = startDataPlan(seed());
     expect(plan.parts).toBeUndefined();
     expect(plan.users).toBeUndefined();
+    expect([...START_LISTS].sort()).toEqual([...Object.keys(plan), "users"].sort());
     expect(plan).toMatchObject({ suppliers: 3552, classes: 289, roles: 4, sapProfiles: 1 });
   });
 
@@ -42,12 +43,34 @@ describe("start data", () => {
     expect((await ds.repo("audit").all()).some((l) => l.summary?.startsWith("Start data loaded"))).toBe(true);
   });
 
-  it("is refused when the site already has data (then: restore a backup)", async () => {
+  it("stopped half way, the next load fills only what is empty", async () => {
+    const client = new MemoryListClient();
+    const ds = createSharePointDataService(client, ctx);
+    client.hook = (op, list) => {
+      if (op === "create" && list === "SAP_ToolLines") throw new Error("offline");
+    };
+    await expect(loadStartData(ds, seed(), kelly)).rejects.toThrow(/offline/);
+    client.hook = undefined;
+    const [profile] = await ds.repo("sapProfiles").all();
+    await ds.repo("sapProfiles").update(profile!.id, { plant: "0999" }, profile!.version);
+    const missing = await startDataMissing(ds);
+    expect(missing).toContain("suppliers");
+    expect(missing).not.toContain("sapProfiles");
+    await loadStartData(ds, seed(), kelly);
+    expect(await startDataMissing(ds)).toEqual([]);
+    expect((await ds.repo("sapProfiles").all()).map((p) => p.plant)).toEqual(["0999"]);
+    expect(await ds.repo("classes").count()).toBe(289);
+    expect(await ds.repo("users").count()).toBe(1);
+  });
+
+  it("only the SAP profile is missing: users and the rest stay", async () => {
     const ds = createSharePointDataService(new MemoryListClient(), ctx);
-    await ds.repo("classes").create({ class_name: "ECL_B_1", keyword: "MOTOR", active: true } as never);
-    expect(await startDataBlockers(ds)).toEqual(["classes"]);
-    await expect(loadStartData(ds, seed(), kelly)).rejects.toThrow(/already have rows: classes/);
-    expect(await ds.repo("suppliers").count()).toBe(0);
+    await loadStartData(ds, seed(), kelly);
+    const [p] = await ds.repo("sapProfiles").all();
+    await ds.repo("sapProfiles").remove(p!.id, p!.version);
+    expect(await startDataMissing(ds)).toEqual(["sapProfiles"]);
+    expect(await loadStartData(ds, seed(), { name: "Other", email: "other@ats.net" })).toBe(1);
+    expect((await ds.repo("users").all()).map((u) => u.email)).toEqual(["kelly@ats.net"]);
   });
 
   it("needs the e-mail of the person and an Admin role in the data", async () => {

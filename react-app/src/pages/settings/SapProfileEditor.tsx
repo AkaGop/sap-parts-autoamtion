@@ -61,7 +61,16 @@ export function SapProfileEditor() {
     return (
       <div className="panel">
         <div className="panel-body">
-          <Empty icon="sliders" title={t("profile.tab")} text={t("profile.noProfile")} />
+          <Empty
+            icon="sliders"
+            title={t("profile.tab")}
+            text={t("profile.noProfile")}
+            action={
+              <a className="btn btn-primary" href="#/settings/data">
+                {t("profile.openData")}
+              </a>
+            }
+          />
         </div>
       </div>
     );

@@ -121,7 +121,8 @@ the named lists, then step 4.
 2. Settings > **Data** > **Load start data**. It loads the reference data made from the reference
    Excel files (classes, tool lines, material groups, CharMap, 3,552 suppliers, supplier aliases, glossary,
    exchange rates), the four roles and the SAP profile. No parts, no test users. **You become the first
-   admin**, which ends the first-time setup. Takes a few minutes; keep the app open.
+   admin**, which ends the first-time setup. Takes a few minutes; keep the app open. If it
+   stops, press it again: it fills only the lists that are still empty.
    - Instead, you can **restore a backup** made in local mode (Settings > Data > Restore a backup) - for
      example after checking and correcting the reference data there. A restore replaces everything, users too; you stay
      admin also when the backup does not know you.
@@ -200,7 +201,7 @@ Step by step for the larger cases (half an SAP run, slow SharePoint, restore, ol
 | "The data could not be loaded" with Try again                  | SharePoint did not answer (network, throttling). Try again; check the person can open the site. |
 | "Someone else saved in the meantime"                           | Two people edited the same record. The newest values are shown - check and save again.          |
 | A quote or attachment shows no file                            | It was deleted or changed in the library `SAP_Documents` (look in the recycle bin of the site), or a save stopped half way. If it cannot be found, upload it again. |
-| "Start data is only for an empty site"                         | The site already has data. Use Restore a backup, or import reference data in Reference data.    |
+| **SAP profile** is empty, or Load start data stopped           | Settings > Data > **Load start data** again: it fills the lists that are still empty.           |
 | "SharePoint could not do this step"                             | Settings > **Error log** (admin) shows the technical detail, the page and the app version.      |
 | Someone has no rights                                          | An admin adds them in Settings > Users with the e-mail they sign in with.                       |
 | "Your Microsoft sign-in could not be read" with Try again      | Try again. Stays: close the app and open it from Power Apps, not from a saved page.             |

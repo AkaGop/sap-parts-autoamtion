@@ -3,6 +3,14 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## Start data can be loaded again (2026-12-23)
+
+- Reported by the user: no SAP profile in the app. The page said "Import the Defaults sheet", which does not exist; and when
+  **Load start data** had stopped half way, it could not be started again, because some lists had rows already.
+- **Load start data** now fills only the lists that are still empty and names them. The SAP profile comes right after the
+  roles, the long supplier list last. The empty SAP profile page leads to it.
+- Not solved by it: a list that was filled only in part. It counts as filled; import it in Reference data.
+
 ## M15.3 Files in the SharePoint library (2026-12-23)
 
 - The trial in the real Power Apps worked (all six steps, 1.5 MB in 1.3 seconds). Quote PDFs, spare part lists and attachments can now be real files in the library `SAP_Documents`, in the folders Quotes and Attachments, under their own name with the date.

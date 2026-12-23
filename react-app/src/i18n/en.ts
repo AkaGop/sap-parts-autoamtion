@@ -210,7 +210,9 @@ export const en = {
   "profile.colKey": "SAP field",
   "profile.colValue": "Value",
   "profile.colNote": "Note",
-  "profile.noProfile": "There is no SAP profile yet. Import the Defaults sheet.",
+  "profile.noProfile":
+    "The SAP profile comes with the start data. Open Data, click “Load start data” and wait until it is finished. It fills only the lists that are still empty.",
+  "profile.openData": "Open Data",
   "profile.inSettings":
     "{count} more values (checks, texts, master list, export) are on the other Settings tabs.",
   "profile.saved": "SAP profile saved ({count} change(s))",
@@ -651,14 +653,13 @@ export const en = {
   "nav.dataSharePoint": "SharePoint lists",
   "data.startTitle": "Start data for a new SharePoint site",
   "data.startSub":
-    "Loads the reference data (classes, tool lines, material groups, CharMap, suppliers, supplier aliases, glossary, exchange rates), the roles and the SAP profile - the same data as the test data, made from the reference Excel files. No parts and no test users: you become the first admin. Only possible while the site is empty.",
-  "data.startBlocked": "Not available: the site already has data ({lists}). Use Restore a backup instead.",
+    "Loads the reference data (classes, tool lines, material groups, CharMap, suppliers, supplier aliases, glossary, exchange rates), the roles and the SAP profile - the same data as the test data, made from the reference Excel files. No parts and no test users. On a new site you become the first admin. Only lists that are still empty are filled, the others stay as they are.",
+  "data.startMissing": "Still empty: {lists}. Load start data fills only these.",
+  "data.startComplete": "Nothing is missing: every list has data.",
   "data.startLoad": "Load start data",
-  "data.startConfirm":
-    "Load {count} rows into the SharePoint lists? This takes a few minutes - keep the app open.",
+  "data.startConfirm": "Fill these SharePoint lists: {lists}? This takes a few minutes - keep the app open.",
   "data.startBusy": "Loading {list}\u2026",
-  "data.startDone":
-    "Start data loaded ({count} rows). You are the first admin - add the other people in Users.",
+  "data.startDone": "Start data loaded ({count} rows).",
   "quotes.eurUnit": "{price} EUR / unit",
   "quotes.search": "Search part no. or description",
   "quotes.searchList": "Search quote, part no. or description",

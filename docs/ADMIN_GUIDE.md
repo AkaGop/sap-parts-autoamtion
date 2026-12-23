@@ -86,7 +86,7 @@ Settings -> **Data**:
 
 - **Download backup** writes one JSON file with all lists (parts, quotes and their files, reference data, settings, users, audit log).
 - **Replace all data with this backup** checks the file first and lists every problem; a good file replaces **all** data (in local mode the browser, with SharePoint the lists). Download a backup before you restore. On SharePoint a restore writes every row and takes a few minutes.
-- **Load start data** (SharePoint only, empty site): reference data, roles and SAP profile from the reference Excel files; you become the first admin.
+- **Load start data** (SharePoint only): reference data, roles and SAP profile from the reference Excel files. Only lists that are still empty are filled, so it can be started again when it stopped. On a new site you become the first admin.
 
 Make a backup before big imports and before every update of the app.
 
