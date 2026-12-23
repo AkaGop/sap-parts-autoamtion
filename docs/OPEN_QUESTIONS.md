@@ -1,4 +1,4 @@
-# Open questions and things to check (2026-12-03, updated 2026-12-07)
+# Open questions and things to check (2026-12-03, updated 2026-12-23)
 
 Collected during the code review of 2026-12-03. I went with my recommendation where I could;
 these are the points I cannot decide or verify from the code alone. **Critical** = could stop the app from working
@@ -58,3 +58,17 @@ after go-live.
 14. ~~SAP GUI version~~ **Answered 2026-12-07:** SAP GUI 8.00 patch level 16 (32-bit), so the fast screen reading (GetObjectTree, from 7.70 PL3) is available.
 15. **Gateway for the SAP ERP connector** (ask IT later): the connector is available, but "No gateways found".
     What IT needs to provide and a ready email are in [SAP_SCRIPT.md](SAP_SCRIPT.md#later-sap-erp-connector-no-screens).
+16. **Access to MM60 in P50** (the user asks IT; 2026-12-23). MB52 works already and is used for the check against SAP for now.
+    - **How to check access:** `/nMM60` in P50. If it says "not authorized", run `/nSU53` straight after and send the
+      screenshot to IT: it names the missing authorization (transaction, or plant 0230).
+    - **What MM60 adds over MB52:** **created on / created by** for every material, so the check against SAP can show
+      spare parts made outside the app (who and when). Also material type, material group, base unit and SAP's price
+      (standard or moving average) even for parts without stock.
+    - **What we would do with it:**
+      1. Add MM60 as a second source for the check against SAP (same comparison, more columns). Selection: plant 0230,
+         material groups 3601-3608, saved as a variant, exported to Excel once a month.
+      2. Later, once the manual run is routine (2-3 months): a **read-only** script (`read_from_sap.vbs`) that the SAP robot
+         (PAD) starts once a month. It opens MM60 (and MB52) with the saved variant, exports the list and hands the file to
+         the app. **It never saves anything in SAP.** Written and tested in C48 first.
+    - **Still missing even with MM60:** the manufacturer part number, class values and PO texts. If the duplicate check
+      should also know parts made outside the app, a further export is needed (SQVI or SE16N on table MARA, field MFRPN).

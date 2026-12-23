@@ -46,7 +46,7 @@ meet, so don't add process for its own sake.
 | Report readers             | **Only the user.** Plain, direct language.                                                           |
 | Data storage (backend)     | **Both stay:** local (data in the browser, for testing) and SharePoint (the 21 `SAP_*` lists, shared, for real use). Chosen with `APP_DATA_BACKEND` in `react-app/.env`. Every fix must work in both (section J). |
 | Connection to SAP          | **No SAP ERP connector** (no gateway). SAP is reached only through `create_in_sap.vbs`, started by hand or by the SAP robot (Power Automate Desktop). Don't add any other way to talk to SAP (section K). |
-| Check against SAP          | **Build it** (section L): a read-only monthly check from an SAP export file the user drops in the app. |
+| Check against SAP          | **Build it** (section L): a read-only monthly check from an **MB52** export (the user has access) dropped in the app. MM60 later, once the user has access (open question 16). |
 | Files                      | **Move to a SharePoint document library** (section M) instead of 60,000-character pieces in `SAP_Files`. The library is approved. |
 | Training                   | **Local mode as a training sandbox** (section N), with a Help page. Nothing may reach SharePoint or SAP. |
 | Analytics                  | Main focus on the **business side**: suppliers, how many parts, prices; and **how long a part takes** (section O, more to come). |
@@ -271,14 +271,28 @@ Nothing today compares what the app believes is in SAP with what SAP really has.
 
 - The user exports the plant's materials from SAP to Excel and drops the file on a new **SAP check** tile (SAP Monitor or
   Settings > Data; right: a new `sap.check` permission, given to Admin and Key user by default).
-- **[verify / ask]** Which SAP export: ask the user for one real file (for example SE16N on MARA/MARC for plant 0230, the
-  MM60 material list, or the weekly LS24 stock export they already get). Until then, read it with a column mapping the user
-  can set (like the other imports): at least SAP material number, plant, description; if present, manufacturer part number,
-  material group, created on, deletion flag, stock.
+- **The export is MB52** (stock list; the user has access in P50; MM60 is not available yet, see open question 16).
+  The user runs it by hand once a month: plant 0230, material groups 3601-3608, **"No zero stock lines" unticked** (so parts
+  without stock are included), exported to Excel, selection saved as a variant. Ask the user for one real file before you
+  build the reader, and read it with a column mapping the user can set (like the other imports), because the layout can
+  differ. Expected columns: SAP material number, plant, storage location, description, unrestricted / quality / blocked
+  stock, stock value, currency.
+- What MB52 can and can't do, and what that means for the check:
+  - One row per material **and storage location**: group by material number first.
+  - It lists only materials with a storage location. Parts made by the app always get 023E, so all of them are included.
+  - **No "created on / created by"**: list 2 below shows SAP materials the app doesn't know, but not who made them or when.
+    That waits for MM60.
+  - Price per piece = stock value / quantity, only where there is stock. Keep it for analytics (section O); never write
+    it into parts.
+  - Stock per part is kept per run, for analytics later (parts that sit in stock, parts never used).
+- Build the reader so a second source can be added later without changing the comparison: **MM60** (once the user has
+  access), and a read-only script run by the SAP robot (open question 16). The comparison rules don't care which
+  export the data came from.
 - The result lists, each with counts and a download as Excel:
   1. **In the app as created, not in SAP** (or marked for deletion in SAP): the script or the results went wrong.
   2. **In SAP, not in the app and not in the master list**: made outside the app. Show them, don't import them.
-  3. **In both, but different**: SAP number, description or manufacturer part number don't match. Show field by field.
+  3. **In both, but different**: description (and, once a source has them, material group or manufacturer part number)
+     doesn't match. Show field by field.
   4. **Parts still "Sent to SAP" in the app but already in SAP**: results file never dropped. Offer to open the part.
 - It **never changes SAP and never changes parts on its own.** Any fix is a normal, audited action by the user.
 - Each run is kept (date, file name, size, SHA-256, counts, who) so the trend is visible, and the last run date shows on the
