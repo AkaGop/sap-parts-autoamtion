@@ -46,11 +46,9 @@ after go-live.
 22. **Try the document library** (you, once, about 10 minutes). The Power Apps tools can do it on paper: the SharePoint
     connector can be added with its _actions_ (create, read, replace, delete a file), and the SDK sends files as real
     bytes. Only a real try in Power Apps proves it:
-    1. In SharePoint make a document library with the name `SAP_Documents`.
-    2. In `react-app`: `npm run pa -- app add data-source --connector shared_sharepointonline --as action` and choose the
-       SharePoint connection. Commit the changed files.
-    3. `npm run publish`, open the app: Settings > Data > **Trial: files in a document library**. Type the address of the
-       site, press **Try it** and send me a screenshot.
+    1. Done 2026-12-23: the library `SAP_Documents` is made and the SharePoint actions are connected.
+    2. `npm install`, `npm run publish`, open the app: Settings > Data > **Trial: files in a document library**. Type the
+       address of the site, press **Try it** and send me a screenshot.
     - All six lines OK: the files can move to the library (M15.3). One failed: `SAP_Files` stays, it works.
 23. **Index on Modified** (you, once, 3 minutes): the step is in `docs/GO_LIVE.md`, end of section 2. It keeps the app fast
     when there are thousands of parts.

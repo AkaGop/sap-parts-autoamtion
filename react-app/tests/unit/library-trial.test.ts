@@ -35,6 +35,6 @@ describe("trial of the document library (M12.9)", () => {
   it("finds the connected SharePoint actions by what they can do", () => {
     expect(actionSource({ sap_parts: { apis: { Getkind: {} } } })).toBeNull();
     expect(actionSource({ sap: {}, spo: { apis: { CreateFile: {}, GetFileContent: {} } } })).toBe("spo");
-    expect(actionSource()).toBeNull(); // not connected yet in this project
+    expect(actionSource()).toBe("sharepointonline"); // connected by the user on 2026-12-23 // not connected yet in this project
   });
 });
