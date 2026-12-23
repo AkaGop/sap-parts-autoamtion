@@ -715,6 +715,8 @@ export const en = {
   "monitor.script": "SAP script",
   "monitor.scriptHint": "Keep one copy on your desktop and drag the text file onto it.",
   "monitor.scriptGet": "Download version {version}",
+  "monitor.repaired":
+    "{count} part(s) are Ready for SAP again: their text file was never finished, because the app was closed.",
   "monitor.saved": "Results saved: {created} part(s) created, {failed} not created",
   "monitor.logSaved": "The details of the log are saved",
   "monitor.nothingNew": "These results were saved before. Nothing changed.",

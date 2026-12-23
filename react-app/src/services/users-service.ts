@@ -116,13 +116,13 @@ export async function renameRole(ds: DataService, role: Role, newName: string): 
   );
   if (p) throw new ValidationError("roles", [{ field: "name", message: p }]);
   const name = newName.trim();
+  // both names while the role changes its own: whenever this stops, nobody is without the role, and it can be repeated
+  const both: User[] = [];
+  for (const u of usersWithRole(users, role.name) as User[])
+    both.push(await ds.repo("users").update(u.id, { roles: [...new Set([...u.roles, name])] }, u.version));
   await ds.repo("roles").update(role.id, { name }, role.version);
-  for (const u of usersWithRole(users, role.name)) {
-    const row = u as User;
-    await ds
-      .repo("users")
-      .update(row.id, { roles: row.roles.map((r) => (r === role.name ? name : r)) }, row.version);
-  }
+  for (const u of both)
+    await ds.repo("users").update(u.id, { roles: u.roles.filter((r) => r !== role.name) }, u.version);
 }
 
 export async function deleteRole(ds: DataService, role: Role): Promise<void> {

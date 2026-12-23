@@ -64,6 +64,7 @@ export async function cleanUpParts(ds: DataService, can: (p: Permission) => bool
       { field: "status", message: 'You do not have the right "settings.edit"' },
     ]);
   const n = await removeParts(ds, await partsWithoutQuote(ds));
+  await ds.cleanUpFiles?.();
   if (n)
     await ds.log({
       entity: "parts",

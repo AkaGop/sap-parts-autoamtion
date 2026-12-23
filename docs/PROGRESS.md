@@ -3,6 +3,18 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## M11.3 No lost changes, M11.4 Repeatable steps, M11.6 Retries (2026-12-23)
+
+- **Critical, found on the way:** on SharePoint the app read only the **first page** of every list. The Power Apps SDK (1.6.0) ignores the page size for SharePoint and gives no sign that more rows follow, so most of the 3,552 suppliers would have been missing, later also parts. Now read page by page with SharePoint's ID until nothing follows.
+- Every save on SharePoint carries a mark and is read back. If someone else's save won, or was written over in the same second, the person is told. File pieces of two saves no longer mix. A new record never replaces one with the same id.
+- A row whose `data_json` was damaged by hand is not written over any more (message says what to do); a restore repairs it.
+- What the robot wrote stays when the app saves something else on the run.
+- SharePoint busy or network gone: up to 4 more tries with growing waits (0.5 to 10 seconds). A new row is looked for first, so it is never added twice.
+- Text file for SAP: the file is kept **last**. Closed on the way, there is no file yet, and the parts come back by themselves when SAP Monitor opens or the next file is made (after 30 minutes).
+- Rename a role: nobody is without their role in between. Delete: file pieces first. Settings > Data > Clean up also removes file pieces that belong to nothing.
+- Tests: `m11-3.test.ts`; `m11-4.test.ts` stops each step before every single write and does it again. All 111 browser tests pass (on the state after M11.2).
+- Not proven: the paging and the read-back in the real SharePoint, see `docs/OPEN_QUESTIONS.md`.
+
 ## M11.1 Sign-in and M11.2 Rights (2026-12-23)
 
 - On SharePoint the app no longer goes on as the local user when the Microsoft sign-in fails or is slow (10 seconds): message and **Try again**. Acting as another user exists only in local mode.

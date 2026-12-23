@@ -38,12 +38,12 @@ change data, or stop the app. **Medium** = support, size, comfort. "You" = a ste
 | F-03 | Critical | No admin row left, or the roles missing: everybody gets every right ("first-time setup")                                             | `identity/access.ts`                                 | M11.1     | Fixed |
 | F-04 | High     | A manipulated PDF can run its own code in the app (known hole in `pdfjs-dist` 5.7)                                                   | `package.json`                                       | M12.8     | Open  |
 | F-05 | High     | Users, roles, settings, SAP profile, reference data and restore are saved without checking the right again                           | `services/users-service.ts` and 6 more               | M11.2     | Fixed |
-| F-06 | High     | Two people save the same record in the same second: the second one wins, nobody is told                                              | `repositories/sharepoint/sharepoint-driver.ts` `put` | M11.3     | Open  |
-| F-07 | High     | A new record with an id that exists already overwrites the old one                                                                   | same                                                 | M11.3     | Open  |
-| F-08 | High     | A row whose `data_json` was damaged in SharePoint disappears without a word                                                          | `repositories/sharepoint/mapping.ts` `fromItem`      | M11.3     | Open  |
+| F-06 | High     | Two people save the same record in the same second: the second one wins, nobody is told                                              | `repositories/sharepoint/sharepoint-driver.ts` `put` | M11.3     | Fixed |
+| F-07 | High     | A new record with an id that exists already overwrites the old one                                                                   | same                                                 | M11.3     | Fixed |
+| F-08 | High     | A row whose `data_json` was damaged in SharePoint disappears without a word                                                          | `repositories/sharepoint/mapping.ts` `fromItem`      | M11.3     | Fixed |
 | F-09 | High     | A part edited directly in the SharePoint list goes to SAP unchecked                                                                  | `services/sap-export-service.ts`                     | M11.5     | Fixed |
-| F-10 | High     | The browser is closed while a text file is made: a run stays that has no parts or only some of them                                  | same                                                 | M11.4     | Open  |
-| F-11 | High     | SharePoint is busy for a moment: the step fails, and long steps stop half way                                                        | `repositories/sharepoint/list-client.ts`             | M11.6     | Open  |
+| F-10 | High     | The browser is closed while a text file is made: a run stays that has no parts or only some of them                                  | same                                                 | M11.4     | Fixed |
+| F-11 | High     | SharePoint is busy for a moment: the step fails, and long steps stop half way                                                        | `repositories/sharepoint/list-client.ts`             | M11.6     | Fixed |
 | F-12 | High     | Restoring a backup from local mode on SharePoint locks everybody out (only the test admin is in it)                                  | `services/backup-service.ts`                         | M11.1     | Fixed |
 | F-13 | High     | A list that is added later stops the whole app until it is made in SharePoint                                                        | `sharepoint-driver.ts` `ensureLists`                 | M12.1     | Open  |
 | F-14 | Medium   | The robot never answers: the run waits for ever, and cannot be cancelled once it is "running"                                        | `services/sap-robot-service.ts`                      | M12.6     | Open  |
@@ -53,6 +53,7 @@ change data, or stop the app. **Medium** = support, size, comfort. "You" = a ste
 | F-18 | Medium   | The Audit tab reads the whole log; slow after some months                                                                            | `pages/settings/AuditTab.tsx`                        | M13.1     | Open  |
 | F-19 | Medium   | Nobody can tell which version of the app or script a person uses                                                                     | none yet                                             | M12.2     | Open  |
 | F-20 | Medium   | The list of classes covered the "Did you mean" buttons when nothing fits                                                             | `pages/parts/ClassPicker.tsx`                        | M10.1     | Fixed |
+| F-21 | Critical | On SharePoint only the first page of every list is read: most suppliers and later most parts would be missing, without any message   | `repositories/sharepoint/list-client.ts` `read`      | M11.3     | Fixed |
 
 ## 3. The 8 browser tests that failed before
 

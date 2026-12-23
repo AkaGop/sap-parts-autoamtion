@@ -510,11 +510,11 @@ export async function deleteQuote(
       { field: "status", message: 'Deleting its parts needs the right "parts.cancel"' },
     ]);
   await removeParts(ds, parts);
-  const kept = await ds.repo("parts").count({ quote_id: quote.id });
-  const gone = new Set(parts.map((p) => p.id));
+  const left = new Set((await ds.repo("parts").all({ quote_id: quote.id })).map((p) => p.id));
+  const kept = left.size;
   for (const l of await ds.repo("quoteLines").all({ quote_id: quote.id }))
     if (!kept) await ds.repo("quoteLines").remove(l.id, l.version);
-    else if (l.part_id && gone.has(l.part_id))
+    else if (l.part_id && !left.has(l.part_id))
       await ds.repo("quoteLines").update(l.id, { part_id: null }, l.version);
   if (!kept) await ds.repo("quotes").remove(quote.id, quote.version);
   else await archiveQuote(ds, quote, input);

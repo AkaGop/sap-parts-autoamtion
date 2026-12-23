@@ -27,6 +27,15 @@ after go-live.
 
 4. ~~A real results file from the Python tool~~ **Not needed:** the Python tool is not used any more (decision 106).
 
+## Hardening: please check in the real SharePoint (needs you)
+
+17. **All rows of a list are read** (critical, F-21). Before this fix only the first page came back.
+    - How: after the next `npm run publish`, open Settings > Reference data > Suppliers. It must show about
+      **3,500** suppliers, not 100 or 1,000. Search one near the end of the list, for example a name with Z.
+    - If the page shows an error with "ID gt": send me the text. The connector then wants another way of paging.
+18. **Two people save the same part.** Open one part on two PCs. Save on the first, then on the second.
+    The second must say that someone else saved. Then both press Save at the same moment: at least one is told.
+
 ## Decisions I took (tell me if you want them differently)
 
 5. **Spikes removed.** The hidden `#/checks` page (M0 technical test for PDF and Excel) is gone; the real PDF and
@@ -54,8 +63,7 @@ after go-live.
     - MM01 / MM02 / MM03 open in C48
     - screens in English
 14. ~~SAP GUI version~~ **Answered 2026-12-07:** SAP GUI 8.00 patch level 16 (32-bit), so the fast screen reading (GetObjectTree, from 7.70 PL3) is available.
-15. **Gateway for the SAP ERP connector** (ask IT later): the connector is available, but "No gateways found".
-    What IT needs to provide and a ready email are in [SAP_SCRIPT.md](SAP_SCRIPT.md#later-sap-erp-connector-no-screens).
+15. ~~Gateway for the SAP ERP connector~~ **Dropped 2026-12-23:** no SAP connector (decision 120).
 16. **Access to MM60 in P50** (the user asks IT; 2026-12-23). MB52 works already and is used for the check against SAP for now.
     - **How to check access:** `/nMM60` in P50. If it says "not authorized", run `/nSU53` straight after and send the
       screenshot to IT: it names the missing authorization (transaction, or plant 0230).

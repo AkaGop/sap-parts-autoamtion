@@ -8,7 +8,7 @@ import { quoteStages } from "../../domain/quote-stage";
 import type { RunSummary } from "../../domain/sap-monitor";
 import { t } from "../../i18n/t";
 import { archiveQuote, isArchived, type Quote } from "../../services/quote-service";
-import { requestFilesFor, sentFile } from "../../services/sap-export-service";
+import { repairRuns, requestFilesFor, sentFile } from "../../services/sap-export-service";
 import { loadMonitor, setRunArchived } from "../../services/sap-monitor-service";
 import { takeSapFiles, type TakenFiles } from "../../services/sap-results-service";
 import { cancelRobot, robotBusy, startRobot, takeRobotResults } from "../../services/sap-robot-service";
@@ -28,7 +28,12 @@ export function useSapRuns() {
   const { ds, can, access } = useApp();
   const toast = useToast();
   const confirm = useConfirm();
-  const load = useLoad(() => loadMonitor(ds), [ds]);
+  const load = useLoad(async () => {
+    // parts of a text file that was never finished (the app was closed) come back first
+    const back = await repairRuns(ds, { can, now: new Date() });
+    if (back) toast("info", t("monitor.repaired", { count: back }));
+    return loadMonitor(ds);
+  }, [ds]);
   const robot = useLoad(() => getSetting<boolean>(ds, "workflow.robot"), [ds]);
   const [busy, setBusy] = useState(false);
   /** what the dropped files held that was not taken, with the reason */

@@ -66,6 +66,7 @@ export async function exportForSap(
     issues.push({ field: "parts", message: "You do not have the right to get the text file for SAP" });
   if (!input.partIds.length) issues.push({ field: "parts", message: "Choose at least one part" });
   if (issues.length) throw new ValidationError("handovers", issues);
+  await repairRuns(ds, input);
 
   const [snap, profiles, rules] = await Promise.all([
     loadSettings(ds),
@@ -107,6 +108,19 @@ export async function exportForSap(
     (profile!.values ?? {}) as Record<string, { value?: unknown; note?: string | null }>,
     input.system,
   );
+  const when = input.now.toISOString().slice(0, 16).replace("T", " ");
+  const bytes = new TextEncoder().encode(
+    buildRequestFile({
+      system: input.system,
+      logon: logonEntry(defaultsOf(defaults), input.system),
+      created: when,
+      by: input.user,
+      settings: defaultsOf(defaults),
+      parts: await requestParts(ds, parts, input.now),
+    }),
+  );
+  // the text file is kept last: when the app stops on the way there is no file yet, so no part can get into SAP
+  // twice, and repairRuns puts the parts back
   const handover = await ds.repo("handovers").create({
     sap_system: input.system,
     part_ids: parts.map((p) => p.id),
@@ -114,53 +128,78 @@ export async function exportForSap(
     exported_by: input.user,
     exported_at: input.now.toISOString(),
   });
+  const done: Part[] = [];
   try {
-    const when = input.now.toISOString().slice(0, 16).replace("T", " ");
-    const bytes = new TextEncoder().encode(
-      buildRequestFile({
-        system: input.system,
-        logon: logonEntry(defaultsOf(defaults), input.system),
-        created: when,
-        by: input.user,
-        settings: defaultsOf(defaults),
-        parts: await requestParts(ds, parts, input.now),
-      }),
-    );
-    await ds.repo("handovers").update(
-      handover.id,
-      {
-        mime: REQUEST_MIME,
-        size: bytes.length,
-        content: toBase64(bytes),
-      },
-      handover.version,
-    );
-    const done: Part[] = [];
-    try {
-      for (const p of parts) {
-        done.push(
-          await ds
-            .repo("parts")
-            .update(p.id, { status: "in_handover", handover_batch_id: handover.id }, p.version),
-        );
-        await ds.log({
-          entity: "parts",
-          record_id: p.id,
-          action: "transition",
-          summary: `Ready for SAP -> Sent to SAP (${fileName})`,
-        });
-      }
-    } catch (e) {
-      for (const p of done)
-        await ds.repo("parts").update(p.id, { status: "ready_for_sap", handover_batch_id: null }, p.version);
-      throw e;
+    for (const p of parts) {
+      done.push(
+        await ds
+          .repo("parts")
+          .update(p.id, { status: "in_handover", handover_batch_id: handover.id }, p.version),
+      );
+      await ds.log({
+        entity: "parts",
+        record_id: p.id,
+        action: "transition",
+        summary: `Ready for SAP -> Sent to SAP (${fileName})`,
+      });
     }
-    return { parts: done, fileName, bytes };
+    await ds
+      .repo("handovers")
+      .update(
+        handover.id,
+        { mime: REQUEST_MIME, size: bytes.length, content: toBase64(bytes) },
+        handover.version,
+      );
   } catch (e) {
-    const cur = await ds.repo("handovers").get(handover.id);
-    if (cur) await ds.repo("handovers").remove(cur.id, cur.version);
+    try {
+      await undoRun(ds, handover.id);
+    } catch {
+      // SharePoint is gone: repairRuns does it later; the first error is the one to show
+    }
     throw e;
   }
+  return { parts: done, fileName, bytes };
+}
+
+/** Parts of a run whose text file was never kept go back to Ready for SAP; the run goes. Can be repeated. */
+async function undoRun(ds: DataService, runId: string): Promise<number> {
+  const run = await ds.repo("handovers").get(runId);
+  if (run?.content) return 0; // finished after all
+  const parts = (await ds.repo("parts").all({ status: "in_handover" })).filter(
+    (p) => p.handover_batch_id === runId,
+  );
+  for (const p of parts)
+    await ds.repo("parts").update(p.id, { status: "ready_for_sap", handover_batch_id: null }, p.version);
+  if (run) await ds.repo("handovers").remove(run.id, run.version);
+  return parts.length;
+}
+
+/** Longer than making a text file for a full page of parts takes. */
+const UNFINISHED_AFTER = 30 * 60_000;
+
+/**
+ * Runs left by an app that was closed while it made the text file (M11.4): they have no file, so SAP never got their
+ * parts. Called before a new text file is made and when SAP Monitor opens.
+ */
+export async function repairRuns(
+  ds: DataService,
+  input: { can: (p: Permission) => boolean; now: Date },
+): Promise<number> {
+  if (!input.can("sap.create")) return 0;
+  let parts = 0;
+  for (const h of await ds.repo("handovers").all()) {
+    const age = input.now.getTime() - Date.parse(h.exported_at ?? "");
+    if (h.size || h.imported_at || h.result_rows || h.robot_state || !(age > UNFINISHED_AFTER)) continue;
+    const n = await undoRun(ds, h.id);
+    parts += n;
+    await ds.log({
+      entity: "handovers",
+      record_id: h.id,
+      action: "transition",
+      summary: `The text file ${h.file_name} was never finished: ${n} part(s) back to Ready for SAP`,
+    });
+  }
+  return parts;
 }
 
 export const REQUEST_MIME = "text/plain";
