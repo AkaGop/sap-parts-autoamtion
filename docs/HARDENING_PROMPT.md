@@ -50,6 +50,7 @@ meet, so don't add process for its own sake.
 | Files                      | **Move to a SharePoint document library** (section M) instead of 60,000-character pieces in `SAP_Files`. The library is approved. |
 | Training                   | **Local mode as a training sandbox** (section N), with a Help page. Nothing may reach SharePoint or SAP. |
 | Analytics                  | Main focus on the **business side**: suppliers, how many parts, prices; and **how long a part takes** (section O, more to come). |
+| Settings                   | **19 settings down to 5.** 13 are fixed in the code, 1 moves to Reference data; two of the fixed ones change what goes into SAP (section P). |
 
 ## 1. Baseline (before you change any code)
 
@@ -346,6 +347,62 @@ Before building, wait for the user's full list of analytics topics (they are bei
 `APP_DECISIONS.md`. Every figure must be a pure function with a unit test, read only fields the app already has (or add
 them through the schema), and be fast at 20,000 parts. Exports to Excel for every table.
 
+### P. Settings cleanup (user decisions, setting by setting)
+
+Today Settings has 19 settings (`src/domain/settings-registry.ts`). The user went through each one. Most are fixed values
+that only clutter the screen. Result:
+
+**Fixed in the code, removed from Settings** (the value is a constant in `src/domain/`, with a test):
+
+| Setting                                  | Fixed value                                                   |
+| ---------------------------------------- | ------------------------------------------------------------- |
+| `workflow.cancelReasonMin`               | 0: a cancel reason is **optional**                            |
+| `checks.similarWords`                    | 2 words                                                       |
+| `checks.useForMaxLength`                 | 30 characters                                                 |
+| `checks.useForRequired`                  | always required (N/A allowed)                                 |
+| `checks.moqRequired`                     | always required                                               |
+| `checks.allowedMaterialGroups`           | 3601-3608                                                     |
+| `checks.duplicatePartNo`                 | always WARN                                                   |
+| `checks.duplicateDescription`            | always WARN                                                   |
+| `texts.translateSuggest`                 | always on                                                     |
+| `texts.poTextEn`                         | `{mfr_part_no}\n{desc_en}` (as today)                         |
+| `texts.poTextDe`                         | `{mfr_part_no}\n{desc_de}` (as today)                         |
+| `texts.extraLanguages`                   | **none: stop writing the Korean (KO) description** (changes SAP, see below) |
+| `texts.moqUse`                           | **replaced: Reorder point = MOQ** (changes SAP, see below)    |
+
+**Moved:** `masterList.machineNames` ("Use for" name → machine manufacturer, one long text line today) becomes a small
+reference list in Reference data (columns: name, machine manufacturer) with Add / Edit / Delete (right `ref.edit`). Move
+today's five pairs over once, as a step that is safe to run again. It needs a schema entity, `npm run blueprint`,
+`npm run lists` and the list in `docs/GO_LIVE.md` (approved by the user).
+
+**Kept in Settings (5):** `workflow.fillIn`, `workflow.robot`, `checks.supplierStrict` (with a link next to it to
+Settings > Reference data > Suppliers, where suppliers are added and removed), `masterList.systems`,
+`export.allowedSystems`. With only 5 left, put them on **one** tab ("General") instead of five group tabs. Don't change
+the other tabs (SAP profile, Reference data, Roles, Users, Audit log, Data) without asking.
+
+**Two changes that change what goes into SAP: both are "to be proven in C48"**
+
+1. **No Korean description any more.** SAP gets the description in German and English only. Find where KO goes into the
+   request file (`sap-values.ts`, `sap-request.ts`) and into the script. If only the request file changes, the script stays
+   as it is. If the script must change, that's a script change: propose it and wait for the user's approval (section F).
+   Parts already created in SAP keep their Korean text.
+2. **Reorder point is always the MOQ.** The separate Reorder point field disappears from the part form, the fill table
+   and the Excel to fill. On every save the service sets `reorder_point = moq`, so the request file still writes SAP field
+   Reorder Point (`MARC-MINBE`) and the master list column "Suggested minimum stock" is the MOQ. Keep the `reorder_point`
+   field in the schema (old records, backups). Parts not yet in SAP get `reorder_point = moq` once, as a step that is safe
+   to run again. Parts already created in SAP are not changed. The frozen Python rules (`part-checks`, `tests/parity/`)
+   stay as they are: set the value in the service before they run.
+
+**Traps:**
+
+- Settings stored in the SAP profile (`store: "profile"`) are hidden from the SAP profile editor only while they are in
+  `SETTINGS` (`PROFILE_KEYS_IN_SETTINGS`). When you remove one from `SETTINGS`, make sure it doesn't reappear in the SAP
+  profile editor, and that old profiles and backups that still have the key load without error (ignore it, like
+  `RETIRED_FIELDS`).
+- Saved values in `SAP_Settings` for removed keys are ignored, not an error.
+- Help texts (`src/i18n/help.en.ts`, then `npm run docs`) and `docs/ADMIN_GUIDE.md` are updated to match.
+- Record all of this in `docs/APP_DECISIONS.md`. It changes earlier decisions (MOQ use, extra languages).
+
 ## 4. Fix, in severity order
 
 - Work through **all** findings, Critical first. Commit one finding (or one tight group) per commit on
@@ -376,6 +433,8 @@ them through the schema), and be fast at 20,000 parts. Exports to Excel for ever
 - SAP is still reached only through the script, by hand or by the robot. The manual path works with the robot on, and a
   stuck or duplicated robot run is handled.
 - The SAP check, the document library (or a proven reason it can't be used) and the training sandbox are built and tested.
+- Settings shows only the 5 kept settings; the fixed values are constants with tests; the Korean and Reorder point
+  changes wait for a C48 run.
 
 **Stop and ask the user before you:** change how the SAP script behaves, change an earlier user decision, add an outside
 service, add any direct connection to SAP, drop or weaken one of the two backends, delete data or SharePoint columns, add
