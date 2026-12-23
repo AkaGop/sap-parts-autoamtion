@@ -24,6 +24,7 @@ test("a saved setting shows in the audit log with its old and new value; filters
   await expect(first.locator("td.new")).toContainText(["workflow.cancelReasonMin", "12"]);
   await page.getByLabel(en["audit.action"]).selectOption("import");
   await expect(page.locator(".audit-item").first()).toContainText("Import");
+  await page.getByLabel(en["audit.action"]).selectOption("update");
   await page.getByLabel(en["audit.what"]).selectOption("settings");
   await expect(page.getByText(en["audit.none"])).toBeVisible();
   await page.getByRole("button", { name: en["audit.clear"] }).click();

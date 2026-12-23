@@ -35,6 +35,8 @@ export function ClassPicker({
     [open, classes, value, description],
   );
   const hits = found?.hits ?? [];
+  // no class has these words: an empty list would only cover the "Did you mean" buttons under the field
+  const shown = open && !(found && !found.byDescription && !hits.length);
   const listId = `${input.id}-list`;
   const show = (on: boolean) => {
     setOpen(on);
@@ -58,7 +60,7 @@ export function ClassPicker({
         className="input"
         type="text"
         role="combobox"
-        aria-expanded={open}
+        aria-expanded={shown}
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
@@ -89,7 +91,7 @@ export function ClassPicker({
           }
         }}
       />
-      {open ? (
+      {shown ? (
         // the press must not take the focus from the input, or the list closes before the click
         <div className="class-list" onMouseDown={(e) => e.preventDefault()}>
           <p className="class-list-title">{title}</p>

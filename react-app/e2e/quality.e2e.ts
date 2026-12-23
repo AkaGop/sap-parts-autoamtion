@@ -4,6 +4,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./sample-data";
+import { en } from "../src/i18n/en";
 
 const REF = [
   "classes",
@@ -49,7 +50,7 @@ for (const theme of ["light", "dark", "copper", "hc"]) {
     for (const p of PAGES) {
       await page.goto(`/#/${p}`);
       await expect(page.locator("main h1")).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByText("Loading", { exact: false })).toHaveCount(0);
+      await expect(page.getByText(en["common.loading"], { exact: true })).toHaveCount(0);
       const r = await new AxeBuilder({ page }).analyze();
       for (const v of r.violations)
         if (v.impact === "serious" || v.impact === "critical")

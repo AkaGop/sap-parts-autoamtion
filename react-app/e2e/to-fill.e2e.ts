@@ -103,18 +103,19 @@ test("a part not filled yet is kept, named and gets its Excel again; a different
 test("a suggested class without its Y is not taken: the preview says so, the part page offers the classes", async ({
   page,
 }) => {
-  const excel = await pdfToExcel(page, HIRATA, { system: "C48" });
-  const filled = await fillExcel(excel.path, { leave: { 1: ["class_ok"] } });
+  // the first two lines have no sure class, "Pad Cover" has one
+  const excel = await pdfToExcel(page, HIRATA, { lines: 3, system: "C48" });
+  const filled = await fillExcel(excel.path, { leave: { 3: ["class_ok"] } });
   const { ws } = await readSheet(filled);
-  expect(String(ws.getCell(2, colIn(ws, "class_name")).value)).toContain("COVER FRAME");
+  expect(String(ws.getCell(4, colIn(ws, "class_name")).value)).toContain("COVER (AT&S)");
   await page.locator("#to-fill-file").setInputFiles(filled);
   const preview = page.getByTestId("to-fill-preview");
   await expect(preview).toContainText("1 missing", { timeout: 30_000 });
-  await expect(preview).toContainText("Suggested, not checked: COVER FRAME");
+  await expect(preview).toContainText("Suggested, not checked: COVER (AT&S)");
   await page.getByTestId("to-fill-save").click();
-  await page.getByTestId("to-fill-result").getByRole("link").first().click();
+  await page.getByTestId("to-fill-result").locator(".issue-list").getByRole("link").click();
   const tips = page.getByTestId("class-tips");
-  await expect(tips.getByRole("button").first()).toContainText("COVER FRAME");
+  await expect(tips.getByRole("button").first()).toContainText("COVER (AT&S)");
   await tips.getByRole("button").first().click();
   await expect(page.getByLabel("Class *")).toHaveValue(/^ECL_B_\d{8}$/);
   await expect(tips).toHaveCount(0);

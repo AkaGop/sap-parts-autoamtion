@@ -80,5 +80,9 @@ test("import dialog with a preview passes axe", async ({ page }) => {
     buffer: Buffer.from("USD=0.95\nGBP=1.2"),
   });
   await page.getByTestId("import-preview").waitFor();
+  // colours are measured when the dialog has faded in
+  await page
+    .locator("dialog")
+    .evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished)));
   expect((await new AxeBuilder({ page }).include("dialog").analyze()).violations).toEqual([]);
 });
