@@ -49,7 +49,9 @@ meet, so don't add process for its own sake.
 | Check against SAP          | **Build it** (section L): a read-only monthly check from an **MB52** export (the user has access) dropped in the app. MM60 later, once the user has access (open question 16). |
 | Files                      | **Move to a SharePoint document library** (section M) instead of 60,000-character pieces in `SAP_Files`. The library is approved. |
 | Training                   | **Local mode as a training sandbox** (section N), with a Help page. Nothing may reach SharePoint or SAP. |
-| Analytics                  | Main focus on the **business side**: suppliers, how many parts, prices; and **how long a part takes** (section O, more to come). |
+| Analytics                  | **Build the 4 areas in section O now**: time per part, suppliers, number of parts, prices. No waiting for more topics. |
+| After the audit report     | **Don't stop.** Write the report, then go on and fix everything, Critical first. |
+| Quote ids on screen        | **Hide them** (`Q-2026-118`): name a quote by supplier and the supplier's quote number (section Q). |
 | Settings                   | **19 settings down to 5.** 13 are fixed in the code, 1 moves to Reference data; two of the fixed ones change what goes into SAP (section P). |
 
 ## 1. Baseline (before you change any code)
@@ -60,6 +62,8 @@ the same time. Write the pass/fail counts, run times and bundle size into `docs/
 baseline, report it and fix it first. Never skip, weaken or delete a test to get a green result.
 
 ## 2. Audit first, report before you fix
+
+The user doesn't need to review the report before you fix: once it's written, go on with section 4 (user decision).
 
 Write `docs/HARDENING_REPORT.md` with one row per finding: id, severity (Critical / High / Medium / Low), file:line, a
 concrete scenario of what can go wrong, the proposed fix, the effort, and whether it needs the user (a decision, a C48 run
@@ -345,20 +349,19 @@ New users practise the whole flow without touching SharePoint or SAP:
   from quote to SAP Monitor, and how it differs from the real app.
 - Tests: in training mode every path to SharePoint, the robot and file downloads for SAP is refused (unit tests and one e2e).
 
-### O. Analytics (being collected with the user; more topics will follow)
+### O. Analytics (user decision: build these 4 areas now)
 
 The user's main focus is the **business side**: suppliers, how many parts, prices, and **how long a part takes**. Build
-on the existing Dashboard (`src/domain/dashboard.ts`, pure functions, unit-tested). Topics agreed so far:
+on the existing Dashboard (`src/domain/dashboard.ts`, pure functions, unit-tested). Build these four areas:
 
 - **Time per part:** total time from quote to SAP, and the time in each step (quote received → lines picked → filled →
-  sent to SAP → created). The slowest step per month, parts waiting too long (limit set in Settings), and the monthly trend.
+  sent to SAP → created). The slowest step per month, parts waiting too long (a fixed limit, start with 5 days, and confirm it with the user; no new setting), and the monthly trend.
 - **Suppliers:** quotes and parts per supplier, per month and year; share of parts per supplier; new suppliers.
 - **Number of parts:** created per month and year, by tool line, by type (spare part / consumable), by manufacturer.
 - **Prices:** quoted price per part converted to one currency with the stored exchange rates; total quoted value per
   supplier and month; price of the same manufacturer part number across suppliers and over time.
 
-Before building, wait for the user's full list of analytics topics (they are being collected one by one) and record it in
-`APP_DECISIONS.md`. Every figure must be a pure function with a unit test, read only fields the app already has (or add
+Record the four areas in `APP_DECISIONS.md`; more topics may come later. Every figure must be a pure function with a unit test, read only fields the app already has (or add
 them through the schema), and be fast at 20,000 parts. Exports to Excel for every table.
 
 ### P. Settings cleanup (user decisions, setting by setting)
@@ -416,6 +419,12 @@ the other tabs (SAP profile, Reference data, Roles, Users, Audit log, Data) with
 - Saved values in `SAP_Settings` for removed keys are ignored, not an error.
 - Help texts (`src/i18n/help.en.ts`, then `npm run docs`) and `docs/ADMIN_GUIDE.md` are updated to match.
 - Record all of this in `docs/APP_DECISIONS.md`. It changes earlier decisions (MOQ use, extra languages).
+
+### Q. Small changes
+
+- **Hide quote ids on screen** (`Q-2026-118` in the quote header, the quotes list and the delete question), as part ids
+  already are. Name a quote by supplier and the supplier's own quote number ("Stepan GmbH · 16621-1"); without a quote
+  number, by supplier and file name. Use one helper like `nameOf`, with a test that no screen shows a `Q-` id.
 
 ## 4. Fix, in severity order
 

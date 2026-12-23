@@ -40,8 +40,8 @@ after go-live.
 
 ## For the next page reviews (one at a time, as agreed)
 
-9. **Quote ids on screen** (Q-2026-118 in the quote head, list and delete question): hide them like the part id?
-   The supplier's own quote number ("Stepan GmbH · 16621-1") already names a quote.
+9. ~~Quote ids on screen~~ **Answered 2026-12-23: hide them** like the part id; a quote is named by supplier and the
+   supplier's own quote number ("Stepan GmbH · 16621-1"). In the hardening plan (`HARDENING_PROMPT.md`, section Q).
 10. **SAP hand-over**: done (M8.1, M8.2).
 
 ## For the SAP robot (Power Automate)
