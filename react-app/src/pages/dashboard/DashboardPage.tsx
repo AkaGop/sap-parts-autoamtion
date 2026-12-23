@@ -27,7 +27,13 @@ export function DashboardPage({ sub }: { sub?: string }) {
         onChange={(k) => (window.location.hash = hrefFor("dashboard", k))}
         items={TABS}
       />
-      <div className="tab-body fade-in" key={tab} role="tabpanel" aria-labelledby={`tab-${tab}`}>
+      {/* one key for the figures: the chosen year and SAP system stay when the tab changes */}
+      <div
+        className="tab-body fade-in"
+        key={tab === "overview" ? tab : "stats"}
+        role="tabpanel"
+        aria-labelledby={`tab-${tab}`}
+      >
         {tab === "overview" ? <OverviewTab /> : <StatsTab tab={tab} />}
       </div>
     </>

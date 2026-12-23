@@ -16,7 +16,8 @@ test("business figures: filters, charts and the Excel of each tab", async ({ pag
     ["Prices", "prices"],
   ] as const) {
     await page.getByRole("tab", { name: tab }).click();
-    await filters.getByLabel("Year").selectOption("");
+    await expect(page).toHaveURL(new RegExp(`/${file}$`));
+    await expect(filters.getByLabel("Year")).toHaveValue(""); // the choice stays
     const download = page.waitForEvent("download");
     await filters.getByRole("button", { name: "Tables to Excel" }).click();
     expect((await download).suggestedFilename()).toBe(`Statistics_${file}_all.xlsx`);
