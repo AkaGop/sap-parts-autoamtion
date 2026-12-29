@@ -38,7 +38,12 @@ export function buildDuplicateSource(
   const inMaster = new Set(master.map((m) => s(m.part_id)).filter(Boolean));
   for (const m of master) {
     const matnr = s(m.sap_matnr) || `Master list ${s(m.item_no) || m.id}`;
-    const base = { matnr, partNo: s(m.mfr_part_no), supplier: "", partId: s(m.part_id) };
+    const base = {
+      matnr,
+      partNo: s(m.mfr_part_no) || s(m.supplier_part_no),
+      supplier: "",
+      partId: s(m.part_id),
+    };
     const texts = [...new Set([s(m.supplier_description), s(m.standard_designation)])].filter(Boolean);
     if (!texts.length) materials.push({ ...base, desc: "" });
     for (const desc of texts) materials.push({ ...base, desc });

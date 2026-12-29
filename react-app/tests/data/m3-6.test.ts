@@ -57,6 +57,17 @@ describe("duplicate service", () => {
     expect(partDuplicates(src, a.id, input(a)).hits.map((h) => h.matnr)).toEqual([b.id]);
   });
 
+  it("the supplier part number of the master list counts when it has no manufacturer part number", async () => {
+    await ds.repo("masterList").create({
+      sap_matnr: "6006244",
+      supplier_part_no: "SY5240-5DZ-Q",
+      supplier_description: "Solenoid valve",
+    } as never);
+    const a = await part("Valve for the lifter", "SY5240 5DZ Q");
+    const src = await loadDuplicateSource(ds);
+    expect(partDuplicates(src, a.id, input(a)).warn[0]).toContain("6006244 (same Mfr Part Number");
+  });
+
   it("similar = the same first two words, always a warning (decision 123)", async () => {
     const a = await part("Timing belt HTD 5M-450", "TB-1");
     const b = await part("Timing belt HTD 8M-800", "TB-2");
