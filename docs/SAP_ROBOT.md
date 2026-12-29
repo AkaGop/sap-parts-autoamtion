@@ -24,6 +24,10 @@ on SharePoint; part C needs it.
 Do it in this order: **A** (PC), **B** (desktop flow, test it alone), **C** (cloud flow), **D** (switch it on, test
 in C48).
 
+**The cloud flow is blocked for now** (2026-12-28): the company's rule "AT&S Personal Productivity DLP" does not allow the
+connection "Desktop flows". Until IT allows it, use part **E** instead of C: a synced folder, C48 only. The order is
+then A, B, E.
+
 ---
 
 ## A. Prepare your PC (once)
@@ -219,7 +223,69 @@ Click **Save**.
 For **P50** the app asks first, and the cloud flow passes `/confirm-p50` to the script. Use P50 only when C48 runs
 were fine.
 
+## E. Without the cloud flow: the synced folder (C48 only)
+
+The app puts the text file into the folder `Robot` of the library `SAP_Documents`. OneDrive brings it to the PC. A second
+desktop flow looks into the folder every 10 seconds, moves the file into `work`, starts "SAP Robot desktop" (part B,
+unchanged) and puts the results back when the script is done.
+
+```mermaid
+flowchart LR
+  app["App: Start SAP robot"] -->|text file| lib["SAP_Documents / Robot"]
+  lib <-->|OneDrive| pc["Robot folder on the PC"]
+  pc --> loop["PAD: SAP Robot folder"]
+  loop --> desk["PAD: SAP Robot desktop<br/>script in the work folder"]
+  desk --> loop
+  loop -->|results file| pc
+  lib -->|results| app
+```
+
+Rules:
+
+- **One PC only.** If two PCs run the flow, both could take the same file and create the parts twice.
+- The script never works in the synced folder: it writes its results file again after every part, and the app would read
+  half of it.
+- Everybody who may edit the library can start the robot. So the flow takes only files for **C48** and never confirms P50; the app
+  refuses P50 too. IT should know about this way before it is used for more.
+
+### E1. The folder
+
+1. In the library **SAP_Documents**: **+ New** > **Folder**, name `Robot`.
+2. In the folder: **Add shortcut to OneDrive** or **Sync**. In Windows Explorer: right-click the folder, **Always keep on
+   this device**.
+
+### E2. The desktop flow "SAP Robot folder"
+
+New flow, Power Fx off, name `SAP Robot folder`. No inputs or outputs.
+
+1. **Set variable** `SharedFolder` = path of the synced folder, e.g. `C:\Users\<you>\Ats\SAP_PARTS - SAP_Documents\Robot`
+2. **Set variable** `WorkFolder` = `C:\Users\<you>\SAP_Robot\work`
+3. **Loop condition**: `1` **Equal to (=)** `1` (it runs until you stop it). Inside:
+   1. **Get files in folder**: Folder `%SharedFolder%`, File filter `SAP_request_*_C48.txt`, no subfolders. Output `Files`.
+   2. **For each** `CurrentFile` in `%Files%`. Inside:
+      1. **Set variable** `RequestName` = `%CurrentFile.Name%`
+      2. **Move file(s)**: `%CurrentFile%` to `%WorkFolder%`, if file exists **Overwrite**
+      3. **Run desktop flow** `SAP Robot desktop`: RequestText `%''%`, FileName `%RequestName%`, SapSystem `C48`. Outputs
+         `ResultText`, `RobotMessage`.
+      4. **Replace text** in `%RequestName%`: `SAP_request_` with `SAP_results_`. Output `ResultsName`.
+      5. **If file exists** `%WorkFolder%\%ResultsName%`: **Copy file(s)** `%WorkFolder%\%ResultsName%` to `%SharedFolder%`, if
+         file exists **Overwrite**. **Else**: **Write text to file** `%SharedFolder%\%ResultsName%`, text `%RobotMessage%`,
+         UTF-8.
+   3. **Wait** `10` seconds (inside the loop, after the For each).
+
+### E3. Switch it on and test
+
+1. In the app: **Settings > General > SAP robot: On**, and **How the SAP robot gets the text file: Synced folder**. Save.
+2. In PAD start **SAP Robot folder**. Start it again after every restart of the PC.
+3. Start the robot for **one C48 part**. In SAP Monitor the run shows waiting, working, done. Leave SAP Monitor open: it looks every
+   20 seconds and saves the results. If it was closed, it saves them when it is opened again.
+4. The app deletes the results file from the folder after saving. A copy stays in `work`.
+
+**Cancel robot** takes the file out of the folder as long as the robot has not taken it.
+
 ## How the robot and the app talk (for IT or a developer)
+
+Through the cloud flow (for the synced folder see part E and `sap-robot-folder.ts`):
 
 | Who        | Writes                                                                                                                                                                                                                                      |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

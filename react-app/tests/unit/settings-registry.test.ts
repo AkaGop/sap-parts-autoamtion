@@ -14,10 +14,11 @@ const profile = (seed as { entities: { sapProfiles: { values: Record<string, { v
   .entities.sapProfiles[0]!.values;
 
 describe("settings registry", () => {
-  it("5 settings are left (decision 123)", () => {
+  it("5 settings are left (decision 123), and the way of the robot (decision 126)", () => {
     expect(SETTINGS.map((s) => s.key)).toEqual([
       "workflow.fillIn",
       "workflow.robot",
+      "workflow.robotWay",
       "checks.supplierStrict",
       "export.allowedSystems",
       "masterList.systems",

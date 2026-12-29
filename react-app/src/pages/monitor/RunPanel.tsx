@@ -55,7 +55,7 @@ export function RunPanel({
   parts: ReadonlyMap<string, Part>;
   open: boolean;
   busy: boolean;
-  /** setting workflow.robot: the robot flow is set up */
+  /** setting workflow.robot: the robot is set up, and works in the SAP system of this run */
   robotOn: boolean;
   onToggle: () => void;
   /** a new text file for the parts SAP refused */

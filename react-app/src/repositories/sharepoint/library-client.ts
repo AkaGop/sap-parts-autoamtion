@@ -8,7 +8,15 @@ import { dataSourcesInfo } from "../../../.power/schemas/appschemas/dataSourcesI
 import config from "../../../power.config.json";
 import { SharePointError } from "./sharepoint-error";
 
+export interface LibraryFile {
+  /** SharePoint's id, for `read` and `remove` */
+  id: string;
+  name: string;
+}
+
 export interface LibraryClient {
+  /** The files right in this folder ("/Library/Folder"), without its subfolders. */
+  list(folder: string): Promise<LibraryFile[]>;
   /** Returns SharePoint's id of the new file. */
   create(folder: string, name: string, content: Uint8Array): Promise<string>;
   read(id: string): Promise<Uint8Array>;
@@ -61,6 +69,21 @@ export class PowerAppsLibraryClient implements LibraryClient {
       throw new SharePointError(operationName, e?.status ?? null, e?.message);
     }
     return r.data;
+  }
+
+  async list(folder: string) {
+    const meta = await this.call<{ Id?: string }>("GetFolderMetadataByPath", {
+      path: folder,
+      queryParametersSingleEncoded: true,
+    });
+    if (!meta?.Id) throw new SharePointError("GetFolderMetadataByPath", 404, `no folder ${folder}`);
+    type Entry = { Id?: string; Name?: string; IsFolder?: boolean };
+    const found = await this.call<unknown>("ListFolder", { id: meta.Id });
+    if (!Array.isArray(found))
+      throw new SharePointError("ListFolder", null, `the files came as ${typeof found}, not as a list`);
+    return (found as Entry[]).flatMap((f) =>
+      f.Id && f.Name && !f.IsFolder ? [{ id: f.Id, name: f.Name }] : [],
+    );
   }
 
   async create(folder: string, name: string, content: Uint8Array) {

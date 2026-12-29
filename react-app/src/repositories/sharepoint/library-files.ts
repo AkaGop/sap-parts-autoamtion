@@ -17,7 +17,8 @@ const FOLDERS: Record<string, string> = { quotes: "Quotes", attachments: "Attach
 
 export const goesToLibrary = (table: string) => table in FOLDERS;
 
-const notThere = (e: unknown) =>
+/** The file (or folder) does not exist, or not any more. */
+export const notThere = (e: unknown) =>
   e instanceof SharePointError && (e.status === 404 || /not found|does not exist/i.test(e.message));
 
 /** "Festo F-100.pdf" -> "Festo F-100 2026-12-23 3f9a1c.pdf": signs SharePoint refuses go, two files never collide. */

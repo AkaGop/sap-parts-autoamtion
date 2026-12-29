@@ -3,15 +3,21 @@
  * flow sees it, starts Power Automate Desktop on the user's PC, which runs create_in_sap.vbs with the run's text file.
  * The flow writes running / done / failed, the times and the results text back on the run (SAP_Handovers). The app
  * takes the results like a dropped results file. The script by hand stays (download the text file).
+ * Second way, without a cloud flow (decision 126): a synced folder, see sap-robot-folder.ts. There the app itself writes
+ * running / done / failed, from what it finds in the folder.
  */
 import { robotSilent } from "../domain/sap-monitor";
 import type { Permission } from "../domain/permissions";
 import type { ROBOT_STATES } from "../domain/schema";
 import { isResultsText } from "../domain/sap-request";
 import type { RecordOf } from "../domain/types";
-import { ValidationError, reasonOf } from "../repositories/errors";
+import { ConflictError, ValidationError, reasonOf } from "../repositories/errors";
+import type { LibraryClient } from "../repositories/sharepoint/library-client";
+import { notThere } from "../repositories/sharepoint/library-files";
+import { SharePointError } from "../repositories/sharepoint/sharepoint-error";
 import type { DataService } from "./data-service";
 import { getSetting } from "./settings-service";
+import { fileNamed, putRequest, readText, removeFile, robotFiles } from "./sap-robot-folder";
 import { takeSapFiles, type TakenFiles } from "./sap-results-service";
 
 type Run = RecordOf<"handovers">;
@@ -37,6 +43,18 @@ export const resultsFileName = (request: string) => request.replace(/^SAP_reques
 /** The button is there when the robot is switched on and a flow can see the runs. */
 export async function robotOn(ds: DataService): Promise<boolean> {
   return ds.flows && (await getSetting<boolean>(ds, "workflow.robot")) === true;
+}
+
+/** The robot gets its files through the synced folder, not through a cloud flow. */
+export async function robotByFolder(ds: DataService): Promise<boolean> {
+  return (await getSetting<string>(ds, "workflow.robotWay")) === "FOLDER";
+}
+
+/** Through the folder only C48: everybody who may edit the library could start it. */
+export const robotTakes = (system: string, byFolder: boolean) => !byFolder || system === "C48";
+
+function libraryOf(ds: DataService): LibraryClient {
+  return ds.library?.client ?? refuse("The library SAP_Documents is not connected to the app");
 }
 
 /** Why the robot cannot start this run now, or "". */
@@ -72,7 +90,27 @@ export async function startRobot(ds: DataService, runId: string, input: Input): 
   const problem = robotStartProblem(run, waiting);
   if (problem) refuse(problem);
   if (!run!.content) refuse("The text file of this run is not kept - make a new one");
-  await setRobot(ds, run!, "waiting");
+  if (await robotByFolder(ds)) await startByFolder(ds, run!);
+  else await setRobot(ds, run!, "waiting");
+}
+
+/** The file first: when it cannot be written, the run is not marked. */
+async function startByFolder(ds: DataService, run: Run) {
+  if (!robotTakes(run.sap_system, true))
+    refuse("Through the synced folder the SAP robot works in C48 only - run the script by hand");
+  const lib = libraryOf(ds);
+  const files = await robotFiles(lib);
+  if (fileNamed(files, resultsFileName(run.file_name)))
+    refuse("Results of this run are already there - open SAP Monitor, it saves them");
+  const old = fileNamed(files, run.file_name);
+  if (old) await removeFile(lib, old);
+  const file = await putRequest(lib, run.file_name, run.content!);
+  try {
+    await setRobot(ds, run, "waiting");
+  } catch (e) {
+    await removeFile(lib, file);
+    throw e;
+  }
 }
 
 /**
@@ -94,6 +132,12 @@ export async function cancelRobot(ds: DataService, runId: string, input: Input):
   );
   if (run.robot_state !== "waiting" && !silent)
     refuse("The SAP robot has already started - wait for its results");
+  if (await robotByFolder(ds)) {
+    const lib = libraryOf(ds);
+    const file = fileNamed(await robotFiles(lib), run.file_name);
+    const back = !!file && (await removeFile(lib, file));
+    if (!back && !silent) refuse("The SAP robot has already started - wait for its results");
+  }
   await setRobot(ds, run, null);
 }
 
@@ -106,6 +150,66 @@ const unread = (r: Run) =>
 export interface RobotTaken extends TakenFiles {
   /** runs whose robot results were read now */
   read: string[];
+}
+
+/** The results text of a run, saved like a dropped results file. */
+async function takeText(ds: DataService, run: Run, text: string, input: Input, out: RobotTaken) {
+  const name = resultsFileName(run.file_name);
+  const got = await takeSapFiles(ds, [{ name, bytes: new TextEncoder().encode(text) }], input);
+  out.created.push(...got.created);
+  out.failed.push(...got.failed);
+  out.unchanged.push(...got.unchanged);
+  out.notTaken.push(...got.notTaken);
+  out.problems.push(...got.problems);
+  out.logs.push(...got.logs);
+  for (const id of [...got.runs, run.id]) if (!out.runs.includes(id)) out.runs.push(id);
+}
+
+/**
+ * Looks into the synced folder: results are saved, then their file goes. Results of a run that was taken back are saved
+ * too. A text file that is gone was taken by the robot. SharePoint busy or somebody else was faster: the next look does it.
+ */
+async function takeFromFolder(ds: DataService, input: Input, out: RobotTaken) {
+  const lib = libraryOf(ds);
+  let listed = false; // a folder that is not there is said, a file that went meanwhile is not
+  try {
+    const files = await robotFiles(lib);
+    listed = true;
+    const at = input.now.toISOString();
+    for (const { id, file_name, robot_state } of await ds.repo("handovers").all()) {
+      const file = fileNamed(files, resultsFileName(file_name));
+      const taken = robot_state === "waiting" && !fileNamed(files, file_name);
+      if (!file && !taken) continue;
+      const run = await ds.repo("handovers").get(id);
+      if (!run) continue;
+      if (!file) {
+        if (run.robot_state === "waiting")
+          await ds
+            .repo("handovers")
+            .update(id, { robot_state: "running", robot_started_at: at }, run.version);
+        continue;
+      }
+      const text = await readText(lib, file);
+      const ok = isResultsText(text);
+      if (ok) await takeText(ds, run, text, input, out);
+      const now = (await ds.repo("handovers").get(id))!;
+      await ds.repo("handovers").update(
+        id,
+        {
+          robot_state: ok ? "done" : "failed",
+          robot_finished_at: at,
+          robot_result: ok ? null : text.trim().slice(0, 500) || null,
+          ...(ok ? { imported_at: at } : {}),
+        },
+        now.version,
+      );
+      await removeFile(lib, file);
+      if (ok) out.read.push(id);
+    }
+  } catch (e) {
+    const busy = e instanceof ConflictError || (e instanceof SharePointError && e.transient);
+    if (!busy && !(listed && notThere(e))) throw e;
+  }
 }
 
 /**
@@ -124,6 +228,7 @@ export async function takeRobotResults(ds: DataService, input: Input): Promise<R
     read: [],
   };
   if (!input.can("sap.import_results")) return out;
+  if ((await robotOn(ds)) && (await robotByFolder(ds))) await takeFromFolder(ds, input, out);
   const runs = (await ds.repo("handovers").all()).filter(unread);
   for (const r of runs) {
     // a short message of the flow is in the column; the results text needs `get` (it may come in pieces)
@@ -131,15 +236,7 @@ export async function takeRobotResults(ds: DataService, input: Input): Promise<R
     const full = await ds.repo("handovers").get(r.id);
     const text = full?.robot_result ?? "";
     if (!full || !unread(full) || !isResultsText(text)) continue;
-    const name = resultsFileName(full.file_name);
-    const got = await takeSapFiles(ds, [{ name, bytes: new TextEncoder().encode(text) }], input);
-    out.created.push(...got.created);
-    out.failed.push(...got.failed);
-    out.unchanged.push(...got.unchanged);
-    out.notTaken.push(...got.notTaken);
-    out.problems.push(...got.problems);
-    out.logs.push(...got.logs);
-    for (const id of [...got.runs, r.id]) if (!out.runs.includes(id)) out.runs.push(id);
+    await takeText(ds, full, text, input, out);
     // read: also when nothing changed, so the same results are not read again
     const now = await ds.repo("handovers").get(r.id);
     if (now) await ds.repo("handovers").update(now.id, { imported_at: input.now.toISOString() }, now.version);

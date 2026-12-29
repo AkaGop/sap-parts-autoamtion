@@ -16,7 +16,9 @@ import { simulateSap } from "../../services/training-service";
 import {
   cancelRobot,
   robotBusy,
+  robotByFolder,
   robotOn,
+  robotTakes,
   startRobot,
   takeRobotResults,
 } from "../../services/sap-robot-service";
@@ -40,7 +42,7 @@ export function useSapRuns() {
     if (back) toast("info", t("monitor.repaired", { count: back }));
     return loadMonitor(ds);
   }, [ds]);
-  const robot = useLoad(() => robotOn(ds), [ds]);
+  const robot = useLoad(async () => ({ on: await robotOn(ds), byFolder: await robotByFolder(ds) }), [ds]);
   const [busy, setBusy] = useState(false);
   /** what the dropped files held that was not taken, with the reason */
   const [notSaved, setNotSaved] = useState<string[]>([]);
@@ -205,7 +207,8 @@ export function useSapRuns() {
   return {
     load,
     busy,
-    robotOn: robot.data === true,
+    /** the SAP robot is switched on and works in this SAP system */
+    robotFor: (system: string) => !!robot.data?.on && robotTakes(system, robot.data.byFolder),
     startRobotRun,
     cancelRobotRun,
     notSaved,

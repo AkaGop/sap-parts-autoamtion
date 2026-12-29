@@ -1,5 +1,5 @@
 /**
- * Every app setting in one place: key, type, default, validation (decisions 10, 21, 22; 5 of 19 left since decision
+ * Every app setting in one place: key, type, default, validation (decisions 10, 21, 22, 126; 5 of 19 left since decision
  * 125, the others are in fixed-values.ts).
  *
  * Where a value is stored:
@@ -31,6 +31,7 @@ export const SAP_SYSTEMS = ["C48", "P50"] as const;
 export const SETTINGS: readonly SettingDef[] = [
   { key: "workflow.fillIn", store: "app", kind: "choice", options: ["APP", "EXCEL"], default: "APP" },
   { key: "workflow.robot", store: "app", kind: "bool", default: false },
+  { key: "workflow.robotWay", store: "app", kind: "choice", options: ["FLOW", "FOLDER"], default: "FLOW" },
   {
     key: "checks.supplierStrict",
     store: "profile",

@@ -6,6 +6,7 @@ const now = new Date("2026-12-23T11:00:00Z");
 function memory(patch: Partial<LibraryClient> = {}) {
   const files = new Map<string, Uint8Array>();
   const lib: LibraryClient = {
+    list: async () => [],
     create: async (folder, name, content) => (files.set(`${folder}/${name}`, content), `${folder}/${name}`),
     read: async (id) => files.get(id) ?? Promise.reject(new Error("404")),
     replace: async (id, content) => void files.set(id, content),

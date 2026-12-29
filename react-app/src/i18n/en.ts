@@ -177,6 +177,8 @@ export const en = {
 
   "option.APP": "Fill in the app",
   "option.EXCEL": "Fill in Excel",
+  "option.FLOW": "Cloud flow",
+  "option.FOLDER": "Synced folder",
   "option.C48": "C48 (test)",
   "option.P50": "P50 (production)",
 
@@ -187,7 +189,10 @@ export const en = {
   "setting.workflow.robot.noFlow":
     "Only with the SharePoint lists: here in the browser no Power Automate flow can see the runs.",
   "setting.workflow.robot.help":
-    "On: each SAP run in SAP Monitor gets the button “Start SAP robot”. A Power Automate flow then runs the SAP script on your PC and the results come back by themselves. Switch it on only when the robot flow is set up (docs/SAP_ROBOT.md). Downloading the text file stays.",
+    "On: each SAP run in SAP Monitor gets the button “Start SAP robot”. Power Automate then runs the SAP script on your PC and the results come back by themselves. Switch it on only when the robot is set up (docs/SAP_ROBOT.md). Downloading the text file stays.",
+  "setting.workflow.robotWay.label": "How the SAP robot gets the text file",
+  "setting.workflow.robotWay.help":
+    "Cloud flow: a Power Automate cloud flow starts the robot on your PC. Synced folder: the app puts the text file into the folder Robot of the library SAP_Documents, OneDrive brings it to the PC of the robot; C48 only.",
   "setting.checks.supplierStrict.label": "Supplier must be in the supplier master",
   "setting.checks.supplierStrict.help":
     "On: a supplier number that is not in the supplier master is an error. Off: a warning only.",
@@ -936,12 +941,12 @@ export const en = {
   "monitor.robot.done": "Robot: done {at}",
   "monitor.robot.failed": "Robot: failed {at}",
   "monitor.robotWaitingHint":
-    "Waiting for the robot flow. It starts when your PC is on, signed in and Power Automate Desktop is running.",
+    "Waiting for the robot. It starts when your PC is on, unlocked and signed in, and Power Automate Desktop is running.",
   "monitor.robotSilent":
     "The robot does not answer. Is your PC on, unlocked and signed in, and Power Automate Desktop running? You can take the run back here and run the script by hand with the text file: the results file is dropped here as usual.",
   "monitor.robotGiveUp": "Take the run back",
   "monitor.robotGiveUpConfirm":
-    "The robot had already started. First stop it, so the parts are not made twice: in Power Automate open the flow SAP Robot and cancel the run that is still running. Then look in SAP which parts exist already. Take the run back now?",
+    "The robot had already started. First stop it, so the parts are not made twice: stop the flow in Power Automate Desktop, or cancel the run of the cloud flow SAP Robot. Then look in SAP which parts exist already. Take the run back now?",
   "monitor.robotFailed": "The SAP robot stopped: {message}",
   "monitor.robotFailedUnknown": "The SAP robot stopped without a message. Look at the run in Power Automate.",
   "monitor.robotSaved": "SAP robot results saved: {created} part(s) created, {failed} not created",
