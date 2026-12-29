@@ -10,8 +10,8 @@ the git history.
 - Synced folder: the app puts the text file into `SAP_Documents/Robot`, OneDrive brings it to the PC, PAD runs the script and puts the
   results back; SAP Monitor saves them and empties the folder. File gone = working. Late results are saved too.
 - C48 only: the app refuses P50 this way, and the PAD flow does not confirm it.
-- Listing the folder uses two SharePoint actions the app did not call before (`GetFolderMetadataByPath`, `ListFolder`): **not yet
-  proven in the real Power Apps**. PAD steps: `docs/SAP_ROBOT.md`, part E.
+- Listing the folder uses two SharePoint actions the app did not call before (`GetFolderMetadataByPath`, `ListFolder`). **Proven
+  by the user on 2026-12-29** in Power Apps (Local Play) with a C48 run, from the app to SAP and back. PAD steps: `docs/SAP_ROBOT.md`, part E.
 - Tests: `sap-robot-folder.test.ts`.
 
 ## Faster delete and text file (2026-12-23)
