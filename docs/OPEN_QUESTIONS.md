@@ -112,7 +112,6 @@ after go-live.
 
 ## After the first robot run (2026-12-29)
 
-29. **Purchase order text needs changes** (user, 2026-12-29, after the first robot run in C48; to be done later). Needed for it: what
-    should be different, and the results file of that run (its log says what happened to the PO texts). No guess: the last change of
-    this step was one.
+29. **Purchase order text was not saved** (user, 2026-12-29). Corrected in script 2026-12-29. Please try **one new part in C48** and send
+    the results file: its log says for English and German whether SAP took the text.
 30. **SAP robot through the synced folder: IT should know and agree** before it is used for more than C48 (decision 126).

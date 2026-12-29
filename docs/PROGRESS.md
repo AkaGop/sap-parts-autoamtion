@@ -3,6 +3,16 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## SAP script 2026-12-29: PO texts are kept - to be tried in C48 (2026-12-29)
+
+- Reported by the user: no PO text is saved in SAP.
+- Cause: SAP takes the text only when it checks the screen ("Check Screen Data" or Enter). The Python tool did that; its note of a C48
+  test on 2026-10-16 says that "new language" pressed right after writing loses the text. Our script did it until 2026-12-17 (the five
+  parts of 2026-12-15 have a text), later not any more.
+- Now: write, let SAP check the screen, read back what SAP shows (once more if it is not the text), save. English and German are
+  saved one after the other: on 2026-12-15 the German text had replaced the English one in 3 of 5 parts. About 5 to 10 seconds more per part.
+- The script must be replaced on the PC (SAP Monitor, tile SAP script). **Proven only by a run in C48.**
+
 ## SAP robot through a synced folder (2026-12-29)
 
 - The company's DLP policy blocks the connection "Desktop flows": a cloud flow cannot start PAD. New setting **How the SAP robot

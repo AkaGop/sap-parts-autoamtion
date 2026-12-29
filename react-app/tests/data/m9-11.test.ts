@@ -43,6 +43,23 @@ describe("PO text in English and German", () => {
     expect(write).not.toContain("SelectPoLang");
   });
 
+  it("SAP checks the screen right after a text is written, before any other button (C48, 2026-10-16)", () => {
+    const write = body("Sub WritePoLang(");
+    expect(write).toMatch(
+      /WriteEditor ed, text, lab\n\s+how = ConfirmPoScreen\(\)\n\s+If SameText\(PoShown\(\), text\)/,
+    );
+    const confirm = body("Function ConfirmPoScreen(");
+    expect(confirm).toContain("Check Screen Data");
+    expect(confirm).toMatch(/PressEnter 0[\s\S]+CloseNote/);
+  });
+
+  it("each language is saved on its own, in a fresh MM02: German cannot take the place of English", () => {
+    const all = body("Sub EnsurePoTexts(");
+    const loop = all.slice(all.indexOf("For Each lab In want.Keys"));
+    expect(loop.indexOf('OpenPoText(p, matnr, "MM02")')).toBeLessThan(loop.indexOf("SelectPoLang(lab)"));
+    expect(all.match(/WritePoLang lab, want\(lab\)\n\s+SavePoTexts lab/g)).toHaveLength(2);
+  });
+
   it("never writes into another language: only after the language is shown or was added", () => {
     const all = body("Sub EnsurePoTexts(");
     expect(all).toMatch(/If SelectPoLang\(lab\) Then[\s\S]+ElseIf AddPoLang\(lab\) Then[\s\S]+End If/);
@@ -65,6 +82,7 @@ describe("PO text in English and German", () => {
       "PoShown",
       "SameText",
       "WritePoLang",
+      "ConfirmPoScreen",
       "CheckPoLang",
       "CloseNote",
       "PoLangList",

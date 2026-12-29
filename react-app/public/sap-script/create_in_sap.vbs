@@ -35,7 +35,7 @@
 Option Explicit
 
 Const FORMAT_VERSION = "1"
-Const SCRIPT_VERSION = "2026-12-22"   ' the app writes the version it needs into each request file (line "script")
+Const SCRIPT_VERSION = "2026-12-29"   ' the app writes the version it needs into each request file (line "script")
 Const RUN_LOCK_MINUTES = 15          ' a run lock older than this (no sign of life) belongs to a crashed copy
 Const REQUEST_MAGIC = "SAP-PARTS-REQUEST"
 Const RESULTS_MAGIC = "SAP-PARTS-RESULTS"
@@ -2654,37 +2654,37 @@ End Sub
 Sub EnsurePoTexts(p, matnr)
     Dim want, lab, round, changed, problems
     Set want = CreateObject("Scripting.Dictionary")
-    ' English first, as the user did it by hand (recording C48, 2026-12-22): SAP lists English from the start, its text
-    ' is written there, then German is added copied from English and gets its own text. German first lost both texts
-    ' (run C48, 2026-12-22: "Blank Texts Exist", "No changes made").
+    ' English first and saved, then German: SAP copies German from the English text it already has, and a German text
+    ' can no longer take the place of an English one that is not saved yet (C48, 2026-12-15).
     want("EN") = p("po")("EN")
     want("DE") = ""
     If p("po").Exists("DE") Then want("DE") = p("po")("DE")
     If want("DE") = "" Then want("DE") = p("po")("EN")
     Set problems = CreateObject("Scripting.Dictionary")
     For round = 1 To 2
-        currentStep = "PO texts in MM02"
-        If Not OpenPoText(p, matnr, "MM02") Then
-            AddWarning "PO TEXT NOT CHECKED (MM02 did not show it: " & StatusText() & ") - look at English and German in MM02"
-            DumpScreen "PO texts"
-            BackToStart
-            Exit Sub
-        End If
-        LogLine "  PO text languages in SAP: " & PoLangList()
         changed = False
         For Each lab In want.Keys
+            currentStep = "PO text " & lab & " in MM02"
+            If Not OpenPoText(p, matnr, "MM02") Then
+                AddWarning "PO TEXT NOT CHECKED (MM02 did not show it: " & StatusText() & ") - look at English and German in MM02"
+                DumpScreen "PO texts"
+                BackToStart
+                Exit Sub
+            End If
+            LogLine "  PO text languages in SAP: " & PoLangList()
             If SelectPoLang(lab) Then
                 If Not SameText(PoShown(), want(lab)) Then
                     changed = True
                     WritePoLang lab, want(lab)
+                    SavePoTexts lab
                 End If
             ElseIf AddPoLang(lab) Then
                 changed = True
                 WritePoLang lab, want(lab)
+                SavePoTexts lab
             End If
         Next
         If changed Then
-            SavePoTexts
             If Not IsYes(Setting("verify_po_text", "Y")) Then Exit For
             currentStep = "PO text check in MM03"
             If Not OpenPoText(p, matnr, "MM03") Then
@@ -2882,26 +2882,55 @@ Function AddPoLang(lab)
     AddPoLang = True
 End Function
 
-' Writes the text of the language on the screen and leaves the box, as the recording of 2026-12-22. SAP takes it with
-' the next button: adding German (as in the recording), showing another language, or Save. Showing the other language
-' at once and back did not keep the text (run C48, 2026-12-22), so the script no longer does it.
+' Writes the text of the language on the screen and lets SAP check the screen: only then SAP has the text. A button
+' pressed right after writing (new language, another language, Save) loses it (C48, 2026-10-16 and 2026-12-22).
+' SAP then shows what it really has: if that is not the text, it is written once more.
 Sub WritePoLang(lab, text)
-    Dim ed
-    Set ed = Editor()
-    If ed Is Nothing Then LogLine "  PO text " & lab & ": text box not found": Exit Sub
-    WriteEditor ed, text, lab
+    Dim ed, attempt, how
+    For attempt = 1 To 2
+        Set ed = Editor()
+        If ed Is Nothing Then LogLine "  PO text " & lab & ": text box not found": Exit Sub
+        WriteEditor ed, text, lab
+        how = ConfirmPoScreen()
+        If SameText(PoShown(), text) Then
+            LogLine "  PO text " & lab & ": taken by SAP (" & how & ")"
+            Exit Sub
+        End If
+        LogLine "  PO text " & lab & ": SAP did not take it (" & how & "), it shows: " & Left(Replace(PoShown(), vbCr, " / "), 60)
+    Next
 End Sub
 
-Sub SavePoTexts()
+' SAP reads the screen and stays on it: button "Check Screen Data", else Enter and back to the tab. Returns the way.
+Function ConfirmPoScreen()
+    Dim btn, tab
+    Set btn = FindButton(0, Array("Check Screen Data", "Bildschirmdaten pr" & ChrW(252) & "fen", "Bildschirmdaten pruefen", _
+                                  "Check screen"), Array("tbar[1]"))
+    If Not btn Is Nothing Then
+        PressEl btn
+        ConfirmPoScreen = "Check Screen Data"
+        CloseNote "confirming the PO text"
+        Exit Function
+    End If
+    ' On the last view Enter asks whether to save: cancelled here, the texts are saved afterwards.
+    PressEnter 0
+    ConfirmPoScreen = "Enter"
+    CloseNote "confirming the PO text"
+    If Editor() Is Nothing Then
+        Set tab = Find(TABS & "SP11")
+        If Not tab Is Nothing Then tab.Select: Settle
+    End If
+End Function
+
+Sub SavePoTexts(lab)
     Dim n, mt, tx
     If Not PressId("wnd[0]/tbar[0]/btn[11]") Then Find("wnd[0]").sendVKey 11: Settle
     For n = 1 To 3
         If Not HasPopup(1) Then Exit For
-        LogLine "  popup while saving the PO texts: " & PopupText(1)
+        LogLine "  popup while saving the PO text " & lab & ": " & PopupText(1)
         If Not PressId("wnd[1]/usr/btnSPOP-OPTION1") Then PressEnter 1
     Next
     GetStatus mt, tx
-    LogLine "  PO texts saved: " & tx
+    LogLine "  PO text " & lab & " saved: " & tx
 End Sub
 
 Sub CheckPoLang(lab, text, problems)
