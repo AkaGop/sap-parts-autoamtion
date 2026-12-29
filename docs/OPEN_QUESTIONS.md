@@ -117,3 +117,6 @@ after go-live.
 30. **SAP robot through the synced folder: IT should know and agree** before it is used for more than C48 (decision 126).
 31. **Money spent per supplier** (user, 2026-12-29): the spare part list has no orders. Needed: an SAP export of the purchase orders (ME2L:
     supplier, material, date, quantity, price, currency). The user has no access yet; perhaps purchasing can export it.
+32. **Targets of the dashboard for management** (decision 130): the limits are a proposal. Good / Watch: covered from 95 / 80 %, longest wait
+    up to the long delivery / one and a half times that, open risks 0 / 10,000 EUR, fast parts up to 40 / 60 % of the minimum stock money. Is
+    60 days the right long delivery? The limits are in `targetsOf` (`react-app/src/domain/management.ts`), the days in Settings, General.

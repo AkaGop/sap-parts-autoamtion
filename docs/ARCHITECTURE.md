@@ -49,7 +49,7 @@ react-app/src/
     duplicates.ts, supplier-match.ts, use-for.ts, translator.ts   checks and suggestions (Python ports)
     class-suggest.ts, to-fill.ts  class suggestions; the Excel to fill
     sap-*.ts                     SAP profile, MM01 values, text file, results, log, SAP Monitor
-    master-list.ts, dashboard.ts, analytics.ts, list-stats.ts, dash-figures.ts, management.ts,
+    master-list.ts, dashboard.ts, analytics.ts, list-stats.ts, dash-figures.ts, management.ts, risk-decision.ts, missing-part.ts,
     reference-*.ts, settings-registry.ts
     quotes/                      PDF / spare part list readers (Python ports - kept 1:1 for parity)
     text.ts, text-case.ts        small text helpers (asText / trimText, Title Case)
@@ -167,7 +167,7 @@ has every right and becomes the first admin with the start data (M11.1).
 
 | Menu        | Screens                                                                                                                                      |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard   | management: overview with targets, money, suppliers; team: today, risks, speed and data quality; no figure twice                             |
+| Dashboard   | management: overview with targets, money, suppliers; team: today, risks, missing parts, speed and data quality                               |
 | Quotes      | upload, list, one quote with its lines, checks and the PDF                                                                                   |
 | Parts       | three steps: add quote, return the filled Excel, run in SAP; one line per quote; the page of one part                                        |
 | SAP Monitor | drop the results file, get the script; one panel per run; check against SAP (`#/sap-monitor/check`)                                          |

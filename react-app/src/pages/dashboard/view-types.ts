@@ -5,7 +5,7 @@ import type { KpiDay } from "../../services/kpi-history-service";
 import type { StatData, StatTable } from "../../services/stats-service";
 import type { Pick, Show } from "./figure-kit";
 
-export type StatTab = "summary" | "money" | "suppliers" | "risks" | "work";
+export type StatTab = "summary" | "money" | "suppliers" | "risks" | "missing" | "work";
 
 export interface Input {
   data: StatData;

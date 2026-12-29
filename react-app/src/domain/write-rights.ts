@@ -45,6 +45,7 @@ export const WRITE_RIGHTS: Record<EntityName, readonly Permission[]> = {
   errors: [],
   machineNames: REFERENCE,
   riskDecisions: ["risks.decide"],
+  missingParts: ["parts.create"],
 };
 
 /** A backup replaces everything, users and roles too. */

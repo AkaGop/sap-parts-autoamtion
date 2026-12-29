@@ -31,6 +31,8 @@ import {
   Tile,
   type Pick,
 } from "./figure-kit";
+import { MissingParts } from "./MissingParts";
+import { missingTable } from "./missing-table";
 import { RiskList } from "./RiskList";
 import { showCell } from "./StatTableView";
 import type { Input, View } from "./view-types";
@@ -161,6 +163,23 @@ export function risksView({ data, parts, today, show, reload }: Input): View {
           />
         </div>
       </>
+    ),
+  };
+}
+
+// ------------------------------------------------------------------ what did a missing part cost us
+
+export function missingView({ data, f, today, reload }: Input): View {
+  const cases = data.missing.filter((m) => f.year === null || m.day.startsWith(`${f.year}-`));
+  return {
+    tables: [missingTable(t("missing.log"), cases)],
+    body: (
+      <MissingParts
+        cases={cases}
+        parts={data.list.parts}
+        day={today.toISOString().slice(0, 10)}
+        reload={reload}
+      />
     ),
   };
 }

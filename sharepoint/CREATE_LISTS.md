@@ -1,4 +1,4 @@
-# Create the SAP lists (24) with Power Automate
+# Create the SAP lists (25) with Power Automate
 
 One flow, run once. It creates every list from `sap-lists.json` with its columns
 and indexes. You need: owner rights on the SharePoint site for the app and Power Automate
@@ -83,7 +83,7 @@ Rename this action to **Create column**.
 
 ## Step 8: Check
 
-- **Site contents**: 24 lists `SAP_Parts` … `SAP_AuditLog`, `SAP_Files` and `SAP_Counters`.
+- **Site contents**: 25 lists `SAP_Parts` … `SAP_AuditLog`, `SAP_Files` and `SAP_Counters`.
 - Open **SAP_Parts** → the columns `app_id`, `status`, `desc_en`, … `data_json` are there.
 - Flow run: all steps green. If any **Create column** is red, open it and send a
   screenshot of the error.

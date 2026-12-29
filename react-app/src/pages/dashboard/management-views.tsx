@@ -40,8 +40,10 @@ import {
   type KpiKey,
   type KpiState,
 } from "../../domain/management";
+import { lastStop } from "../../domain/missing-part";
 import { t } from "../../i18n/t";
 import type { StatTable } from "../../services/stats-service";
+import { hrefFor } from "../../shell/routes";
 import { ColumnChart } from "../../ui/charts";
 import { Panel } from "../../ui/kit";
 import {
@@ -76,7 +78,7 @@ const SHOW_KPI: Record<KpiKey, (v: number) => string> = {
 const byStock = (a: ListPart, b: ListPart) => (b.stock ?? 0) - (a.stock ?? 0);
 const KPIS = ["covered", "wait", "close", "quick"] as const;
 
-export function summaryView({ data, parts, before, show }: Input): View {
+export function summaryView({ data, parts, today, before, show }: Input): View {
   const { longDays } = data.list;
   const now = managementKpis(parts);
   const targets = targetsOf(longDays);
@@ -88,6 +90,8 @@ export function summaryView({ data, parts, before, show }: Input): View {
   const quick = parts.filter(isQuick);
   const machines = waitPerMachine(parts);
   const steps = stockPerStep(parts);
+  const stop = lastStop(data.missing, today.toISOString().slice(0, 10));
+  const since = t("stats.sum.since");
   const noDays = stockOf(parts.filter((p) => p.days === null));
   const label = (key: KpiKey) => t(`stats.sum.${key}`);
   const text = (key: KpiKey, v: number | null | undefined) =>
@@ -165,7 +169,7 @@ export function summaryView({ data, parts, before, show }: Input): View {
           SHOW_KPI[k](targets[k].target),
           states[k] && t(`stats.state.${states[k]}`),
           before && text(k, before.values[k]),
-        ]),
+        ]).concat([[since, stop ? showCell(stop.days, "days") : t("common.dash"), null, null, null]]),
       },
       {
         key: "summary-wait",
@@ -199,6 +203,21 @@ export function summaryView({ data, parts, before, show }: Input): View {
               onClick={() => show(details[k].pick)}
             />
           ))}
+          <Tile
+            id="since"
+            label={since}
+            value={showCell(stop?.days, "days")}
+            sub={
+              stop
+                ? t("stats.sum.sinceSub", {
+                    part: stop.case.name,
+                    machine: stop.case.machine,
+                    hours: stop.case.hours,
+                  })
+                : t("stats.sum.sinceNone")
+            }
+            onClick={() => (window.location.hash = hrefFor("dashboard", "missing"))}
+          />
         </div>
         <p className="hint stats-notes">
           {t("stats.sum.hint")} {before ? null : t("stats.sum.noBefore")}

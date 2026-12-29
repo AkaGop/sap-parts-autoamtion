@@ -507,6 +507,26 @@
   ]
  },
  {
+  "title": "SAP_MissingParts",
+  "description": "Dashboard, Missing parts: a part was needed and was not there, and how long the machine stood.",
+  "fields": [
+   "<Field Name='app_id' StaticName='app_id' DisplayName='app_id' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='created_at' StaticName='created_at' DisplayName='created_at' Type='DateTime' Format='DateTime' />",
+   "<Field Name='created_by' StaticName='created_by' DisplayName='created_by' Type='Text' MaxLength='255' />",
+   "<Field Name='modified_at' StaticName='modified_at' DisplayName='modified_at' Type='DateTime' Format='DateTime' Indexed='TRUE' />",
+   "<Field Name='modified_by' StaticName='modified_by' DisplayName='modified_by' Type='Text' MaxLength='255' />",
+   "<Field Name='version' StaticName='version' DisplayName='version' Type='Number' />",
+   "<Field Name='name' StaticName='name' DisplayName='name' Type='Text' MaxLength='255' />",
+   "<Field Name='part' StaticName='part' DisplayName='part' Type='Text' MaxLength='255' Indexed='TRUE' />",
+   "<Field Name='day' StaticName='day' DisplayName='day' Type='DateTime' Format='DateOnly' Indexed='TRUE' />",
+   "<Field Name='machine' StaticName='machine' DisplayName='machine' Type='Text' MaxLength='255' />",
+   "<Field Name='hours' StaticName='hours' DisplayName='hours' Type='Number' />",
+   "<Field Name='reason' StaticName='reason' DisplayName='reason' Type='Choice' FillInChoice='TRUE'><CHOICES><CHOICE>never</CHOICE><CHOICE>empty</CHOICE><CHOICE>lost</CHOICE><CHOICE>wrong</CHOICE><CHOICE>late</CHOICE></CHOICES></Field>",
+   "<Field Name='solved' StaticName='solved' DisplayName='solved' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />",
+   "<Field Name='data_json' StaticName='data_json' DisplayName='data_json' Type='Note' NumLines='6' RichText='FALSE' UnlimitedLengthInDocumentLibrary='TRUE' />"
+  ]
+ },
+ {
   "title": "SAP_Files",
   "description": "File content of quotes, hand-overs and attachments, base64 in parts of 60,000 characters.",
   "fields": [

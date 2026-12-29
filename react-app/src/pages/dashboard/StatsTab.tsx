@@ -75,7 +75,12 @@ function Figures({
   const details = useRef<HTMLDivElement>(null);
   const { list } = data;
   const years = useMemo(
-    () => yearsOf([...list.parts.map((p) => p.date), ...data.quotes.map(quoteDay)]),
+    () =>
+      yearsOf([
+        ...list.parts.map((p) => p.date),
+        ...data.quotes.map(quoteDay),
+        ...data.missing.map((m) => m.day),
+      ]),
     [data, list],
   );
   const f = useMemo(() => ({ year, tests }), [year, tests]);

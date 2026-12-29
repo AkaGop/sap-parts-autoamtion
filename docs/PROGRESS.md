@@ -3,6 +3,20 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## Dashboard: record of missing parts (2026-12-29)
+
+- Step 3 of decision 130. Dashboard, Team, **Missing parts**: the button **A part was missing** asks when, which part (from the list or any
+  name), which machine, how many hours it stood, why, and how it was solved. A part of the list brings its machine manufacturer.
+- Figures: hours lost, most frequent reason, parts missing more than once; hours per machine, why parts were missing. A click on a figure shows
+  its cases, a click on a case changes or deletes it. The year of the filter counts, the choice of parts does not.
+- Management, Overview: days since a missing part last stopped a machine. A case with 0 hours does not count there.
+- New SharePoint list **SAP_MissingParts**, optional like SAP_RiskDecisions; both are made in one run of the flow (`GO_LIVE.md`, step 2).
+  Recording needs the right Create parts.
+- `sharepoint/connect-lists.ps1` skips the lists that are connected already, so only the new ones are asked; `-All` connects every list again.
+  Tried with PowerShell and a stand-in for the Power Apps CLI, not with the real one.
+- Standstill in hours and days, not in euros: nobody knows the costs yet. Not tried in a browser; the browser tests are adapted, not run.
+- Tests: `tests/data/missing-parts.test.ts` (rules, both storages), `tests/unit/missing-parts.test.tsx` (the page).
+
 ## Dashboard: a decision per risk part (2026-12-29)
 
 - Step 2 of decision 130. Dashboard, Team, **Risks** has one line per part with a long delivery and no minimum stock; what needs a decision is

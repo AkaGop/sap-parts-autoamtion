@@ -14,7 +14,8 @@ test("business figures: filters, charts and the Excel of each tab", async ({ pag
   await expect(page.getByTestId("stats-added")).toBeVisible();
   for (const [who, tab, file, question] of [
     ["Management", "Overview", "summary", "Are we safe, and is our money in the right place?"],
-    ["Team", "Risks", "risks", "Which part can stop a machine?"],
+    ["Team", "Risks", "risks", "Which part needs a decision?"],
+    ["Team", "Missing parts", "missing", "What did a missing part cost us?"],
     ["Team", "Speed and data quality", "work", "How well do we work?"],
     ["Management", "Suppliers", "suppliers", "Who do we depend on?"],
     ["Management", "Money", "money", "What is it worth, and where can we save?"],

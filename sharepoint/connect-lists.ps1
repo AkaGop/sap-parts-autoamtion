@@ -10,10 +10,12 @@
 #                   (npm run pa uses the project's @microsoft/power-apps-cli; `npx pa` may fetch an unrelated package)
 #                   -ConnectionId <id>: the SharePoint connection for every list, so pa asks nothing
 #                   (the id is shown when pa asks "Select a connection", or by `npm run pa -- connection list`)
+# Lists that are connected already (they are in power.config.json) are skipped. After a new column in a list: add -All.
 param(
   [Parameter(Mandatory = $true)] [string]$Site,
   [ValidateSet("pac", "pa")] [string]$Tool = "pac",
-  [string]$ConnectionId = ""
+  [string]$ConnectionId = "",
+  [switch]$All
 )
 $ErrorActionPreference = "Stop"
 
@@ -21,8 +23,15 @@ if (-not (Test-Path "power.config.json")) { throw "Run this in the react-app fol
 $defs = Get-Content (Join-Path $PSScriptRoot "sap-lists.json") -Raw | ConvertFrom-Json
 $lists = $defs | ForEach-Object { $_.title }
 
+$config = Get-Content "power.config.json" -Raw
+
 $failed = @()
+$before = 0
 foreach ($list in $lists) {
+  if (-not $All -and $config -match ('"tableName":\s*"' + $list + '"')) {
+    $before++
+    continue
+  }
   Write-Host "Connecting $list ..." -ForegroundColor Cyan
   if ($Tool -eq "pa") {
     if ($ConnectionId) {
@@ -42,5 +51,5 @@ if ($failed.Count) {
   Write-Host "Check the list exists on the site (sharepoint/CREATE_LISTS.md) and you can open it, then run this script again."
   exit 1
 }
-Write-Host "All $($lists.Count) lists connected." -ForegroundColor Green
+Write-Host "All $($lists.Count) lists connected. $before of them were connected before." -ForegroundColor Green
 Write-Host "Next: set APP_DATA_BACKEND=sharepoint in .env, npm run build, then push (pac code push or npm run pa -- app push, docs/GO_LIVE.md)."

@@ -7,11 +7,13 @@ import {
   type ListParts,
   type MasterLike,
 } from "../domain/list-stats";
+import type { SavedMissing } from "../domain/missing-part";
 import { SupplierIndex } from "../domain/supplier-match";
 import type { DataService } from "./data-service";
 import { writeExport } from "./export-service";
 import { kpiHistory, type KpiDay } from "./kpi-history-service";
 import { machineNames } from "./masterlist-service";
+import { missingParts } from "./missing-part-service";
 import { listQuotes, supplierNoFor } from "./quote-service";
 import { riskDecisions } from "./risk-service";
 import { getSetting } from "./settings-service";
@@ -27,24 +29,40 @@ export interface StatData {
   runs: StatRun[];
   /** the management figures of earlier months */
   history: KpiDay[];
+  /** newest first */
+  missing: SavedMissing[];
 }
 
 export async function loadStatData(ds: DataService): Promise<StatData> {
-  const [master, parts, quotes, lines, runs, rates, suppliers, aliases, machines, long, history, decisions] =
-    await Promise.all([
-      ds.repo("masterList").all(),
-      ds.repo("parts").all(),
-      listQuotes(ds),
-      ds.repo("quoteLines").all(),
-      ds.repo("handovers").all(),
-      ds.repo("exchangeRates").all(),
-      ds.repo("suppliers").all(),
-      ds.repo("supplierAliases").all(),
-      machineNames(ds),
-      getSetting<string>(ds, "dashboard.longDelivery"),
-      kpiHistory(ds),
-      riskDecisions(ds),
-    ]);
+  const [
+    master,
+    parts,
+    quotes,
+    lines,
+    runs,
+    rates,
+    suppliers,
+    aliases,
+    machines,
+    long,
+    history,
+    decisions,
+    missing,
+  ] = await Promise.all([
+    ds.repo("masterList").all(),
+    ds.repo("parts").all(),
+    listQuotes(ds),
+    ds.repo("quoteLines").all(),
+    ds.repo("handovers").all(),
+    ds.repo("exchangeRates").all(),
+    ds.repo("suppliers").all(),
+    ds.repo("supplierAliases").all(),
+    machineNames(ds),
+    getSetting<string>(ds, "dashboard.longDelivery"),
+    kpiHistory(ds),
+    riskDecisions(ds),
+    missingParts(ds),
+  ]);
   const plain = (no: string) => no.replace(/^0+/, "");
   const names = new Map(suppliers.map((s) => [plain(s.supplier_no), s.name]));
   const refs = { aliases, suppliers: suppliers.length ? new SupplierIndex(suppliers) : null };
@@ -75,6 +93,7 @@ export async function loadStatData(ds: DataService): Promise<StatData> {
     lines: lines as unknown as StatLine[],
     runs: runs as unknown as StatRun[],
     history,
+    missing,
   };
 }
 

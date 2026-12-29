@@ -20,6 +20,7 @@ const TABS: { key: Tab; icon: string; for: For }[] = [
   { key: "suppliers", icon: "user", for: "management" },
   { key: "today", icon: "grid", for: "team" },
   { key: "risks", icon: "hourglass", for: "team" },
+  { key: "missing", icon: "alert", for: "team" },
   { key: "work", icon: "chart", for: "team" },
 ];
 /** Links from before decisions 129 and 130. */

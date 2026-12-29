@@ -48,7 +48,7 @@ async function listFile(rows: (string | number | null)[][]) {
 }
 const TABS = {
   management: ["summary", "money", "suppliers"],
-  team: ["today", "risks", "work"],
+  team: ["today", "risks", "missing", "work"],
 } as const;
 type Tab = (typeof TABS)[keyof typeof TABS][number];
 /** Management or Team first, then the tab. */
@@ -326,7 +326,7 @@ it("no figure is on two tabs, and every tab asks its own question", async () => 
   fireEvent.change(screen.getByLabelText(t("stats.which")), { target: { value: "tests" } });
   const home = new Map<string, string>();
   const twice: string[] = [];
-  for (const tab of ["money", "summary", "suppliers", "risks", "work", "today"] as const) {
+  for (const tab of ["money", "summary", "suppliers", "risks", "missing", "work", "today"] as const) {
     await openTab(tab);
     await screen.findByText(t(`stats.question.${tab}`), {}, wait);
     const page = document.querySelector(".tab-body")!;

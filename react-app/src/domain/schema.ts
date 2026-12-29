@@ -4,6 +4,7 @@
  *
  * Every record also has the system fields in SYSTEM_FIELDS (id, created/modified, version).
  */
+import { MISSING_REASONS } from "./missing-part";
 import { RISK_ACTIONS } from "./risk-decision";
 
 export type FieldType =
@@ -559,6 +560,23 @@ export const SCHEMA = {
       until: { type: "date", label: "Until" },
       done: bool("Done"),
       note: { type: "note", label: "Note" },
+    },
+  },
+  missingParts: {
+    list: "SAP_MissingParts",
+    label: "Missing parts",
+    title: "name",
+    description:
+      "Dashboard, Missing parts: a part was needed and was not there, and how long the machine stood.",
+    optional: true,
+    fields: {
+      name: text("Part name", { required: true }),
+      part: text("Part", { indexed: true, help: "Its row in the master list; empty: it is not in the list" }),
+      day: { type: "date", label: "Day", required: true, indexed: true },
+      machine: text("Machine", { required: true }),
+      hours: num("Hours the machine stood", { required: true, help: "0 = it did not stop" }),
+      reason: choice("Why it was missing", MISSING_REASONS, { required: true }),
+      solved: { type: "note", label: "How it was solved" },
     },
   },
 } as const satisfies Record<string, EntityDef>;

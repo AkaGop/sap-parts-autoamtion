@@ -50,6 +50,7 @@ A test fails when this file is out of date.
 | 20 | [SAP_ErrorLog](#sap_errorlog) | What went wrong in the app, for support. Written by the app only; nothing leaves the site. | 7 |
 | 21 | [SAP_MachineNames](#sap_machinenames) | Master list: the machine manufacturer that belongs to a Use for name. | 2 |
 | 22 | [SAP_RiskDecisions](#sap_riskdecisions) | Dashboard, Risks: what the team decided about a part with a long delivery and no minimum stock. | 8 |
+| 23 | [SAP_MissingParts](#sap_missingparts) | Dashboard, Missing parts: a part was needed and was not there, and how long the machine stood. | 7 |
 
 ## SAP_Parts
 
@@ -428,6 +429,20 @@ Dashboard, Risks: what the team decided about a part with a long delivery and no
 | `until` | Until | Date only |  |  |  |
 | `done` | Done | Yes/No |  |  |  |
 | `note` | Note | Multiple lines of text (plain) |  |  |  |
+
+## SAP_MissingParts
+
+Dashboard, Missing parts: a part was needed and was not there, and how long the machine stood. App entity `missingParts`; record name: `name`.
+
+| Column | Label | SharePoint type | Required | Indexed | Notes |
+|---|---|---|---|---|---|
+| `name` | Part name | Single line of text | yes |  |  |
+| `part` | Part | Single line of text |  | yes | Its row in the master list; empty: it is not in the list |
+| `day` | Day | Date only | yes | yes |  |
+| `machine` | Machine | Single line of text | yes |  |  |
+| `hours` | Hours the machine stood | Number | yes |  | 0 = it did not stop |
+| `reason` | Why it was missing | Choice | yes |  | choices: never, empty, lost, wrong, late |
+| `solved` | How it was solved | Multiple lines of text (plain) |  |  |  |
 
 ## Lists the storage adds
 
