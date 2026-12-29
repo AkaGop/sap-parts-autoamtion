@@ -28,6 +28,7 @@ export const PERMISSION_AREAS: readonly { id: string; keys: readonly Permission[
       "parts.send_back",
       "parts.cancel",
       "parts.admin_correct",
+      "risks.decide",
     ],
   },
   { id: "sap", keys: ["sap.create", "sap.import_results", "sap.enter_number", "sap.check"] },

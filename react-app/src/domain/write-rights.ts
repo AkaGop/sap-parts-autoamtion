@@ -44,6 +44,7 @@ export const WRITE_RIGHTS: Record<EntityName, readonly Permission[]> = {
   // only the app writes it, with DataService.keepError
   errors: [],
   machineNames: REFERENCE,
+  riskDecisions: ["risks.decide"],
 };
 
 /** A backup replaces everything, users and roles too. */

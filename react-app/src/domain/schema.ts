@@ -4,6 +4,7 @@
  *
  * Every record also has the system fields in SYSTEM_FIELDS (id, created/modified, version).
  */
+import { RISK_ACTIONS } from "./risk-decision";
 
 export type FieldType =
   | "text" // single line, SharePoint "Single line of text" (max 255)
@@ -535,6 +536,29 @@ export const SCHEMA = {
     fields: {
       use_for: text("Use for", { required: true, unique: true }),
       manufacturer: text("Machine manufacturer", { required: true }),
+    },
+  },
+  riskDecisions: {
+    list: "SAP_RiskDecisions",
+    label: "Decisions about risk parts",
+    title: "name",
+    description:
+      "Dashboard, Risks: what the team decided about a part with a long delivery and no minimum stock.",
+    optional: true,
+    fields: {
+      name: text("Part name"),
+      part: text("Part", {
+        required: true,
+        unique: true,
+        indexed: true,
+        help: "Its row in the master list; a test part of C48: the part itself",
+      }),
+      stops: bool("Stops a machine", { required: true }),
+      action: choice("What we do", RISK_ACTIONS),
+      who: text("Who"),
+      until: { type: "date", label: "Until" },
+      done: bool("Done"),
+      note: { type: "note", label: "Note" },
     },
   },
 } as const satisfies Record<string, EntityDef>;

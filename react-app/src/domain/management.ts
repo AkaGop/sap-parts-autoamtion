@@ -6,7 +6,7 @@ import { DELIVERY_STEPS, inStep } from "./dash-figures";
 import {
   cents,
   groupParts,
-  hasMinStock,
+  isCovered,
   inGroup,
   isLate,
   isRisk,
@@ -43,14 +43,14 @@ const percent = (n: number, of: number) => (of ? Math.round((n / of) * 1000) / 1
 
 export const isQuick = (p: ListPart) => p.days !== null && p.days <= QUICK_DAYS;
 /** It has to be ordered when it breaks, and one knows how long that takes. */
-export const mustWait = (p: ListPart) => p.days !== null && !hasMinStock(p);
+export const mustWait = (p: ListPart) => p.days !== null && !isCovered(p);
 
 /** The cheapest smallest order first; without a price last. */
 export const byOrder = (a: ListPart, b: ListPart) => (a.order ?? 1e12) - (b.order ?? 1e12);
 
 export function managementKpis(parts: readonly ListPart[]): KpiValues {
   const late = parts.filter(isLate);
-  const days = parts.flatMap((p) => (p.days === null ? [] : [hasMinStock(p) ? 0 : p.days]));
+  const days = parts.flatMap((p) => (p.days === null ? [] : [isCovered(p) ? 0 : p.days]));
   const stock = stockOf(parts);
   return {
     covered: percent(late.filter((p) => !isRisk(p)).length, late.length),

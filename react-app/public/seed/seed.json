@@ -41109,6 +41109,7 @@
      "sap.check",
      "parts.admin_correct",
      "masterlist.edit",
+     "risks.decide",
      "ref.edit",
      "ref.import",
      "settings.edit",
@@ -41130,6 +41131,7 @@
      "sap.enter_number",
      "sap.check",
      "masterlist.edit",
+     "risks.decide",
      "ref.edit",
      "audit.view"
     ]
@@ -41139,6 +41141,7 @@
     "permissions": [
      "parts.send_back",
      "parts.cancel",
+     "risks.decide",
      "audit.view"
     ]
    },

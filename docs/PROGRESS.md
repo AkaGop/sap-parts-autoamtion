@@ -3,6 +3,18 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## Dashboard: a decision per risk part (2026-12-29)
+
+- Step 2 of decision 130. Dashboard, Team, **Risks** has one line per part with a long delivery and no minimum stock; what needs a decision is
+  at the top, then the cheapest order. A click asks: does it stop a machine, what do we do, who, until when; then Done, and a note.
+- Figures: open risks, without a decision, overdue, accepted. They replace "Without a minimum stock" and "Average delivery time".
+- A part is covered (Management, Overview) when it has a minimum stock, stops no machine, or its work is done. An accepted risk is decided but
+  stays open, so management sees it.
+- New SharePoint list **SAP_RiskDecisions**, optional: without it the tab shows the parts and says what is missing. Steps in `GO_LIVE.md`, step 2.
+- New right **Decide about risk parts**: Admin at once; Key user and Manager in a new installation, in an old one tick it in Settings, Roles.
+- Two people at the same time: the second one is told, nothing is overwritten. Not tried in a browser.
+- Tests: `risk.test.ts` (rules, both storages), `risk-list.test.tsx` (the page).
+
 ## Dashboard: a view for management and one for the team (2026-12-29)
 
 - Asked by the user: which KPIs does higher management need, and which ones help the team; look at how big companies do it (decision 130,

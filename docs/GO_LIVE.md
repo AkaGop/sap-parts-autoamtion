@@ -29,17 +29,18 @@ Use it to show the app to the users and to check the reference data. Nothing of 
 ## 2. Create the SharePoint lists (you, once, ~20 min)
 
 Follow [sharepoint/CREATE_LISTS.md](../sharepoint/CREATE_LISTS.md) (one Power Automate flow).
-It creates the 23 lists from `sharepoint/sap-lists.json`: one `SAP_*` list per kind of record, plus
+It creates the 24 lists from `sharepoint/sap-lists.json`: one `SAP_*` list per kind of record, plus
 `SAP_Files` (file content of quotes, attachments and hand-over files) and `SAP_Counters` (readable part ids).
 
-Check: Site contents shows `SAP_Parts` ... `SAP_Files`, `SAP_Counters` (23 lists).
+Check: Site contents shows `SAP_Parts` ... `SAP_Files`, `SAP_Counters` (24 lists).
 Every column is listed in [SAP_LIST_BLUEPRINT.md](../sharepoint/SAP_LIST_BLUEPRINT.md).
 
-**Lists made before 2026-12-23?** Two are new: `SAP_ErrorLog` (errors, for support) and `SAP_MachineNames` (machine
-manufacturers of the master list). The app also runs without them.
+**Lists made before 2026-12-29?** New since then: `SAP_RiskDecisions` (dashboard, Risks). New since 2026-12-23: `SAP_ErrorLog` (errors,
+for support) and `SAP_MachineNames` (machine manufacturers of the master list). The app also runs without them; the page says what is
+missing.
 
 1. Open the flow **SAP Create Lists**, paste the new `sharepoint/sap-lists.json` into **Compose**, save, run it once
-   more. Lists that exist stay as they are; the two new ones are added.
+   more. Lists that exist stay as they are; only the new ones are added.
 2. Do step 3 (connect) and step 4 (publish) again.
 
 ---
@@ -80,7 +81,7 @@ pac code init --environment <environment-id>    # only the first time; creates p
 
 After `pac code init`, open `power.config.json` and check `buildPath` is `./dist` (where `npm run build`
 puts the app) and the display name is "SAP Parts Automation".
-The script connects every list in `sharepoint/sap-lists.json` and must end with "All 23 lists connected."
+The script connects every list in `sharepoint/sap-lists.json` and must end with "All 24 lists connected."
 
 **With the `pa` CLI instead of `pac`** (it comes with `npm install`): `npm run pa -- auth login`,
 `npm run pa -- app init ...`, then `..\sharepoint\connect-lists.ps1 -Site <url> -Tool pa` and

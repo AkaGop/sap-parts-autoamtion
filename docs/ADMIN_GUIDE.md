@@ -27,11 +27,13 @@ On SharePoint, first follow [GO_LIVE.md](GO_LIVE.md) (lists, connect, publish, *
 | Role      | Can                                                                                                                       |
 | --------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Requester | upload quotes, create and edit parts, submit                                                                              |
-| Manager   | send back, cancel; read the audit log                                                                                     |
+| Manager   | send back, cancel; decide about risk parts; read the audit log                                                            |
 | Key user  | everything a requester and a manager can, plus text file, results and SAP numbers, check against SAP, master list, reference data |
 | Admin     | everything, including settings, roles and users                                                                           |
 
 Settings -> **Roles** changes the rights of a role or adds a new role. A user with several roles has the rights of all of them.
+Rights added later are not in roles saved before: Admin has them at once, for the others tick them once. New since 2026-12-29: **Decide about
+risk parts** (dashboard, Risks).
 Settings -> **Users**: deactivate people who leave instead of deleting them - their name stays on the records they touched.
 
 ## 4. Reference data

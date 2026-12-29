@@ -47,13 +47,23 @@ export function StatsTab({ tab }: { tab: StatTab }) {
           <Empty icon="inbox" title={t("listkpi.empty")} text={t("listkpi.emptyHint")} action={open} />
         </Panel>
       ) : (
-        <Figures tab={tab} data={load.data} open={open} />
+        <Figures tab={tab} data={load.data} open={open} reload={load.retry} />
       )}
     </>
   );
 }
 
-function Figures({ tab, data, open }: { tab: StatTab; data: StatData; open: React.ReactNode }) {
+function Figures({
+  tab,
+  data,
+  open,
+  reload,
+}: {
+  tab: StatTab;
+  data: StatData;
+  open: React.ReactNode;
+  reload: () => void;
+}) {
   const { ds } = useApp();
   const toast = useToast();
   const today = useMemo(() => new Date(), []);
@@ -83,8 +93,8 @@ function Figures({ tab, data, open }: { tab: StatTab; data: StatData; open: Reac
     if (all.length) keepKpis(ds, { day, longDays, values: managementKpis(all) }).catch(() => {});
   }, [ds, list, day, longDays]);
   const view = useMemo(
-    () => VIEWS[tab]({ data, parts, f, today, before, show: (pick) => setPicked({ tab, pick }) }),
-    [tab, data, parts, f, today, before],
+    () => VIEWS[tab]({ data, parts, f, today, before, reload, show: (pick) => setPicked({ tab, pick }) }),
+    [tab, data, parts, f, today, before, reload],
   );
   // what was clicked belongs to its tab
   const clicked = picked?.tab === tab ? picked.pick : null;

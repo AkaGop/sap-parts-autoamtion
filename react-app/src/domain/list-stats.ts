@@ -6,6 +6,7 @@
  */
 import { alnum } from "./duplicates";
 import { manufacturerFromUseFor, masterNum } from "./master-list";
+import { isClosed, type SavedDecision } from "./risk-decision";
 import { isDeleted } from "./spare-list";
 
 /** Parts in this SAP system are tests. */
@@ -160,6 +161,8 @@ export interface ListPart {
   days: number | null;
   /** its delivery takes longer than the setting allows */
   late: boolean;
+  /** what the team decided when it is a risk */
+  decision: SavedDecision | null;
   /** YYYY-MM-DD */
   date: string;
   missing: ListField[];
@@ -198,6 +201,8 @@ export interface ListRefs {
   /** the SAP supplier number of a name, "" = not known */
   supplierNo?: (name: string) => string;
   longDays?: number;
+  /** by the id of the part */
+  decisions?: ReadonlyMap<string, SavedDecision>;
 }
 
 /** One name per SAP supplier number: "467354   SHIN-EI KIKO (SKK)" and the name of the supplier list are the same. */
@@ -269,6 +274,7 @@ export function listParts(rows: readonly MasterLike[], refs: ListRefs): ListPart
       order: times(r.moq || 1),
       days,
       late: days !== null && days > longDays,
+      decision: refs.decisions?.get(r.id) ?? null,
       date: s(r.date),
       missing: LIST_FIELDS.filter((f) => s(r[f]) === ""),
     });
@@ -302,8 +308,10 @@ export const costOf = (parts: readonly ListPart[]) => cents(parts.reduce((n, p) 
 export const stockOf = (parts: readonly ListPart[]) => cents(parts.reduce((n, p) => n + (p.stock ?? 0), 0));
 export const isLate = (p: ListPart) => p.late;
 export const hasMinStock = (p: ListPart) => !!p.minStock;
-/** Nothing on the shelf is planned, and a new one takes long: the machine waits. */
-export const isRisk = (p: ListPart) => isLate(p) && !hasMinStock(p);
+/** Something is on the shelf, it stops no machine, or the team did what it decided (decision 130). */
+export const isCovered = (p: ListPart) => hasMinStock(p) || isClosed(p.decision);
+/** A new one takes long, and nothing covers it: the machine waits. */
+export const isRisk = (p: ListPart) => isLate(p) && !isCovered(p);
 
 export function averageDays(parts: readonly ListPart[]): number | null {
   const days = parts.flatMap((p) => (p.days === null ? [] : [p.days]));

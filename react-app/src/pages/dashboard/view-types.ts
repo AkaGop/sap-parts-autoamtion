@@ -16,6 +16,8 @@ export interface Input {
   /** the management figures of last month; null = none kept, or the filter counts other parts */
   before: KpiDay | null;
   show: Show;
+  /** something was saved on the tab: read again */
+  reload: () => void;
 }
 export interface View {
   tables: StatTable[];

@@ -49,6 +49,7 @@ A test fails when this file is out of date.
 | 19 | [SAP_AuditLog](#sap_auditlog) | Who changed what and when. Written by the app on every save; never edited. | 7 |
 | 20 | [SAP_ErrorLog](#sap_errorlog) | What went wrong in the app, for support. Written by the app only; nothing leaves the site. | 7 |
 | 21 | [SAP_MachineNames](#sap_machinenames) | Master list: the machine manufacturer that belongs to a Use for name. | 2 |
+| 22 | [SAP_RiskDecisions](#sap_riskdecisions) | Dashboard, Risks: what the team decided about a part with a long delivery and no minimum stock. | 8 |
 
 ## SAP_Parts
 
@@ -412,6 +413,21 @@ Master list: the machine manufacturer that belongs to a Use for name. App entity
 |---|---|---|---|---|---|
 | `use_for` | Use for | Single line of text | yes |  | unique |
 | `manufacturer` | Machine manufacturer | Single line of text | yes |  |  |
+
+## SAP_RiskDecisions
+
+Dashboard, Risks: what the team decided about a part with a long delivery and no minimum stock. App entity `riskDecisions`; record name: `name`.
+
+| Column | Label | SharePoint type | Required | Indexed | Notes |
+|---|---|---|---|---|---|
+| `name` | Part name | Single line of text |  |  |  |
+| `part` | Part | Single line of text | yes | yes | unique; Its row in the master list; a test part of C48: the part itself |
+| `stops` | Stops a machine | Yes/No | yes |  |  |
+| `action` | What we do | Choice |  |  | choices: stock, early, second, repair, accept |
+| `who` | Who | Single line of text |  |  |  |
+| `until` | Until | Date only |  |  |  |
+| `done` | Done | Yes/No |  |  |  |
+| `note` | Note | Multiple lines of text (plain) |  |  |  |
 
 ## Lists the storage adds
 

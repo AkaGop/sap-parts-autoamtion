@@ -286,13 +286,12 @@ it("every tab counts the same parts with the same filter, and a click shows them
   expect(screen.queryByText(/in parts without a delivery time/)).toBeNull();
 
   await openTab("risks");
-  expect(await values("risk", "no-stock", "days")).toEqual(["1", "2", "51.3 d"]);
-  expect(names()).toEqual(["Roller"]);
+  expect(await values("risk", "risk-none", "risk-overdue", "risk-accepted")).toEqual(["1", "1", "0", "0"]);
+  expect(screen.queryByTestId("stats-list-parts")).toBeNull();
   column("stats-delivery", 1);
   expect(names()).toEqual(["Belt", "Valve"]);
   for (const [tile, parts] of [
-    ["no-stock", ["Roller", "Belt"]],
-    ["days", ["Roller", "Belt", "Valve"]],
+    ["risk-none", ["Roller"]],
     ["risk", ["Roller"]],
   ] as const) {
     fireEvent.click(screen.getByTestId(`kpi-${tile}`));
@@ -304,7 +303,7 @@ it("every tab counts the same parts with the same filter, and a click shows them
   // the filter stays when the tab changes
   fireEvent.change(screen.getByLabelText(t("stats.which")), { target: { value: "tests" } });
   fireEvent.change(screen.getByLabelText(t("stats.year")), { target: { value: "2025" } });
-  expect(await value("no-stock")).toBe("3");
+  expect(await value("risk")).toBe("1");
 
   await openTab("work");
   expect(await values("lead", "first", "complete")).toEqual(["2 d", "50 %", "33.3 %"]);

@@ -2,17 +2,19 @@
 import { firstTry, STEPS, timePerPart, type Step } from "../../domain/analytics";
 import { deliverySteps, inStep } from "../../domain/dash-figures";
 import {
-  averageDays,
   costOf,
   groupParts,
   hasMinStock,
   inGroup,
+  isLate,
   isRisk,
   missingFields,
   type ListPart,
 } from "../../domain/list-stats";
 import { byOrder } from "../../domain/management";
+import { RISK_STATES, riskState } from "../../domain/risk-decision";
 import { t, type TextKey } from "../../i18n/t";
+import type { StatTable } from "../../services/stats-service";
 import { BarList, ColumnChart } from "../../ui/charts";
 import { Empty, Panel } from "../../ui/kit";
 import {
@@ -25,9 +27,11 @@ import {
   longest,
   nameOf,
   orderColumn,
+  partName,
   Tile,
   type Pick,
 } from "./figure-kit";
+import { RiskList } from "./RiskList";
 import { showCell } from "./StatTableView";
 import type { Input, View } from "./view-types";
 
@@ -35,19 +39,75 @@ const share = (n: number, of: number) => (of ? Math.round((n / of) * 1000) / 10 
 
 // ------------------------------------------------------------------ which part can stop a machine
 
-export function risksView({ data, parts, show }: Input): View {
-  const atRisk = parts.filter(isRisk);
+export function risksView({ data, parts, today, show, reload }: Input): View {
+  const day = today.toISOString().slice(0, 10);
+  const stateOf = (p: ListPart) => riskState(p.decision, day);
+  const { longDays } = data.list;
+  const candidates = parts
+    .filter((p) => isLate(p) && !hasMinStock(p))
+    .sort((a, b) => RISK_STATES.indexOf(stateOf(a)) - RISK_STATES.indexOf(stateOf(b)) || byOrder(a, b));
+  const open = candidates.filter(isRisk);
   const risk: Pick = { title: t("stats.stock.risk"), has: isRisk, sort: byOrder, more: [orderColumn] };
   const steps = deliverySteps(parts);
-  const machines = groupParts(atRisk, "machine");
+  const machines = groupParts(open, "machine");
   const series = [
     { key: "stock", label: t("stats.stock.with") },
     { key: "none", label: t("stats.stock.without") },
   ] as const;
-  const days = t("stats.stock.days");
-  const none = t("stats.stock.none");
+  const yesNo = (v: boolean) => (v ? t("common.yes") : t("common.no"));
+  const list: StatTable = {
+    key: "risks",
+    title: t("risk.table"),
+    columns: [
+      { label: t("listkpi.col.part") },
+      { label: t("listkpi.col.machine") },
+      { label: t("listkpi.field.lead_time"), kind: "days" },
+      { label: orderColumn.label, kind: "eur" },
+      { label: t("risk.col.state") },
+      { label: t("risk.field.stops") },
+      { label: t("risk.field.action") },
+      { label: t("risk.field.who") },
+      { label: t("risk.field.until") },
+      { label: t("risk.field.note") },
+    ],
+    rows: candidates.map((p) => {
+      const d = p.decision;
+      return [
+        partName(p),
+        p.machine,
+        p.days,
+        p.order,
+        t(`risk.state.${stateOf(p)}`),
+        d && yesNo(!!d.stops),
+        d?.action ? t(`risk.action.${d.action}`) : null,
+        d?.who ?? null,
+        d?.until ?? null,
+        d?.note ?? null,
+      ];
+    }),
+  };
+  const count = (state: "none" | "overdue" | "accepted") => {
+    const title = t(`risk.kpi.${state}`);
+    return (
+      <Tile
+        id={`risk-${state}`}
+        label={title}
+        value={showCell(candidates.filter((p) => stateOf(p) === state).length)}
+        sub={t(`risk.kpi.${state}Sub`)}
+        onClick={() =>
+          show({
+            title,
+            has: (p) => isLate(p) && !hasMinStock(p) && stateOf(p) === state,
+            sort: byOrder,
+            more: [orderColumn],
+          })
+        }
+      />
+    );
+  };
   return {
     tables: [
+      list,
       {
         key: "risks-steps",
         title: t("stats.stock.steps"),
@@ -57,34 +117,23 @@ export function risksView({ data, parts, show }: Input): View {
         ],
         rows: steps.map((s, i) => [deliveryLabel(i), s.stock, s.none]),
       },
-      groupTable("risks-machines", risk.title, t("listkpi.col.machine"), machines),
+      groupTable("risks-machines", t("stats.stock.machines"), t("listkpi.col.machine"), machines),
     ],
-    first: risk,
     body: (
       <>
         <div className="kpi-row" data-testid="stats-tiles">
           <Tile
             id="risk"
             label={risk.title}
-            value={showCell(atRisk.length)}
-            sub={t("stats.stock.riskSub", { days: data.list.longDays, cost: euro(costOf(atRisk)) })}
+            value={showCell(open.length)}
+            sub={t("stats.stock.riskSub", { days: longDays, cost: euro(costOf(open)) })}
             onClick={() => show(risk)}
           />
-          <Tile
-            id="no-stock"
-            label={none}
-            value={showCell(parts.filter((p) => !hasMinStock(p)).length)}
-            sub={t("stats.stock.noneSub")}
-            onClick={() => show({ title: none, has: (p) => !hasMinStock(p), sort: longest })}
-          />
-          <Tile
-            id="days"
-            label={days}
-            value={showCell(averageDays(parts), "days")}
-            sub={t("stats.stock.daysSub")}
-            onClick={() => show({ title: days, has: (p) => p.days !== null, sort: longest })}
-          />
+          {count("none")}
+          {count("overdue")}
+          {count("accepted")}
         </div>
+        <RiskList parts={candidates} table={list} reload={reload} />
         <div className="dash-grid">
           <Panel title={t("stats.stock.steps")} icon="chart">
             <ColumnChart

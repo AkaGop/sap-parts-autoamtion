@@ -13,6 +13,7 @@ import { writeExport } from "./export-service";
 import { kpiHistory, type KpiDay } from "./kpi-history-service";
 import { machineNames } from "./masterlist-service";
 import { listQuotes, supplierNoFor } from "./quote-service";
+import { riskDecisions } from "./risk-service";
 import { getSetting } from "./settings-service";
 
 export interface StatData {
@@ -29,7 +30,7 @@ export interface StatData {
 }
 
 export async function loadStatData(ds: DataService): Promise<StatData> {
-  const [master, parts, quotes, lines, runs, rates, suppliers, aliases, machines, long, history] =
+  const [master, parts, quotes, lines, runs, rates, suppliers, aliases, machines, long, history, decisions] =
     await Promise.all([
       ds.repo("masterList").all(),
       ds.repo("parts").all(),
@@ -42,6 +43,7 @@ export async function loadStatData(ds: DataService): Promise<StatData> {
       machineNames(ds),
       getSetting<string>(ds, "dashboard.longDelivery"),
       kpiHistory(ds),
+      riskDecisions(ds),
     ]);
   const plain = (no: string) => no.replace(/^0+/, "");
   const names = new Map(suppliers.map((s) => [plain(s.supplier_no), s.name]));
@@ -61,6 +63,7 @@ export async function loadStatData(ds: DataService): Promise<StatData> {
         suppliers: names,
         supplierNo,
         longDays: Number(long),
+        decisions,
       },
     ),
     parts: parts as unknown as StatPart[],
