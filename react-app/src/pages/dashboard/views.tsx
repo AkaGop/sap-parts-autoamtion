@@ -1,25 +1,20 @@
 /**
- * The tabs of the dashboard below the filter (decision 128). Each one gets the same parts, already filtered, and says
- * which tables go to the Excel and which parts the table at the end shows first.
+ * The tabs of the dashboard below the filter (decisions 128 and 129). Each one answers its own question and gets the same
+ * parts, already filtered. A figure has one home: it is on one tab only (tests/unit/list-tab.test.tsx checks it).
  */
+import { firstTry, priceComparison, STEPS, timePerPart, type Step } from "../../domain/analytics";
 import {
-  priceComparison,
-  STEPS,
-  timePerPart,
-  WAIT_LIMIT_DAYS,
-  waitingTooLong,
-  type Step,
-} from "../../domain/analytics";
-import {
-  averagePrice,
   bySlowest,
   DELIVERY_STEPS,
   deliverySteps,
   hasLine,
+  inPeriod,
   inStep,
   listOffers,
+  MAIN_SHARE,
+  mainCostParts,
   partsFor,
-  partsPerLine,
+  perLine,
   periodsOf,
   perPeriodSum,
   quoteValues,
@@ -28,10 +23,12 @@ import {
 } from "../../domain/dash-figures";
 import {
   averageDays,
+  byCost,
   costOf,
   groupParts,
-  isLate,
-  isMoqAbove,
+  hasMinStock,
+  inGroup,
+  isRisk,
   LONG_DELIVERY_DAYS,
   missingFields,
   stockOf,
@@ -39,19 +36,17 @@ import {
 } from "../../domain/list-stats";
 import { t, type TextKey } from "../../i18n/t";
 import type { StatData, StatTable } from "../../services/stats-service";
-import { hrefFor } from "../../shell/routes";
 import { BarList, ColumnChart } from "../../ui/charts";
 import { Empty, Panel } from "../../ui/kit";
-import { partLabel, statusLabel } from "../parts/part-format";
 import {
   countTable,
   euro,
   fieldName,
-  GROUP_COLUMNS,
   GroupBars,
-  groupCells,
   groupTable,
   longest,
+  nameOf,
+  partName,
   PeriodChart,
   periodTable,
   showGroup,
@@ -62,7 +57,7 @@ import {
 } from "./figure-kit";
 import { showCell, StatTableView } from "./StatTableView";
 
-export type StatTab = "list" | "suppliers" | "parts" | "prices" | "time";
+export type StatTab = "list" | "suppliers" | "stock" | "savings" | "work";
 
 interface Input {
   data: StatData;
@@ -79,355 +74,316 @@ export interface View {
   body: React.ReactNode;
 }
 
-const ALL: Pick["has"] = () => true;
-const system = (f: DashFilter) => ({ year: f.year, system: f.tests ? null : "P50" });
-const per = (f: DashFilter, year: TextKey, month: TextKey) => t(f.year === null ? year : month);
-const ones = (dates: readonly string[]) => dates.map((date) => ({ date, value: 1 }));
-const costs = (parts: readonly ListPart[]) => parts.map((p) => ({ date: p.date, value: p.cost ?? 0 }));
+const share = (n: number, of: number) => (of ? Math.round((n / of) * 1000) / 10 : null);
 
-function PartsTile({ parts, sub, show }: { parts: readonly ListPart[]; sub?: string; show: Show }) {
-  return (
-    <Tile
-      id="parts"
-      label={t("listkpi.tile.parts")}
-      value={showCell(parts.length)}
-      sub={sub}
-      onClick={() => show({ title: t("listkpi.allParts"), has: ALL })}
-    />
-  );
-}
-function CostTile({ parts, show }: { parts: readonly ListPart[]; show: Show }) {
-  const label = t("listkpi.tile.cost");
-  return (
-    <Tile
-      id="cost"
-      label={label}
-      value={euro(costOf(parts))}
-      sub={t("listkpi.tile.costSub")}
-      onClick={() => show({ title: label, has: (p) => p.cost !== null })}
-    />
-  );
-}
-function DeliveryTiles({ parts, show }: { parts: readonly ListPart[]; show: Show }) {
-  const late = t("listkpi.tile.late", { days: LONG_DELIVERY_DAYS });
-  return (
-    <>
-      <Tile
-        id="days"
-        label={t("listkpi.tile.days")}
-        value={showCell(averageDays(parts), "days")}
-        onClick={() => show({ title: t("listkpi.tile.days"), has: (p) => p.days !== null, sort: longest })}
-      />
-      <Tile
-        id="late"
-        label={late}
-        value={showCell(parts.filter(isLate).length)}
-        sub={t("listkpi.tile.lateSub")}
-        onClick={() => show({ title: late, has: isLate, sort: longest })}
-      />
-    </>
-  );
-}
+// ------------------------------------------------------------------ what do we have, and what is it worth
 
 function listView({ parts, f, show }: Input): View {
-  const suppliers = groupParts(parts, "supplier");
   const machines = groupParts(parts, "machine");
-  const types = groupParts(parts, "type");
-  const missing = missingFields(parts);
+  const lines = perLine(parts);
+  const ids = new Set(mainCostParts(parts).map((p) => p.id));
+  const main: Pick = { title: t("stats.list.main"), has: (p) => ids.has(p.id) };
   const periods = periodsOf(
     parts.map((p) => p.date),
     f.year,
   );
-  const added = perPeriodSum(ones(parts.map((p) => p.date)), periods);
-  const addedTitle = per(f, "listkpi.perYear", "listkpi.perMonth");
-  const all = groupTable("list-suppliers", t("listkpi.suppliers"), t("stats.col.supplier"), suppliers);
+  const added = perPeriodSum(
+    parts.map((p) => ({ date: p.date, value: p.cost ?? 0 })),
+    periods,
+  );
+  const addedTitle = t(f.year === null ? "stats.list.years" : "stats.list.months");
+  const cost = t("stats.list.cost");
+  const lineTable: StatTable = {
+    key: "list-lines",
+    title: t("stats.list.lines"),
+    columns: [
+      { label: t("stats.col.line") },
+      { label: t("stats.col.parts"), kind: "number" },
+      { label: t("listkpi.col.cost"), kind: "eur" },
+    ],
+    rows: lines.map((l) => [l.name, l.parts, l.cost]),
+  };
   return {
     tables: [
-      all,
-      groupTable("list-machines", t("listkpi.machines"), t("listkpi.col.machine"), machines),
-      groupTable("list-types", t("listkpi.types"), t("stats.col.type"), types),
-      periodTable("list-added", addedTitle, periods, [{ label: t("stats.col.parts"), values: added }]),
-      countTable(
-        "list-missing",
-        t("listkpi.missing"),
-        t("listkpi.col.field"),
-        missing.map((m) => ({ name: fieldName(m.field), count: m.count })),
-      ),
+      groupTable("list-machines", t("stats.list.machines"), t("listkpi.col.machine"), machines),
+      periodTable("list-added", addedTitle, periods, [
+        { label: t("listkpi.col.cost"), values: added, kind: "eur" },
+      ]),
+      ...(lines.length ? [lineTable] : []),
     ],
-    first: { title: t("listkpi.expensive"), has: ALL },
+    first: main,
     body: (
       <>
         <div className="kpi-row" data-testid="stats-tiles">
-          <PartsTile
-            parts={parts}
-            sub={t("listkpi.tile.partsSub", { count: suppliers.filter((g) => g.name).length })}
-            show={show}
-          />
-          <CostTile parts={parts} show={show} />
           <Tile
-            id="stock"
-            label={t("listkpi.tile.stock")}
-            value={euro(stockOf(parts))}
-            sub={t("listkpi.tile.stockSub", { count: parts.filter((p) => p.stock !== null).length })}
-            onClick={() =>
-              show({
-                title: t("listkpi.tile.stock"),
-                has: (p) => p.stock !== null,
-                sort: (a, b) => b.stock! - a.stock!,
-              })
-            }
+            id="parts"
+            label={t("stats.list.parts")}
+            value={showCell(parts.length)}
+            onClick={() => show({ title: t("listkpi.allParts"), has: () => true })}
           />
-          <DeliveryTiles parts={parts} show={show} />
           <Tile
-            id="moq"
-            label={t("listkpi.tile.moq")}
-            value={showCell(parts.filter(isMoqAbove).length)}
-            sub={t("listkpi.tile.moqSub")}
-            onClick={() => show({ title: t("listkpi.tile.moq"), has: isMoqAbove })}
+            id="cost"
+            label={cost}
+            value={euro(costOf(parts))}
+            sub={t("stats.list.costSub")}
+            onClick={() => show({ title: cost, has: (p) => p.cost !== null })}
+          />
+          <Tile
+            id="main"
+            label={main.title}
+            value={showCell(ids.size)}
+            sub={t("stats.list.mainSub", { share: MAIN_SHARE })}
+            onClick={() => show(main)}
           />
         </div>
         <div className="dash-grid">
           <GroupBars
-            testId="stats-supplier-cost"
-            title={t("listkpi.supplierCost")}
-            groups={suppliers}
-            value={(g) => g.cost}
-            format={euro}
-            onPick={showGroup(show, "supplier")}
-          />
-          <GroupBars
-            testId="stats-supplier-parts"
-            title={t("listkpi.supplierParts")}
-            groups={suppliers}
-            value={(g) => g.parts}
-            onPick={showGroup(show, "supplier")}
-          />
-          <StatTableView
-            table={all}
-            wide
-            hint={t("listkpi.clickHint")}
-            onPick={(i) => showGroup(show, "supplier")(suppliers[i]!)}
-          />
-          <GroupBars
             testId="stats-machine-cost"
-            title={t("listkpi.machineCost")}
+            title={t("stats.list.machines")}
             groups={machines}
             value={(g) => g.cost}
             format={euro}
             onPick={showGroup(show, "machine")}
           />
-          <GroupBars
-            testId="stats-type-cost"
-            title={t("listkpi.typeCost")}
-            groups={types}
-            value={(g) => g.cost}
-            format={euro}
-            onPick={showGroup(show, "type")}
-          />
           <PeriodChart
             testId="stats-added"
             title={addedTitle}
             periods={periods}
-            series={[{ key: "count", label: t("stats.col.parts"), values: added }]}
+            values={added}
+            label={t("listkpi.col.cost")}
+            onPick={(period) =>
+              show({ title: t("stats.list.added", { period }), has: (p) => inPeriod(p, period) })
+            }
           />
-          <Panel title={t("listkpi.missing")} icon="edit">
-            <p className="hint group-sub">{t("listkpi.missingHint")}</p>
-            <BarList
-              testId="stats-missing"
-              label={t("listkpi.missing")}
-              wide
-              onPick={(key) =>
-                show({
-                  title: t("listkpi.without", { field: fieldName(key) }),
-                  has: (p) => (p.missing as string[]).includes(key),
-                })
-              }
-              rows={missing.map((m) => ({ key: m.field, label: fieldName(m.field), value: m.count }))}
+          {lines.length ? (
+            <TopBars
+              testId="stats-lines"
+              title={lineTable.title}
+              hint={t("stats.list.linesHint")}
+              format={euro}
+              rows={lines.map((l) => ({ key: l.name, label: l.name, value: l.cost }))}
+              onPick={(line) => show({ title: line, has: (p) => hasLine(p, line) })}
             />
-          </Panel>
+          ) : null}
         </div>
       </>
     ),
   };
 }
 
+// ------------------------------------------------------------------ who do we depend on
+
 function suppliersView({ data, parts, f, show }: Input): View {
-  const { quotes } = quoteValues(data.quotes, data.lines, f.year);
-  const every = partsFor(data.list.parts, { ...f, year: null });
-  const rows = supplierRows(parts, quotes, { parts: every, quotes: data.quotes }, f.year);
-  const withParts = rows.filter((r) => r.parts && r.name).length;
-  const onlyQuotes = rows.filter((r) => !r.parts).length;
-  const periods = periodsOf([...parts.map((p) => p.date), ...quotes.map((q) => q.date)], f.year);
-  const series = [
-    {
-      key: "quotes",
-      label: t("stats.col.quotes"),
-      values: perPeriodSum(ones(quotes.map((q) => q.date)), periods),
-    },
-    {
-      key: "parts",
-      label: t("stats.col.parts"),
-      values: perPeriodSum(ones(parts.map((p) => p.date)), periods),
-    },
-  ];
-  const periodTitle = per(f, "stats.suppliers.years", "stats.suppliers.months");
+  const { quotes, withoutRate } = quoteValues(data.quotes, data.lines, f.year);
+  const rows = supplierRows(parts, quotes, {
+    parts: partsFor(data.list.parts, { ...f, year: null }),
+    quotes: data.quotes,
+  });
+  const named = rows.filter((r) => r.name);
+  const withParts = named.filter((r) => r.parts);
+  const onlyQuotes = named.length - withParts.length;
+  const biggest = withParts.find((r) => r.cost);
+  const slowest = bySlowest(withParts)[0];
+  const pick = showGroup(show, "supplier");
   const table: StatTable = {
     key: "suppliers",
-    title: t("listkpi.suppliers"),
+    title: t("stats.suppliers.table"),
     columns: [
-      ...GROUP_COLUMNS(t("stats.col.supplier")),
+      { label: t("stats.col.supplier") },
+      { label: t("stats.col.machines") },
+      { label: t("listkpi.col.days"), kind: "days" },
+      { label: t("stats.col.longest"), kind: "days" },
+      { label: t("stats.col.averagePrice"), kind: "eur" },
       { label: t("stats.col.quotes"), kind: "number" },
       { label: t("stats.col.value"), kind: "eur" },
       { label: t("stats.col.since") },
-      ...(f.year === null ? [] : [{ label: t("stats.col.new") }]),
     ],
     rows: rows.map((r) => [
-      ...groupCells(r),
+      nameOf(r.name),
+      r.machines.join(", "),
+      r.days,
+      r.longest,
+      r.averagePrice,
       r.quotes,
       r.quoted,
       r.since,
-      ...(f.year === null ? [] : [r.isNew ? t("stats.yes") : null]),
     ]),
   };
-  const pick = showGroup(show, "supplier");
   return {
-    tables: [table, periodTable("suppliers-periods", periodTitle, periods, series)],
+    tables: [groupTable("suppliers-costs", t("stats.suppliers.cost"), t("stats.col.supplier"), rows), table],
     body: (
       <>
         <div className="kpi-row" data-testid="stats-tiles">
           <Tile
             id="suppliers"
-            label={t("stats.tab.suppliers")}
-            value={showCell(withParts)}
-            sub={
-              onlyQuotes
-                ? t("stats.suppliers.onlyQuotes", { count: onlyQuotes })
-                : t("stats.suppliers.withParts")
+            label={t("stats.suppliers.count")}
+            value={showCell(withParts.length)}
+            sub={onlyQuotes ? t("stats.suppliers.onlyQuotes", { count: onlyQuotes }) : undefined}
+          />
+          <Tile
+            id="biggest"
+            label={t("stats.suppliers.biggest")}
+            value={showCell(biggest?.costShare, "percent")}
+            sub={biggest ? t("stats.suppliers.biggestSub", { name: biggest.name }) : undefined}
+            onClick={biggest && (() => pick(biggest))}
+          />
+          <Tile
+            id="slowest"
+            label={t("stats.suppliers.slowest")}
+            value={showCell(slowest?.days, "days")}
+            sub={slowest ? t("stats.suppliers.slowestSub", { name: slowest.name }) : undefined}
+            onClick={
+              slowest &&
+              (() =>
+                show({
+                  title: slowest.name,
+                  has: (p) => inGroup(p, "supplier", slowest.key),
+                  sort: longest,
+                }))
             }
           />
-          {f.year === null ? null : (
-            <Tile
-              id="new-suppliers"
-              label={t("stats.suppliers.new", { year: f.year })}
-              value={showCell(rows.filter((r) => r.isNew).length)}
-            />
-          )}
-          <PartsTile parts={parts} show={show} />
-          <CostTile parts={parts} show={show} />
-          <DeliveryTiles parts={parts} show={show} />
-          <Tile id="quotes" label={t("stats.col.quotes")} value={showCell(quotes.length)} />
         </div>
         <div className="dash-grid">
           <GroupBars
-            testId="stats-suppliers-top"
-            title={t("listkpi.supplierParts")}
-            groups={rows}
-            value={(g) => g.parts}
-            onPick={pick}
-          />
-          <GroupBars
             testId="stats-supplier-cost"
-            title={t("listkpi.supplierCost")}
+            title={t("stats.suppliers.cost")}
             groups={rows}
             value={(g) => g.cost}
             format={euro}
             onPick={pick}
           />
-          <StatTableView table={table} wide hint={t("stats.suppliers.hint")} onPick={(i) => pick(rows[i]!)} />
-          <PeriodChart
-            testId="stats-suppliers-months"
-            title={periodTitle}
-            periods={periods}
-            series={series}
+          <GroupBars
+            testId="stats-supplier-parts"
+            title={t("stats.suppliers.parts")}
+            groups={rows}
+            value={(g) => g.parts}
+            onPick={pick}
           />
-          <DeliveryBars parts={parts} show={show} />
+          <StatTableView
+            table={table}
+            wide
+            hint={[
+              t("stats.suppliers.hint"),
+              withoutRate ? t("stats.suppliers.noRate", { count: withoutRate }) : "",
+            ].join(" ")}
+            onPick={(i) => pick(rows[i]!)}
+          />
         </div>
       </>
     ),
   };
 }
 
-function DeliveryBars({ parts, show }: { parts: readonly ListPart[]; show: Show }) {
-  return (
-    <GroupBars
-      testId="stats-supplier-days"
-      title={t("stats.time.supplierDays")}
-      groups={bySlowest(groupParts(parts, "supplier"))}
-      value={(g) => g.days!}
-      format={(v) => showCell(v, "days")}
-      sum={false}
-      onPick={showGroup(show, "supplier")}
-    />
-  );
-}
+// ------------------------------------------------------------------ which part can stop a machine
 
-function partsView({ parts, f, show }: Input): View {
-  const types = groupParts(parts, "type").sort((a, b) => b.parts - a.parts);
-  const periods = periodsOf(
-    parts.map((p) => p.date),
-    f.year,
-  );
-  const added = perPeriodSum(ones(parts.map((p) => p.date)), periods);
-  const addedTitle = per(f, "listkpi.perYear", "listkpi.perMonth");
-  const lines = partsPerLine(parts);
-  const groups = (["supplier", "manufacturer", "machine"] as const).map((by) => ({
-    by,
-    title: t(`stats.parts.${by}`),
-    rows: groupParts(parts, by).sort((a, b) => b.parts - a.parts),
-  }));
-  const count = (g: { name: string; parts: number }) => ({ name: g.name, count: g.parts });
+const deliveryLabel = (i: number) => {
+  const [from, to] = DELIVERY_STEPS[i]!;
+  return to === Infinity ? t("stats.stock.over", { from: from - 1 }) : t("stats.stock.range", { from, to });
+};
+
+function stockView({ parts, show }: Input): View {
+  const atRisk = parts.filter(isRisk);
+  const risk: Pick = { title: t("stats.stock.risk"), has: isRisk, sort: longest };
+  const steps = deliverySteps(parts);
+  const machines = groupParts(atRisk, "machine");
+  const stocked = parts.filter((p) => p.stock).sort((a, b) => b.stock! - a.stock!);
+  const stock = t("stats.stock.value");
+  const series = [
+    { key: "stock", label: t("stats.stock.with") },
+    { key: "none", label: t("stats.stock.without") },
+  ] as const;
+  const days = t("stats.stock.days");
+  const none = t("stats.stock.none");
   return {
     tables: [
-      periodTable("parts-periods", addedTitle, periods, [{ label: t("stats.col.parts"), values: added }]),
-      countTable("parts-types", t("stats.parts.types"), t("stats.col.type"), types.map(count)),
-      ...groups.map((g) => countTable(`parts-${g.by}`, g.title, g.title, g.rows.map(count))),
-      countTable("parts-lines", t("stats.parts.lines"), t("stats.col.line"), lines),
+      {
+        key: "stock-steps",
+        title: t("stats.stock.steps"),
+        columns: [
+          { label: t("listkpi.field.lead_time") },
+          ...series.map((x) => ({ label: x.label, kind: "number" as const })),
+        ],
+        rows: steps.map((s, i) => [deliveryLabel(i), s.stock, s.none]),
+      },
+      groupTable("stock-machines", risk.title, t("listkpi.col.machine"), machines),
+      {
+        key: "stock-value",
+        title: t("stats.stock.top"),
+        columns: [
+          { label: t("listkpi.col.part") },
+          { label: t("stats.col.supplier") },
+          { label: t("listkpi.field.min_stock"), kind: "number" },
+          { label: t("listkpi.col.stock"), kind: "eur" },
+        ],
+        rows: stocked.map((p) => [partName(p), p.supplier, p.minStock, p.stock]),
+      },
     ],
+    first: risk,
     body: (
       <>
         <div className="kpi-row" data-testid="stats-tiles">
-          <PartsTile parts={parts} show={show} />
-          {types.slice(0, 4).map((g) => (
-            <Tile
-              key={g.key}
-              id={`type-${g.key || "none"}`}
-              label={g.name || t("stats.parts.noType")}
-              value={showCell(g.parts)}
-              sub={t("stats.parts.share", { n: g.partsShare })}
-              onClick={() => showGroup(show, "type")(g)}
-            />
-          ))}
+          <Tile
+            id="risk"
+            label={risk.title}
+            value={showCell(atRisk.length)}
+            sub={t("stats.stock.riskSub", { days: LONG_DELIVERY_DAYS, cost: euro(costOf(atRisk)) })}
+            onClick={() => show(risk)}
+          />
+          <Tile
+            id="no-stock"
+            label={none}
+            value={showCell(parts.filter((p) => !hasMinStock(p)).length)}
+            sub={t("stats.stock.noneSub")}
+            onClick={() => show({ title: none, has: (p) => !hasMinStock(p), sort: longest })}
+          />
+          <Tile
+            id="stock"
+            label={stock}
+            value={euro(stockOf(parts))}
+            sub={t("stats.stock.valueSub", { count: stocked.length })}
+            onClick={() => show({ title: stock, has: (p) => !!p.stock, sort: (a, b) => b.stock! - a.stock! })}
+          />
+          <Tile
+            id="days"
+            label={days}
+            value={showCell(averageDays(parts), "days")}
+            sub={t("stats.stock.daysSub")}
+            onClick={() => show({ title: days, has: (p) => p.days !== null, sort: longest })}
+          />
         </div>
         <div className="dash-grid">
-          <PeriodChart
-            testId="stats-parts-months"
-            title={addedTitle}
-            periods={periods}
-            series={[{ key: "count", label: t("stats.col.parts"), values: added }]}
-          />
-          <GroupBars
-            testId="stats-parts-types"
-            title={t("stats.parts.types")}
-            groups={types}
-            value={(g) => g.parts}
-            onPick={showGroup(show, "type")}
-          />
-          {groups.map((g) => (
-            <GroupBars
-              key={g.by}
-              testId={`stats-parts-${g.by}`}
-              title={g.title}
-              groups={g.rows}
-              value={(x) => x.parts}
-              onPick={showGroup(show, g.by)}
+          <Panel title={t("stats.stock.steps")} icon="chart">
+            <ColumnChart
+              testId="stats-delivery"
+              label={t("stats.stock.steps")}
+              rowLabel={t("listkpi.field.lead_time")}
+              series={series}
+              rows={steps.map((values, i) => ({ label: deliveryLabel(i), values: { ...values } }))}
+              onPick={(i) => show({ title: deliveryLabel(i), has: (p) => inStep(p, i), sort: longest })}
             />
-          ))}
+          </Panel>
+          <GroupBars
+            testId="stats-risk-machines"
+            title={t("stats.stock.machines")}
+            groups={machines}
+            value={(g) => g.parts}
+            onPick={(g) =>
+              show({
+                title: `${risk.title}, ${nameOf(g.name)}`,
+                has: (p) => isRisk(p) && inGroup(p, "machine", g.key),
+                sort: longest,
+              })
+            }
+          />
           <TopBars
-            testId="stats-parts-lines"
-            title={t("stats.parts.lines")}
-            empty={t("stats.parts.linesHint")}
-            rows={lines.map((l) => ({ key: l.name, label: l.name, value: l.count }))}
-            onPick={(line) => show({ title: line, has: (p) => hasLine(p, line) })}
+            testId="stats-stock-value"
+            title={t("stats.stock.top")}
+            format={euro}
+            rows={stocked.map((p) => ({ key: p.id, label: partName(p), value: p.stock! }))}
+            onPick={(id) => {
+              const part = stocked.find((p) => p.id === id)!;
+              show({ title: partName(part), has: (p) => p.id === id });
+            }}
           />
         </div>
       </>
@@ -435,36 +391,23 @@ function partsView({ parts, f, show }: Input): View {
   };
 }
 
-function pricesView({ data, parts, f, show }: Input): View {
-  const { quotes, withoutRate } = quoteValues(data.quotes, data.lines, f.year);
-  const suppliers = groupParts(parts, "supplier");
-  const highest: Pick = {
-    title: t("stats.prices.highest"),
-    has: (p) => p.each !== null,
-    sort: (a, b) => b.each! - a.each!,
+// ------------------------------------------------------------------ where can we save money
+
+function savingsView({ data, parts, f, show }: Input): View {
+  const extra = parts.filter((p) => p.extra).sort((a, b) => b.extra! - a.extra! || byCost(a, b));
+  const sum = extra.reduce((n, p) => n + p.extra!, 0);
+  const moq: Pick = {
+    title: t("stats.savings.moqParts"),
+    has: (p) => !!p.extra,
+    sort: (a, b) => b.extra! - a.extra!,
   };
-  const top = parts.reduce<ListPart | null>((a, b) => ((b.each ?? 0) > (a?.each ?? 0) ? b : a), null);
-  const none = parts.filter((p) => p.each === null).length;
-  const periods = periodsOf([...parts.map((p) => p.date), ...quotes.map((q) => q.date)], f.year);
-  const series = [
-    {
-      key: "cost",
-      label: t("listkpi.col.cost"),
-      values: perPeriodSum(costs(parts), periods),
-      kind: "eur" as const,
-    },
-    {
-      key: "quoted",
-      label: t("stats.col.value"),
-      values: perPeriodSum(quotes, periods),
-      kind: "eur" as const,
-    },
-  ];
-  const periodTitle = per(f, "stats.prices.years", "stats.prices.months");
-  const offers = listOffers(data.list.parts.filter((p) => f.tests || !p.test));
-  const same: StatTable = {
-    key: "prices-same",
-    title: t("stats.prices.same"),
+  const offers = listOffers(partsFor(data.list.parts, { ...f, year: null }));
+  const prices = priceComparison([...data.quotes, ...offers.quotes], [...data.lines, ...offers.lines]);
+  const different = prices.filter((p) => p.spread);
+  const saving = different.reduce((n, p) => n + p.saving, 0);
+  const table: StatTable = {
+    key: "savings-prices",
+    title: t("stats.savings.table"),
     columns: [
       { label: t("stats.col.partNo") },
       { label: t("stats.col.description") },
@@ -477,8 +420,9 @@ function pricesView({ data, parts, f, show }: Input): View {
       { label: t("stats.col.latest"), kind: "eur" },
       { label: t("stats.col.latestAt") },
       { label: t("stats.col.change"), kind: "percent" },
+      { label: t("stats.col.saving"), kind: "eur" },
     ],
-    rows: priceComparison([...data.quotes, ...offers.quotes], [...data.lines, ...offers.lines]).map((p) => [
+    rows: prices.map((p) => [
       p.mfr_part_no,
       p.description,
       p.offers,
@@ -490,194 +434,190 @@ function pricesView({ data, parts, f, show }: Input): View {
       p.latest,
       p.latestAt,
       p.change,
+      p.saving,
     ]),
   };
   return {
     tables: [
-      groupTable("prices-suppliers", t("listkpi.supplierCost"), t("stats.col.supplier"), suppliers),
-      periodTable("prices-periods", periodTitle, periods, series),
-      same,
+      {
+        key: "savings-moq",
+        title: t("stats.savings.moq"),
+        columns: [
+          { label: t("listkpi.col.part") },
+          { label: t("stats.col.supplier") },
+          { label: t("listkpi.col.qty"), kind: "number" },
+          { label: t("listkpi.col.moq"), kind: "number" },
+          { label: t("stats.col.extra"), kind: "eur" },
+        ],
+        rows: extra.map((p) => [partName(p), p.supplier, p.quantity, p.moq, p.extra]),
+      },
+      table,
     ],
-    first: highest,
+    first: moq,
     body: (
       <>
         <div className="kpi-row" data-testid="stats-tiles">
-          <CostTile parts={parts} show={show} />
           <Tile
-            id="average"
-            label={t("stats.prices.average")}
-            value={showCell(averagePrice(parts), "eur")}
-            sub={t("stats.prices.averageSub")}
-            onClick={() => show(highest)}
+            id="moq"
+            label={t("stats.savings.moq")}
+            value={euro(sum)}
+            sub={t("stats.savings.moqSub", { count: extra.length })}
+            onClick={() => show(moq)}
           />
           <Tile
-            id="highest"
-            label={t("stats.prices.top")}
-            value={showCell(top?.each, "eur")}
-            sub={top?.description}
-            onClick={() => show(highest)}
+            id="same"
+            label={t("stats.savings.same")}
+            value={showCell(different.length)}
+            sub={
+              prices.length
+                ? t("stats.savings.sameSub", { saving: euro(saving) })
+                : t("stats.savings.sameNone")
+            }
           />
           <Tile
-            id="no-price"
-            label={t("stats.prices.none")}
-            value={showCell(none)}
-            sub={t("stats.prices.noneSub")}
-            onClick={() => show({ title: t("stats.prices.none"), has: (p) => p.each === null })}
-          />
-          <Tile
-            id="quoted"
-            label={t("stats.col.value")}
-            value={euro(quotes.reduce((n, q) => n + q.value, 0))}
-            sub={t("stats.prices.quotes", { count: quotes.length })}
+            id="up"
+            label={t("stats.savings.up")}
+            value={showCell(prices.filter((p) => (p.change ?? 0) > 0).length)}
+            sub={t("stats.savings.upSub")}
           />
         </div>
         <div className="dash-grid">
-          <GroupBars
-            testId="stats-supplier-cost"
-            title={t("listkpi.supplierCost")}
-            groups={suppliers}
-            value={(g) => g.cost}
+          <TopBars
+            testId="stats-moq-parts"
+            title={moq.title}
             format={euro}
-            onPick={showGroup(show, "supplier")}
+            rows={extra.map((p) => ({ key: p.id, label: partName(p), value: p.extra! }))}
+            onPick={(id) => {
+              const part = extra.find((p) => p.id === id)!;
+              show({ title: partName(part), has: (p) => p.id === id });
+            }}
           />
-          <PeriodChart
-            testId="stats-prices-months"
-            title={periodTitle}
-            periods={periods}
-            series={series}
-            hint={withoutRate ? t("stats.prices.noRate", { count: withoutRate }) : undefined}
-          />
-          <StatTableView table={same} hint={t("stats.prices.sameHint")} wide />
+          <StatTableView table={table} hint={t("stats.savings.hint")} wide />
         </div>
       </>
     ),
   };
 }
 
-const stepLabel = (s: Step) => t(`stats.step.${s}` as TextKey);
-const deliveryLabel = (i: number) => {
-  const [from, to] = DELIVERY_STEPS[i]!;
-  return to === Infinity ? t("stats.time.over", { from: from - 1 }) : t("stats.time.range", { from, to });
-};
+// ------------------------------------------------------------------ how well do we work
 
-function timeView({ data, parts, f, today, show }: Input): View {
-  const s = timePerPart(data.parts, data.quotes, data.runs, system(f), today);
-  const late = waitingTooLong(data.parts, system(f), today);
-  const delivery = deliverySteps(parts);
+const stepLabel = (s: Step) => t(`stats.step.${s}` as TextKey);
+const isComplete = (p: ListPart) => !p.missing.length;
+
+function workView({ data, parts, f, today, show }: Input): View {
+  const filter = { year: f.year, system: f.tests ? null : "P50" };
+  const s = timePerPart(data.parts, data.quotes, data.runs, filter, today);
+  const first = firstTry(data.runs, filter);
+  const complete = parts.filter(isComplete).length;
+  const missing = missingFields(parts);
   // a step nobody knows the times of is not "0 days"
   const steps = STEPS.flatMap((x) => {
     const value = s.all.steps[x];
     return value === null ? [] : [{ key: x, label: stepLabel(x), value }];
   });
-  const months: StatTable = {
-    key: "time-months",
-    title: t("stats.time.table"),
-    columns: [
-      { label: t("stats.col.month") },
-      { label: t("stats.col.parts"), kind: "number" },
-      { label: t("stats.col.total"), kind: "days" },
-      ...STEPS.map((x) => ({ label: stepLabel(x), kind: "days" as const })),
-      { label: t("stats.col.slowest") },
-    ],
-    rows: s.months.map((m) => [
-      m.month,
-      m.parts,
-      m.total,
-      ...STEPS.map((x) => m.steps[x]),
-      m.slowest ? stepLabel(m.slowest) : null,
-    ]),
-  };
-  const waiting: StatTable = {
-    key: "time-waiting",
-    title: t("stats.time.waiting", { days: WAIT_LIMIT_DAYS }),
-    columns: [
-      { label: t("dash.col.part") },
-      { label: t("dash.col.status") },
-      { label: t("dash.col.days"), kind: "days" },
-      { label: t("dash.col.missing") },
-    ],
-    rows: late.map((w) => [partLabel(w), statusLabel(w.status), w.days, w.missing.join(", ")]),
-    links: late.map((w) => hrefFor("parts", w.id)),
-  };
-  const suppliers = bySlowest(groupParts(parts, "supplier"));
+  const noWay = <Empty icon="inbox" title={t("stats.none")} text={t("stats.work.noWay")} />;
   return {
     tables: [
-      groupTable("time-suppliers", t("stats.time.supplierDays"), t("stats.col.supplier"), suppliers),
+      {
+        key: "work-months",
+        title: t("stats.work.table"),
+        columns: [
+          { label: t("stats.col.month") },
+          { label: t("stats.col.parts"), kind: "number" },
+          { label: t("stats.col.total"), kind: "days" },
+          ...STEPS.map((x) => ({ label: stepLabel(x), kind: "days" as const })),
+          { label: t("stats.col.slowest") },
+        ],
+        rows: s.months.map((m) => [
+          m.month,
+          m.parts,
+          m.total,
+          ...STEPS.map((x) => m.steps[x]),
+          m.slowest ? stepLabel(m.slowest) : null,
+        ]),
+      },
       countTable(
-        "time-delivery",
-        t("stats.time.delivery"),
-        t("listkpi.field.lead_time"),
-        delivery.map((n, i) => ({ name: deliveryLabel(i), count: n })),
+        "work-missing",
+        t("stats.work.missing"),
+        t("listkpi.col.field"),
+        missing.map((m) => ({ name: fieldName(m.field), count: m.count })),
       ),
-      months,
-      waiting,
     ],
     body: (
       <>
         <div className="kpi-row" data-testid="stats-tiles">
-          <DeliveryTiles parts={parts} show={show} />
           <Tile
             id="lead"
-            label={t("dash.kpi.lead")}
+            label={t("stats.work.lead")}
             value={showCell(s.all.total, "days")}
-            sub={t("dash.kpi.leadSub", { count: s.all.parts })}
+            sub={t("stats.work.leadSub", { count: s.all.parts })}
           />
           <Tile
-            id="slowest"
-            label={t("stats.col.slowest")}
-            value={s.all.slowest ? showCell(s.all.steps[s.all.slowest], "days") : t("common.dash")}
-            sub={s.all.slowest ? stepLabel(s.all.slowest) : undefined}
+            id="first"
+            label={t("stats.work.first")}
+            value={showCell(share(first.ok, first.count), "percent")}
+            sub={t("stats.work.firstSub", { ...first })}
           />
           <Tile
-            id="waiting"
-            label={t("stats.time.late")}
-            value={showCell(late.length)}
-            sub={t("stats.time.lateSub", { days: WAIT_LIMIT_DAYS })}
+            id="complete"
+            label={t("stats.work.complete")}
+            value={showCell(share(complete, parts.length), "percent")}
+            sub={t("stats.work.completeSub", { ok: complete, count: parts.length })}
+            onClick={() => show({ title: t("stats.work.incomplete"), has: (p) => !isComplete(p) })}
           />
         </div>
         <div className="dash-grid">
-          <DeliveryBars parts={parts} show={show} />
-          <Panel title={t("stats.time.delivery")} icon="chart">
-            <BarList
-              testId="stats-delivery"
-              label={t("stats.time.delivery")}
-              wide
-              onPick={(key) =>
-                show({ title: deliveryLabel(Number(key)), has: (p) => inStep(p, Number(key)), sort: longest })
-              }
-              rows={delivery.map((value, i) => ({ key: String(i), label: deliveryLabel(i), value }))}
-            />
-          </Panel>
-          <Panel title={t("stats.time.trend")} icon="activity">
-            {s.all.parts ? (
-              <ColumnChart
-                testId="stats-time-trend"
-                label={t("stats.time.trend")}
-                series={[{ key: "days", label: t("stats.time.median") }]}
-                rows={s.months.map((m) => ({ label: m.month, values: { days: m.total ?? 0 } }))}
-              />
-            ) : (
-              <Empty icon="inbox" title={t("stats.none")} text={t("stats.time.noWay")} />
-            )}
-          </Panel>
-          <Panel title={t("stats.time.steps")} icon="hourglass">
+          <Panel title={t("stats.work.steps")} icon="hourglass">
             {steps.length ? (
               <>
                 <BarList
                   testId="stats-time-steps"
-                  label={t("stats.time.steps")}
+                  label={t("stats.work.steps")}
                   wide
                   format={(v) => showCell(v, "days")}
                   rows={steps}
                 />
-                <p className="hint">{t("stats.time.hint")}</p>
+                <p className="hint">{t("stats.work.hint")}</p>
               </>
             ) : (
-              <Empty icon="inbox" title={t("stats.none")} text={t("stats.time.noWay")} />
+              noWay
             )}
           </Panel>
-          {s.all.parts ? <StatTableView table={months} wide /> : null}
-          <StatTableView table={waiting} wide />
+          <Panel title={t("stats.work.missing")} icon="edit">
+            <p className="hint group-sub">{t("stats.work.missingHint")}</p>
+            <BarList
+              testId="stats-missing"
+              label={t("stats.work.missing")}
+              wide
+              onPick={(key) =>
+                show({
+                  title: t("stats.work.without", { field: fieldName(key) }),
+                  has: (p) => (p.missing as string[]).includes(key),
+                })
+              }
+              rows={missing.map((m) => ({ key: m.field, label: fieldName(m.field), value: m.count }))}
+            />
+          </Panel>
+          {s.all.parts ? (
+            <>
+              <Panel title={t("stats.work.created")} icon="check">
+                <ColumnChart
+                  testId="stats-created"
+                  label={t("stats.work.created")}
+                  series={[{ key: "parts", label: t("stats.col.parts") }]}
+                  rows={s.months.map((m) => ({ label: m.month, values: { parts: m.parts } }))}
+                />
+              </Panel>
+              <Panel title={t("stats.work.trend")} icon="activity">
+                <ColumnChart
+                  testId="stats-time-trend"
+                  label={t("stats.work.trend")}
+                  series={[{ key: "days", label: t("stats.work.median") }]}
+                  rows={s.months.map((m) => ({ label: m.month, values: { days: m.total ?? 0 } }))}
+                />
+              </Panel>
+            </>
+          ) : null}
         </div>
       </>
     ),
@@ -687,7 +627,7 @@ function timeView({ data, parts, f, today, show }: Input): View {
 export const VIEWS: Record<StatTab, (input: Input) => View> = {
   list: listView,
   suppliers: suppliersView,
-  parts: partsView,
-  prices: pricesView,
-  time: timeView,
+  stock: stockView,
+  savings: savingsView,
+  work: workView,
 };

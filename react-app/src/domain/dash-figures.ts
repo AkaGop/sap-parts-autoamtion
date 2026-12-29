@@ -1,7 +1,16 @@
 /** Figures of the dashboard tabs that need more than the parts themselves: quotes, periods, offers (decision 128). */
 import type { StatLine, StatQuote } from "./analytics";
-import { topLines, type TopRow } from "./dashboard";
-import { cents, groupParts, nameKey, type ListGroup, type ListPart } from "./list-stats";
+import { linesOf } from "./dashboard";
+import {
+  byCost,
+  cents,
+  costOf,
+  groupParts,
+  hasMinStock,
+  nameKey,
+  type ListGroup,
+  type ListPart,
+} from "./list-stats";
 
 /** One filter for all tabs. */
 export interface DashFilter {
@@ -76,12 +85,16 @@ export function quoteValues(
 }
 
 export interface SupplierRow extends ListGroup {
+  /** the machine manufacturers its parts are for, most parts first */
+  machines: string[];
+  /** days of its slowest part */
+  longest: number | null;
+  /** EUR per piece */
+  averagePrice: number | null;
   quotes: number;
   quoted: number;
   /** first part or quote of all years, YYYY-MM */
   since: string;
-  /** the first one is in the chosen year */
-  isNew: boolean;
 }
 
 /**
@@ -92,7 +105,6 @@ export function supplierRows(
   parts: readonly ListPart[],
   quotes: readonly QuoteValue[],
   all: { parts: readonly ListPart[]; quotes: readonly StatQuote[] },
-  year: number | null,
 ): SupplierRow[] {
   const first = new Map<string, string>();
   const seen = (name: string, date: string) => {
@@ -101,10 +113,28 @@ export function supplierRows(
   };
   for (const p of all.parts) seen(p.supplier, p.date);
   for (const q of all.quotes) seen(q.supplier_name ?? "", quoteDay(q));
+  const partsOf = new Map<string, ListPart[]>();
+  for (const p of parts) {
+    const key = nameKey(p.supplier);
+    const list = partsOf.get(key);
+    if (list) list.push(p);
+    else partsOf.set(key, [p]);
+  }
   const rows = new Map<string, SupplierRow>();
   const more = (key: string) => {
-    const since = first.get(key)?.slice(0, 7) ?? "";
-    return { quotes: 0, quoted: 0, since, isNew: year !== null && since.startsWith(`${year}-`) };
+    const mine = partsOf.get(key) ?? [];
+    const days = mine.flatMap((p) => (p.days === null ? [] : [p.days]));
+    return {
+      machines: groupParts(mine, "machine")
+        .filter((g) => g.name)
+        .sort((a, b) => b.parts - a.parts)
+        .map((g) => g.name),
+      longest: days.length ? Math.max(...days) : null,
+      averagePrice: averagePrice(mine),
+      quotes: 0,
+      quoted: 0,
+      since: first.get(key)?.slice(0, 7) ?? "",
+    };
   };
   for (const g of groupParts(parts, "supplier")) rows.set(g.key, { ...g, ...more(g.key) });
   for (const q of quotes) {
@@ -131,6 +161,22 @@ export function supplierRows(
   return [...rows.values()];
 }
 
+/** The most expensive parts that together make this much of all costs. */
+export const MAIN_SHARE = 80;
+export function mainCostParts(parts: readonly ListPart[]): ListPart[] {
+  const goal = (costOf(parts) * MAIN_SHARE) / 100;
+  const out: ListPart[] = [];
+  let sum = 0;
+  for (const p of parts.filter((x) => x.cost).sort(byCost)) {
+    if (sum >= goal) break;
+    sum += p.cost!;
+    out.push(p);
+  }
+  return out;
+}
+
+export const inPeriod = (p: ListPart, period: string) => p.date.startsWith(period);
+
 /** Delivery time in steps; the third one ends where "long" begins (LONG_DELIVERY_DAYS). */
 export const DELIVERY_STEPS: readonly [from: number, to: number][] = [
   [0, 14],
@@ -141,14 +187,28 @@ export const DELIVERY_STEPS: readonly [from: number, to: number][] = [
 ];
 export const inStep = (p: ListPart, step: number) =>
   p.days !== null && DELIVERY_STEPS.findIndex(([, to]) => Math.ceil(p.days!) <= to) === step;
-export const deliverySteps = (parts: readonly ListPart[]): number[] =>
-  DELIVERY_STEPS.map((_, i) => parts.filter((p) => inStep(p, i)).length);
+/** Parts per delivery step: a minimum stock covers the long ones. */
+export const deliverySteps = (parts: readonly ListPart[]): { stock: number; none: number }[] =>
+  DELIVERY_STEPS.map((_, i) => {
+    const mine = parts.filter((p) => inStep(p, i));
+    const stock = mine.filter(hasMinStock).length;
+    return { stock, none: mine.length - stock };
+  });
 
-/** A part counts for every tool line it names. */
-const asPart = (p: ListPart) => ({ id: p.id, status: "created", use_for: p.lines });
-export const partsPerLine = (parts: readonly ListPart[]): TopRow[] => topLines(parts.map(asPart), Infinity);
-export const hasLine = (p: ListPart, line: string) =>
-  topLines([asPart(p)], Infinity).some((l) => l.name === line);
+export const hasLine = (p: ListPart, line: string) => linesOf(p.lines).includes(line);
+
+/** Costs per tool line, highest first; a part counts for every line it names. */
+export function perLine(parts: readonly ListPart[]): { name: string; parts: number; cost: number }[] {
+  const lines = new Map<string, { name: string; parts: number; cost: number }>();
+  for (const p of parts)
+    for (const name of linesOf(p.lines)) {
+      const line = lines.get(name) ?? { name, parts: 0, cost: 0 };
+      line.parts++;
+      line.cost = cents(line.cost + (p.cost ?? 0));
+      lines.set(name, line);
+    }
+  return [...lines.values()].sort((a, b) => b.cost - a.cost || a.name.localeCompare(b.name));
+}
 
 export const averagePrice = (parts: readonly ListPart[]): number | null => {
   const prices = parts.flatMap((p) => (p.each === null ? [] : [p.each]));
@@ -171,10 +231,11 @@ export function listOffers(parts: readonly ListPart[]): { quotes: StatQuote[]; l
       mfr_part_no: p.partNo,
       description: p.description,
       net_price_eur: p.each,
+      qty: p.quantity ?? p.moq,
     })),
   };
 }
 
-/** Longest average delivery first. */
+/** The supplier one waits for longest, on average, comes first. */
 export const bySlowest = (groups: readonly ListGroup[]): ListGroup[] =>
   groups.filter((g) => g.days !== null).sort((a, b) => b.days! - a.days!);

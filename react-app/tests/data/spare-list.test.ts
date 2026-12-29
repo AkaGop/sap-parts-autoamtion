@@ -8,6 +8,9 @@ import {
   deliverySteps,
   inStep,
   listOffers,
+  mainCostParts,
+  perLine,
+  supplierRows,
   periodsOf,
   perPeriodSum,
   yearsOf,
@@ -19,7 +22,7 @@ import {
   groupParts,
   inGroup,
   isLate,
-  isMoqAbove,
+  isRisk,
   listParts,
   missingFields,
   stockOf,
@@ -412,7 +415,8 @@ describe("figures", () => {
     expect(averageDays(parts)).toBe(32.5);
     expect(averageDays([])).toBeNull();
     expect(parts.filter(isLate).map((p) => p.id)).toEqual(["2"]);
-    expect(parts.filter(isMoqAbove).map((p) => p.id)).toEqual(["2"]);
+    // the MOQ is 6, asked for are 2: 4 x 100
+    expect(parts.map((p) => p.extra)).toEqual([null, 400, null, null, null]);
   });
 
   it("new parts per year without a gap, per month of one year", () => {
@@ -429,11 +433,69 @@ describe("figures", () => {
   });
 
   it("parts by delivery time, slowest supplier first", () => {
-    expect(deliverySteps(parts)).toEqual([0, 3, 0, 1, 0]);
+    const none = { stock: 0, none: 0 };
+    expect(deliverySteps(parts)).toEqual([none, { stock: 3, none: 0 }, none, { stock: 1, none: 0 }, none]);
     expect(parts.filter((p) => inStep(p, 3)).map((p) => p.id)).toEqual(["2"]);
     expect(bySlowest(groupParts(parts, "supplier")).map((g) => [g.name, g.days])).toEqual([
       ["Alpha", 45],
       ["Beta", 20],
+    ]);
+  });
+
+  it("a long delivery without a minimum stock is a risk", () => {
+    const list = listParts(
+      [
+        row("a", { lead_time: "61", min_stock: null }),
+        row("b", { lead_time: "90", min_stock: 0 }),
+        row("c", { lead_time: "165", min_stock: 1 }),
+        row("d", { lead_time: "60", min_stock: null }),
+        row("e", { lead_time: null, min_stock: null }),
+      ],
+      { rates: new Map(), suppliers: new Map() },
+    ).parts;
+    expect(list.filter(isRisk).map((p) => p.id)).toEqual(["a", "b"]);
+    expect(deliverySteps(list).slice(2)).toEqual([
+      { stock: 0, none: 1 },
+      { stock: 0, none: 2 },
+      { stock: 1, none: 0 },
+    ]);
+  });
+
+  it("main cost parts: the most expensive ones until 80 % of the costs are reached", () => {
+    const main = (...prices: (number | null)[]) =>
+      mainCostParts(
+        listParts(
+          prices.map((price, i) => row(String(i), { price, quantity: 1 })),
+          { rates: new Map(), suppliers: new Map() },
+        ).parts,
+      ).map((p) => p.cost);
+    expect(main(200, 500, 300)).toEqual([500, 300]);
+    expect(main(50, 799, null, 151)).toEqual([799, 151]);
+    expect(main(5)).toEqual([5]);
+    expect([main(), main(null, 0)]).toEqual([[], []]);
+  });
+
+  it("costs per tool line: a part with two lines counts for both", () => {
+    const lines = ["DSM; ECP", "dsm", "N/A", null].map((use_for, i) =>
+      row(String(i), { use_for, price: i + 1 }),
+    );
+    expect(perLine(listParts(lines, { rates: new Map(), suppliers: new Map() }).parts)).toEqual([
+      { name: "DSM", parts: 2, cost: 6 },
+      { name: "ECP", parts: 1, cost: 2 },
+    ]);
+  });
+
+  it("more about a supplier: its machines, slowest part and average price", () => {
+    const rows = supplierRows(
+      [...parts, { ...parts[0]!, id: "7", machine: "Hakuto", days: null }],
+      [{ date: "2026-01-02", supplier: "Gamma", value: 5 }],
+      { parts, quotes: [] },
+    );
+    expect(rows.map((r) => [r.name, r.machines, r.longest, r.averagePrice, r.quotes, r.since])).toEqual([
+      ["Alpha", ["Machine-Works", "Hakuto"], 70, 100, 0, "2024-02"],
+      ["Beta", ["Machine-Works"], 20, 50, 0, "2024-02"],
+      ["", ["Machine-Works"], null, null, 0, ""],
+      ["Gamma", [], null, null, 1, ""],
     ]);
   });
 
@@ -456,16 +518,18 @@ describe("figures", () => {
     expect(offers.lines.map((l) => l.mfr_part_no)).toEqual(["VUVG-10"]);
     const found = priceComparison(
       [...offers.quotes, { id: "Q1", supplier_name: "Beta", quote_date: "2026-03-01" }],
-      [...offers.lines, { quote_id: "Q1", mfr_part_no: " vuvg-10 ", net_price_eur: 12 }],
+      [...offers.lines, { quote_id: "Q1", mfr_part_no: " vuvg-10 ", net_price_eur: 12, qty: 3 }],
     );
     expect(found).toMatchObject([
-      { lowest: 10, lowestBy: "Alpha", highest: 12, highestBy: "Beta", spread: 20 },
+      { lowest: 10, lowestBy: "Alpha", highest: 12, highestBy: "Beta", spread: 20, saving: 6 },
     ]);
   });
 
   it("missing data, most first", () => {
     const missing = missingFields(parts);
     expect(missing[0]!.count).toBe(5);
+    // a choice, not missing data
+    expect(missing.some((m) => (m.field as string) === "min_stock")).toBe(false);
     expect(missing.find((m) => m.field === "quantity")).toEqual({ field: "quantity", count: 1 });
     expect(missing.some((m) => m.field === "currency")).toBe(false);
   });

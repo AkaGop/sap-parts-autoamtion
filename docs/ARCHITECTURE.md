@@ -164,14 +164,14 @@ has every right and becomes the first admin with the start data (M11.1).
 
 ## 7. Screens
 
-| Menu        | Screens                                                                                                                                                        |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard   | parts per status, per week / month, suppliers and lines, waiting parts, lead time; over all parts of the master list: costs, suppliers, numbers, prices, times |
-| Quotes      | upload, list, one quote with its lines, checks and the PDF                                                                                                     |
-| Parts       | three steps: add quote, return the filled Excel, run in SAP; one line per quote; the page of one part                                                          |
-| SAP Monitor | drop the results file, get the script; one panel per run; check against SAP (`#/sap-monitor/check`)                                                            |
-| Settings    | general, SAP profile, reference data, roles & rights, users, audit log, error log, data (backup, restore, start fresh, changes made outside)                   |
-| Help        | the topics of `i18n/help.en.ts`                                                                                                                                |
+| Menu        | Screens                                                                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard   | one question per tab, no figure twice: today, parts and costs, suppliers, stock and delivery, savings, speed and data quality                |
+| Quotes      | upload, list, one quote with its lines, checks and the PDF                                                                                   |
+| Parts       | three steps: add quote, return the filled Excel, run in SAP; one line per quote; the page of one part                                        |
+| SAP Monitor | drop the results file, get the script; one panel per run; check against SAP (`#/sap-monitor/check`)                                          |
+| Settings    | general, SAP profile, reference data, roles & rights, users, audit log, error log, data (backup, restore, start fresh, changes made outside) |
+| Help        | the topics of `i18n/help.en.ts`                                                                                                              |
 
 Not in the menu, open by link: the MM01 copy view (`#/sap/<part>`) and the master list (`#/master-list`).
 

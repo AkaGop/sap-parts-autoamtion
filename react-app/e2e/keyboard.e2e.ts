@@ -47,14 +47,13 @@ test("dialogs: focus moves in, Escape closes, focus returns to the button", asyn
   await expect(add).toBeFocused();
 });
 
-test("dashboard chart: Weeks / Months with arrow keys, table with Enter", async ({ page }) => {
-  await page.goto("/#/dashboard");
-  const weeks = page.getByRole("radio", { name: "Weeks" });
-  await weeks.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("radio", { name: "Months" })).toBeChecked();
-  const chart = page.getByTestId("dash-periods");
+test("dashboard chart: the table opens with Enter, a year shows its parts", async ({ page }) => {
+  await page.goto("/#/dashboard/list");
+  await page.getByTestId("stats-filters").getByLabel("Parts").selectOption("tests");
+  const chart = page.getByTestId("stats-added");
   await chart.getByRole("button", { name: "Show table" }).focus();
   await page.keyboard.press("Enter");
-  await expect(chart.locator("tbody tr")).toHaveCount(12);
+  await chart.locator("tbody button").first().focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("stats-details")).toContainText("Added in");
 });

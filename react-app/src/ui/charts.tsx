@@ -94,11 +94,17 @@ export function ColumnChart({
   series,
   label,
   testId,
+  rowLabel = t("dash.period"),
+  onPick,
 }: {
   rows: readonly ColumnRow[];
   series: readonly ColumnSeries[];
   label: string;
   testId?: string;
+  /** what the rows are, for the table view */
+  rowLabel?: string;
+  /** a click on the columns of a row; with the keyboard: the buttons of the table view */
+  onPick?: (row: number) => void;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const [table, setTable] = useState(false);
@@ -130,7 +136,7 @@ export function ColumnChart({
           <table className="grid ref-grid">
             <thead>
               <tr>
-                <th scope="col">{t("dash.period")}</th>
+                <th scope="col">{rowLabel}</th>
                 {series.map((s) => (
                   <th key={s.key} scope="col">
                     {s.label}
@@ -139,9 +145,17 @@ export function ColumnChart({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {rows.map((r, i) => (
                 <tr key={r.label}>
-                  <td>{r.label}</td>
+                  <td>
+                    {onPick ? (
+                      <button type="button" className="link-btn" onClick={() => onPick(i)}>
+                        {r.label}
+                      </button>
+                    ) : (
+                      r.label
+                    )}
+                  </td>
                   {series.map((s) => (
                     <td key={s.key} className="num">
                       {shown(r.values[s.key])}
@@ -189,13 +203,14 @@ export function ColumnChart({
                     {r.label}
                   </text>
                   <rect
-                    className="chart-hit"
+                    className={onPick ? "chart-hit can-pick" : "chart-hit"}
                     x={x0}
                     y={PAD.top}
                     width={band}
                     height={ih + PAD.bottom}
                     onMouseEnter={() => setHover(i)}
                     onFocus={() => setHover(i)}
+                    onClick={onPick && (() => onPick(i))}
                   />
                 </g>
               );

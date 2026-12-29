@@ -29,7 +29,7 @@ export const PAGES = [
   "sap/SP-2026-00006",
   "master-list",
   "help",
-  ...["list", "time", "suppliers", "parts", "prices"].map((s) => `dashboard/${s}`),
+  ...["list", "suppliers", "stock", "savings", "work"].map((s) => `dashboard/${s}`),
   ...REF.map((r) => `settings/reference/${r}`),
   ...SETTINGS.map((s) => `settings/${s}`),
 ];

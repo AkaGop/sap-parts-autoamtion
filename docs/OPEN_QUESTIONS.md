@@ -56,8 +56,8 @@ after go-live.
     - MRP 1, **Reorder Point** is 7.
     - Additional data, **Descriptions**: English and German, no Korean.
     - If one is different: send me the results file. Create nothing in P50 with this version before that.
-25. **When does a part wait too long?** The dashboard (Time per part) lists open parts that are more than **5 days** in the
-    same step. Is 5 right? It is one number in `react-app/src/domain/analytics.ts` (`WAIT_LIMIT_DAYS`).
+25. **When does a part wait too long?** The dashboard (Today) counts open parts that are more than **5 days** in the
+    same step. Is 5 right? It is one number in `react-app/src/domain/dashboard.ts` (`WAIT_LIMIT_DAYS`).
 26. **Try the check against SAP with a real MB52 file** (you, 10 minutes). It is built (SAP Monitor, Check against SAP), but
     only tested with files I made. In P50: `/nMB52`, plant 0230, material groups 3601 to 3608, untick **No zero stock
     lines**, run it, save the list as Excel and drop it in the app. If the figures look wrong or it asks for a column,

@@ -1,9 +1,7 @@
 /**
  * Dashboard figures (M6.1, decision 67). Pure functions on plain records with a fixed "today", so every number is
- * unit-tested: parts per status, new / created in SAP per week or month, top suppliers and lines, what is
- * missing or waiting, quote-to-SAP lead time, quotes with lines to check.
+ * unit-tested: the work that is open in the app, what is missing or waiting, quotes with lines to check (tab Today).
  */
-import { PART_STATUSES } from "./schema";
 
 export interface DashPart {
   id: string;
@@ -52,121 +50,16 @@ export function partStart(p: DashPart): string {
   return ts.sort((a, b) => time(a) - time(b))[0] ?? "";
 }
 
-/** Parts per status in workflow order (all statuses, also 0). */
-export function statusCounts(parts: readonly DashPart[]): { status: string; count: number }[] {
-  return PART_STATUSES.map((status) => ({ status, count: parts.filter((p) => p.status === status).length }));
-}
-
-export type PeriodUnit = "week" | "month";
-
-/** Monday 00:00 (local) of the week of d. */
-export function weekStart(d: Date): Date {
-  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
-  return x;
-}
-
-/** ISO week number of the (Monday) date. */
-export function isoWeek(d: Date): number {
-  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  t.setDate(t.getDate() + 3 - ((t.getDay() + 6) % 7)); // Thursday of this week
-  const firstThu = new Date(t.getFullYear(), 0, 4);
-  return 1 + Math.round(((t.getTime() - firstThu.getTime()) / DAY - 3 + ((firstThu.getDay() + 6) % 7)) / 7);
-}
-
-export interface PeriodRow {
-  /** "W49" / "2026-12" */
-  label: string;
-  start: string;
-  created: number;
-  sap: number;
-}
-
-/** New parts and parts created in SAP per week (last n weeks) or month (last n months), oldest first. */
-export function perPeriod(parts: readonly DashPart[], unit: PeriodUnit, n: number, today: Date): PeriodRow[] {
-  const starts: Date[] = [];
-  if (unit === "week") {
-    const w = weekStart(today);
-    for (let i = n - 1; i >= 0; i--)
-      starts.push(new Date(w.getFullYear(), w.getMonth(), w.getDate() - 7 * i));
-  } else for (let i = n - 1; i >= 0; i--) starts.push(new Date(today.getFullYear(), today.getMonth() - i, 1));
-  const end =
-    unit === "week"
-      ? new Date(starts.at(-1)!.getFullYear(), starts.at(-1)!.getMonth(), starts.at(-1)!.getDate() + 7)
-      : new Date(today.getFullYear(), today.getMonth() + 1, 1);
-  const bounds = [...starts.map((d) => d.getTime()), end.getTime()];
-  const slot = (s: string | null | undefined) => {
-    const t = time(s);
-    if (Number.isNaN(t) || t < bounds[0]! || t >= bounds.at(-1)!) return -1;
-    let i = 0;
-    while (t >= bounds[i + 1]!) i++;
-    return i;
-  };
-  const rows = starts.map((d) => ({
-    label:
-      unit === "week"
-        ? `W${String(isoWeek(d)).padStart(2, "0")}`
-        : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
-    start: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
-    created: 0,
-    sap: 0,
-  }));
-  for (const p of parts) {
-    if (p.status === "cancelled") continue;
-    const a = slot(partStart(p));
-    if (a >= 0) rows[a]!.created++;
-    const b = p.status === "created" ? slot(p.sap_created_at) : -1;
-    if (b >= 0) rows[b]!.sap++;
-  }
-  return rows;
-}
-
-export interface TopRow {
-  name: string;
-  count: number;
-}
-
-/** Most frequent values; the rest folded into "Other" (never more than `max` + 1 rows). */
-export function topN(values: readonly string[], max: number): TopRow[] {
-  const m = new Map<string, { name: string; count: number }>();
-  for (const v of values) {
-    const name = v.trim();
-    if (!name) continue;
-    const k = name.toUpperCase();
-    const e = m.get(k) ?? { name, count: 0 };
-    e.count++;
-    m.set(k, e);
-  }
-  const sorted = [...m.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  const top = sorted.slice(0, max);
-  const rest = sorted.slice(max).reduce((s, r) => s + r.count, 0);
-  return rest ? [...top, { name: "Other", count: rest }] : top;
-}
-
-/** Parts per manufacturer (not cancelled). */
-export function topSuppliers(parts: readonly DashPart[], max = 8): TopRow[] {
-  return topN(
-    parts.filter((p) => p.status !== "cancelled").map((p) => String(p.manufacturer_name ?? "")),
-    max,
-  );
-}
-
-/** Parts per line / name of "Use for" (a part counts once for every line it names; N/A left out). */
-export function topLines(parts: readonly DashPart[], max = 8): TopRow[] {
-  const vals: string[] = [];
-  for (const p of parts) {
-    if (p.status === "cancelled") continue;
-    const items = new Set(
-      String(p.use_for ?? "")
-        .replace(/\bN\/A\b/gi, "")
-        .split(/[;,/\n]+/)
-        .map((s) => s.trim().toUpperCase())
-        .filter((s) => s && s !== "N/A"),
-    );
-    vals.push(...items);
-  }
-  return topN(vals, max);
-}
+/** The tool lines of "Use for": "DSM; ecp, N/A" -> DSM, ECP. */
+export const linesOf = (useFor: unknown): string[] => [
+  ...new Set(
+    String(useFor ?? "")
+      .replace(/\bN\/A\b/gi, "")
+      .split(/[;,/\n]+/)
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean),
+  ),
+];
 
 /** Fields a part needs before SAP (the red checks name the rest). */
 export const KEY_FIELDS: readonly [string, string][] = [
@@ -225,63 +118,46 @@ export function waiting(parts: readonly DashPart[], today: Date, max = 10): Wait
     .slice(0, max);
 }
 
+/** An open part waits too long after this many days in the same step. */
+export const WAIT_LIMIT_DAYS = 5;
+
+export interface OpenFigures {
+  toFill: number;
+  ready: number;
+  /** in a text file, no result from SAP yet */
+  sent: number;
+  tooLong: number;
+  /** empty key fields of the open parts, most first */
+  missing: { field: string; count: number }[];
+  /** the ones that wait longest */
+  waiting: WaitingRow[];
+}
+
+/** What is open in the app, for the tab Today. */
+export function openFigures(parts: readonly DashPart[], today: Date): OpenFigures {
+  const n = (status: string) => parts.filter((p) => p.status === status).length;
+  const open = waiting(parts, today, Infinity);
+  return {
+    toFill: n("to_fill"),
+    ready: n("ready_for_sap"),
+    sent: n("in_handover"),
+    tooLong: open.filter((w) => w.days > WAIT_LIMIT_DAYS).length,
+    missing: KEY_FIELDS.map(([, field]) => ({
+      field,
+      count: open.filter((w) => w.missing.includes(field)).length,
+    }))
+      .filter((m) => m.count)
+      .sort((a, b) => b.count - a.count),
+    waiting: open.slice(0, 10),
+  };
+}
+
 /** Open parts per status that still miss key fields. */
 export function missingCount(parts: readonly DashPart[]): number {
   return parts.filter(
     (p) =>
       p.status === "to_fill" && KEY_FIELDS.some(([k]) => p[k] === null || p[k] === undefined || p[k] === ""),
   ).length;
-}
-
-export const LEAD_BUCKETS: readonly [string, number][] = [
-  ["0-7 days", 7],
-  ["8-14 days", 14],
-  ["15-30 days", 30],
-  ["31-60 days", 60],
-  ["over 60 days", Infinity],
-];
-
-export interface LeadTime {
-  count: number;
-  median: number | null;
-  average: number | null;
-  max: number | null;
-  buckets: { label: string; count: number }[];
-  /** parts counted from the quote upload (the others from the part's creation) */
-  fromQuote: number;
-}
-
-/** Days from the quote upload (or the part's creation without a quote) to "created in SAP". */
-export function leadTime(parts: readonly DashPart[], quotes: readonly DashQuote[]): LeadTime {
-  const qTime = new Map(quotes.map((q) => [q.id, time(q.created_at)]));
-  const days: number[] = [];
-  let fromQuote = 0;
-  for (const p of parts) {
-    if (p.status !== "created") continue;
-    const end = time(p.sap_created_at);
-    const q = p.quote_id ? qTime.get(p.quote_id) : undefined;
-    const start = q !== undefined && !Number.isNaN(q) ? q : time(partStart(p));
-    if (Number.isNaN(end) || Number.isNaN(start) || end < start) continue;
-    if (q !== undefined && !Number.isNaN(q)) fromQuote++;
-    days.push((end - start) / DAY);
-  }
-  days.sort((a, b) => a - b);
-  const r1 = (x: number) => Math.round(x * 10) / 10;
-  const mid = days.length
-    ? days.length % 2
-      ? days[(days.length - 1) / 2]!
-      : (days[days.length / 2 - 1]! + days[days.length / 2]!) / 2
-    : null;
-  const buckets = LEAD_BUCKETS.map(([label]) => ({ label, count: 0 }));
-  for (const d of days) buckets[LEAD_BUCKETS.findIndex(([, upTo]) => Math.ceil(d) <= upTo)]!.count++;
-  return {
-    count: days.length,
-    median: mid === null ? null : r1(mid),
-    average: days.length ? r1(days.reduce((s, d) => s + d, 0) / days.length) : null,
-    max: days.length ? r1(days.at(-1)!) : null,
-    buckets,
-    fromQuote,
-  };
 }
 
 export interface QuoteCheckRow {

@@ -106,6 +106,7 @@ export function withCreated(
   return rows;
 }
 
+/** What every part should have. A minimum stock is a choice, not missing data: isRisk. */
 export const LIST_FIELDS = [
   "sap_matnr",
   "supplier",
@@ -114,7 +115,6 @@ export const LIST_FIELDS = [
   "price",
   "currency",
   "lead_time",
-  "min_stock",
   "part_type",
   "manufacturer",
   "machine_manufacturer",
@@ -151,6 +151,8 @@ export interface ListPart {
   cost: number | null;
   /** EUR of the suggested minimum stock */
   stock: number | null;
+  /** EUR of the pieces the supplier sells at least but nobody asked for; null = the MOQ is not above the quantity */
+  extra: number | null;
   days: number | null;
   /** YYYY-MM-DD */
   date: string;
@@ -251,6 +253,7 @@ export function listParts(rows: readonly MasterLike[], refs: ListRefs): ListPart
       each: eur === null ? null : cents(eur),
       cost: times(r.quantity ?? r.moq),
       stock: times(r.min_stock),
+      extra: r.moq && r.quantity && r.moq > r.quantity ? times(r.moq - r.quantity) : null,
       days: deliveryDays(r.lead_time),
       date: s(r.date),
       missing: LIST_FIELDS.filter((f) => s(r[f]) === ""),
@@ -283,8 +286,9 @@ export interface ListGroup {
 export const costOf = (parts: readonly ListPart[]) => cents(parts.reduce((n, p) => n + (p.cost ?? 0), 0));
 export const stockOf = (parts: readonly ListPart[]) => cents(parts.reduce((n, p) => n + (p.stock ?? 0), 0));
 export const isLate = (p: ListPart) => p.days !== null && p.days > LONG_DELIVERY_DAYS;
-/** The supplier sells more at once than the list asks for. */
-export const isMoqAbove = (p: ListPart) => p.moq !== null && p.quantity !== null && p.moq > p.quantity;
+export const hasMinStock = (p: ListPart) => !!p.minStock;
+/** Nothing on the shelf is planned, and a new one takes long: the machine waits. */
+export const isRisk = (p: ListPart) => isLate(p) && !hasMinStock(p);
 
 export function averageDays(parts: readonly ListPart[]): number | null {
   const days = parts.flatMap((p) => (p.days === null ? [] : [p.days]));

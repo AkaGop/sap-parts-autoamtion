@@ -1,4 +1,4 @@
-/** Tiles, bars and tables the dashboard tabs share (decision 128). A click on one of them shows its parts. */
+/** Tiles, bars and tables the dashboard tabs are made of (decision 128). A click on one of them shows its parts. */
 import {
   inGroup,
   LONG_DELIVERY_DAYS,
@@ -26,6 +26,7 @@ export type Show = (p: Pick) => void;
 export const longest = (a: ListPart, b: ListPart) => (b.days ?? -1) - (a.days ?? -1);
 export const euro = (v: number) => Math.round(v).toLocaleString("en-GB");
 export const nameOf = (s: string) => s || t("stats.notFilled");
+export const partName = (p: ListPart) => p.description || p.partNo || p.matnr;
 export const fieldName = (f: string) => t(`listkpi.field.${f}` as TextKey);
 
 /** Shows the parts of a supplier, a manufacturer, ... */
@@ -72,17 +73,14 @@ export function TopBars({
   rows,
   format = String,
   testId,
-  empty,
-  sum = true,
+  hint,
   onPick,
 }: {
   title: string;
   rows: readonly BarRow[];
   format?: (v: number) => string;
   testId: string;
-  empty?: string;
-  /** false: the values cannot be added up (days) */
-  sum?: boolean;
+  hint?: string;
   onPick: (key: string) => void;
 }) {
   const rest = rows.slice(TOP);
@@ -90,6 +88,7 @@ export function TopBars({
     <Panel title={title} icon="chart">
       {rows.length ? (
         <>
+          {hint ? <p className="hint group-sub">{hint}</p> : null}
           <BarList
             testId={testId}
             label={title}
@@ -100,17 +99,15 @@ export function TopBars({
           />
           {rest.length ? (
             <p className="hint">
-              {sum
-                ? t("listkpi.rest", {
-                    count: rest.length,
-                    value: format(rest.reduce((n, r) => n + r.value, 0)),
-                  })
-                : t("listkpi.restOnly", { count: rest.length })}
+              {t("listkpi.rest", {
+                count: rest.length,
+                value: format(rest.reduce((n, r) => n + r.value, 0)),
+              })}
             </p>
           ) : null}
         </>
       ) : (
-        <Empty icon="inbox" title={t("stats.none")} text={empty} />
+        <Empty icon="inbox" title={t("stats.none")} />
       )}
     </Panel>
   );
@@ -127,7 +124,6 @@ export function GroupBars({
   value: (g: ListGroup) => number;
   format?: (v: number) => string;
   testId: string;
-  sum?: boolean;
   onPick: (g: ListGroup) => void;
 }) {
   const rows = groups
@@ -137,19 +133,22 @@ export function GroupBars({
   return <TopBars {...rest} rows={rows} onPick={(key) => onPick(groups.find((g) => g.key === key)!)} />;
 }
 
-/** One or two columns per month or year. */
+/** One column per month or year. */
 export function PeriodChart({
   title,
   periods,
-  series,
+  values,
+  label,
   testId,
-  hint,
+  onPick,
 }: {
   title: string;
   periods: readonly string[];
-  series: readonly { key: string; label: string; values: readonly number[] }[];
+  values: readonly number[];
+  /** what the columns are */
+  label: string;
   testId: string;
-  hint?: string;
+  onPick: (period: string) => void;
 }) {
   return (
     <Panel title={title} icon="activity">
@@ -157,16 +156,13 @@ export function PeriodChart({
         <ColumnChart
           testId={testId}
           label={title}
-          series={series.map(({ key, label }) => ({ key, label }))}
-          rows={periods.map((label, i) => ({
-            label,
-            values: Object.fromEntries(series.map((x) => [x.key, Math.round(x.values[i]!)])),
-          }))}
+          series={[{ key: "value", label }]}
+          rows={periods.map((period, i) => ({ label: period, values: { value: Math.round(values[i]!) } }))}
+          onPick={(i) => onPick(periods[i]!)}
         />
       ) : (
         <Empty icon="inbox" title={t("stats.none")} />
       )}
-      {hint ? <p className="hint">{hint}</p> : null}
     </Panel>
   );
 }
@@ -198,32 +194,36 @@ export const countTable = (
   rows: rows.map((r) => [nameOf(r.name), r.count]),
 });
 
-export const GROUP_COLUMNS = (first: string): StatTable["columns"] => [
-  { label: first },
-  { label: t("stats.col.parts"), kind: "number" },
-  { label: t("stats.col.share"), kind: "percent" },
-  { label: t("listkpi.col.cost"), kind: "eur" },
-  { label: t("listkpi.col.costShare"), kind: "percent" },
-  { label: t("listkpi.col.days"), kind: "days" },
-  { label: t("listkpi.col.late", { days: LONG_DELIVERY_DAYS }), kind: "number" },
-  { label: t("listkpi.col.stock"), kind: "eur" },
-];
-export const groupCells = (g: ListGroup) => [
-  nameOf(g.name),
-  g.parts,
-  g.partsShare,
-  g.cost,
-  g.costShare,
-  g.days,
-  g.late,
-  g.stock,
-];
+/** For the Excel: every figure of a group. */
 export const groupTable = (
   key: string,
   title: string,
   first: string,
   groups: readonly ListGroup[],
-): StatTable => ({ key, title, columns: GROUP_COLUMNS(first), rows: groups.map(groupCells) });
+): StatTable => ({
+  key,
+  title,
+  columns: [
+    { label: first },
+    { label: t("stats.col.parts"), kind: "number" },
+    { label: t("stats.col.share"), kind: "percent" },
+    { label: t("listkpi.col.cost"), kind: "eur" },
+    { label: t("listkpi.col.costShare"), kind: "percent" },
+    { label: t("listkpi.col.days"), kind: "days" },
+    { label: t("listkpi.col.late", { days: LONG_DELIVERY_DAYS }), kind: "number" },
+    { label: t("listkpi.col.stock"), kind: "eur" },
+  ],
+  rows: groups.map((g) => [
+    nameOf(g.name),
+    g.parts,
+    g.partsShare,
+    g.cost,
+    g.costShare,
+    g.days,
+    g.late,
+    g.stock,
+  ]),
+});
 
 export const partsTable = (title: string, parts: readonly ListPart[]): StatTable => ({
   key: "list-parts",
@@ -244,7 +244,7 @@ export const partsTable = (title: string, parts: readonly ListPart[]): StatTable
     { label: t("listkpi.field.date") },
   ],
   rows: parts.map((p) => [
-    p.description || p.partNo || p.matnr,
+    partName(p),
     p.matnr,
     p.partNo,
     p.supplier,

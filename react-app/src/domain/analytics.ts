@@ -3,7 +3,7 @@
  * of all parts: list-stats.ts and dash-figures.ts. Pure functions on plain records; the page shows what comes out here
  * as charts and tables, the Excel has the same tables.
  */
-import { partStart, waiting, type DashPart, type DashQuote, type WaitingRow } from "./dashboard";
+import { partStart, type DashPart, type DashQuote } from "./dashboard";
 import { norm } from "./duplicates";
 
 export interface StatPart extends DashPart {
@@ -25,6 +25,9 @@ export interface StatLine {
 export interface StatRun {
   part_ids?: unknown;
   exported_at?: string | null;
+  sap_system?: string | null;
+  /** what SAP said per part: sap-monitor.ts, StoredResult */
+  result_rows?: unknown;
 }
 /** What the filters above the figures leave. */
 export interface StatFilter {
@@ -33,9 +36,6 @@ export interface StatFilter {
   /** null = both */
   system: string | null;
 }
-
-/** An open part waits too long after this many days in the same step. */
-export const WAIT_LIMIT_DAYS = 5;
 
 const DAY = 86_400_000;
 const time = (s: unknown) => (typeof s === "string" && s ? new Date(s).getTime() : NaN);
@@ -162,13 +162,19 @@ export function timePerPart(
   };
 }
 
-/** Open parts that wait longer than the limit, longest first. */
-export const waitingTooLong = (parts: readonly StatPart[], f: StatFilter, today: Date): WaitingRow[] =>
-  waiting(
-    parts.filter((p) => ofSystem(p, f)),
-    today,
-    Infinity,
-  ).filter((w) => w.days > WAIT_LIMIT_DAYS);
+/** Parts SAP took the first time they were sent: created, and no later step failed. */
+export function firstTry(runs: readonly StatRun[], f: StatFilter): { ok: number; count: number } {
+  const first = new Map<string, boolean>();
+  const mine = runs
+    .filter((r) => inYear(r.exported_at, f.year) && (f.system === null || r.sap_system === f.system))
+    .sort((a, b) => time(a.exported_at) - time(b.exported_at));
+  for (const run of mine) {
+    if (!Array.isArray(run.result_rows)) continue;
+    for (const r of run.result_rows as { part_id: string; outcome: string; partial?: boolean }[])
+      if (!first.has(r.part_id)) first.set(r.part_id, r.outcome === "created" && !r.partial);
+  }
+  return { ok: [...first.values()].filter(Boolean).length, count: first.size };
+}
 
 // ------------------------------------------------------------------ prices
 
@@ -187,6 +193,8 @@ export interface PriceRow {
   latestAt: string;
   /** % from the first to the latest offer of the supplier of the latest one; null = only one offer */
   change: number | null;
+  /** EUR: the quantity of the latest offer at the lowest price instead */
+  saving: number;
 }
 
 /** Shorter part numbers ("1", "A2") are the same by chance. */
@@ -231,6 +239,7 @@ export function priceComparison(quotes: readonly StatQuote[], lines: readonly St
       latest: round(last.eur, 2),
       latestAt: last.at.slice(0, 10),
       change: same.length > 1 ? round((last.eur / same[0]!.eur - 1) * 100, 1) : null,
+      saving: round((last.eur - low.eur) * (last.line.qty ?? 1), 2),
     });
   }
   return out.sort((a, b) => b.spread - a.spread || a.mfr_part_no.localeCompare(b.mfr_part_no));

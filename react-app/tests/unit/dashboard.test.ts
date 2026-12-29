@@ -1,19 +1,14 @@
 /** M6.1 dashboard figures on fixed data (decision 67). */
 import { describe, expect, it } from "vitest";
 import {
-  isoWeek,
-  leadTime,
+  linesOf,
   missingCount,
-  perPeriod,
+  openFigures,
   quotesToCheck,
-  statusCounts,
-  topLines,
-  topN,
-  topSuppliers,
   waiting,
-  weekStart,
   type DashPart,
 } from "../../src/domain/dashboard";
+import { timePerPart } from "../../src/domain/analytics";
 
 const today = new Date(2026, 11, 2, 12); // Wednesday 2 Dec 2026, week 49
 const iso = (y: number, m: number, d: number, h = 10) => new Date(y, m - 1, d, h).toISOString();
@@ -81,50 +76,34 @@ const parts: DashPart[] = [
 ];
 
 describe("dashboard figures", () => {
-  it("counts parts per status in workflow order", () => {
-    expect(statusCounts(parts)).toEqual([
-      { status: "to_fill", count: 2 },
-      { status: "ready_for_sap", count: 2 },
-      { status: "in_handover", count: 0 },
-      { status: "created", count: 2 },
-      { status: "cancelled", count: 1 },
-    ]);
+  it("what is open: parts per step, the ones that wait more than 5 days, and what they still need", () => {
+    const f = openFigures(parts, today);
+    expect(f).toMatchObject({ toFill: 2, ready: 2, sent: 0, tooLong: 3 });
+    expect(f.missing).toHaveLength(7);
+    expect(f.missing).toContainEqual({ field: "Description DE", count: 1 });
+    expect(f.waiting.map((w) => w.id)).toEqual(["P2", "P4", "P3", "P1"]);
+    // a field more parts miss comes first; created and cancelled parts do not count
+    const more = openFigures([...parts, { id: "P8", status: "in_handover", ...full, price: null }], today);
+    expect([more.sent, more.missing[0]]).toEqual([1, { field: "Price", count: 2 }]);
+    expect(openFigures(parts.slice(4), today)).toMatchObject({
+      toFill: 0,
+      tooLong: 0,
+      missing: [],
+      waiting: [],
+    });
+    const many = Array.from({ length: 12 }, (_, i) => ({ ...parts[0]!, id: `M${i}` }));
+    expect(openFigures(many, today).waiting).toHaveLength(10);
   });
 
-  it("weeks start on Monday, ISO week numbers", () => {
-    expect(weekStart(today).getDate()).toBe(30);
-    expect(isoWeek(new Date(2026, 10, 30))).toBe(49);
-    expect(isoWeek(new Date(2027, 0, 1))).toBe(53);
-    expect(isoWeek(new Date(2026, 0, 1))).toBe(1);
-  });
-
-  it("new parts and created in SAP per week and per month (cancelled left out)", () => {
-    expect(perPeriod(parts, "week", 4, today)).toEqual([
-      { label: "W46", start: "2026-11-09", created: 1, sap: 0 },
-      { label: "W47", start: "2026-11-16", created: 1, sap: 0 },
-      { label: "W48", start: "2026-11-23", created: 1, sap: 0 },
-      { label: "W49", start: "2026-11-30", created: 1, sap: 1 },
+  it("tool lines of Use for: capitals, separators and N/A", () => {
+    expect(["DSM; ECP", "dsm, HIRATA MAG\nDSM/ecp", "N/A", "n/a; DSM", "", null].map(linesOf)).toEqual([
+      ["DSM", "ECP"],
+      ["DSM", "HIRATA MAG", "ECP"],
+      [],
+      ["DSM"],
+      [],
+      [],
     ]);
-    expect(perPeriod(parts, "month", 4, today)).toEqual([
-      { label: "2026-09", start: "2026-09-01", created: 1, sap: 0 },
-      { label: "2026-10", start: "2026-10-01", created: 0, sap: 1 },
-      { label: "2026-11", start: "2026-11-01", created: 4, sap: 1 },
-      { label: "2026-12", start: "2026-12-01", created: 1, sap: 0 },
-    ]);
-  });
-
-  it("top suppliers and lines, rest folded into Other", () => {
-    expect(topSuppliers(parts, 2)).toEqual([
-      { name: "Omron", count: 3 },
-      { name: "Festo", count: 1 },
-      { name: "Other", count: 2 },
-    ]);
-    expect(topLines(parts)).toEqual([
-      { name: "DSM", count: 3 },
-      { name: "ECP", count: 1 },
-      { name: "HIRATA MAG", count: 1 },
-    ]);
-    expect(topN(["a", "", " "], 3)).toEqual([{ name: "a", count: 1 }]);
   });
 
   it("open parts longest waiting first, with missing key fields", () => {
@@ -138,13 +117,6 @@ describe("dashboard figures", () => {
     expect(w.find((r) => r.id === "P1")!.missing).toContain("Description DE");
     expect(w.find((r) => r.id === "P4")!.missing).toEqual([]);
     expect(missingCount(parts)).toBe(1);
-  });
-
-  it("quote-to-SAP lead time from the quote upload, else the part creation", () => {
-    const lt = leadTime(parts, [{ id: "Q1", created_at: iso(2026, 11, 20) }]);
-    expect(lt).toMatchObject({ count: 2, median: 27, average: 27, max: 44, fromQuote: 1 });
-    expect(lt.buckets.map((b) => b.count)).toEqual([0, 1, 0, 1, 0]);
-    expect(leadTime([], [])).toMatchObject({ count: 0, median: null, average: null, max: null });
   });
 
   it("quotes with lines to check (no part yet) or document checks", () => {
@@ -185,7 +157,7 @@ describe("first known time of a part", () => {
       sap_created_at: iso(2026, 11, 5),
     };
     expect(partStart(p)).toBe(iso(2026, 11, 2));
-    expect(leadTime([p], []).median).toBe(3);
+    expect(timePerPart([p], [], [], { year: null, system: null }, today).all.total).toBe(3);
   });
 });
 

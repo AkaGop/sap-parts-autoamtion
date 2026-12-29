@@ -1,6 +1,6 @@
 /** M13.3: what the rules do with empty, unusual or wrong values. Nothing may break or guess silently. */
 import { describe, expect, it } from "vitest";
-import { leadTime, quotesToCheck, topSuppliers, waiting } from "../../src/domain/dashboard";
+import { linesOf, openFigures, quotesToCheck, waiting } from "../../src/domain/dashboard";
 import { checkDuplicates, descPattern, partPatterns, type DupModes } from "../../src/domain/duplicates";
 import {
   parseCharMap,
@@ -252,8 +252,8 @@ describe("dashboard with parts that hold only what they must", () => {
   const part = { id: "p1", status: "to_fill", created_at: "", desc_en: null } as never;
   it("does not break on missing dates, names and quotes", () => {
     expect(waiting([part], today)[0]!.days).toBe(0);
-    expect(topSuppliers([part])).toEqual([]);
-    expect(leadTime([part], [])).toBeTruthy();
+    expect(openFigures([part], today)).toMatchObject({ toFill: 1, tooLong: 0 });
+    expect(linesOf(undefined)).toEqual([]);
     const quotes = [
       { id: "Q-1", file_name: null, archived_at: null },
       { id: "Q-2", file_name: "b.pdf", archived_at: "2026-12-01T00:00:00Z" },

@@ -1638,6 +1638,10 @@ table.grid td.num {
 .stats-notes {
   margin: 0 0 16px;
 }
+.dash-question {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
 .stats-table td:first-child {
   white-space: nowrap;
 }
@@ -1788,6 +1792,9 @@ button.kpi-tile {
 .chart-hit {
   fill: transparent;
   cursor: default;
+}
+.chart-hit.can-pick {
+  cursor: pointer;
 }
 .chart-tip {
   position: absolute;

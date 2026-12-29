@@ -1,11 +1,11 @@
 /** M15.2 business figures (decision 122): time per part, suppliers, number of parts, prices - on fixed records. */
 import { describe, expect, it } from "vitest";
 import {
+  firstTry,
   median,
   monthsOf,
   priceComparison,
   timePerPart,
-  waitingTooLong,
   type StatLine,
   type StatPart,
   type StatQuote,
@@ -13,7 +13,7 @@ import {
 import {
   hasLine,
   partsFor,
-  partsPerLine,
+  perLine,
   periodsOf,
   perPeriodSum,
   quoteValues,
@@ -111,9 +111,27 @@ describe("time per part", () => {
     expect(only({ created_at: "x", submitted_at: null, sap_created_at: "" }).parts).toBe(0);
   });
 
-  it("waiting too long is more than 5 days in the same step", () => {
-    expect(waitingTooLong(parts, every, today).map((w) => [w.id, w.days])).toEqual([["E", 13]]);
-    expect(waitingTooLong(parts, { year: null, system: "C48" }, today)).toEqual([]);
+  it("accepted by SAP at the first try: the first answer counts, a failed later step does not", () => {
+    const answer = (part_id: string, outcome: string, partial = false) => ({ part_id, outcome, partial });
+    const sent = [
+      // not in order: the older run comes second
+      {
+        exported_at: day(11, 12),
+        sap_system: "P50",
+        result_rows: [answer("A", "created"), answer("B", "created")],
+      },
+      {
+        exported_at: day(11, 9),
+        sap_system: "P50",
+        result_rows: [answer("A", "failed"), answer("C", "created", true)],
+      },
+      { exported_at: day(11, 9, 2025), sap_system: "P50", result_rows: [answer("D", "duplicate")] },
+      { exported_at: day(11, 10), sap_system: "C48", result_rows: [answer("E", "created")] },
+      { exported_at: day(11, 13), sap_system: "P50", result_rows: null },
+    ];
+    expect(firstTry(sent, every)).toEqual({ ok: 2, count: 5 });
+    expect(firstTry(sent, { year: 2026, system: "P50" })).toEqual({ ok: 1, count: 3 });
+    expect(firstTry([], every)).toEqual({ ok: 0, count: 0 });
   });
 });
 
@@ -135,29 +153,29 @@ describe("suppliers", () => {
   ];
   const rows = (year: number | null) => {
     const q = quoteValues(quotes, lines, year);
-    const all = supplierRows(of({ year }), q.quotes, { parts: of({}), quotes }, year);
+    const all = supplierRows(of({ year }), q.quotes, { parts: of({}), quotes });
     return {
       ...q,
-      rows: all.map((r) => [r.name, r.quotes, r.parts, r.quoted, r.since, r.isNew]),
+      rows: all.map((r) => [r.name, r.quotes, r.parts, r.quoted, r.since]),
     };
   };
 
-  it("one supplier however it is written, parts and quotes together; new = first seen this year", () => {
+  it("one supplier however it is written, parts and quotes together, and when it was first seen", () => {
     const s = rows(2026);
     expect(s.rows).toEqual([
-      ["Festo", 0, 2, 0, "2025-06", false],
-      ["Stepan GmbH", 2, 0, 26, "2026-11", true],
-      ["", 1, 0, 0, "2026-12", true],
+      ["Festo", 0, 2, 0, "2025-06"],
+      ["Stepan GmbH", 2, 0, 26, "2026-11"],
+      ["", 1, 0, 0, "2026-12"],
     ]);
     expect(s.withoutRate).toBe(1);
   });
 
-  it("all years: the old quotes too, and nobody is new", () => {
-    expect(rows(null).rows.map((r) => [r[0], r[3], r[5]])).toEqual([
-      ["Festo", 0, false],
-      ["Stepan GmbH", 26, false],
-      ["Hirata", 1000, false],
-      ["", 0, false],
+  it("all years: the old quotes too", () => {
+    expect(rows(null).rows.map((r) => [r[0], r[3]])).toEqual([
+      ["Festo", 0],
+      ["Stepan GmbH", 26],
+      ["Hirata", 1000],
+      ["", 0],
     ]);
   });
 
@@ -185,9 +203,9 @@ describe("number of parts", () => {
 
   it("per line, type and manufacturer", () => {
     const mine = of({ year: 2026, tests: true });
-    expect(partsPerLine(mine)).toEqual([
-      { name: "DSM", count: 3 },
-      { name: "ECP", count: 2 },
+    expect(perLine(mine)).toEqual([
+      { name: "DSM", parts: 3, cost: 0 },
+      { name: "ECP", parts: 2, cost: 0 },
     ]);
     expect(mine.filter((p) => hasLine(p, "ECP")).map((p) => p.id)).toEqual(["A", "H"]);
     const count = (by: "type" | "manufacturer") => groupParts(mine, by).map((g) => [g.name, g.parts]);
@@ -232,6 +250,7 @@ describe("prices", () => {
         latest: 25,
         latestAt: "2026-12-01",
         change: 25,
+        saving: 15,
       },
     ]);
   });

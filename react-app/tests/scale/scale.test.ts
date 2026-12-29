@@ -3,22 +3,22 @@
  * is not in here, so the number of calls is checked as well). Budgets are generous: a slow PC, other tests running.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { priceComparison, timePerPart, waitingTooLong } from "../../src/domain/analytics";
-import {
-  leadTime,
-  perPeriod,
-  quotesToCheck,
-  statusCounts,
-  topSuppliers,
-  waiting,
-} from "../../src/domain/dashboard";
+import { firstTry, priceComparison, timePerPart } from "../../src/domain/analytics";
+import { missingCount, openFigures, quotesToCheck } from "../../src/domain/dashboard";
 import { MemoryListClient, SharePointError } from "../../src/repositories/sharepoint/list-client";
 import { toItem } from "../../src/repositories/sharepoint/mapping";
 import { SharePointDriver } from "../../src/repositories/sharepoint/sharepoint-driver";
 import { partDuplicates } from "../../src/services/duplicate-service";
 import { loadPartRules } from "../../src/services/part-rules";
 import { listQuotes, quoteLineIndex } from "../../src/services/quote-service";
-import { listOffers, partsFor, partsPerLine, quoteValues, supplierRows } from "../../src/domain/dash-figures";
+import {
+  listOffers,
+  mainCostParts,
+  partsFor,
+  perLine,
+  quoteValues,
+  supplierRows,
+} from "../../src/domain/dash-figures";
 import { groupParts, missingFields } from "../../src/domain/list-stats";
 import { loadStatData } from "../../src/services/stats-service";
 import { loadMonitor } from "../../src/services/sap-monitor-service";
@@ -177,14 +177,13 @@ describe("20,000 parts and 2 years of history", () => {
         ds.repo("quoteLines").all(),
       ])) as never[];
       const today = new Date("2026-12-23T11:00:00Z");
-      perPeriod(parts!, "month", 12, today);
-      topSuppliers(parts!);
-      waiting(parts!, today);
-      leadTime(parts!, quotes!);
       quotesToCheck(quotes!, lines!);
-      return statusCounts(parts!);
+      missingCount(parts!);
+      return { ...openFigures(parts!, today), all: parts as unknown as { status: string }[] };
     });
-    expect(f.reduce((n, x) => n + x.count, 0)).toBe(PARTS);
+    const open = f.all.filter((p) => ["to_fill", "ready_for_sap", "in_handover"].includes(p.status));
+    expect(f.all).toHaveLength(PARTS);
+    expect(f.toFill + f.ready + f.sent).toBe(open.length);
   });
 
   it("the business figures: all tabs of the dashboard", async () => {
@@ -193,12 +192,13 @@ describe("20,000 parts and 2 years of history", () => {
     const all = { year: null, system: null };
     const s = await within(3_000, async () => {
       timePerPart(d.parts, d.quotes, d.runs, all, today);
-      waitingTooLong(d.parts, all, today);
+      firstTry(d.runs, all);
       const parts = partsFor(d.list.parts, { year: null, tests: true });
-      supplierRows(parts, quoteValues(d.quotes, d.lines, null).quotes, { parts, quotes: d.quotes }, null);
+      supplierRows(parts, quoteValues(d.quotes, d.lines, null).quotes, { parts, quotes: d.quotes });
       for (const by of ["supplier", "manufacturer", "machine", "type"] as const) groupParts(parts, by);
       missingFields(parts);
-      partsPerLine(parts);
+      perLine(parts);
+      mainCostParts(parts);
       const offers = listOffers(parts);
       priceComparison([...d.quotes, ...offers.quotes], [...d.lines, ...offers.lines]);
       return parts;

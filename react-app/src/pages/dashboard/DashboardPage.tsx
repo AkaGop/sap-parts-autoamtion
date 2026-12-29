@@ -1,4 +1,4 @@
-/** Dashboard: what is open today, and the business figures (one tab each, #/dashboard/<tab>). */
+/** Dashboard: what is open today, and what the spare part data says. One tab = one question (decision 129). */
 import { t } from "../../i18n/t";
 import { hrefFor } from "../../shell/routes";
 import { PageHead } from "../../ui/kit";
@@ -11,15 +11,17 @@ type Tab = "overview" | StatTab;
 
 const TABS: TabItem<Tab>[] = [
   { key: "overview", label: t("stats.tab.overview"), icon: "grid" },
-  { key: "list", label: t("listkpi.tab"), icon: "analytics" },
+  { key: "list", label: t("stats.tab.list"), icon: "analytics" },
   { key: "suppliers", label: t("stats.tab.suppliers"), icon: "user" },
-  { key: "parts", label: t("stats.tab.parts"), icon: "chart" },
-  { key: "prices", label: t("stats.tab.prices"), icon: "activity" },
-  { key: "time", label: t("stats.tab.time"), icon: "hourglass" },
+  { key: "stock", label: t("stats.tab.stock"), icon: "hourglass" },
+  { key: "savings", label: t("stats.tab.savings"), icon: "activity" },
+  { key: "work", label: t("stats.tab.work"), icon: "chart" },
 ];
+/** Links from before decision 129. */
+const OLD: Record<string, Tab> = { parts: "list", prices: "savings", time: "work" };
 
 export function DashboardPage({ sub }: { sub?: string }) {
-  const tab = TABS.find((x) => x.key === sub)?.key ?? "overview";
+  const tab = TABS.find((x) => x.key === sub)?.key ?? OLD[sub ?? ""] ?? "overview";
   return (
     <>
       <PageHead title={t("nav.dashboard")} sub={t("page.dashboard.sub")} />

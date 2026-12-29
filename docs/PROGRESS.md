@@ -3,6 +3,23 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## Dashboard: one tab = one question, no figure twice (2026-12-29)
+
+- Asked by the user: the tabs repeated the same tiles (spare parts, costs, delivery time). Every tab must have its own useful KPIs
+  (decision 129, plan approved by the user).
+- **Today:** what is there to do now. Parts to fill, ready, waiting for SAP, waiting too long, quotes to check; which fields are missing.
+- **Parts and costs:** main cost parts (the few that make 80 % of the costs), costs per machine manufacturer, per year or month, per tool line.
+- **Suppliers:** share of the biggest one, the slowest one, costs and parts; a table with machines, longest delivery, average price, quotes.
+- **Stock and delivery** (new, instead of "Number of parts"): parts over 60 days without a minimum stock, per machine; delivery time with and
+  without a minimum stock; where the money of the minimum stock is.
+- **Savings** (was "Prices"): extra costs through the MOQ per part; the same part at different prices with the possible saving; price went up.
+- **Speed and data quality** (was "Time per part"): days per step, accepted by SAP at the first try, complete records, empty fields.
+- The columns of a chart can be clicked too; with the keyboard: the buttons in its table view. Old links open the new tabs.
+- Checked with the user's sample of 100 rows against a separate calculation: 24 of 98 parts make 80 % of the costs, 16 risk parts
+  (EUR 27,768; 14 for Hakuto), EUR 9,096 through the MOQ, the biggest supplier has 54.1 %. Not tried in a browser; the browser tests are adapted, not run.
+- Tests: `list-tab.test.tsx` opens every tab and fails when a tile or panel is on two of them; `spare-list.test.ts`, `m15-2.test.ts`,
+  `dashboard.test.ts`.
+
 ## Dashboard: all tabs count the same parts (2026-12-29)
 
 - Reported by the user: "All parts and costs" showed 6 suppliers, "Suppliers" only 3. The first tab read the master list, the others only

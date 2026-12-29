@@ -1,5 +1,5 @@
 /**
- * All tabs of the dashboard but Today (M15.2, decision 128): they count the same parts with the same filter. This is the
+ * All tabs of the dashboard but Today (M15.2, decisions 128 and 129): they count the same parts with the same filter. This is the
  * frame: loading, filter, Excel, and the parts behind a figure; what each tab shows is in views.tsx.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -145,6 +145,7 @@ function Figures({ tab, data, open }: { tab: StatTab; data: StatData; open: Reac
             })
           : null}
       </p>
+      <h2 className="dash-question">{t(`stats.question.${tab}`)}</h2>
       {view.body}
       {pick ? (
         <div ref={details} className="list-parts" data-testid="stats-details">

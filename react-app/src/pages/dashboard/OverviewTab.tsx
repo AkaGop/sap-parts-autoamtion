@@ -1,29 +1,24 @@
 /**
- * Dashboard, first tab (M6.1): parts per status, new / created in SAP per week or month, top suppliers and lines,
- * what is missing or waiting, quote-to-SAP lead time and quotes with lines to check. Figures: domain/dashboard.ts.
+ * Dashboard, first tab (M6.1, decision 129): what is there to do now. Open parts per step, what they still need, which ones
+ * wait and which quotes have lines to check. Figures: domain/dashboard.ts.
  */
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useApp } from "../../app/AppContext";
 import {
-  leadTime,
   missingCount,
-  perPeriod,
+  openFigures,
   quotesToCheck,
-  statusCounts,
-  topLines,
-  topSuppliers,
-  waiting,
+  WAIT_LIMIT_DAYS,
   type DashLine,
   type DashPart,
   type DashQuote,
-  type PeriodUnit,
 } from "../../domain/dashboard";
 import { daysSince } from "../../domain/sap-check";
-import { t, type TextKey } from "../../i18n/t";
+import { t } from "../../i18n/t";
 import { sapChecks } from "../../services/sap-check-service";
 import { listQuotes } from "../../services/quote-service";
 import { hrefFor } from "../../shell/routes";
-import { BarList, ColumnChart } from "../../ui/charts";
+import { BarList } from "../../ui/charts";
 import { Icon } from "../../ui/Icon";
 import { Empty, Panel } from "../../ui/kit";
 import { LoadFailed, useLoad } from "../../ui/useLoad";
@@ -37,7 +32,6 @@ interface Data {
 
 export function OverviewTab() {
   const { ds, can } = useApp();
-  const [unit, setUnit] = useState<PeriodUnit>("week");
   const load = useLoad<Data>(async () => {
     const [parts, quotes, lines] = await Promise.all([
       ds.repo("parts").all(),
@@ -53,26 +47,15 @@ export function OverviewTab() {
   const checks = useLoad(() => sapChecks(ds), [ds]);
   const data = load.data;
   const today = useMemo(() => new Date(), []);
-  const f = useMemo(() => {
-    if (!data) return null;
-    const status = statusCounts(data.parts);
-    const n = (s: string) => status.find((x) => x.status === s)?.count ?? 0;
-    const month = perPeriod(data.parts, "month", 1, today)[0]!;
-    const inWork = data.parts.filter((p) => p.status !== "created");
-    return {
-      status,
-      open: n("to_fill") + n("ready_for_sap") + n("in_handover"),
-      forSap: n("in_handover"),
-      createdMonth: month.sap,
-      periods: perPeriod(data.parts, unit, unit === "week" ? 8 : 12, today),
-      suppliers: topSuppliers(inWork),
-      lines: topLines(inWork),
-      waiting: waiting(data.parts, today),
-      missing: missingCount(data.parts),
-      lead: leadTime(data.parts, data.quotes),
-      quotes: quotesToCheck(data.quotes, data.lines),
-    };
-  }, [data, unit, today]);
+  const f = useMemo(
+    () =>
+      data && {
+        ...openFigures(data.parts, today),
+        unfilled: missingCount(data.parts),
+        quotes: quotesToCheck(data.quotes, data.lines),
+      },
+    [data, today],
+  );
 
   if (!f)
     return load.error ? (
@@ -80,50 +63,69 @@ export function OverviewTab() {
     ) : (
       <p className="hint">{t("common.loading")}</p>
     );
-  const days = (v: number | null) => (v === null ? t("common.dash") : t("dash.days", { n: v }));
+  const tiles = [
+    {
+      label: statusLabel("to_fill"),
+      icon: "edit",
+      value: f.toFill,
+      sub: t("dash.kpi.fillSub", { missing: f.unfilled }),
+      href: hrefFor("parts"),
+    },
+    {
+      label: statusLabel("ready_for_sap"),
+      icon: "check",
+      value: f.ready,
+      sub: t("dash.kpi.readySub"),
+      href: hrefFor("parts"),
+    },
+    {
+      label: t("dash.kpi.forSap"),
+      icon: "move",
+      value: f.sent,
+      sub: t("dash.kpi.forSapSub"),
+      href: hrefFor("sap-monitor", "waiting"),
+    },
+    {
+      label: t("dash.kpi.late"),
+      icon: "hourglass",
+      value: f.tooLong,
+      sub: t("dash.kpi.lateSub", { days: WAIT_LIMIT_DAYS }),
+    },
+    {
+      label: t("dash.kpi.quotes"),
+      icon: "alert",
+      value: f.quotes.length,
+      sub: t("dash.kpi.quotesSub"),
+      href: hrefFor("quotes"),
+    },
+  ];
   return (
     <>
+      <h2 className="dash-question">{t("stats.question.overview")}</h2>
       <div className="kpi-row" data-testid="dash-kpis">
-        <a className="kpi-tile" href={hrefFor("parts")}>
-          <span className="kpi-tile-head">
-            <span className="kpi-tile-label">{t("dash.kpi.open")}</span>
-            <span className="kpi-tile-icon">
-              <Icon name="grid" size={16} />
-            </span>
-          </span>
-          <span className="kpi-tile-value">{f.open}</span>
-          <span className="kpi-tile-sub">{t("dash.kpi.openSub", { missing: f.missing })}</span>
-        </a>
-        <a className="kpi-tile" href={hrefFor("sap-monitor", "waiting")}>
-          <span className="kpi-tile-head">
-            <span className="kpi-tile-label">{t("dash.kpi.forSap")}</span>
-            <span className="kpi-tile-icon">
-              <Icon name="move" size={16} />
-            </span>
-          </span>
-          <span className="kpi-tile-value">{f.forSap}</span>
-          <span className="kpi-tile-sub">{t("dash.kpi.forSapSub")}</span>
-        </a>
-        <a className="kpi-tile" href={hrefFor("sap-monitor", "created")}>
-          <span className="kpi-tile-head">
-            <span className="kpi-tile-label">{t("dash.kpi.created")}</span>
-            <span className="kpi-tile-icon">
-              <Icon name="check" size={16} />
-            </span>
-          </span>
-          <span className="kpi-tile-value">{f.createdMonth}</span>
-          <span className="kpi-tile-sub">{t("dash.kpi.createdSub")}</span>
-        </a>
-        <div className="kpi-tile">
-          <span className="kpi-tile-head">
-            <span className="kpi-tile-label">{t("dash.kpi.lead")}</span>
-            <span className="kpi-tile-icon">
-              <Icon name="hourglass" size={16} />
-            </span>
-          </span>
-          <span className="kpi-tile-value">{days(f.lead.median)}</span>
-          <span className="kpi-tile-sub">{t("dash.kpi.leadSub", { count: f.lead.count })}</span>
-        </div>
+        {tiles.map(({ label, icon, value, sub, href }) => {
+          const body = (
+            <>
+              <span className="kpi-tile-head">
+                <span className="kpi-tile-label">{label}</span>
+                <span className="kpi-tile-icon">
+                  <Icon name={icon} size={16} />
+                </span>
+              </span>
+              <span className="kpi-tile-value">{value}</span>
+              <span className="kpi-tile-sub">{sub}</span>
+            </>
+          );
+          return href ? (
+            <a key={label} className="kpi-tile" href={href}>
+              {body}
+            </a>
+          ) : (
+            <div key={label} className="kpi-tile">
+              {body}
+            </div>
+          );
+        })}
       </div>
       {can("sap.check") && checks.data ? (
         <p className="hint" data-testid="dash-sap-check">
@@ -136,63 +138,47 @@ export function OverviewTab() {
 
       <p className="hint">{t("dash.todayHint")}</p>
       <div className="dash-grid">
-        <Panel title={t("dash.status")} icon="chart">
-          <BarList
-            testId="dash-status"
-            label={t("dash.status")}
-            rows={f.status.map((s) => ({ key: s.status, label: statusLabel(s.status), value: s.count }))}
-          />
-        </Panel>
-        <Panel
-          title={t("dash.periods")}
-          icon="activity"
-          actions={
-            <div className="seg" role="radiogroup" aria-label={t("dash.periodUnit")}>
-              {(["week", "month"] as const).map((u) => (
-                <label key={u} className="seg-opt">
-                  <input
-                    type="radio"
-                    name="dash-unit"
-                    value={u}
-                    checked={unit === u}
-                    onChange={() => setUnit(u)}
-                  />
-                  <span>{t(`dash.unit.${u}` as TextKey)}</span>
-                </label>
-              ))}
-            </div>
-          }
-        >
-          <ColumnChart
-            testId="dash-periods"
-            label={t("dash.periods")}
-            series={[
-              { key: "created", label: t("dash.series.new") },
-              { key: "sap", label: t("dash.series.sap") },
-            ]}
-            rows={f.periods.map((p) => ({ label: p.label, values: { created: p.created, sap: p.sap } }))}
-          />
-        </Panel>
-        <Panel title={t("dash.suppliers")} icon="user">
-          {f.suppliers.length ? (
+        <Panel title={t("dash.missing")} icon="edit">
+          {f.missing.length ? (
             <BarList
-              testId="dash-suppliers"
-              label={t("dash.suppliers")}
-              rows={f.suppliers.map((s) => ({ key: s.name, label: s.name, value: s.count }))}
+              testId="dash-missing"
+              label={t("dash.missing")}
+              rows={f.missing.map((m) => ({ key: m.field, label: m.field, value: m.count }))}
             />
           ) : (
-            <Empty icon="inbox" title={t("dash.none")} />
+            <Empty icon="check" title={t("dash.nothingMissing")} />
           )}
         </Panel>
-        <Panel title={t("dash.lines")} icon="split">
-          {f.lines.length ? (
-            <BarList
-              testId="dash-lines"
-              label={t("dash.lines")}
-              rows={f.lines.map((s) => ({ key: s.name, label: s.name, value: s.count }))}
-            />
+        <Panel title={t("dash.quotes")} icon="alert">
+          {!f.quotes.length ? (
+            <Empty icon="check" title={t("dash.noQuotes")} />
           ) : (
-            <Empty icon="inbox" title={t("dash.none")} />
+            <div className="table-wrap">
+              <table className="grid ref-grid" data-testid="dash-quotes">
+                <thead>
+                  <tr>
+                    <th scope="col">{t("dash.col.quote")}</th>
+                    <th scope="col">{t("dash.col.lines")}</th>
+                    <th scope="col">{t("dash.col.doc")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {f.quotes.map((q) => (
+                    <tr key={q.id}>
+                      <td>
+                        <a href={hrefFor("quotes", q.id)}>{q.name}</a>
+                        <div className="hint">{q.supplier}</div>
+                      </td>
+                      <td className="num">
+                        {q.lines}
+                        {q.errors ? <div className="hint">{t("dash.errors", { n: q.errors })}</div> : null}
+                      </td>
+                      <td className="num">{q.doc}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Panel>
         <Panel title={t("dash.waiting")} icon="clock" className="dash-wide">
@@ -228,53 +214,6 @@ export function OverviewTab() {
               </table>
             </div>
           )}
-        </Panel>
-        <Panel title={t("dash.quotes")} icon="alert">
-          {!f.quotes.length ? (
-            <Empty icon="check" title={t("dash.noQuotes")} />
-          ) : (
-            <div className="table-wrap">
-              <table className="grid ref-grid" data-testid="dash-quotes">
-                <thead>
-                  <tr>
-                    <th scope="col">{t("dash.col.quote")}</th>
-                    <th scope="col">{t("dash.col.lines")}</th>
-                    <th scope="col">{t("dash.col.doc")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {f.quotes.map((q) => (
-                    <tr key={q.id}>
-                      <td>
-                        <a href={hrefFor("quotes", q.id)}>{q.name}</a>
-                        <div className="hint">{q.supplier}</div>
-                      </td>
-                      <td className="num">
-                        {q.lines}
-                        {q.errors ? <div className="hint">{t("dash.errors", { n: q.errors })}</div> : null}
-                      </td>
-                      <td className="num">{q.doc}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
-        <Panel title={t("dash.lead")} icon="hourglass">
-          <p className="hint" data-testid="dash-lead">
-            {t("dash.leadHint", {
-              count: f.lead.count,
-              fromQuote: f.lead.fromQuote,
-              median: days(f.lead.median),
-              average: days(f.lead.average),
-              max: days(f.lead.max),
-            })}
-          </p>
-          <BarList
-            label={t("dash.lead")}
-            rows={f.lead.buckets.map((b) => ({ key: b.label, label: b.label, value: b.count }))}
-          />
         </Panel>
       </div>
     </>
