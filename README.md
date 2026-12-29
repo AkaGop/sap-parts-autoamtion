@@ -10,7 +10,8 @@ Status: ready for go-live on SharePoint; until then the data is in the browser. 
 
 Every month the parts can be checked against an MB52 list from SAP. To practise there is a training app with made-up data.
 
-Start the app: `open-app.bat` on a Windows PC, or see [react-app/README.md](react-app/README.md).
+Start the app on a Windows PC: `open-app-sharepoint.bat` (in Power Apps, with the real SharePoint lists) or `open-app.bat` (in the
+browser only; its data stays in the browser unless `.env` says otherwise). See also [react-app/README.md](react-app/README.md).
 
 | Document | What is in it |
 |---|---|
