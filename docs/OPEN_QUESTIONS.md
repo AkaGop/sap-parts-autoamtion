@@ -110,7 +110,9 @@ after go-live.
     - **Still missing even with MM60:** the manufacturer part number, class values and PO texts. If the duplicate check
       should also know parts made outside the app, a further export is needed (SQVI or SE16N on table MARA, field MFRPN).
 
-17. **Purchase order text needs changes** (user, 2026-12-29, after the first robot run in C48; to be done later). Needed for it: what
+## After the first robot run (2026-12-29)
+
+29. **Purchase order text needs changes** (user, 2026-12-29, after the first robot run in C48; to be done later). Needed for it: what
     should be different, and the results file of that run (its log says what happened to the PO texts). No guess: the last change of
     this step was one.
-18. **SAP robot through the synced folder: IT should know and agree** before it is used for more than C48 (decision 126).
+30. **SAP robot through the synced folder: IT should know and agree** before it is used for more than C48 (decision 126).
