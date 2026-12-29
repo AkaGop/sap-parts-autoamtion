@@ -58,14 +58,15 @@ export function OverviewTab() {
     const status = statusCounts(data.parts);
     const n = (s: string) => status.find((x) => x.status === s)?.count ?? 0;
     const month = perPeriod(data.parts, "month", 1, today)[0]!;
+    const inWork = data.parts.filter((p) => p.status !== "created");
     return {
       status,
       open: n("to_fill") + n("ready_for_sap") + n("in_handover"),
       forSap: n("in_handover"),
       createdMonth: month.sap,
       periods: perPeriod(data.parts, unit, unit === "week" ? 8 : 12, today),
-      suppliers: topSuppliers(data.parts),
-      lines: topLines(data.parts),
+      suppliers: topSuppliers(inWork),
+      lines: topLines(inWork),
       waiting: waiting(data.parts, today),
       missing: missingCount(data.parts),
       lead: leadTime(data.parts, data.quotes),
@@ -133,6 +134,7 @@ export function OverviewTab() {
         </p>
       ) : null}
 
+      <p className="hint">{t("dash.todayHint")}</p>
       <div className="dash-grid">
         <Panel title={t("dash.status")} icon="chart">
           <BarList

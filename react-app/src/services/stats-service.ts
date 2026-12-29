@@ -1,38 +1,69 @@
-/** Reads what the business figures of the dashboard need and writes their tables to Excel (M15.2). */
+/** Reads what the dashboard needs, the same parts for every tab, and writes its tables to Excel (M15.2, decision 128). */
 import type { StatLine, StatPart, StatQuote, StatRun } from "../domain/analytics";
-import { listParts, type ListParts } from "../domain/list-stats";
+import {
+  listParts,
+  withCreated,
+  type CreatedPart,
+  type ListParts,
+  type MasterLike,
+} from "../domain/list-stats";
+import { SupplierIndex } from "../domain/supplier-match";
 import type { DataService } from "./data-service";
 import { writeExport } from "./export-service";
-import { listQuotes } from "./quote-service";
+import { machineNames } from "./masterlist-service";
+import { listQuotes, supplierNoFor } from "./quote-service";
 
 export interface StatData {
+  /** every spare part: the master list, and what was created in the app */
+  list: ListParts;
+  /** the parts of the app with their steps */
   parts: StatPart[];
+  /** the supplier has the name of the supplier list, as in `list` */
   quotes: StatQuote[];
   lines: StatLine[];
   runs: StatRun[];
 }
 
 export async function loadStatData(ds: DataService): Promise<StatData> {
-  const [parts, quotes, lines, runs] = await Promise.all([
+  const [master, parts, quotes, lines, runs, rates, suppliers, aliases, machines] = await Promise.all([
+    ds.repo("masterList").all(),
     ds.repo("parts").all(),
     listQuotes(ds),
     ds.repo("quoteLines").all(),
     ds.repo("handovers").all(),
-  ]);
-  return { parts, quotes, lines, runs } as unknown as StatData;
-}
-
-/** Every spare part of the master list, prices in EUR with the rates of today (decision 127). */
-export async function loadListParts(ds: DataService): Promise<ListParts> {
-  const [rows, rates, suppliers] = await Promise.all([
-    ds.repo("masterList").all(),
     ds.repo("exchangeRates").all(),
     ds.repo("suppliers").all(),
+    ds.repo("supplierAliases").all(),
+    machineNames(ds),
   ]);
-  return listParts(rows, {
-    rates: new Map(rates.map((r) => [r.currency.toUpperCase(), r.rate_to_eur])),
-    suppliers: new Map(suppliers.map((s) => [s.supplier_no.replace(/^0+/, ""), s.name])),
-  });
+  const plain = (no: string) => no.replace(/^0+/, "");
+  const names = new Map(suppliers.map((s) => [plain(s.supplier_no), s.name]));
+  const refs = { aliases, suppliers: suppliers.length ? new SupplierIndex(suppliers) : null };
+  const known = new Map<string, string>();
+  /** the search over all suppliers is slow: once per name */
+  const supplierNo = (name: string) => {
+    let no = known.get(name);
+    if (no === undefined) known.set(name, (no = plain(supplierNoFor(name, refs))));
+    return no;
+  };
+  return {
+    list: listParts(
+      withCreated(master as unknown as MasterLike[], parts as unknown as CreatedPart[], machines),
+      {
+        rates: new Map(rates.map((r) => [r.currency.toUpperCase(), r.rate_to_eur])),
+        suppliers: names,
+        supplierNo,
+      },
+    ),
+    parts: parts as unknown as StatPart[],
+    quotes: quotes.map((q) => {
+      const said = q.supplier_name?.trim() ?? "";
+      const no = plain(q.supplier_no?.trim() ?? "") || (said && supplierNo(said));
+      return { ...q, supplier_name: names.get(no) ?? said };
+    }) as unknown as StatQuote[],
+    lines: lines as unknown as StatLine[],
+    runs: runs as unknown as StatRun[],
+  };
 }
 
 /** A table on the page and in the Excel. */

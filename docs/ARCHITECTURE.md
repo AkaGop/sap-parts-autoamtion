@@ -49,7 +49,7 @@ react-app/src/
     duplicates.ts, supplier-match.ts, use-for.ts, translator.ts   checks and suggestions (Python ports)
     class-suggest.ts, to-fill.ts  class suggestions; the Excel to fill
     sap-*.ts                     SAP profile, MM01 values, text file, results, log, SAP Monitor
-    master-list.ts, dashboard.ts, analytics.ts, reference-*.ts, settings-registry.ts
+    master-list.ts, dashboard.ts, analytics.ts, list-stats.ts, dash-figures.ts, reference-*.ts, settings-registry.ts
     quotes/                      PDF / spare part list readers (Python ports - kept 1:1 for parity)
     text.ts, text-case.ts        small text helpers (asText / trimText, Title Case)
   repositories/    storage behind one interface (version check on every save)
@@ -164,14 +164,14 @@ has every right and becomes the first admin with the start data (M11.1).
 
 ## 7. Screens
 
-| Menu        | Screens                                                                                                                                        |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard   | parts per status, per week / month, suppliers and lines, waiting parts, lead time; figures per year: time per step, suppliers, numbers, prices |
-| Quotes      | upload, list, one quote with its lines, checks and the PDF                                                                                     |
-| Parts       | three steps: add quote, return the filled Excel, run in SAP; one line per quote; the page of one part                                          |
-| SAP Monitor | drop the results file, get the script; one panel per run; check against SAP (`#/sap-monitor/check`)                                            |
-| Settings    | general, SAP profile, reference data, roles & rights, users, audit log, error log, data (backup, restore, start fresh, changes made outside)   |
-| Help        | the topics of `i18n/help.en.ts`                                                                                                                |
+| Menu        | Screens                                                                                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard   | parts per status, per week / month, suppliers and lines, waiting parts, lead time; over all parts of the master list: costs, suppliers, numbers, prices, times |
+| Quotes      | upload, list, one quote with its lines, checks and the PDF                                                                                                     |
+| Parts       | three steps: add quote, return the filled Excel, run in SAP; one line per quote; the page of one part                                                          |
+| SAP Monitor | drop the results file, get the script; one panel per run; check against SAP (`#/sap-monitor/check`)                                                            |
+| Settings    | general, SAP profile, reference data, roles & rights, users, audit log, error log, data (backup, restore, start fresh, changes made outside)                   |
+| Help        | the topics of `i18n/help.en.ts`                                                                                                                                |
 
 Not in the menu, open by link: the MM01 copy view (`#/sap/<part>`) and the master list (`#/master-list`).
 

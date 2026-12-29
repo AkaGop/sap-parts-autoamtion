@@ -1635,6 +1635,9 @@ table.grid td.num {
 .stats-filters {
   margin-bottom: 16px;
 }
+.stats-notes {
+  margin: 0 0 16px;
+}
 .stats-table td:first-child {
   white-space: nowrap;
 }
@@ -1646,7 +1649,8 @@ table.grid td.num {
 }
 .dash-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+  /* two next to each other, however wide the screen: a third column would stay empty */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(460px, 50% - 10px)), 1fr));
   gap: 16px;
   align-items: start;
 }

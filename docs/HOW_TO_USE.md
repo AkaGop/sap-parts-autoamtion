@@ -18,7 +18,7 @@ Admins: see also [ADMIN_GUIDE.md](ADMIN_GUIDE.md).
 - [Check against SAP](#sap-check) - Once a month: are the parts here and in SAP the same? The app only shows it and changes nothing.
 - [Values for SAP: create a part by hand](#sap) - The way out when the SAP script cannot run.
 - [Master spare part list](#master-list) - One row per spare part: your old list and every part created in SAP.
-- [Dashboard](#dashboard) - What is open, what waits and how long it takes; suppliers, numbers and prices.
+- [Dashboard](#dashboard) - What is open today; and all your spare parts: suppliers, numbers, prices and times.
 - [Reference data](#reference) - Classes, material groups, suppliers, glossary, lines, exchange rates.
 - [Settings (Admin)](#settings) - General, SAP profile, reference data, roles, users, audit log, error log, data.
 - [Keyboard and accessibility](#keyboard) - Everything works without a mouse.
@@ -193,17 +193,19 @@ _One row per spare part: your old list and every part created in SAP._
 
 ## Dashboard
 
-_What is open, what waits and how long it takes; suppliers, numbers and prices._
+_What is open today; and all your spare parts: suppliers, numbers, prices and times._
 
-1. Today: the tiles and lists below. The other tabs have the figures for one year and one SAP system; Tables to Excel saves all tables of the tab.
-2. All parts and costs: every spare part, old ones too. First click Load spare part list and choose your Excel list; parts created in P50 are added by themselves. It shows costs, parts and delivery time per supplier, minimum stock, long delivery times, MOQ above the quantity, costs per machine manufacturer and missing data. Click a figure to see its parts.
-3. Time per part: days from the quote to the SAP number, per step and month, and the open parts that wait more than 5 days.
-4. Suppliers: quotes, new parts, share and quoted value. Number of parts: created in SAP per month, tool line, type and manufacturer.
-5. Prices: quoted value per month and supplier, and part numbers offered more than once with the lowest and highest price.
-6. Tiles: open parts (and how many still miss key fields), waiting for SAP, created this month, median days from quote to SAP number.
-7. New parts and created in SAP per week or month: switch Weeks / Months; Show table lists the numbers.
-8. Missing and waiting lists the open parts that wait longest, with the key fields still empty.
-9. Quotes with parts to check: quote parts with Check / Error that are not in an Excel yet. Archived quotes do not count.
+1. Today is the work in this app: the tiles and lists below, tests in C48 too.
+2. All other tabs count the same parts: your old spare part list and every part created in P50. First click Load spare part list and choose your Excel list. New parts are added by themselves.
+3. Year and Parts above the figures count for all these tabs. Choose With C48 tests to see your test parts too. Tables to Excel saves the tables of the tab.
+4. Click a tile, a bar or a supplier: its parts are shown at the end of the page.
+5. All parts and costs: the whole list at a glance, with minimum stock, MOQ above the quantity and missing data.
+6. Suppliers: parts, costs, delivery time, quotes and quoted value of each supplier. Number of parts: new parts per year or month, type, supplier, manufacturer, machine manufacturer and tool line.
+7. Prices: costs per supplier and period, highest prices, and part numbers with more than one price. Time per part: delivery time of the suppliers, days from the quote to the SAP number, and the open parts that wait more than 5 days.
+8. Today, tiles: open parts (and how many still miss key fields), waiting for SAP, created this month, median days from quote to SAP number.
+9. New parts and created in SAP per week or month: switch Weeks / Months; Show table lists the numbers.
+10. Missing and waiting lists the open parts that wait longest, with the key fields still empty.
+11. Quotes with parts to check: quote parts with Check / Error that are not in an Excel yet. Archived quotes do not count.
 
 <a id="reference"></a>
 
@@ -261,7 +263,7 @@ _The app SAP Parts - Training works like the real one, with made-up data. Nothin
 6. Open SAP Monitor. Your run is at the top, its parts wait for SAP. Click Simulate SAP results: the app plays SAP.
 7. Read the results: one part is created, one is created but asks you to check something, one was refused with a reason.
 8. Click New text file for the refused part, then Simulate SAP results again. Now it is created too.
-9. Open the Dashboard and look at the tabs: your parts are counted. Choose C48 and P50 under SAP system.
+9. Open the Dashboard and look at the tabs: your parts are counted.
 10. Click Reset training in the banner to start again as often as you like.
 
 **Good to know**

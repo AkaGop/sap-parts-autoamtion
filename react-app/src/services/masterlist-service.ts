@@ -36,7 +36,7 @@ const namesOfBefore = async (ds: DataService) => {
 };
 
 /** "NAME=Manufacturer;..." from the reference list; while that is empty, the names of before. */
-async function machineNames(ds: DataService): Promise<string> {
+export async function machineNames(ds: DataService): Promise<string> {
   const rows = await ds.repo("machineNames").all();
   return rows.length ? rows.map((r) => `${r.use_for}=${r.manufacturer}`).join(";") : namesOfBefore(ds);
 }

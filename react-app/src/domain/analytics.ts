@@ -1,8 +1,9 @@
 /**
- * Business figures of the dashboard (M15.2, decision 122): time per part, suppliers, number of parts, prices. Pure
- * functions on plain records; the page shows what comes out here as charts and tables, the Excel has the same tables.
+ * Business figures of the dashboard (M15.2, decision 122): days per step and price comparison. Suppliers, costs and numbers
+ * of all parts: list-stats.ts and dash-figures.ts. Pure functions on plain records; the page shows what comes out here
+ * as charts and tables, the Excel has the same tables.
  */
-import { partStart, topLines, waiting, type DashPart, type DashQuote, type WaitingRow } from "./dashboard";
+import { partStart, waiting, type DashPart, type DashQuote, type WaitingRow } from "./dashboard";
 import { norm } from "./duplicates";
 
 export interface StatPart extends DashPart {
@@ -55,14 +56,6 @@ export function median(values: readonly number[]): number | null {
   const s = [...values].sort((a, b) => a - b);
   const mid = s.length >> 1;
   return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
-}
-
-/** The years something happened in, newest first. */
-export function statYears(parts: readonly StatPart[], quotes: readonly StatQuote[]): number[] {
-  const years = [...parts.flatMap((p) => [partStart(p), p.sap_created_at]), ...quotes.map(quoteTime)].map(
-    yearOf,
-  );
-  return [...new Set(years.filter((y): y is number => y !== null))].sort((a, b) => b - a);
 }
 
 /** The 12 months of a year; for all years the last 12 months up to today. */
@@ -176,158 +169,6 @@ export const waitingTooLong = (parts: readonly StatPart[], f: StatFilter, today:
     today,
     Infinity,
   ).filter((w) => w.days > WAIT_LIMIT_DAYS);
-
-// ------------------------------------------------------------------ suppliers
-
-export interface SupplierRow {
-  supplier: string;
-  quotes: number;
-  parts: number;
-  /** % of all parts */
-  share: number;
-  /** EUR of the quoted lines */
-  value: number;
-  /** first quote or part, YYYY-MM */
-  since: string;
-  /** the first one is in the chosen year */
-  isNew: boolean;
-}
-
-export interface SupplierStats {
-  rows: SupplierRow[];
-  months: { month: string; quotes: number; parts: number; value: number }[];
-  /** lines with a price but no exchange rate when the quote was read: not in the value */
-  withoutRate: number;
-}
-
-/** Quotes, parts and quoted value per supplier. A part belongs to the supplier of its quote, else to its manufacturer. */
-export function supplierStats(
-  parts: readonly StatPart[],
-  quotes: readonly StatQuote[],
-  lines: readonly StatLine[],
-  f: StatFilter,
-  today: Date,
-): SupplierStats {
-  const by = new Map<string, SupplierRow & { first: number }>();
-  const months = new Map(
-    monthsOf(f.year, today).map((m) => [m, { month: m, quotes: 0, parts: 0, value: 0 }]),
-  );
-  const row = (name: string, at: string) => {
-    const key = name.trim().toUpperCase();
-    let r = by.get(key);
-    if (!r) {
-      r = {
-        supplier: name.trim(),
-        quotes: 0,
-        parts: 0,
-        share: 0,
-        value: 0,
-        since: "",
-        isNew: false,
-        first: Infinity,
-      };
-      by.set(key, r);
-    }
-    if (time(at) < r.first) {
-      r.first = time(at);
-      r.since = monthOf(at);
-    }
-    return r;
-  };
-  const quoteOf = new Map(quotes.map((q) => [q.id, q]));
-  for (const q of quotes) {
-    if (!q.supplier_name?.trim() || !known(time(quoteTime(q)))) continue;
-    const r = row(q.supplier_name, quoteTime(q));
-    if (!inYear(quoteTime(q), f.year)) continue;
-    r.quotes++;
-    const m = months.get(monthOf(quoteTime(q)));
-    if (m) m.quotes++;
-  }
-  let total = 0;
-  for (const p of parts) {
-    const at = partStart(p);
-    const name = quoteOf.get(p.quote_id ?? "")?.supplier_name || p.manufacturer_name || "";
-    if (!ofSystem(p, f) || !name.trim() || !at) continue;
-    const r = row(name, at);
-    if (!inYear(at, f.year)) continue;
-    r.parts++;
-    total++;
-    const m = months.get(monthOf(at));
-    if (m) m.parts++;
-  }
-  let withoutRate = 0;
-  for (const l of lines) {
-    const q = quoteOf.get(l.quote_id);
-    if (!q?.supplier_name?.trim() || !inYear(quoteTime(q), f.year)) continue;
-    if (typeof l.net_price_eur !== "number") {
-      if (l.unit_price) withoutRate++;
-      continue;
-    }
-    const value = l.net_price_eur * (l.qty ?? 1);
-    row(q.supplier_name, quoteTime(q)).value += value;
-    const m = months.get(monthOf(quoteTime(q)));
-    if (m) m.value += value;
-  }
-  const rows = [...by.values()]
-    .filter((r) => r.quotes || r.parts)
-    .map(({ first, ...r }) => ({
-      ...r,
-      value: round(r.value, 2),
-      share: total ? round((r.parts / total) * 100, 1) : 0,
-      isNew: f.year !== null && new Date(first).getFullYear() === f.year,
-    }))
-    .sort((a, b) => b.parts - a.parts || b.quotes - a.quotes || a.supplier.localeCompare(b.supplier));
-  return { rows, months: [...months.values()].map((m) => ({ ...m, value: round(m.value, 2) })), withoutRate };
-}
-
-// ------------------------------------------------------------------ number of parts
-
-export interface CountRow {
-  name: string;
-  count: number;
-}
-
-export interface PartStats {
-  total: number;
-  months: { month: string; count: number }[];
-  years: { year: number; count: number }[];
-  lines: CountRow[];
-  types: CountRow[];
-  manufacturers: CountRow[];
-}
-
-const countBy = (names: readonly string[]): CountRow[] => {
-  const m = new Map<string, CountRow>();
-  for (const n of names) {
-    const name = n.trim();
-    const r = m.get(name.toUpperCase());
-    if (r) r.count++;
-    else m.set(name.toUpperCase(), { name, count: 1 });
-  }
-  return [...m.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-};
-
-/** Parts created in SAP. A part counts for every tool line it names. An empty name = not filled. */
-export function partStats(parts: readonly StatPart[], f: StatFilter, today: Date): PartStats {
-  const made = parts.filter((p) => p.status === "created" && ofSystem(p, f) && known(time(p.sap_created_at)));
-  const mine = made.filter((p) => inYear(p.sap_created_at, f.year));
-  const perMonth = new Map(monthsOf(f.year, today).map((m) => [m, 0]));
-  for (const p of mine) {
-    const m = monthOf(p.sap_created_at);
-    if (perMonth.has(m)) perMonth.set(m, perMonth.get(m)! + 1);
-  }
-  const perYear = new Map<number, number>();
-  for (const p of made)
-    perYear.set(yearOf(p.sap_created_at)!, (perYear.get(yearOf(p.sap_created_at)!) ?? 0) + 1);
-  return {
-    total: mine.length,
-    months: [...perMonth].map(([month, count]) => ({ month, count })),
-    years: [...perYear].map(([year, count]) => ({ year, count })).sort((a, b) => b.year - a.year),
-    lines: topLines(mine, Infinity),
-    types: countBy(mine.map((p) => p.part_category ?? "")),
-    manufacturers: countBy(mine.map((p) => p.manufacturer_name ?? "")),
-  };
-}
 
 // ------------------------------------------------------------------ prices
 

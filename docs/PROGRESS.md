@@ -3,6 +3,21 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## Dashboard: all tabs count the same parts (2026-12-29)
+
+- Reported by the user: "All parts and costs" showed 6 suppliers, "Suppliers" only 3. The first tab read the master list, the others only
+  what was quoted or made in the app (decision 128).
+- Now **Suppliers, Number of parts, Prices and Time per part** count the same parts as "All parts and costs": the loaded list and what was
+  created in P50. One filter for all of them, **Year** and **Parts**; it stays when the tab changes. A click on a figure shows its parts.
+- C48 test parts count only with **With C48 tests**; a line under the filter says how many are left out.
+- Suppliers: costs, parts, share, delivery time and quotes in one table. A quote gets the official SAP name of its supplier (number, alias or
+  supplier list), so one supplier is not two rows.
+- Prices: average and highest price, parts without a price; the price comparison uses the prices of the list as well as the quotes.
+- Time per part: delivery time of all parts by steps and per supplier; the days from quote to SAP are only known for parts made in the app.
+- **Today** stays the open work in the app. Its panels "manufacturer" and "line" count open parts only.
+- The panels use the full width: at most two next to each other. Not tried in a browser.
+- Tests: `m15-2.test.ts`, `spare-list.test.ts`, `list-tab.test.tsx` (every tab, same figures).
+
 ## Dashboard: all parts and costs, from the old spare part list too (2026-12-29)
 
 - Asked by the user: costs and parts per supplier and other KPIs, over **all** parts, old ones too; new parts count by themselves

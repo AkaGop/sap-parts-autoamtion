@@ -90,6 +90,5 @@ test("the steps of the exercise in Help work as written", async ({ page }) => {
   await page.getByTestId("simulate").click();
   await expect(page.getByTestId("simulate")).toHaveCount(0);
   await page.goto("/#/dashboard/parts");
-  await page.getByLabel("SAP system").selectOption("");
   await expect(page.getByTestId("stats-parts-lines")).toContainText("DSM");
 });

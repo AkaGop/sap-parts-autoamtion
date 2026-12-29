@@ -1,12 +1,15 @@
 /**
- * Figures of all spare parts (decision 127): suppliers, costs, delivery time and stock, from the master list: the old
- * list of the people and every part created in SAP. Pure; the page and the Excel show what comes out here.
+ * Figures of all spare parts (decisions 127 and 128): suppliers, costs, delivery time and stock. All tabs of the dashboard
+ * but Today count these parts: the master list (the old list of the people and every part created in P50), and the
+ * test parts of C48 only when asked for. Pure; the page and the Excel show what comes out here.
  * Cost = quantity x price (no orders are known, so it is not what was spent). Without a quantity the MOQ counts.
  */
 import { alnum } from "./duplicates";
-import { masterNum } from "./master-list";
+import { manufacturerFromUseFor, masterNum } from "./master-list";
 import { isDeleted } from "./spare-list";
 
+/** Parts in this SAP system are tests. */
+const TEST_SYSTEM = "C48";
 /** A part that takes longer is ordered early or kept in stock. */
 export const LONG_DELIVERY_DAYS = 60;
 
@@ -30,6 +33,77 @@ export interface MasterLike {
   country_origin?: string | null;
   machine_manufacturer?: string | null;
   comments?: string | null;
+  sap_system?: string | null;
+  /** from the part of the app, when there is one */
+  use_for?: string | null;
+  quote_id?: string | null;
+}
+
+/** What a created part of the app brings along when it is not in the master list. */
+export interface CreatedPart {
+  id: string;
+  status: string;
+  sap_system?: string | null;
+  sap_matnr?: string | null;
+  sap_created_at?: string | null;
+  quote_id?: string | null;
+  desc_en?: string | null;
+  src_desc?: string | null;
+  mfr_part_no?: string | null;
+  manufacturer_name?: string | null;
+  manufacturer_no?: string | null;
+  src_qty?: unknown;
+  moq?: unknown;
+  price?: unknown;
+  planned_deliv_time?: unknown;
+  reorder_point?: unknown;
+  part_category?: string | null;
+  country_origin?: string | null;
+  machine?: string | null;
+  use_for?: string | null;
+}
+
+/** The master list, with the created parts that are not in it: the tests in C48, and what could not be written. */
+export function withCreated(
+  master: readonly MasterLike[],
+  parts: readonly CreatedPart[],
+  machineNames: string,
+): MasterLike[] {
+  const byId = new Map(parts.map((p) => [p.id, p]));
+  const inList = new Set(master.flatMap((m) => (m.part_id ? [m.part_id] : [])));
+  const numbers = new Set(master.flatMap((m) => (m.sap_matnr ? [m.sap_matnr] : [])));
+  const rows = master.map((m): MasterLike => {
+    const p = m.part_id ? byId.get(m.part_id) : undefined;
+    return p ? { ...m, use_for: p.use_for, quote_id: p.quote_id } : m;
+  });
+  for (const p of parts) {
+    if (p.status !== "created" || inList.has(p.id)) continue;
+    // the numbers of the test system say nothing about the real ones
+    if (p.sap_system !== TEST_SYSTEM && p.sap_matnr && numbers.has(p.sap_matnr)) continue;
+    rows.push({
+      id: p.id,
+      part_id: p.id,
+      sap_matnr: p.sap_matnr,
+      supplier_description: p.src_desc || p.desc_en,
+      supplier_part_no: p.mfr_part_no,
+      manufacturer: p.manufacturer_name,
+      quantity: masterNum(p.src_qty),
+      moq: masterNum(p.moq),
+      price: masterNum(p.price),
+      currency: "EUR",
+      lead_time: s(p.planned_deliv_time),
+      min_stock: masterNum(p.reorder_point),
+      part_type: /^cons/i.test(s(p.part_category)) ? "Consumable" : "Spare part",
+      date: s(p.sap_created_at).slice(0, 10),
+      supplier: [p.manufacturer_no, p.manufacturer_name].map(s).filter(Boolean).join(" "),
+      country_origin: p.country_origin,
+      machine_manufacturer: manufacturerFromUseFor(s(p.machine), s(p.use_for), machineNames),
+      sap_system: p.sap_system,
+      use_for: p.use_for,
+      quote_id: p.quote_id,
+    });
+  }
+  return rows;
 }
 
 export const LIST_FIELDS = [
@@ -56,15 +130,24 @@ export interface ListPart {
   description: string;
   partNo: string;
   supplier: string;
+  manufacturer: string;
   machine: string;
+  /** tool lines ("Use for"), only for parts of the app */
+  lines: string;
   type: string;
+  /** created in C48 */
+  test: boolean;
+  /** its price is in a quote of the app too */
+  quoted: boolean;
   quantity: number | null;
   moq: number | null;
   minStock: number | null;
   /** as written in the list */
   price: number | null;
   currency: string;
-  /** EUR; null = no price, or no exchange rate */
+  /** EUR per piece; null = no price, or no exchange rate */
+  each: number | null;
+  /** EUR */
   cost: number | null;
   /** EUR of the suggested minimum stock */
   stock: number | null;
@@ -82,7 +165,7 @@ export interface ListParts {
   noRate: { currency: string; count: number }[];
 }
 
-const cents = (n: number) => Math.round(n * 100) / 100;
+export const cents = (n: number) => Math.round(n * 100) / 100;
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const s = (v: unknown) => String(v ?? "").trim();
 
@@ -95,27 +178,42 @@ export function deliveryDays(v: unknown): number | null {
 }
 
 /** Groups by what is written, whatever the capitals and signs: "Nikko-Materials" = "NIKKO MATERIALS". */
-const nameKey = (name: string) => alnum(name) || name.toUpperCase();
+export const nameKey = (name: string) => alnum(name) || name.toUpperCase();
+
+export interface ListRefs {
+  /** currency -> EUR */
+  rates: ReadonlyMap<string, number>;
+  /** SAP supplier number (no zeros in front) -> name */
+  suppliers: ReadonlyMap<string, string>;
+  /** the SAP supplier number of a name, "" = not known */
+  supplierNo?: (name: string) => string;
+}
 
 /** One name per SAP supplier number: "467354   SHIN-EI KIKO (SKK)" and the name of the supplier list are the same. */
-function supplierNamer(rows: readonly MasterLike[], official: ReadonlyMap<string, string>) {
+function supplierNamer(rows: readonly MasterLike[], { suppliers: official, supplierNo }: ListRefs) {
   const split = (v: unknown) => /^0*(\d{4,10})\b[\s,:-]*(.*)$/.exec(s(v));
   const written = new Map<string, string>();
   for (const r of rows) {
     const m = split(r.supplier);
     if (m?.[2] && !written.has(m[1]!)) written.set(m[1]!, m[2]);
   }
+  const names = new Map<string, string>();
   return (v: unknown) => {
-    const m = split(v);
-    return m ? (official.get(m[1]!) ?? written.get(m[1]!) ?? m[1]!) : s(v);
+    const said = s(v);
+    let name = names.get(said);
+    if (name === undefined) {
+      const m = split(said);
+      name = m
+        ? (official.get(m[1]!) ?? written.get(m[1]!) ?? m[1]!)
+        : (said && official.get(supplierNo?.(said) ?? "")) || said;
+      names.set(said, name);
+    }
+    return name;
   };
 }
 
-export function listParts(
-  rows: readonly MasterLike[],
-  refs: { rates: ReadonlyMap<string, number>; suppliers: ReadonlyMap<string, string> },
-): ListParts {
-  const nameOf = supplierNamer(rows, refs.suppliers);
+export function listParts(rows: readonly MasterLike[], refs: ListRefs): ListParts {
+  const nameOf = supplierNamer(rows, refs);
   const noRate = new Map<string, number>();
   const parts: ListPart[] = [];
   let deleted = 0;
@@ -139,13 +237,18 @@ export function listParts(
       description: s(r.supplier_description),
       partNo: s(r.supplier_part_no) || s(r.mfr_part_no),
       supplier: nameOf(r.supplier),
+      manufacturer: s(r.manufacturer),
       machine: s(r.machine_manufacturer),
+      lines: s(r.use_for),
+      test: r.sap_system === TEST_SYSTEM,
+      quoted: !!r.quote_id,
       type: s(r.part_type),
       quantity: r.quantity ?? null,
       moq: r.moq ?? null,
       minStock: r.min_stock ?? null,
       price,
       currency,
+      each: eur === null ? null : cents(eur),
       cost: times(r.quantity ?? r.moq),
       stock: times(r.min_stock),
       days: deliveryDays(r.lead_time),
@@ -188,7 +291,7 @@ export function averageDays(parts: readonly ListPart[]): number | null {
   return days.length ? tenth(days.reduce((a, b) => a + b, 0) / days.length) : null;
 }
 
-type GroupBy = "supplier" | "machine" | "type";
+export type GroupBy = "supplier" | "manufacturer" | "machine" | "type";
 export const inGroup = (p: ListPart, by: GroupBy, key: string) => nameKey(p[by]) === key;
 
 /** Highest costs first. */
@@ -218,33 +321,6 @@ export function groupParts(parts: readonly ListPart[], by: GroupBy): ListGroup[]
       };
     })
     .sort((a, b) => b.cost - a.cost || b.parts - a.parts || a.name.localeCompare(b.name));
-}
-
-/** The years parts were added in, newest first. */
-export const listYears = (parts: readonly ListPart[]): number[] =>
-  [...new Set(parts.filter((p) => p.date).map((p) => Number(p.date.slice(0, 4))))].sort((a, b) => b - a);
-
-/** New parts: per month of a year, or per year. */
-export function newParts(
-  parts: readonly ListPart[],
-  year: number | null,
-): { label: string; count: number }[] {
-  const n = new Map<string, number>();
-  for (const p of parts) {
-    if (!p.date) continue;
-    const label = p.date.slice(0, year === null ? 4 : 7);
-    n.set(label, (n.get(label) ?? 0) + 1);
-  }
-  const years = [...n.keys()].map(Number);
-  const labels =
-    year !== null
-      ? Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`)
-      : years.length
-        ? Array.from({ length: Math.max(...years) - Math.min(...years) + 1 }, (_, i) =>
-            String(Math.min(...years) + i),
-          )
-        : [];
-  return labels.map((label) => ({ label, count: n.get(label) ?? 0 }));
 }
 
 /** Empty fields, most first. */

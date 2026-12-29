@@ -3,13 +3,7 @@
  * is not in here, so the number of calls is checked as well). Budgets are generous: a slow PC, other tests running.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-  partStats,
-  priceComparison,
-  supplierStats,
-  timePerPart,
-  waitingTooLong,
-} from "../../src/domain/analytics";
+import { priceComparison, timePerPart, waitingTooLong } from "../../src/domain/analytics";
 import {
   leadTime,
   perPeriod,
@@ -24,6 +18,8 @@ import { SharePointDriver } from "../../src/repositories/sharepoint/sharepoint-d
 import { partDuplicates } from "../../src/services/duplicate-service";
 import { loadPartRules } from "../../src/services/part-rules";
 import { listQuotes, quoteLineIndex } from "../../src/services/quote-service";
+import { listOffers, partsFor, partsPerLine, quoteValues, supplierRows } from "../../src/domain/dash-figures";
+import { groupParts, missingFields } from "../../src/domain/list-stats";
 import { loadStatData } from "../../src/services/stats-service";
 import { loadMonitor } from "../../src/services/sap-monitor-service";
 import { createSharePointDataService } from "../../src/services/service-factory";
@@ -192,17 +188,22 @@ describe("20,000 parts and 2 years of history", () => {
   });
 
   it("the business figures: all tabs of the dashboard", async () => {
-    const d = await loadStatData(ds);
+    const d = await within(12_000, () => loadStatData(ds));
     const today = new Date("2026-12-23T11:00:00Z");
     const all = { year: null, system: null };
     const s = await within(3_000, async () => {
       timePerPart(d.parts, d.quotes, d.runs, all, today);
       waitingTooLong(d.parts, all, today);
-      supplierStats(d.parts, d.quotes, d.lines, all, today);
-      priceComparison(d.quotes, d.lines);
-      return partStats(d.parts, all, today);
+      const parts = partsFor(d.list.parts, { year: null, tests: true });
+      supplierRows(parts, quoteValues(d.quotes, d.lines, null).quotes, { parts, quotes: d.quotes }, null);
+      for (const by of ["supplier", "manufacturer", "machine", "type"] as const) groupParts(parts, by);
+      missingFields(parts);
+      partsPerLine(parts);
+      const offers = listOffers(parts);
+      priceComparison([...d.quotes, ...offers.quotes], [...d.lines, ...offers.lines]);
+      return parts;
     });
-    expect(s.total).toBeGreaterThan(PARTS / 2);
+    expect(s.length).toBeGreaterThan(PARTS / 2);
   });
 
   it("quotes list and SAP Monitor", async () => {

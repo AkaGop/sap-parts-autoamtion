@@ -1,6 +1,17 @@
 /** Decision 127: the spare part list of the people goes into the master list, and the dashboard counts all parts. */
 import ExcelJS from "exceljs";
 import { beforeEach, describe, expect, it } from "vitest";
+import { priceComparison } from "../../src/domain/analytics";
+import {
+  averagePrice,
+  bySlowest,
+  deliverySteps,
+  inStep,
+  listOffers,
+  periodsOf,
+  perPeriodSum,
+  yearsOf,
+} from "../../src/domain/dash-figures";
 import {
   averageDays,
   costOf,
@@ -10,10 +21,10 @@ import {
   isLate,
   isMoqAbove,
   listParts,
-  listYears,
   missingFields,
-  newParts,
   stockOf,
+  withCreated,
+  type CreatedPart,
   type MasterLike,
 } from "../../src/domain/list-stats";
 import { compareList, currencyCode, listDate, readSpareList } from "../../src/domain/spare-list";
@@ -23,7 +34,7 @@ import type { DataService } from "../../src/services/data-service";
 import { exportMasterList, listMaster } from "../../src/services/masterlist-service";
 import { createLocalDataService, createSharePointDataService } from "../../src/services/service-factory";
 import { MAX_SPARE_LIST_BYTES, openSpareList, saveSpareList } from "../../src/services/spare-list-service";
-import { loadListParts } from "../../src/services/stats-service";
+import { loadStatData } from "../../src/services/stats-service";
 
 /** The headers of the real list, line breaks included. */
 const HEADERS = [
@@ -324,7 +335,7 @@ describe("loading the file", () => {
     await ds
       .repo("masterList")
       .create({ supplier: "ALPHA INTERNATIONAL", price: 5, currency: "EUR", quantity: 1 } as never);
-    const { parts } = await loadListParts(ds);
+    const { parts } = (await loadStatData(ds)).list;
     expect(groupParts(parts, "supplier")).toMatchObject([
       { name: "ALPHA INTERNATIONAL", parts: 2, cost: 23 },
     ]);
@@ -405,14 +416,51 @@ describe("figures", () => {
   });
 
   it("new parts per year without a gap, per month of one year", () => {
-    expect(listYears(parts)).toEqual([2026, 2024]);
-    expect(newParts(parts, null)).toEqual([
-      { label: "2024", count: 3 },
-      { label: "2025", count: 0 },
-      { label: "2026", count: 1 },
+    const dates = parts.map((p) => p.date);
+    const added = (year: number | null) =>
+      perPeriodSum(
+        dates.map((date) => ({ date, value: 1 })),
+        periodsOf(dates, year),
+      );
+    expect(yearsOf(dates)).toEqual([2026, 2024]);
+    expect(periodsOf(dates, null)).toEqual(["2024", "2025", "2026"]);
+    expect(added(null)).toEqual([3, 0, 1]);
+    expect(added(2026)).toEqual([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it("parts by delivery time, slowest supplier first", () => {
+    expect(deliverySteps(parts)).toEqual([0, 3, 0, 1, 0]);
+    expect(parts.filter((p) => inStep(p, 3)).map((p) => p.id)).toEqual(["2"]);
+    expect(bySlowest(groupParts(parts, "supplier")).map((g) => [g.name, g.days])).toEqual([
+      ["Alpha", 45],
+      ["Beta", 20],
     ]);
-    expect(newParts(parts, 2026).filter((m) => m.count)).toEqual([{ label: "2026-05", count: 1 }]);
-    expect(newParts([], null)).toEqual([]);
+  });
+
+  it("the average price leaves out parts without one", () => {
+    expect(averagePrice(parts)).toBe(83.33);
+    expect(averagePrice([])).toBeNull();
+  });
+
+  it("prices of the list are compared with the quotes; a size used for several parts is no part number", () => {
+    const list = listParts(
+      [
+        row("a", { supplier_part_no: "VUVG-10", price: 10 }),
+        row("b", { supplier_part_no: "3x15mm", price: 120 }),
+        row("c", { supplier_part_no: "3x15mm", price: 130 }),
+        row("d", { supplier_part_no: "TWICE-1", price: 9, quote_id: "Q1" }),
+      ],
+      { rates: new Map(), suppliers: new Map() },
+    ).parts;
+    const offers = listOffers(list);
+    expect(offers.lines.map((l) => l.mfr_part_no)).toEqual(["VUVG-10"]);
+    const found = priceComparison(
+      [...offers.quotes, { id: "Q1", supplier_name: "Beta", quote_date: "2026-03-01" }],
+      [...offers.lines, { quote_id: "Q1", mfr_part_no: " vuvg-10 ", net_price_eur: 12 }],
+    );
+    expect(found).toMatchObject([
+      { lowest: 10, lowestBy: "Alpha", highest: 12, highestBy: "Beta", spread: 20 },
+    ]);
   });
 
   it("missing data, most first", () => {
@@ -420,5 +468,87 @@ describe("figures", () => {
     expect(missing[0]!.count).toBe(5);
     expect(missing.find((m) => m.field === "quantity")).toEqual({ field: "quantity", count: 1 });
     expect(missing.some((m) => m.field === "currency")).toBe(false);
+  });
+});
+
+describe("the same parts for every tab (decision 128)", () => {
+  const created = (id: string, more: Partial<CreatedPart>): CreatedPart => ({
+    id,
+    status: "created",
+    sap_system: "P50",
+    sap_matnr: "6009001",
+    sap_created_at: "2026-12-20T10:00:00Z",
+    desc_en: "Sensor",
+    src_desc: "Sensor M8",
+    mfr_part_no: "S-1",
+    manufacturer_name: "Gamma",
+    manufacturer_no: "333333",
+    src_qty: "2",
+    price: 5,
+    planned_deliv_time: 14,
+    reorder_point: 3,
+    part_category: "New part",
+    machine: "HIRATA MAG",
+    use_for: "DSM",
+    ...more,
+  });
+
+  it("created parts that are not in the master list count too, never twice", () => {
+    const master: MasterLike[] = [
+      { id: "m1", part_id: "SP-1", sap_matnr: "6009001", price: 1 },
+      { id: "m2", sap_matnr: "6009002" },
+    ];
+    const rows = withCreated(
+      master,
+      [
+        created("SP-1", { quote_id: "Q-1" }),
+        created("SP-2", { sap_matnr: "6009002" }),
+        created("SP-3", { sap_matnr: "6009003", part_category: "Consumable" }),
+        created("SP-4", { sap_system: "C48", sap_matnr: "6009002" }),
+        created("SP-5", { status: "to_fill", sap_matnr: null }),
+      ],
+      "HIRATA MAG=Hirata",
+    );
+    expect(rows.map((r) => r.id)).toEqual(["m1", "m2", "SP-3", "SP-4"]);
+    expect(rows[0]).toMatchObject({ price: 1, use_for: "DSM", quote_id: "Q-1" });
+    expect(rows[2]).toMatchObject({
+      supplier: "333333 Gamma",
+      supplier_description: "Sensor M8",
+      quantity: 2,
+      lead_time: "14",
+      min_stock: 3,
+      part_type: "Consumable",
+      date: "2026-12-20",
+      machine_manufacturer: "Hirata",
+    });
+    const { parts: all } = listParts(rows, { rates: new Map(), suppliers: new Map() });
+    expect(all.map((p) => p.test)).toEqual([false, false, false, true]);
+  });
+
+  it("a quote, a part and the list name one supplier the same way", async () => {
+    const ds = createLocalDataService(new MemoryDriver(), {
+      now: () => new Date(),
+      user: () => "k@x.invalid",
+    });
+    await ds.repo("suppliers").create({ supplier_no: "333333", name: "GAMMA CORPORATION" });
+    await ds.repo("supplierAliases").create({ quote_name: "Gamma", supplier_no: "333333" });
+    await ds.repo("quotes").create({ file_name: "a.pdf", kind: "pdf", supplier_name: "Gamma" } as never);
+    await ds
+      .repo("quotes")
+      .create({ file_name: "b.pdf", kind: "pdf", supplier_name: "Gamma", supplier_no: "333333" } as never);
+    await ds
+      .repo("quotes")
+      .create({ file_name: "c.pdf", kind: "pdf", supplier_name: "Nobody knows" } as never);
+    for (const supplier of ["333333  Gamma", "Gamma", "gamma corporation"])
+      await ds.repo("masterList").create({ supplier, supplier_description: supplier } as never);
+    const d = await loadStatData(ds);
+    expect(groupParts(d.list.parts, "supplier").map((g) => [g.name, g.parts])).toEqual([
+      ["GAMMA CORPORATION", 3],
+    ]);
+    expect(d.quotes.map((q) => q.supplier_name).sort()).toEqual([
+      "GAMMA CORPORATION",
+      "GAMMA CORPORATION",
+      "Nobody knows",
+    ]);
   });
 });

@@ -6,11 +6,12 @@ test("business figures: filters, charts and the Excel of each tab", async ({ pag
   await expect(page).toHaveURL(/#\/dashboard\/parts/);
   const filters = page.getByTestId("stats-filters");
   await filters.getByLabel("Year").selectOption("");
-  await filters.getByLabel("SAP system").selectOption("");
-  await expect(page.getByTestId("stats-parts-types")).toContainText("New part");
-  await expect(page.getByTestId("stats-parts-years").locator("tbody tr").first()).toBeVisible();
+  await filters.getByLabel("Parts").selectOption("tests");
+  await expect(page.getByTestId("stats-parts-types")).toContainText("Spare part");
+  await expect(page.getByTestId("stats-parts-months")).toBeVisible();
   for (const [tab, file] of [
     ["Number of parts", "parts"],
+    ["All parts and costs", "list"],
     ["Time per part", "time"],
     ["Suppliers", "suppliers"],
     ["Prices", "prices"],

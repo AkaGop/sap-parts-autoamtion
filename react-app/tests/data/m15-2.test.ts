@@ -3,16 +3,25 @@ import { describe, expect, it } from "vitest";
 import {
   median,
   monthsOf,
-  partStats,
   priceComparison,
-  statYears,
-  supplierStats,
   timePerPart,
   waitingTooLong,
   type StatLine,
   type StatPart,
   type StatQuote,
 } from "../../src/domain/analytics";
+import {
+  hasLine,
+  partsFor,
+  partsPerLine,
+  periodsOf,
+  perPeriodSum,
+  quoteValues,
+  supplierRows,
+  yearsOf,
+  type DashFilter,
+} from "../../src/domain/dash-figures";
+import { groupParts, listParts, withCreated } from "../../src/domain/list-stats";
 import { MemoryDriver } from "../../src/repositories/local/driver";
 import { ensureSeeded } from "../../src/seed/load-seed";
 import { readWorkbook } from "../../src/services/excel-read";
@@ -23,7 +32,6 @@ import { sampleSeed } from "../sample/sample-db";
 
 const today = new Date(2026, 11, 23, 12);
 const day = (m: number, d: number, y = 2026) => new Date(y, m - 1, d, 10).toISOString();
-const y2026 = { year: 2026, system: null };
 const every = { year: null, system: null };
 
 const quotes: StatQuote[] = [
@@ -109,6 +117,13 @@ describe("time per part", () => {
   });
 });
 
+/** The same records as the dashboard counts them: no master list yet, so only what the app created. */
+const counted = listParts(withCreated([], [...parts, part("H", { sap_system: "C48" })], ""), {
+  rates: new Map(),
+  suppliers: new Map(),
+}).parts;
+const of = (f: Partial<DashFilter>) => partsFor(counted, { year: null, tests: false, ...f });
+
 describe("suppliers", () => {
   const lines: StatLine[] = [
     { quote_id: "Q1", net_price_eur: 10.5, qty: 2, unit_price: 10.5 },
@@ -118,53 +133,69 @@ describe("suppliers", () => {
     { quote_id: "Q3", net_price_eur: 1000, qty: 1 },
     { quote_id: "gone", net_price_eur: 1 },
   ];
-  it("one supplier however it is written; cancelled parts do not count; new = first seen this year", () => {
-    const s = supplierStats(parts, quotes, lines, y2026, today);
+  const rows = (year: number | null) => {
+    const q = quoteValues(quotes, lines, year);
+    const all = supplierRows(of({ year }), q.quotes, { parts: of({}), quotes }, year);
+    return {
+      ...q,
+      rows: all.map((r) => [r.name, r.quotes, r.parts, r.quoted, r.since, r.isNew]),
+    };
+  };
+
+  it("one supplier however it is written, parts and quotes together; new = first seen this year", () => {
+    const s = rows(2026);
     expect(s.rows).toEqual([
-      { supplier: "Stepan GmbH", quotes: 2, parts: 4, share: 80, value: 26, since: "2026-11", isNew: true },
-      { supplier: "festo", quotes: 0, parts: 1, share: 20, value: 0, since: "2026-11", isNew: true },
+      ["Festo", 0, 2, 0, "2025-06", false],
+      ["Stepan GmbH", 2, 0, 26, "2026-11", true],
+      ["", 1, 0, 0, "2026-12", true],
     ]);
     expect(s.withoutRate).toBe(1);
-    expect(s.months[10]).toEqual({ month: "2026-11", quotes: 1, parts: 3, value: 21 });
-    expect(s.months[11]).toEqual({ month: "2026-12", quotes: 1, parts: 2, value: 5 });
   });
 
-  it("all years: the last 12 months as trend, everything in the table", () => {
-    const s = supplierStats(parts, quotes, lines, every, today);
-    expect(s.rows.map((r) => [r.supplier, r.value, r.isNew])).toEqual([
+  it("all years: the old quotes too, and nobody is new", () => {
+    expect(rows(null).rows.map((r) => [r[0], r[3], r[5]])).toEqual([
+      ["Festo", 0, false],
       ["Stepan GmbH", 26, false],
       ["Hirata", 1000, false],
-      ["festo", 0, false],
+      ["", 0, false],
     ]);
-    expect(s.months.map((m) => m.month)).toEqual(monthsOf(null, today));
+  });
+
+  it("quotes per period: the months of a year, or every year", () => {
+    const q = quoteValues(quotes, lines, null).quotes;
+    const dates = q.map((x) => x.date);
+    expect(periodsOf(dates, null)).toEqual(["2025", "2026"]);
+    expect(perPeriodSum(q, ["2025", "2026"])).toEqual([1000, 26]);
+    const months = periodsOf(dates, 2026);
+    expect(months).toHaveLength(12);
+    expect(perPeriodSum(q, months).slice(10)).toEqual([21, 5]);
+    expect(periodsOf([], null)).toEqual([]);
+    expect(perPeriodSum(q, [])).toEqual([]);
     expect(monthsOf(null, new Date(2026, 1, 28))).toEqual(expect.arrayContaining(["2025-03", "2026-02"]));
-    expect(statYears(parts, quotes)).toEqual([2026, 2025]);
+    expect(yearsOf([...dates, ""])).toEqual([2026, 2025]);
   });
 });
 
 describe("number of parts", () => {
-  it("per month, year, line, type and manufacturer; only parts created in SAP", () => {
-    const s = partStats([...parts, part("H", { part_category: null })], y2026, today);
-    expect(s.total).toBe(4);
-    expect(s.months.filter((m) => m.count)).toEqual([
-      { month: "2026-11", count: 3 },
-      { month: "2026-12", count: 1 },
-    ]);
-    expect(s.years).toEqual([
-      { year: 2026, count: 4 },
-      { year: 2025, count: 1 },
-    ]);
-    expect(s.lines).toEqual([
+  it("only parts created in SAP; C48 only when asked for", () => {
+    expect(of({}).map((p) => p.id)).toEqual(["A", "B", "G"]);
+    expect(of({ year: 2026 }).map((p) => p.id)).toEqual(["A", "B"]);
+    expect(of({ year: 2026, tests: true }).map((p) => p.id)).toEqual(["A", "B", "C", "H"]);
+  });
+
+  it("per line, type and manufacturer", () => {
+    const mine = of({ year: 2026, tests: true });
+    expect(partsPerLine(mine)).toEqual([
       { name: "DSM", count: 3 },
       { name: "ECP", count: 2 },
     ]);
-    expect(s.types).toEqual([
-      { name: "New part", count: 2 },
-      { name: "", count: 1 },
-      { name: "Consumable", count: 1 },
+    expect(mine.filter((p) => hasLine(p, "ECP")).map((p) => p.id)).toEqual(["A", "H"]);
+    const count = (by: "type" | "manufacturer") => groupParts(mine, by).map((g) => [g.name, g.parts]);
+    expect(count("type")).toEqual([
+      ["Spare part", 3],
+      ["Consumable", 1],
     ]);
-    expect(s.manufacturers).toEqual([{ name: "Festo", count: 4 }]);
-    expect(partStats(parts, { year: 2026, system: "C48" }, today).total).toBe(1);
+    expect(count("manufacturer")).toEqual([["Festo", 4]]);
   });
 });
 
