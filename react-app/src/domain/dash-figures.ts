@@ -177,7 +177,7 @@ export function mainCostParts(parts: readonly ListPart[]): ListPart[] {
 
 export const inPeriod = (p: ListPart, period: string) => p.date.startsWith(period);
 
-/** Delivery time in steps; the third one ends where "long" begins (LONG_DELIVERY_DAYS). */
+/** Delivery time in steps. */
 export const DELIVERY_STEPS: readonly [from: number, to: number][] = [
   [0, 14],
   [15, 30],
@@ -235,6 +235,13 @@ export function listOffers(parts: readonly ListPart[]): { quotes: StatQuote[]; l
     })),
   };
 }
+
+/**
+ * Somebody else can offer it too: its manufacturer and the part number there are known, and the supplier is not the
+ * manufacturer ("SMC" and "SMC Austria" are the same).
+ */
+export const canCompare = (p: ListPart) =>
+  !!p.manufacturer && !!p.mfrPartNo && !nameKey(p.supplier).startsWith(nameKey(p.manufacturer));
 
 /** The supplier one waits for longest, on average, comes first. */
 export const bySlowest = (groups: readonly ListGroup[]): ListGroup[] =>

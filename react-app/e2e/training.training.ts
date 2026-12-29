@@ -89,6 +89,6 @@ test("the steps of the exercise in Help work as written", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.getByTestId("simulate").click();
   await expect(page.getByTestId("simulate")).toHaveCount(0);
-  await page.goto("/#/dashboard/list");
+  await page.goto("/#/dashboard/money");
   await expect(page.getByTestId("stats-lines")).toContainText("DSM");
 });

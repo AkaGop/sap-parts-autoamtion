@@ -1642,6 +1642,12 @@ table.grid td.num {
   margin: 0 0 12px;
   font-size: 18px;
 }
+.kpi-tile-head > .chip {
+  margin-left: auto;
+}
+.kpi-goal {
+  font-weight: 600;
+}
 .stats-table td:first-child {
   white-space: nowrap;
 }

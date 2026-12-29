@@ -1,17 +1,18 @@
 // @vitest-environment jsdom
-/** Dashboard (decisions 127 to 129): load the list, click a figure to see its parts; same parts, but no figure on two tabs. */
+/** Dashboard (decisions 127 to 130): load the list, click a figure to see its parts; same parts, but no figure on two tabs. */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import ExcelJS from "exceljs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { t } from "../../src/i18n/t";
 import type { SeedFile } from "../../src/seed/seed-format";
+import { kpiHistory } from "../../src/services/kpi-history-service";
 import { renderApp, SMALL_SEED } from "../helpers/render-app";
 
 vi.setConfig({ testTimeout: 30_000 });
 const wait = { timeout: 10_000 };
 
 beforeEach(() => {
-  window.location.hash = "#/dashboard/list";
+  window.location.hash = "#/dashboard/money";
   // jsdom has neither dialogs nor downloads
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.open = true;
@@ -45,6 +46,17 @@ async function listFile(rows: (string | number | null)[][]) {
   file.arrayBuffer ??= async () => bytes;
   return file;
 }
+const TABS = {
+  management: ["summary", "money", "suppliers"],
+  team: ["today", "risks", "work"],
+} as const;
+type Tab = (typeof TABS)[keyof typeof TABS][number];
+/** Management or Team first, then the tab. */
+const openTab = async (name: Tab) => {
+  const who = (TABS.team as readonly Tab[]).includes(name) ? "team" : "management";
+  fireEvent.click(screen.getByRole("radio", { name: t(`stats.for.${who}`) }));
+  fireEvent.click(await screen.findByRole("tab", { name: t(`stats.tab.${name}`) }, wait));
+};
 const drop = (file: File) =>
   fireEvent.change(document.querySelector("#spare-list-file")!, { target: { files: [file] } });
 
@@ -85,7 +97,7 @@ it("empty at first; the list is loaded, counted, and a click shows the parts beh
     fireEvent.click(screen.getByTestId(`kpi-${tile}`));
     expect(names(), tile).toEqual(parts);
   }
-  fireEvent.click(screen.getByRole("tab", { name: t("stats.tab.work") }));
+  await openTab("work");
   fireEvent.click(
     within(await screen.findByTestId("stats-missing")).getByRole("button", {
       name: t("listkpi.field.quantity"),
@@ -101,7 +113,7 @@ it("empty at first; the list is loaded, counted, and a click shows the parts beh
     ),
   ).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("tab", { name: t("stats.tab.list") }));
+  await openTab("money");
   fireEvent.change(screen.getByLabelText(t("stats.year")), { target: { value: "2024" } });
   await waitFor(() => expect(names()).toEqual(["Valve"]));
 });
@@ -116,10 +128,6 @@ it("a wrong file says why, and nothing can be saved", async () => {
   expect((await screen.findByRole("alert", {}, wait)).textContent).toContain("not an Excel file");
   expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
 });
-
-const TABS = ["overview", "list", "suppliers", "stock", "savings", "work"] as const;
-const openTab = (name: (typeof TABS)[number]) =>
-  fireEvent.click(screen.getByRole("tab", { name: t(`stats.tab.${name}`) }));
 
 /** Three parts of the list, one test part of C48 and a quote of a supplier without parts. */
 const seed = {
@@ -146,6 +154,7 @@ const seed = {
         part_type: "Consumable",
         moq: 3,
         manufacturer: "NSK",
+        mfr_part_no: "6204-2RS",
         country_origin: "JP",
         machine_manufacturer: "Schmid",
       },
@@ -206,7 +215,15 @@ it("every tab counts the same parts with the same filter, and a click shows them
   const column = (id: string, i: number) =>
     fireEvent.click(screen.getByTestId(id).querySelectorAll(".chart-hit")[i]!);
 
-  expect(await values("parts", "cost", "main")).toEqual(["3", "1,050", "1"]);
+  expect(await values("parts", "cost", "main", "stock", "moq", "same")).toEqual([
+    "3",
+    "1,050",
+    "1",
+    "200",
+    "1,800",
+    "0",
+  ]);
+  expect(screen.getByText(t("stats.savings.sameNone"))).toBeTruthy();
   expect(screen.getByTestId("stats-notes").textContent).toContain(t("stats.testsLeftOut", { count: 1 }));
   expect(names()).toEqual(["Roller"]);
   bar("stats-machine-cost", "Hakuto");
@@ -219,9 +236,20 @@ it("every tab counts the same parts with the same filter, and a click shows them
   expect(names()).toEqual(["Valve"]);
   // no part of the list has a tool line
   expect(screen.queryByTestId("stats-lines")).toBeNull();
+  bar("stats-stock-value", "Valve");
+  expect(names()).toEqual(["Valve"]);
+  bar("stats-moq-parts", "Roller");
+  expect(names()).toEqual(["Roller"]);
+  for (const [tile, parts] of [
+    ["stock", ["Valve"]],
+    ["moq", ["Roller"]],
+  ] as const) {
+    fireEvent.click(screen.getByTestId(`kpi-${tile}`));
+    expect(names(), tile).toEqual(parts);
+  }
 
-  openTab("suppliers");
-  expect(await values("suppliers", "biggest", "slowest")).toEqual(["2", "85.7 %", "113 d"]);
+  await openTab("suppliers");
+  expect(await values("suppliers", "biggest", "slowest", "second")).toEqual(["2", "85.7 %", "113 d", "1"]);
   expect(screen.getByTestId("kpi-suppliers").textContent).toContain(
     t("stats.suppliers.onlyQuotes", { count: 1 }),
   );
@@ -231,27 +259,45 @@ it("every tab counts the same parts with the same filter, and a click shows them
   expect(names()).toEqual(["Valve", "Belt"]);
   bar("stats-suppliers", "Delta");
   expect(screen.getByText(t("listkpi.partsOf", { name: "Delta", count: 0 }))).toBeTruthy();
-  for (const tile of ["biggest", "slowest"]) {
+  for (const tile of ["biggest", "slowest", "second"]) {
     fireEvent.click(screen.getByTestId(`kpi-${tile}`));
     expect(names(), tile).toEqual(["Roller"]);
   }
 
-  openTab("stock");
-  expect(await values("risk", "no-stock", "stock", "days")).toEqual(["1", "2", "200", "51.3 d"]);
+  await openTab("summary");
+  expect(await values("covered", "wait", "close", "quick")).toEqual(["0 %", "113 d", "2,700", "100 %"]);
+  const state = (id: string) => screen.getByTestId(`kpi-${id}`).querySelector(".chip")!.textContent;
+  expect(["covered", "wait", "close", "quick"].map(state)).toEqual(["Act", "Act", "Watch", "Act"]);
+  expect(screen.queryByTestId("stats-list-parts")).toBeNull();
+  for (const [tile, parts] of [
+    ["covered", ["Roller"]],
+    ["wait", ["Roller", "Belt"]],
+    ["close", ["Roller"]],
+    ["quick", ["Valve"]],
+  ] as const) {
+    fireEvent.click(screen.getByTestId(`kpi-${tile}`));
+    expect(names(), tile).toEqual(parts);
+  }
+  bar("stats-wait-machines", "Hakuto");
+  expect(names()).toEqual(["Belt"]);
+  column("stats-stock-steps", 1);
+  expect(names()).toEqual(["Valve"]);
+  // every part of the minimum stock has a delivery time
+  expect(screen.queryByText(/in parts without a delivery time/)).toBeNull();
+
+  await openTab("risks");
+  expect(await values("risk", "no-stock", "days")).toEqual(["1", "2", "51.3 d"]);
   expect(names()).toEqual(["Roller"]);
   column("stats-delivery", 1);
   expect(names()).toEqual(["Belt", "Valve"]);
   for (const [tile, parts] of [
     ["no-stock", ["Roller", "Belt"]],
-    ["stock", ["Valve"]],
     ["days", ["Roller", "Belt", "Valve"]],
     ["risk", ["Roller"]],
   ] as const) {
     fireEvent.click(screen.getByTestId(`kpi-${tile}`));
     expect(names(), tile).toEqual(parts);
   }
-  bar("stats-stock-value", "Valve");
-  expect(names()).toEqual(["Valve"]);
   bar("stats-risk-machines", "Schmid");
   expect(names()).toEqual(["Roller"]);
 
@@ -260,19 +306,12 @@ it("every tab counts the same parts with the same filter, and a click shows them
   fireEvent.change(screen.getByLabelText(t("stats.year")), { target: { value: "2025" } });
   expect(await value("no-stock")).toBe("3");
 
-  openTab("savings");
-  expect(await values("moq", "same", "up")).toEqual(["1,800", "0", "0"]);
-  expect(screen.getByText(t("stats.savings.sameNone"))).toBeTruthy();
-  expect(names()).toEqual(["Roller"]);
-  bar("stats-moq-parts", "Roller");
-  expect(names()).toEqual(["Roller"]);
-
-  openTab("work");
+  await openTab("work");
   expect(await values("lead", "first", "complete")).toEqual(["2 d", "50 %", "33.3 %"]);
   fireEvent.click(screen.getByTestId("kpi-complete"));
   expect(names()).toEqual(["Belt", "Test sensor"]);
 
-  openTab("list");
+  await openTab("money");
   expect(await values("parts", "cost")).toEqual(["3", "957"]);
   bar("stats-lines", "DSM");
   expect(names()).toEqual(["Test sensor"]);
@@ -283,13 +322,13 @@ it("no figure is on two tabs, and every tab asks its own question", async () => 
   // a link from before the tabs were changed
   window.location.hash = "#/dashboard/prices";
   renderApp(seed);
-  await screen.findByText(t("stats.question.savings"), {}, wait);
+  await screen.findByText(t("stats.question.money"), {}, wait);
   // with the test part every panel has something to show
   fireEvent.change(screen.getByLabelText(t("stats.which")), { target: { value: "tests" } });
   const home = new Map<string, string>();
   const twice: string[] = [];
-  for (const tab of [...TABS.slice(1), "overview"] as const) {
-    openTab(tab);
+  for (const tab of ["money", "summary", "suppliers", "risks", "work", "today"] as const) {
+    await openTab(tab);
     await screen.findByText(t(`stats.question.${tab}`), {}, wait);
     const page = document.querySelector(".tab-body")!;
     const details = page.querySelector(".list-parts");
@@ -303,4 +342,30 @@ it("no figure is on two tabs, and every tab asks its own question", async () => 
     }
   }
   expect(twice).toEqual([]);
+});
+
+it("the first look of a month keeps the values; the next month shows them, without a filter only", async () => {
+  window.location.hash = "#/dashboard/summary";
+  const values = { covered: 12.5, wait: 200, close: 9000, quick: null };
+  const { ds } = renderApp({
+    ...seed,
+    entities: {
+      ...seed.entities,
+      settings: [
+        { key: "_kpiHistory", value: { days: [{ day: "2026-01-05", longDays: 60, values }] } },
+        { key: "dashboard.longDelivery", value: "60" },
+      ],
+    },
+  } as unknown as SeedFile);
+  const covered = () => screen.getByTestId("kpi-covered").textContent;
+  await screen.findByTestId("kpi-covered", {}, wait);
+  expect(covered()).toContain("2026-01-05: 12.5 %");
+  expect(screen.getByTestId("kpi-quick").textContent).toContain(`2026-01-05: ${t("common.dash")}`);
+  await waitFor(async () => expect(await kpiHistory(ds)).toHaveLength(2), wait);
+  expect((await kpiHistory(ds))[0]).toMatchObject({
+    longDays: 60,
+    values: { covered: 0, wait: 113, close: 2700, quick: 100 },
+  });
+  fireEvent.change(screen.getByLabelText(t("stats.year")), { target: { value: "2025" } });
+  expect(covered()).not.toContain("2026-01-05");
 });

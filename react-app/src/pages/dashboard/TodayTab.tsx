@@ -1,5 +1,5 @@
 /**
- * Dashboard, first tab (M6.1, decision 129): what is there to do now. Open parts per step, what they still need, which ones
+ * Dashboard, tab Today of the team (M6.1, decision 129): what is there to do now. Open parts per step, what they still need, which ones
  * wait and which quotes have lines to check. Figures: domain/dashboard.ts.
  */
 import { useMemo } from "react";
@@ -30,7 +30,7 @@ interface Data {
   lines: DashLine[];
 }
 
-export function OverviewTab() {
+export function TodayTab() {
   const { ds, can } = useApp();
   const load = useLoad<Data>(async () => {
     const [parts, quotes, lines] = await Promise.all([
@@ -101,7 +101,7 @@ export function OverviewTab() {
   ];
   return (
     <>
-      <h2 className="dash-question">{t("stats.question.overview")}</h2>
+      <h2 className="dash-question">{t("stats.question.today")}</h2>
       <div className="kpi-row" data-testid="dash-kpis">
         {tiles.map(({ label, icon, value, sub, href }) => {
           const body = (

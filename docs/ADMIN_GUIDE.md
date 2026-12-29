@@ -19,7 +19,7 @@ On SharePoint, first follow [GO_LIVE.md](GO_LIVE.md) (lists, connect, publish, *
 1. Settings -> **Users**: add every person with their e-mail address and give them one or more roles.
 2. Settings -> **SAP profile**: check plant, storage location, MRP values and the other default values the text file for SAP carries.
 3. **Reference data**: import the current Excel files (section 4).
-4. Settings -> **General**: check the five settings (section 5). There is no approval step.
+4. Settings -> **General**: check the settings (section 5). There is no approval step.
 5. Settings -> **Reference data** -> **Machine manufacturers**: click **Add the names used until now** once.
 
 ## 3. Roles and rights
@@ -53,7 +53,7 @@ Rows that parts use are deactivated instead of deleted. German texts confirmed i
 
 ## 5. Settings
 
-Settings -> **General** has the five choices that are left (decision 123):
+Settings -> **General** has these choices (decisions 123 and 130):
 
 | Setting                               | What it controls                                                   |
 | ------------------------------------- | ------------------------------------------------------------------ |
@@ -62,6 +62,7 @@ Settings -> **General** has the five choices that are left (decision 123):
 | Supplier must be in the supplier list | on: an unknown supplier number is an error; off: a warning         |
 | Allowed SAP systems                   | the systems a text file can be made for; none ticked = C48 and P50 |
 | SAP systems for the master list       | created parts of these systems get a row in the master list        |
+| Long delivery                         | from how many days on a part without a minimum stock is a risk     |
 
 Fixed in the app: MOQ and "Use for" are required, "Use for" has at most 30 characters, material groups are 3601-3608,
 duplicates are a warning (same part number, or the same first two words), translations are suggested, SAP gets the

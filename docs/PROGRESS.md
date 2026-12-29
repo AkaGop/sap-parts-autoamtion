@@ -3,6 +3,24 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## Dashboard: a view for management and one for the team (2026-12-29)
+
+- Asked by the user: which KPIs does higher management need, and which ones help the team; look at how big companies do it (decision 130,
+  plan approved by the user). Three steps; this is step 1. Next: a decision per risk part, then a record of missing parts.
+- **Management / Team** at the top. Management: Overview, Money, Suppliers. Team: Today, Risks, Speed and data quality. Old links open the
+  new tabs.
+- **Overview** (new): long-delivery parts covered, longest wait if a part breaks today, money to close the open risks, minimum stock money
+  in parts that arrive within 30 days. Each has a target and a word: Good, Watch, Act. Charts: longest wait per machine manufacturer, minimum
+  stock money by delivery time. Targets and limits are in one place, `targetsOf` in `domain/management.ts`.
+- The first look of an Admin or Key user each month keeps the four values in one row of SAP_Settings (`_kpiHistory`); from the next month on
+  they show next to the target. Nothing to do in SharePoint.
+- **Money** = Parts and costs + Savings, with the value of the minimum stock. The tile "Price went up" is gone: the change is in the table of
+  the offers. **Suppliers**: parts where a second supplier is possible (manufacturer and its part number known, supplier is another one).
+- New setting **Long delivery**: 30, 45, 60 (as before) or 90 days.
+- Checked with the user's sample of 100 rows against a separate calculation: 33.3 % covered, 165 days, EUR 32,849 (11 of 16 parts need
+  EUR 7,641), 66.2 %. Not tried in a browser; the browser tests are adapted, not run.
+- Tests: `management.test.ts`, `list-tab.test.tsx` (all six tabs).
+
 ## Dashboard: one tab = one question, no figure twice (2026-12-29)
 
 - Asked by the user: the tabs repeated the same tiles (spare parts, costs, delivery time). Every tab must have its own useful KPIs

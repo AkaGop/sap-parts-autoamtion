@@ -10,8 +10,10 @@ import {
 import { SupplierIndex } from "../domain/supplier-match";
 import type { DataService } from "./data-service";
 import { writeExport } from "./export-service";
+import { kpiHistory, type KpiDay } from "./kpi-history-service";
 import { machineNames } from "./masterlist-service";
 import { listQuotes, supplierNoFor } from "./quote-service";
+import { getSetting } from "./settings-service";
 
 export interface StatData {
   /** every spare part: the master list, and what was created in the app */
@@ -22,20 +24,25 @@ export interface StatData {
   quotes: StatQuote[];
   lines: StatLine[];
   runs: StatRun[];
+  /** the management figures of earlier months */
+  history: KpiDay[];
 }
 
 export async function loadStatData(ds: DataService): Promise<StatData> {
-  const [master, parts, quotes, lines, runs, rates, suppliers, aliases, machines] = await Promise.all([
-    ds.repo("masterList").all(),
-    ds.repo("parts").all(),
-    listQuotes(ds),
-    ds.repo("quoteLines").all(),
-    ds.repo("handovers").all(),
-    ds.repo("exchangeRates").all(),
-    ds.repo("suppliers").all(),
-    ds.repo("supplierAliases").all(),
-    machineNames(ds),
-  ]);
+  const [master, parts, quotes, lines, runs, rates, suppliers, aliases, machines, long, history] =
+    await Promise.all([
+      ds.repo("masterList").all(),
+      ds.repo("parts").all(),
+      listQuotes(ds),
+      ds.repo("quoteLines").all(),
+      ds.repo("handovers").all(),
+      ds.repo("exchangeRates").all(),
+      ds.repo("suppliers").all(),
+      ds.repo("supplierAliases").all(),
+      machineNames(ds),
+      getSetting<string>(ds, "dashboard.longDelivery"),
+      kpiHistory(ds),
+    ]);
   const plain = (no: string) => no.replace(/^0+/, "");
   const names = new Map(suppliers.map((s) => [plain(s.supplier_no), s.name]));
   const refs = { aliases, suppliers: suppliers.length ? new SupplierIndex(suppliers) : null };
@@ -53,6 +60,7 @@ export async function loadStatData(ds: DataService): Promise<StatData> {
         rates: new Map(rates.map((r) => [r.currency.toUpperCase(), r.rate_to_eur])),
         suppliers: names,
         supplierNo,
+        longDays: Number(long),
       },
     ),
     parts: parts as unknown as StatPart[],
@@ -63,6 +71,7 @@ export async function loadStatData(ds: DataService): Promise<StatData> {
     }) as unknown as StatQuote[],
     lines: lines as unknown as StatLine[],
     runs: runs as unknown as StatRun[],
+    history,
   };
 }
 

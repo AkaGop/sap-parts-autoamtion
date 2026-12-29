@@ -7,6 +7,7 @@ import {
   settingDef,
   validateSetting,
 } from "../../src/domain/settings-registry";
+import { LONG_DELIVERY_DAYS } from "../../src/domain/list-stats";
 import { FIXED_PROFILE } from "../../src/domain/fixed-values";
 import seed from "../../public/seed/seed.json";
 
@@ -14,7 +15,7 @@ const profile = (seed as { entities: { sapProfiles: { values: Record<string, { v
   .entities.sapProfiles[0]!.values;
 
 describe("settings registry", () => {
-  it("5 settings are left (decision 123), and the way of the robot (decision 126)", () => {
+  it("5 settings are left (decision 123), the way of the robot (126) and the long delivery (130)", () => {
     expect(SETTINGS.map((s) => s.key)).toEqual([
       "workflow.fillIn",
       "workflow.robot",
@@ -22,7 +23,9 @@ describe("settings registry", () => {
       "checks.supplierStrict",
       "export.allowedSystems",
       "masterList.systems",
+      "dashboard.longDelivery",
     ]);
+    expect(settingDef("dashboard.longDelivery").default).toBe(String(LONG_DELIVERY_DAYS));
   });
 
   it("the fixed values are what the settings had, but for Korean (decision 123)", () => {

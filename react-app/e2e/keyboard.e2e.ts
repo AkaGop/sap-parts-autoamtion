@@ -48,7 +48,7 @@ test("dialogs: focus moves in, Escape closes, focus returns to the button", asyn
 });
 
 test("dashboard chart: the table opens with Enter, a year shows its parts", async ({ page }) => {
-  await page.goto("/#/dashboard/list");
+  await page.goto("/#/dashboard/money");
   await page.getByTestId("stats-filters").getByLabel("Parts").selectOption("tests");
   const chart = page.getByTestId("stats-added");
   await chart.getByRole("button", { name: "Show table" }).focus();

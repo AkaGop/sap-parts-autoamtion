@@ -10,7 +10,7 @@ import { isDeleted } from "./spare-list";
 
 /** Parts in this SAP system are tests. */
 const TEST_SYSTEM = "C48";
-/** A part that takes longer is ordered early or kept in stock. */
+/** A part that takes longer is ordered early or kept in stock; the setting dashboard.longDelivery can change it. */
 export const LONG_DELIVERY_DAYS = 60;
 
 export interface MasterLike {
@@ -129,6 +129,8 @@ export interface ListPart {
   matnr: string;
   description: string;
   partNo: string;
+  /** the number of the manufacturer, not of the supplier */
+  mfrPartNo: string;
   supplier: string;
   manufacturer: string;
   machine: string;
@@ -153,7 +155,11 @@ export interface ListPart {
   stock: number | null;
   /** EUR of the pieces the supplier sells at least but nobody asked for; null = the MOQ is not above the quantity */
   extra: number | null;
+  /** EUR of one smallest order: the MOQ, or one piece */
+  order: number | null;
   days: number | null;
+  /** its delivery takes longer than the setting allows */
+  late: boolean;
   /** YYYY-MM-DD */
   date: string;
   missing: ListField[];
@@ -165,6 +171,8 @@ export interface ListParts {
   deleted: number;
   /** currencies without an exchange rate, with their number of parts */
   noRate: { currency: string; count: number }[];
+  /** a delivery is long above this */
+  longDays: number;
 }
 
 export const cents = (n: number) => Math.round(n * 100) / 100;
@@ -189,6 +197,7 @@ export interface ListRefs {
   suppliers: ReadonlyMap<string, string>;
   /** the SAP supplier number of a name, "" = not known */
   supplierNo?: (name: string) => string;
+  longDays?: number;
 }
 
 /** One name per SAP supplier number: "467354   SHIN-EI KIKO (SKK)" and the name of the supplier list are the same. */
@@ -216,6 +225,7 @@ function supplierNamer(rows: readonly MasterLike[], { suppliers: official, suppl
 
 export function listParts(rows: readonly MasterLike[], refs: ListRefs): ListParts {
   const nameOf = supplierNamer(rows, refs);
+  const longDays = refs.longDays ?? LONG_DELIVERY_DAYS;
   const noRate = new Map<string, number>();
   const parts: ListPart[] = [];
   let deleted = 0;
@@ -232,12 +242,14 @@ export function listParts(rows: readonly MasterLike[], refs: ListRefs): ListPart
     const eur = price === null || rate === undefined ? null : price * rate;
     const times = (n: number | null | undefined) =>
       eur === null || typeof n !== "number" ? null : cents(eur * n);
+    const days = deliveryDays(r.lead_time);
     parts.push({
       id: r.id,
       part_id: s(r.part_id),
       matnr: s(r.sap_matnr),
       description: s(r.supplier_description),
       partNo: s(r.supplier_part_no) || s(r.mfr_part_no),
+      mfrPartNo: s(r.mfr_part_no),
       supplier: nameOf(r.supplier),
       manufacturer: s(r.manufacturer),
       machine: s(r.machine_manufacturer),
@@ -254,7 +266,9 @@ export function listParts(rows: readonly MasterLike[], refs: ListRefs): ListPart
       cost: times(r.quantity ?? r.moq),
       stock: times(r.min_stock),
       extra: r.moq && r.quantity && r.moq > r.quantity ? times(r.moq - r.quantity) : null,
-      days: deliveryDays(r.lead_time),
+      order: times(r.moq || 1),
+      days,
+      late: days !== null && days > longDays,
       date: s(r.date),
       missing: LIST_FIELDS.filter((f) => s(r[f]) === ""),
     });
@@ -263,6 +277,7 @@ export function listParts(rows: readonly MasterLike[], refs: ListRefs): ListPart
     parts,
     deleted,
     noRate: [...noRate].map(([currency, count]) => ({ currency, count })),
+    longDays,
   };
 }
 
@@ -276,7 +291,7 @@ export interface ListGroup {
   costShare: number;
   /** average days */
   days: number | null;
-  /** parts above LONG_DELIVERY_DAYS */
+  /** parts with a long delivery */
   late: number;
   stock: number;
   /** "all parts of this group" on the page */
@@ -285,7 +300,7 @@ export interface ListGroup {
 
 export const costOf = (parts: readonly ListPart[]) => cents(parts.reduce((n, p) => n + (p.cost ?? 0), 0));
 export const stockOf = (parts: readonly ListPart[]) => cents(parts.reduce((n, p) => n + (p.stock ?? 0), 0));
-export const isLate = (p: ListPart) => p.days !== null && p.days > LONG_DELIVERY_DAYS;
+export const isLate = (p: ListPart) => p.late;
 export const hasMinStock = (p: ListPart) => !!p.minStock;
 /** Nothing on the shelf is planned, and a new one takes long: the machine waits. */
 export const isRisk = (p: ListPart) => isLate(p) && !hasMinStock(p);

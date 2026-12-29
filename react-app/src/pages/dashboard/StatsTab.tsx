@@ -1,12 +1,14 @@
 /**
- * All tabs of the dashboard but Today (M15.2, decisions 128 and 129): they count the same parts with the same filter. This is the
+ * All tabs of the dashboard but Today (M15.2, decisions 128 to 130): they count the same parts with the same filter. This is the
  * frame: loading, filter, Excel, and the parts behind a figure; what each tab shows is in views.tsx.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../../app/AppContext";
 import { partsFor, quoteDay, yearsOf } from "../../domain/dash-figures";
 import { byCost } from "../../domain/list-stats";
+import { managementKpis } from "../../domain/management";
 import { t } from "../../i18n/t";
+import { keepKpis, monthBefore } from "../../services/kpi-history-service";
 import { XLSX_MIME } from "../../services/sap-export-service";
 import { exportStats, loadStatData, type StatData } from "../../services/stats-service";
 import { downloadBlob } from "../../ui/download";
@@ -17,7 +19,8 @@ import { errorText, LoadFailed, useLoad } from "../../ui/useLoad";
 import { ListLoad } from "../masterlist/ListLoad";
 import { partsTable, type Pick } from "./figure-kit";
 import { StatTableView } from "./StatTableView";
-import { VIEWS, type StatTab } from "./views";
+import type { StatTab } from "./view-types";
+import { VIEWS } from "./views";
 
 /** parts shown behind a figure; the Excel has all of them */
 const PARTS_SHOWN = 100;
@@ -67,9 +70,21 @@ function Figures({ tab, data, open }: { tab: StatTab; data: StatData; open: Reac
   );
   const f = useMemo(() => ({ year, tests }), [year, tests]);
   const parts = useMemo(() => partsFor(list.parts, f), [list, f]);
+  const day = today.toISOString().slice(0, 10);
+  const { longDays } = list;
+  // last month was kept without a filter: only then it says something
+  const before = useMemo(
+    () => (year === null && tests === ds.training ? monthBefore(data.history, day, longDays) : null),
+    [data, year, tests, ds, day, longDays],
+  );
+  useEffect(() => {
+    const all = partsFor(list.parts, { year: null, tests: ds.training });
+    // not worth a message: the next one who looks tries again
+    if (all.length) keepKpis(ds, { day, longDays, values: managementKpis(all) }).catch(() => {});
+  }, [ds, list, day, longDays]);
   const view = useMemo(
-    () => VIEWS[tab]({ data, parts, f, today, show: (pick) => setPicked({ tab, pick }) }),
-    [tab, data, parts, f, today],
+    () => VIEWS[tab]({ data, parts, f, today, before, show: (pick) => setPicked({ tab, pick }) }),
+    [tab, data, parts, f, today, before],
   );
   // what was clicked belongs to its tab
   const clicked = picked?.tab === tab ? picked.pick : null;
@@ -153,6 +168,7 @@ function Figures({ tab, data, open }: { tab: StatTab; data: StatData; open: Reac
             table={partsTable(
               clicked ? t("listkpi.partsOf", { name: clicked.title, count: shown.length }) : pick.title,
               shown,
+              pick.more,
             )}
             limit={PARTS_SHOWN}
           />

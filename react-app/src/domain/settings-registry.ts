@@ -1,6 +1,6 @@
 /**
- * Every app setting in one place: key, type, default, validation (decisions 10, 21, 22, 126; 5 of 19 left since decision
- * 125, the others are in fixed-values.ts).
+ * Every app setting in one place: key, type, default, validation (decisions 10, 21, 22, 126, 130; 5 of the first 19 are
+ * left since decision 125, the others are in fixed-values.ts).
  *
  * Where a value is stored:
  *  - store "app":     one row in SAP_Settings (key -> JSON value).
@@ -55,6 +55,14 @@ export const SETTINGS: readonly SettingDef[] = [
     kind: "list",
     default: ["P50"],
     options: SAP_SYSTEMS,
+  },
+  // LONG_DELIVERY_DAYS in list-stats.ts
+  {
+    key: "dashboard.longDelivery",
+    store: "app",
+    kind: "choice",
+    options: ["30", "45", "60", "90"],
+    default: "60",
   },
 ];
 

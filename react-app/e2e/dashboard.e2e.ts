@@ -2,20 +2,24 @@ import { expect, test } from "./sample-data";
 
 test("business figures: filters, charts and the Excel of each tab", async ({ page }) => {
   await page.goto("/#/dashboard");
-  await page.getByRole("tab", { name: "Parts and costs" }).click();
-  await expect(page).toHaveURL(/#\/dashboard\/list/);
+  // the radio itself is hidden behind its label
+  const view = (name: string) => page.getByRole("radiogroup").getByText(name, { exact: true }).click();
+  await view("Management");
+  await page.getByRole("tab", { name: "Money" }).click();
+  await expect(page).toHaveURL(/#\/dashboard\/money/);
   const filters = page.getByTestId("stats-filters");
   await filters.getByLabel("Year").selectOption("");
   await filters.getByLabel("Parts").selectOption("tests");
   await expect(page.getByTestId("kpi-main")).toBeVisible();
   await expect(page.getByTestId("stats-added")).toBeVisible();
-  for (const [tab, file, question] of [
-    ["Stock and delivery", "stock", "Which part can stop a machine?"],
-    ["Savings", "savings", "Where can we save money?"],
-    ["Speed and data quality", "work", "How well do we work?"],
-    ["Suppliers", "suppliers", "Who do we depend on?"],
-    ["Parts and costs", "list", "What do we have, and what is it worth?"],
+  for (const [who, tab, file, question] of [
+    ["Management", "Overview", "summary", "Are we safe, and is our money in the right place?"],
+    ["Team", "Risks", "risks", "Which part can stop a machine?"],
+    ["Team", "Speed and data quality", "work", "How well do we work?"],
+    ["Management", "Suppliers", "suppliers", "Who do we depend on?"],
+    ["Management", "Money", "money", "What is it worth, and where can we save?"],
   ] as const) {
+    await view(who);
     await page.getByRole("tab", { name: tab }).click();
     await expect(page).toHaveURL(new RegExp(`/${file}$`));
     await expect(page.getByRole("heading", { name: question })).toBeVisible();

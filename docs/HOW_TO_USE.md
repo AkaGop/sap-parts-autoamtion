@@ -18,7 +18,7 @@ Admins: see also [ADMIN_GUIDE.md](ADMIN_GUIDE.md).
 - [Check against SAP](#sap-check) - Once a month: are the parts here and in SAP the same? The app only shows it and changes nothing.
 - [Values for SAP: create a part by hand](#sap) - The way out when the SAP script cannot run.
 - [Master spare part list](#master-list) - One row per spare part: your old list and every part created in SAP.
-- [Dashboard](#dashboard) - What is open today, and what your spare parts cost, risk and could save.
+- [Dashboard](#dashboard) - For management: are we safe, and what is it worth. For the team: what to do.
 - [Reference data](#reference) - Classes, material groups, suppliers, glossary, lines, exchange rates.
 - [Settings (Admin)](#settings) - General, SAP profile, reference data, roles, users, audit log, error log, data.
 - [Keyboard and accessibility](#keyboard) - Everything works without a mouse.
@@ -193,17 +193,22 @@ _One row per spare part: your old list and every part created in SAP._
 
 ## Dashboard
 
-_What is open today, and what your spare parts cost, risk and could save._
+_For management: are we safe, and what is it worth. For the team: what to do._
 
-1. Every tab answers one question, and a figure is on one tab only. Click a tile, a bar or a column: its parts are shown at the end of the page.
-2. Today: what do I have to do now? Parts to fill, ready and waiting for SAP, parts that wait more than 5 days, quotes to check, and the fields the open parts still need. Tests in C48 count too.
-3. All other tabs count the same parts: your old spare part list and every part created in P50. First click Load spare part list and choose your Excel list. New parts are added by themselves.
-4. Year and Parts above the figures count for all these tabs. Choose With C48 tests to see your test parts too. Tables to Excel saves the tables of the tab.
-5. Parts and costs: number of parts, total costs, and the main cost parts: the few parts that make 80 % of the costs. Costs per machine manufacturer, per year or month, and per tool line.
-6. Suppliers: the biggest and the slowest supplier, costs and parts per supplier. The table says which machines a supplier is for, its longest delivery, average price and quotes.
-7. Stock and delivery: parts that take more than 60 days to deliver and have no minimum stock can stop a machine. Decide for each one: keep it in stock or order early. It also shows the money in the minimum stock.
-8. Savings: what you pay extra because the MOQ is above the quantity you need, and part numbers with different prices. The prices fill with every new quote.
-9. Speed and data quality: days from the quote to the SAP number and per step, how many parts SAP accepts at the first try, and the empty fields in your spare part data.
+1. Choose Management or Team at the top. Management is for a look once a month, Team for every week. Every tab answers one question, and a figure is on one tab only. Click a tile, a bar or a column: its parts are shown at the end of the page.
+2. All tabs but Today count the same parts: your old spare part list and every part created in P50. First click Load spare part list and choose your Excel list. New parts are added by themselves.
+3. Year and Parts above the figures count for all these tabs. Choose With C48 tests to see your test parts too. Tables to Excel saves the tables of the tab.
+4. Management, Overview: four figures with a target. Good, Watch or Act says how far away it is. How many long-delivery parts have a minimum stock, the longest wait if a part breaks today, the money to close the open risks, and how much of the minimum stock money is in parts that arrive fast anyway. The first look of an Admin or Key user each month keeps the values, so you see what they were before.
+5. Management, Money: number of parts, total costs, the few parts that make 80 % of the costs, the value of the minimum stock, what you pay extra because of the MOQ, and part numbers with different prices.
+6. Management, Suppliers: the biggest and the slowest supplier, costs and parts per supplier, and the parts where a second supplier is possible because the manufacturer and its part number are known.
+7. Team, Today: what do I have to do now? Parts to fill, ready and waiting for SAP, parts that wait more than 5 days, quotes to check, and the fields the open parts still need. Tests in C48 count too.
+8. Team, Risks: parts with a long delivery and no minimum stock can stop a machine. The cheapest order comes first. Decide for each one: keep it in stock or order early.
+9. Team, Speed and data quality: days from the quote to the SAP number and per step, how many parts SAP accepts at the first try, and the empty fields in your spare part data.
+
+**Good to know**
+
+- What a long delivery is (30, 45, 60 or 90 days) is in Settings, General. 60 days is the start value.
+- A minimum stock is a plan. What is really on the shelf is only known in SAP.
 
 <a id="reference"></a>
 
@@ -226,7 +231,7 @@ _Classes, material groups, suppliers, glossary, lines, exchange rates._
 _General, SAP profile, reference data, roles, users, audit log, error log, data._
 
 1. SAP profile: the SAP defaults written into the text file (plant, storage location, MRP values ...).
-2. General: fill in the app or in Excel, SAP robot, supplier check, SAP systems allowed and those that go to the master list.
+2. General: fill in the app or in Excel, SAP robot, supplier check, SAP systems allowed and those that go to the master list, and what a long delivery is on the dashboard.
 3. Reference data > Machine manufacturers: the manufacturer the master list writes for a Use for name.
 4. Roles and Users: who may do what. Audit log: every change, with filters.
 5. Data: download a backup (JSON) and restore it. Restore replaces all data. On a new SharePoint site: Load start data (reference data and roles; you become the first admin).

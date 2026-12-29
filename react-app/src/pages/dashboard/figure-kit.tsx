@@ -1,11 +1,7 @@
 /** Tiles, bars and tables the dashboard tabs are made of (decision 128). A click on one of them shows its parts. */
-import {
-  inGroup,
-  LONG_DELIVERY_DAYS,
-  type GroupBy,
-  type ListGroup,
-  type ListPart,
-} from "../../domain/list-stats";
+import { DELIVERY_STEPS } from "../../domain/dash-figures";
+import { inGroup, type GroupBy, type ListGroup, type ListPart } from "../../domain/list-stats";
+import type { KpiState } from "../../domain/management";
 import { t, type TextKey } from "../../i18n/t";
 import type { StatTable } from "../../services/stats-service";
 import { hrefFor } from "../../shell/routes";
@@ -20,7 +16,10 @@ export interface Pick {
   has: (p: ListPart) => boolean;
   /** then by costs */
   sort?: (a: ListPart, b: ListPart) => number;
+  /** columns only this table needs, next to the name */
+  more?: readonly Extra[];
 }
+type Extra = StatTable["columns"][number] & { value: (p: ListPart) => string | number | null };
 export type Show = (p: Pick) => void;
 
 export const longest = (a: ListPart, b: ListPart) => (b.days ?? -1) - (a.days ?? -1);
@@ -29,20 +28,41 @@ export const nameOf = (s: string) => s || t("stats.notFilled");
 export const partName = (p: ListPart) => p.description || p.partNo || p.matnr;
 export const fieldName = (f: string) => t(`listkpi.field.${f}` as TextKey);
 
+export const deliveryLabel = (i: number) => {
+  const [from, to] = DELIVERY_STEPS[i]!;
+  return to === Infinity ? t("stats.stock.over", { from: from - 1 }) : t("stats.stock.range", { from, to });
+};
+
 /** Shows the parts of a supplier, a manufacturer, ... */
 export const showGroup = (show: Show, by: GroupBy) => (g: { name: string; key: string }) =>
   show({ title: nameOf(g.name), has: (p) => inGroup(p, by, g.key) });
+
+/** What one smallest order of a part costs. */
+export const orderColumn: Extra = { label: t("stats.col.order"), kind: "eur", value: (p) => p.order };
+export const stockColumn: Extra = { label: t("listkpi.col.stock"), kind: "eur", value: (p) => p.stock };
+export const makerColumns: readonly Extra[] = [
+  { label: t("listkpi.field.manufacturer"), value: (p) => p.manufacturer },
+  { label: t("stats.col.partNo"), value: (p) => p.mfrPartNo },
+];
+
+const STATE_LOOK = { good: "ok", watch: "warning", act: "critical" } as const;
 
 export function Tile({
   label,
   value,
   sub,
+  goal,
+  state,
   id,
   onClick,
 }: {
   label: string;
   value: string;
   sub?: string;
+  /** the target, and what the figure was before */
+  goal?: string;
+  /** how far from the target: a colour and a word */
+  state?: KpiState | null;
   id: string;
   /** left out: there are no parts behind it */
   onClick?: () => void;
@@ -51,17 +71,20 @@ export function Tile({
     <>
       <span className="kpi-tile-head">
         <span className="kpi-tile-label">{label}</span>
+        {state ? <span className={`chip ${STATE_LOOK[state]}`}>{t(`stats.state.${state}`)}</span> : null}
       </span>
       <span className="kpi-tile-value">{value}</span>
       {sub ? <span className="kpi-tile-sub">{sub}</span> : null}
+      {goal ? <span className="kpi-tile-sub kpi-goal">{goal}</span> : null}
     </>
   );
+  const look = state ? `kpi-tile ${STATE_LOOK[state]}` : "kpi-tile";
   return onClick ? (
-    <button type="button" className="kpi-tile" data-testid={`kpi-${id}`} onClick={onClick}>
+    <button type="button" className={look} data-testid={`kpi-${id}`} onClick={onClick}>
       {body}
     </button>
   ) : (
-    <div className="kpi-tile" data-testid={`kpi-${id}`}>
+    <div className={look} data-testid={`kpi-${id}`}>
       {body}
     </div>
   );
@@ -74,6 +97,7 @@ export function TopBars({
   format = String,
   testId,
   hint,
+  restWithoutSum,
   onPick,
 }: {
   title: string;
@@ -81,6 +105,8 @@ export function TopBars({
   format?: (v: number) => string;
   testId: string;
   hint?: string;
+  /** adding up the others makes no sense, like days */
+  restWithoutSum?: boolean;
   onPick: (key: string) => void;
 }) {
   const rest = rows.slice(TOP);
@@ -99,10 +125,12 @@ export function TopBars({
           />
           {rest.length ? (
             <p className="hint">
-              {t("listkpi.rest", {
-                count: rest.length,
-                value: format(rest.reduce((n, r) => n + r.value, 0)),
-              })}
+              {restWithoutSum
+                ? t("stats.more", { count: rest.length })
+                : t("listkpi.rest", {
+                    count: rest.length,
+                    value: format(rest.reduce((n, r) => n + r.value, 0)),
+                  })}
             </p>
           ) : null}
         </>
@@ -210,7 +238,7 @@ export const groupTable = (
     { label: t("listkpi.col.cost"), kind: "eur" },
     { label: t("listkpi.col.costShare"), kind: "percent" },
     { label: t("listkpi.col.days"), kind: "days" },
-    { label: t("listkpi.col.late", { days: LONG_DELIVERY_DAYS }), kind: "number" },
+    { label: t("listkpi.col.late"), kind: "number" },
     { label: t("listkpi.col.stock"), kind: "eur" },
   ],
   rows: groups.map((g) => [
@@ -225,11 +253,16 @@ export const groupTable = (
   ]),
 });
 
-export const partsTable = (title: string, parts: readonly ListPart[]): StatTable => ({
+export const partsTable = (
+  title: string,
+  parts: readonly ListPart[],
+  more: readonly Extra[] = [],
+): StatTable => ({
   key: "list-parts",
   title,
   columns: [
     { label: t("listkpi.col.part") },
+    ...more.map(({ label, kind }) => ({ label, kind })),
     { label: t("check.col.matnr") },
     { label: t("listkpi.col.partNo") },
     { label: t("stats.col.supplier") },
@@ -245,6 +278,7 @@ export const partsTable = (title: string, parts: readonly ListPart[]): StatTable
   ],
   rows: parts.map((p) => [
     partName(p),
+    ...more.map((c) => c.value(p)),
     p.matnr,
     p.partNo,
     p.supplier,
