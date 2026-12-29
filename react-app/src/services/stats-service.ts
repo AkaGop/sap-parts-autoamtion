@@ -1,5 +1,6 @@
 /** Reads what the business figures of the dashboard need and writes their tables to Excel (M15.2). */
 import type { StatLine, StatPart, StatQuote, StatRun } from "../domain/analytics";
+import { listParts, type ListParts } from "../domain/list-stats";
 import type { DataService } from "./data-service";
 import { writeExport } from "./export-service";
 import { listQuotes } from "./quote-service";
@@ -19,6 +20,19 @@ export async function loadStatData(ds: DataService): Promise<StatData> {
     ds.repo("handovers").all(),
   ]);
   return { parts, quotes, lines, runs } as unknown as StatData;
+}
+
+/** Every spare part of the master list, prices in EUR with the rates of today (decision 127). */
+export async function loadListParts(ds: DataService): Promise<ListParts> {
+  const [rows, rates, suppliers] = await Promise.all([
+    ds.repo("masterList").all(),
+    ds.repo("exchangeRates").all(),
+    ds.repo("suppliers").all(),
+  ]);
+  return listParts(rows, {
+    rates: new Map(rates.map((r) => [r.currency.toUpperCase(), r.rate_to_eur])),
+    suppliers: new Map(suppliers.map((s) => [s.supplier_no.replace(/^0+/, ""), s.name])),
+  });
 }
 
 /** A table on the page and in the Excel. */

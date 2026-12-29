@@ -23,6 +23,7 @@ import { ENTITY_NAMES, isOptional, SCHEMA, type EntityName } from "../../domain/
 import type { OutsideReport, OutsideRow } from "../../domain/outside-check";
 import { ConflictError, DamagedRecordError, ListMissingError } from "../errors";
 import type { FilePlaces, MoveResult, ReadOptions, Row, StorageDriver } from "../local/driver";
+import { AT_ONCE, inTurns } from "./in-turns";
 import { goesToLibrary, type LibraryFiles } from "./library-files";
 import type { ListClient, ListItem } from "./list-client";
 import { SharePointError } from "./sharepoint-error";
@@ -502,7 +503,7 @@ export class SharePointDriver implements StorageDriver {
   }
 
   /** Many rows (restore, imports): one list read for the whole batch, no version check (new or replaced rows). */
-  async putMany(table: string, rows: Row[], { added = false } = {}): Promise<void> {
+  async putMany(table: string, rows: Row[], { added = false, anyOrder = false } = {}): Promise<void> {
     if (!rows.length) return;
     this.mustHave(table);
     const index = new Map<string, { itemId: string; stored: Record<string, unknown> }>();
@@ -515,7 +516,8 @@ export class SharePointDriver implements StorageDriver {
     }
     const mark = newMark();
     const replaced: string[] = [];
-    for (const row of rows) {
+    // one after the other: quote lines go on after a stop by counting the lines that are there
+    await inTurns(added && anyOrder ? AT_ONCE : 1, rows, async (row) => {
       const found = index.get(row.id) ?? null;
       const { markers, stale } = await this.writeFiles(table, row, found?.stored ?? null);
       const itemId = await this.writeItem(table, row, markers, mark, found);
@@ -523,7 +525,7 @@ export class SharePointDriver implements StorageDriver {
       this.written(table);
       this.remember(table, itemId, row);
       await this.removeFiles(stale);
-    }
+    });
     if (!replaced.length) return;
     const stored = new Map((await this.client.read(listOf(table))).map((i) => [String(i.ID), savedMark(i)]));
     const lost = replaced.filter((i) => stored.get(i) !== mark).length;

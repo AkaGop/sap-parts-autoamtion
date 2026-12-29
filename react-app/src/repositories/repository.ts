@@ -45,7 +45,8 @@ export interface Repository<E extends EntityName> {
   remove(id: string, expectedVersion: number): Promise<RecordOf<E>>;
   count(where?: Where<E>): Promise<number>;
   /** Many new records in one go (seed, Excel import). All are checked first; nothing is saved if one fails. */
-  bulkCreate(data: NewRecord<E>[]): Promise<number>;
+  /** `anyOrder`: a few rows at the same time (faster on SharePoint); after an error any of them may be missing. */
+  bulkCreate(data: NewRecord<E>[], options?: { anyOrder?: boolean }): Promise<number>;
 }
 
 /** What the audit log needs beyond a repository: the record before a change, without reading it a second time. */

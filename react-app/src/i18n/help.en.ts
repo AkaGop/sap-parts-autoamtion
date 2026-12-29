@@ -173,10 +173,11 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "master-list",
     title: "Master spare part list",
     page: "master-list",
-    summary: "One row per part created in SAP.",
+    summary: "One row per spare part: your old list and every part created in SAP.",
     steps: [
       "The list is filled in the background and used to find duplicates. It is not in the menu; the Open button of this topic opens it.",
       "A row is added automatically when a part of a master list system (P50) gets its SAP number.",
+      "Load spare part list: choose your Excel list. You see what is new, changed or strange before you save. Load it again when it has new rows; nothing is deleted.",
       "Search the list; people fill Standard designation, storage conditions, comments and the transfer flag (Edit).",
       "Export to Excel writes the layout of Spare_Part_Master_List_HTB3.xlsx with a versioned name (..._v3.xlsx).",
     ],
@@ -188,6 +189,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     summary: "What is open, what waits and how long it takes; suppliers, numbers and prices.",
     steps: [
       "Today: the tiles and lists below. The other tabs have the figures for one year and one SAP system; Tables to Excel saves all tables of the tab.",
+      "All parts and costs: every spare part, old ones too. First click Load spare part list and choose your Excel list; parts created in P50 are added by themselves. It shows costs, parts and delivery time per supplier, minimum stock, long delivery times, MOQ above the quantity, costs per machine manufacturer and missing data. Click a figure to see its parts.",
       "Time per part: days from the quote to the SAP number, per step and month, and the open parts that wait more than 5 days.",
       "Suppliers: quotes, new parts, share and quoted value. Number of parts: created in SAP per month, tool line, type and manufacturer.",
       "Prices: quoted value per month and supplier, and part numbers offered more than once with the lowest and highest price.",

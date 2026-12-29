@@ -18,7 +18,21 @@ export function showCell(v: string | number | null | undefined, kind?: Kind): st
   return v.toLocaleString("en-GB");
 }
 
-export function StatTableView({ table, hint, wide }: { table: StatTable; hint?: string; wide?: boolean }) {
+export function StatTableView({
+  table,
+  hint,
+  wide,
+  limit = SHOWN,
+  onPick,
+}: {
+  table: StatTable;
+  hint?: string;
+  wide?: boolean;
+  /** rows shown on the page */
+  limit?: number;
+  /** a click on the first cell of a row */
+  onPick?: (row: number) => void;
+}) {
   const { columns, rows, links } = table;
   return (
     <Panel title={table.title} icon="grid" className={wide ? "dash-wide" : undefined}>
@@ -38,12 +52,16 @@ export function StatTableView({ table, hint, wide }: { table: StatTable; hint?: 
               </tr>
             </thead>
             <tbody>
-              {rows.slice(0, SHOWN).map((r, i) => (
+              {rows.slice(0, limit).map((r, i) => (
                 <tr key={i}>
                   {columns.map((c, j) => (
                     <td key={c.label} className={c.kind ? "num" : undefined}>
                       {j === 0 && links?.[i] ? (
                         <a href={links[i]}>{showCell(r[j])}</a>
+                      ) : j === 0 && onPick ? (
+                        <button type="button" className="link-btn" onClick={() => onPick(i)}>
+                          {showCell(r[j])}
+                        </button>
                       ) : (
                         showCell(r[j], c.kind)
                       )}
@@ -55,7 +73,7 @@ export function StatTableView({ table, hint, wide }: { table: StatTable; hint?: 
           </table>
         </div>
       )}
-      {rows.length > SHOWN ? <p className="hint">{t("stats.more", { count: rows.length - SHOWN })}</p> : null}
+      {rows.length > limit ? <p className="hint">{t("stats.more", { count: rows.length - limit })}</p> : null}
     </Panel>
   );
 }

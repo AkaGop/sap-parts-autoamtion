@@ -1656,6 +1656,18 @@ table.grid td.num {
 .dash-grid > .dash-wide {
   grid-column: 1 / -1;
 }
+.list-parts {
+  margin-top: 16px;
+  scroll-margin-top: 16px;
+}
+.table-wrap.findings {
+  max-height: 260px;
+}
+button.kpi-tile {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .bar-list {
   list-style: none;
   margin: 0;
@@ -1670,6 +1682,14 @@ table.grid td.num {
   gap: 10px;
   border-radius: 4px;
   padding: 2px 4px;
+}
+.bar-list.wide-values li {
+  grid-template-columns: minmax(90px, 34%) 1fr 7em;
+}
+.bar-list .link-btn {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .bar-list li:hover {
   background: var(--surface-3);

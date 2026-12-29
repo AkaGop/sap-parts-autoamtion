@@ -1,0 +1,424 @@
+/** Decision 127: the spare part list of the people goes into the master list, and the dashboard counts all parts. */
+import ExcelJS from "exceljs";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  averageDays,
+  costOf,
+  deliveryDays,
+  groupParts,
+  inGroup,
+  isLate,
+  isMoqAbove,
+  listParts,
+  listYears,
+  missingFields,
+  newParts,
+  stockOf,
+  type MasterLike,
+} from "../../src/domain/list-stats";
+import { compareList, currencyCode, listDate, readSpareList } from "../../src/domain/spare-list";
+import { MemoryDriver } from "../../src/repositories/local/driver";
+import { MemoryListClient } from "../../src/repositories/sharepoint/list-client";
+import type { DataService } from "../../src/services/data-service";
+import { exportMasterList, listMaster } from "../../src/services/masterlist-service";
+import { createLocalDataService, createSharePointDataService } from "../../src/services/service-factory";
+import { MAX_SPARE_LIST_BYTES, openSpareList, saveSpareList } from "../../src/services/spare-list-service";
+import { loadListParts } from "../../src/services/stats-service";
+
+/** The headers of the real list, line breaks included. */
+const HEADERS = [
+  "Item\nno.",
+  "Supplier product description",
+  "Supplier spare part no.",
+  "Spare part manufacturer",
+  "Manufacturer\nspare part no.",
+  "Standard designation",
+  "QTY",
+  "Unit",
+  "MOQ",
+  "Spare part price",
+  "Currency",
+  "Delivery time (days)",
+  "Suggested minimal stock",
+  "Type (spare part/consumable)",
+  "Special storage conditions",
+  "AT&S SAP no.",
+  "SAP Master data created by",
+  "Datum",
+  "Spare part Supplier",
+  "Country of Origin",
+  "Machine Manufacturer",
+  "MNT Engineer",
+  "Kommentar",
+  "Übertragen SAP Ersatzteilliste",
+  "",
+];
+type Cells = Record<string, string | number | Date | null>;
+const START: Cells = {
+  Item: 1,
+  "Supplier product description": "Valve",
+  "Supplier spare part no.": "V-1",
+  QTY: 2,
+  MOQ: 1,
+  "Spare part price": 10,
+  Currency: "€",
+  "Delivery time (days)": 21,
+  "AT&S SAP no.": 6000001,
+  Datum: "2024/02/09",
+  "Spare part Supplier": "111111   Alpha GmbH",
+  "Machine Manufacturer": "Machine-Works",
+};
+const line = (more: Cells) => {
+  const all: Cells = { ...START, ...more };
+  return HEADERS.map((h) => all[h] ?? (h.startsWith("Item") ? (all.Item ?? null) : null)) as (
+    string | number | null
+  )[];
+};
+const read = (...lines: Cells[]) => readSpareList([[], ["Spare parts"], HEADERS, ...lines.map(line)])!;
+
+async function file(lines: Cells[], { struck = [] as number[], sheet = "Parts 2024" } = {}) {
+  const wb = new ExcelJS.Workbook();
+  wb.addWorksheet("Notes").addRow(["Supplier", "Phone"]);
+  const ws = wb.addWorksheet(sheet);
+  ws.addRow(HEADERS);
+  lines.forEach((l, i) => {
+    const row = ws.addRow(line(l));
+    if (struck.includes(i))
+      row.eachCell((c, n) => {
+        if (n > 1) c.font = { strike: true };
+      });
+  });
+  return new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+}
+
+describe("reading the list", () => {
+  it("finds the header row and takes every column over", () => {
+    const { records, findings } = read({
+      "Spare part manufacturer": "ACME",
+      "Type (spare part/consumable)": "sparepart",
+      "Suggested minimal stock": 4,
+      Kommentar: "ok",
+      "Übertragen SAP Ersatzteilliste": "YES",
+    });
+    expect(findings).toEqual([]);
+    expect(records[0]).toMatchObject({
+      item_no: 1,
+      supplier_description: "Valve",
+      supplier_part_no: "V-1",
+      manufacturer: "ACME",
+      quantity: 2,
+      moq: 1,
+      price: 10,
+      currency: "EUR",
+      lead_time: "21",
+      min_stock: 4,
+      part_type: "Spare part",
+      sap_matnr: "6000001",
+      date: "2024-02-09",
+      supplier: "111111 Alpha GmbH",
+      machine_manufacturer: "Machine-Works",
+      comments: "ok",
+      transfer_flag: "YES",
+    });
+  });
+
+  it("another table is not a spare part list", () => {
+    expect(
+      readSpareList([
+        ["Supplier", "Phone"],
+        ["Alpha", 1],
+      ]),
+    ).toBeNull();
+    expect(readSpareList([])).toBeNull();
+  });
+
+  it("an SAP number in the quantity is left out and named with its row in Excel", () => {
+    const { records, findings } = read({ QTY: 6015672 });
+    expect(records[0]!.quantity).toBeNull();
+    expect(findings).toEqual([{ row: 4, kind: "quantity", value: "6015672" }]);
+  });
+
+  it("a price with a German thousands point is read as thousands, others stay", () => {
+    const prices = [1.226, "1.226 €", "1.234,5", 16.600000000000001, 688.888889, 0.125, 98.67, 10012];
+    const { records, findings } = read(
+      ...prices.map((p, i) => ({ "Spare part price": p, "AT&S SAP no.": 6000001 + i })),
+    );
+    expect(records.map((r) => r.price)).toEqual([1226, 1226, 1234.5, 16.6, 688.8889, 0.125, 98.67, 10012]);
+    expect(findings.map((f) => [f.kind, f.value, f.other])).toEqual([
+      ["price", "1.226", "1226"],
+      ["price", "1.226 €", "1226"],
+    ]);
+  });
+
+  it("currencies and dates in the ways people write them", () => {
+    expect(["€", "$", "Euro", "usd", "US$", "¥", "dollars"].map(currencyCode)).toEqual([
+      "EUR",
+      "USD",
+      "EUR",
+      "USD",
+      "USD",
+      "JPY",
+      null,
+    ]);
+    expect(
+      ["2024/02/09", "2024-02-09", "9.2.2024", 45331, "2024/02/31", "soon", 7, null].map((d) => listDate(d)),
+    ).toEqual(["2024-02-09", "2024-02-09", "2024-02-09", "2024-02-09", null, null, null, null]);
+    const { records, findings } = read({ Currency: "dollars", Datum: "soon" });
+    expect([records[0]!.currency, records[0]!.date]).toEqual([null, null]);
+    expect(findings.map((f) => f.kind)).toEqual(["currency", "date"]);
+  });
+
+  it("the currency may stand in the price", () => {
+    expect(read({ Currency: null, "Spare part price": "12.50 $" }).records[0]).toMatchObject({
+      price: 12.5,
+      currency: "USD",
+    });
+  });
+
+  it("two rows with one SAP number both count, the second without the number", () => {
+    const { records, findings } = read(
+      {},
+      { "Supplier spare part no.": "V-1b", Kommentar: "other supplier" },
+    );
+    expect(records.map((r) => r.sap_matnr)).toEqual(["6000001", null]);
+    expect(records[1]!.comments).toBe("Same SAP number as another row: 6000001. other supplier");
+    expect(findings).toEqual([{ row: 5, kind: "sapTwice", value: "6000001", other: "4" }]);
+  });
+
+  it("the same part twice without an SAP number is taken once; rows without a part are passed over", () => {
+    const none = { "AT&S SAP no.": null };
+    const empty = { ...none, "Supplier product description": null, "Supplier spare part no.": null };
+    const { records, findings } = read(none, none, empty, { "AT&S SAP no.": "open" });
+    expect(records).toHaveLength(1);
+    expect(findings.map((f) => f.kind)).toEqual(["twice", "sapNo", "twice"]);
+  });
+
+  it("deleted: by the comment or struck through", () => {
+    const rows = [HEADERS, line({ Kommentar: "gelöscht da ersetzt" }), line({ "AT&S SAP no.": 6000002 })];
+    const { records, findings } = readSpareList(rows, [false, true, true])!;
+    expect(records.map((r) => r.comments)).toEqual([
+      "gelöscht da ersetzt",
+      "Deleted (struck through in the list)",
+    ]);
+    expect(findings.map((f) => f.kind)).toEqual(["deleted", "deleted"]);
+  });
+});
+
+describe("comparing with what is stored", () => {
+  const [rec] = read({}).records;
+  const stored = (more: Record<string, unknown>) => [{ id: "a", version: 1, ...rec, ...more }];
+
+  it("new, changed, the same; an empty cell changes nothing", () => {
+    expect(compareList([rec!], []).added).toHaveLength(1);
+    expect(compareList([rec!], stored({ unit: "PCS" })).unchanged).toBe(1);
+    expect(compareList([rec!], stored({ price: 9 })).changed[0]!.patch).toEqual({ price: 10 });
+  });
+
+  it("parts the app created stay as they are", () => {
+    const c = compareList([rec!], stored({ price: 9, part_id: "SP-1" }));
+    expect([c.own, c.changed.length, c.added.length]).toEqual([1, 0, 0]);
+  });
+
+  it("a part that has its SAP number now is the row of before", () => {
+    const c = compareList([rec!], stored({ sap_matnr: null }));
+    expect(c.changed[0]!.patch).toEqual({ sap_matnr: "6000001" });
+  });
+});
+
+describe("loading the file", () => {
+  let ds: DataService;
+  const ctx = { now: () => new Date("2026-12-29T12:00:00Z"), user: () => "k@x.invalid" };
+  beforeEach(() => {
+    ds = createLocalDataService(new MemoryDriver(), ctx);
+  });
+  const LINES: Cells[] = [
+    {},
+    { "AT&S SAP no.": 6000002, "Supplier spare part no.": "V-2", Datum: new Date("2024-03-01T00:00:00Z") },
+    { "AT&S SAP no.": 6000001, "Supplier spare part no.": "V-3" },
+  ];
+
+  it("preview, save, load again: nothing is there twice", async () => {
+    const bytes = await file(LINES, { struck: [1] });
+    const p = await openSpareList(ds, "list.xlsx", bytes);
+    expect([p.sheet, p.rows, p.added.length]).toEqual(["Parts 2024", 3, 3]);
+    expect(p.findings.map((f) => f.kind)).toEqual(["deleted", "sapTwice"]);
+    expect(await listMaster(ds)).toEqual([]);
+    const steps: number[] = [];
+    expect(await saveSpareList(ds, p, (n) => steps.push(n))).toEqual({ added: 3, changed: 0 });
+    expect(steps).toEqual([3]);
+
+    const again = await openSpareList(ds, "list.xlsx", bytes);
+    expect([again.added.length, again.changed.length, again.unchanged]).toEqual([0, 0, 3]);
+    const more = await openSpareList(
+      ds,
+      "list.xlsx",
+      await file([{ QTY: 5 }, ...LINES.slice(1), { "AT&S SAP no.": 6000009 }]),
+    );
+    expect([more.added.length, more.changed.length]).toEqual([1, 1]);
+    await saveSpareList(ds, more);
+    const rows = await listMaster(ds);
+    expect(rows).toHaveLength(4);
+    expect(rows.find((r) => r.sap_matnr === "6000001")!.quantity).toBe(5);
+    const logs = (await ds.repo("audit").all({ action: "import" })) as { summary?: string | null }[];
+    expect(logs.map((l) => l.summary)).toContain("Loaded list.xlsx: 1 new, 1 changed, 2 as before");
+  });
+
+  it("the app's own export can be loaded back", async () => {
+    await saveSpareList(ds, await openSpareList(ds, "list.xlsx", await file(LINES)));
+    const out = await exportMasterList(ds, ctx.now());
+    const back = await openSpareList(ds, out.fileName, out.bytes);
+    expect([back.added.length, back.changed.length, back.unchanged]).toEqual([0, 0, 3]);
+  });
+
+  it("refuses other files with the reason", async () => {
+    const refused = (b: Uint8Array) => openSpareList(ds, "x", b).then(String, (e: Error) => e.message);
+    expect(await refused(new Uint8Array([1, 2, 3]))).toContain("not an Excel file");
+    expect(await refused({ length: MAX_SPARE_LIST_BYTES + 1 } as Uint8Array)).toContain("larger than 50 MB");
+    expect(await refused(await file([]))).toContain("has no parts");
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("A").addRow(["Name", "Phone"]);
+    expect(await refused(new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer))).toContain(
+      "No spare part list found",
+    );
+  });
+
+  it("needs the right to edit the master list", async () => {
+    const p = await openSpareList(ds, "list.xlsx", await file(LINES));
+    const reader = createLocalDataService(new MemoryDriver(), { ...ctx, can: () => false });
+    await expect(saveSpareList(reader, p)).rejects.toThrow("masterlist.edit");
+  });
+
+  it("SharePoint: new rows are written a few at a time, and an error stops the rest", async () => {
+    const client = new MemoryListClient();
+    const sp = createSharePointDataService(client, ctx);
+    const many = Array.from({ length: 30 }, (_, i) => ({ "AT&S SAP no.": 6000001 + i }));
+    const p = await openSpareList(sp, "list.xlsx", await file(many));
+    let running = 0;
+    let most = 0;
+    let failAt = 12;
+    const create = client.create.bind(client);
+    client.create = async (list, fields) => {
+      most = Math.max(most, ++running);
+      await new Promise((done) => setTimeout(done, 1));
+      running--;
+      if (list === "SAP_MasterList" && --failAt === 0) throw new Error("offline");
+      return create(list, fields);
+    };
+    await expect(saveSpareList(sp, p)).rejects.toThrow("offline");
+    expect(most).toBe(5);
+    expect(running).toBe(0);
+    // the same file again: only what is missing
+    const rest = await openSpareList(sp, "list.xlsx", await file(many));
+    expect(rest.added.length + rest.unchanged).toBe(30);
+    expect(rest.unchanged).toBeGreaterThan(5);
+    await saveSpareList(sp, rest);
+    sp.refresh();
+    expect(await listMaster(sp)).toHaveLength(30);
+  });
+
+  it("prices in EUR with the rates and names of the reference data", async () => {
+    await ds.repo("exchangeRates").create({ currency: "USD", rate_to_eur: 0.9 });
+    await ds.repo("suppliers").create({ supplier_no: "0000111111", name: "ALPHA INTERNATIONAL" });
+    await saveSpareList(ds, await openSpareList(ds, "l.xlsx", await file([{ Currency: "$" }])));
+    // a part the app created has the name only
+    await ds
+      .repo("masterList")
+      .create({ supplier: "ALPHA INTERNATIONAL", price: 5, currency: "EUR", quantity: 1 } as never);
+    const { parts } = await loadListParts(ds);
+    expect(groupParts(parts, "supplier")).toMatchObject([
+      { name: "ALPHA INTERNATIONAL", parts: 2, cost: 23 },
+    ]);
+  });
+});
+
+describe("figures", () => {
+  const row = (id: string, more: Partial<MasterLike>): MasterLike => ({
+    id,
+    supplier_description: `Part ${id}`,
+    quantity: 2,
+    moq: 1,
+    price: 100,
+    currency: "EUR",
+    lead_time: "20",
+    min_stock: 1,
+    supplier: "111111 Alpha",
+    machine_manufacturer: "Machine-Works",
+    part_type: "Spare part",
+    date: "2024-02-09",
+    ...more,
+  });
+  const { parts, deleted, noRate } = listParts(
+    [
+      row("1", {}),
+      row("2", { supplier: "111111", moq: 6, lead_time: "70 days", machine_manufacturer: "MACHINE WORKS" }),
+      row("3", { supplier: "222222 Beta", currency: "USD", quantity: null, moq: 3, date: "2026-05-01" }),
+      row("4", {
+        supplier: null,
+        price: null,
+        min_stock: null,
+        lead_time: "depending on coating",
+        date: null,
+      }),
+      row("5", { supplier: "222222 Beta", currency: "JPY", part_type: "Consumable" }),
+      row("6", { comments: "gelöscht, doppelt" }),
+    ],
+    { rates: new Map([["USD", 0.5]]), suppliers: new Map() },
+  );
+
+  it("deleted parts do not count; a currency without a rate is named", () => {
+    expect([parts.length, deleted]).toEqual([5, 1]);
+    expect(noRate).toEqual([{ currency: "JPY", count: 1 }]);
+  });
+
+  it("costs = quantity x price in EUR, without a quantity the MOQ", () => {
+    expect(parts.map((p) => p.cost)).toEqual([200, 200, 150, null, null]);
+    expect(costOf(parts)).toBe(550);
+    expect(stockOf(parts)).toBe(250);
+  });
+
+  it("per supplier: one group per number, highest costs first", () => {
+    const groups = groupParts(parts, "supplier");
+    expect(groups.map((g) => [g.name, g.parts, g.cost, g.costShare, g.partsShare, g.days, g.late])).toEqual([
+      ["Alpha", 2, 400, 72.7, 40, 45, 1],
+      ["Beta", 2, 150, 27.3, 40, 20, 0],
+      ["", 1, 0, 0, 20, null, 0],
+    ]);
+    expect(parts.filter((p) => inGroup(p, "supplier", groups[1]!.key)).map((p) => p.id)).toEqual(["3", "5"]);
+    expect(groupParts(parts, "machine")).toHaveLength(1);
+    expect(groupParts([], "type")).toEqual([]);
+  });
+
+  it("delivery time and MOQ", () => {
+    expect(["21", "6 weeks", "10 Tage", "2,5", "depending on coating", "", null].map(deliveryDays)).toEqual([
+      21,
+      42,
+      10,
+      2.5,
+      null,
+      null,
+      null,
+    ]);
+    expect(averageDays(parts)).toBe(32.5);
+    expect(averageDays([])).toBeNull();
+    expect(parts.filter(isLate).map((p) => p.id)).toEqual(["2"]);
+    expect(parts.filter(isMoqAbove).map((p) => p.id)).toEqual(["2"]);
+  });
+
+  it("new parts per year without a gap, per month of one year", () => {
+    expect(listYears(parts)).toEqual([2026, 2024]);
+    expect(newParts(parts, null)).toEqual([
+      { label: "2024", count: 3 },
+      { label: "2025", count: 0 },
+      { label: "2026", count: 1 },
+    ]);
+    expect(newParts(parts, 2026).filter((m) => m.count)).toEqual([{ label: "2026-05", count: 1 }]);
+    expect(newParts([], null)).toEqual([]);
+  });
+
+  it("missing data, most first", () => {
+    const missing = missingFields(parts);
+    expect(missing[0]!.count).toBe(5);
+    expect(missing.find((m) => m.field === "quantity")).toEqual({ field: "quantity", count: 1 });
+    expect(missing.some((m) => m.field === "currency")).toBe(false);
+  });
+});

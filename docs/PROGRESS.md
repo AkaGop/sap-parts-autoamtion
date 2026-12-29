@@ -3,6 +3,25 @@
 Screenshots, screenshot tests, PLAN, CODE_REVIEW and TEST_STRATEGY named below were deleted on 2026-12-21; they are in
 the git history.
 
+## Dashboard: all parts and costs, from the old spare part list too (2026-12-29)
+
+- Asked by the user: costs and parts per supplier and other KPIs, over **all** parts, old ones too; new parts count by themselves
+  (decision 127). Real spend per supplier is wanted too, but needs orders from SAP (ME2L), which the user cannot open yet.
+- **Load spare part list** (dashboard tab, and the Master list page): reads the Excel people kept, shows what is new, changed or strange,
+  then saves into the master list. It can be loaded again: found by SAP number, else supplier + part number + description. Nothing is
+  deleted, an empty cell changes nothing, rows the app created stay as they are.
+- Strange cells are named with their Excel row: an SAP number in the quantity, `1.226 €` (= 1,226), an unknown currency or date, one
+  SAP number twice. Rows struck through or with "gelöscht" are kept, not counted.
+- New dashboard tab **All parts and costs**: costs, parts, share and delivery time per supplier, minimum stock, delivery over 60 days, MOQ
+  above the quantity, costs per machine manufacturer and type, new parts per year or month, missing data, most expensive parts. A
+  click on a figure shows its parts; Tables to Excel. Costs = quantity x price in EUR with the rates of the reference data.
+- No new SharePoint column. The rows of the spare part list are written five at a time: about 1 minute for 1,000 parts by calculation, not measured
+  on SharePoint.
+- Duplicate check: the supplier part number of the master list counts when there is no manufacturer part number. Before, a part
+  created in P50 was not found again by its number.
+- Checked with the user's sample of 100 rows (read from its PDF): the figures are those worked out by hand. Not tried in a browser.
+- Tests: `spare-list.test.ts`, `list-tab.test.tsx`.
+
 ## SAP script 2026-12-29: PO texts are kept - to be tried in C48 (2026-12-29)
 
 - Reported by the user: no PO text is saved in SAP.

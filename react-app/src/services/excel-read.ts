@@ -120,16 +120,42 @@ export async function loadExcel(data: ArrayBuffer | Uint8Array): Promise<ExcelJS
   return wb;
 }
 
+function rowsOf(ws: ExcelJS.Worksheet): Cell[][] {
+  const rows: Cell[][] = [];
+  ws.eachRow({ includeEmpty: true }, (row, n) => {
+    rows[n - 1] = (row.values as ExcelJS.CellValue[]).slice(1).map(cellValue);
+  });
+  return Array.from(rows, (r) => r ?? []);
+}
+
 export async function readWorkbook(data: ArrayBuffer | Uint8Array): Promise<Workbook> {
   const wb = await loadExcel(data);
   const out: Workbook = {};
-  wb.eachSheet((ws) => {
-    const rows: Cell[][] = [];
-    ws.eachRow({ includeEmpty: true }, (row, n) => {
-      const values = (row.values as ExcelJS.CellValue[]).slice(1).map(cellValue);
-      rows[n - 1] = values;
-    });
-    out[ws.name] = Array.from(rows, (r) => r ?? []);
-  });
+  wb.eachSheet((ws) => (out[ws.name] = rowsOf(ws)));
   return out;
+}
+
+export interface MarkedSheet {
+  name: string;
+  rows: Cell[][];
+  /** at least half of the filled cells of the row are struck through */
+  struck: boolean[];
+}
+
+/** Like readWorkbook, and says which rows people struck through. */
+export async function readMarkedSheets(data: ArrayBuffer | Uint8Array): Promise<MarkedSheet[]> {
+  const wb = await loadExcel(data);
+  return wb.worksheets.map((ws) => {
+    const struck: boolean[] = [];
+    ws.eachRow((row, n) => {
+      let filled = 0;
+      let gone = 0;
+      row.eachCell((c) => {
+        filled++;
+        if (c.font?.strike) gone++;
+      });
+      struck[n - 1] = filled > 0 && gone * 2 >= filled;
+    });
+    return { name: ws.name, rows: rowsOf(ws), struck: Array.from(struck, Boolean) };
+  });
 }

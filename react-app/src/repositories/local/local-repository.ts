@@ -139,7 +139,7 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
     return row as unknown as RecordOf<E>;
   }
 
-  async bulkCreate(data: NewRecord<E>[]): Promise<number> {
+  async bulkCreate(data: NewRecord<E>[], { anyOrder = false } = {}): Promise<number> {
     const rows: Row[] = [];
     for (const d of data) rows.push(await this.newRow(d));
     const issues: { field: string; message: string }[] = [];
@@ -163,7 +163,7 @@ export class LocalRepository<E extends EntityName> implements Repository<E> {
       });
     }
     if (issues.length) throw new ValidationError(this.entity, issues);
-    await this.driver.putMany(this.entity, rows, { added: true });
+    await this.driver.putMany(this.entity, rows, { added: true, anyOrder });
     return rows.length;
   }
 

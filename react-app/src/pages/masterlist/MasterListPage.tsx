@@ -16,6 +16,7 @@ import { Icon } from "../../ui/Icon";
 import { SpacerRow } from "../../ui/SpacerRow";
 import { useVirtualRows } from "../../ui/useVirtualRows";
 import { Empty, PageHead, Panel } from "../../ui/kit";
+import { ListLoad } from "./ListLoad";
 import { errorText, LoadFailed, useLoad } from "../../ui/useLoad";
 import { useToast } from "../../ui/Toasts";
 
@@ -58,6 +59,7 @@ export function MasterListPage() {
   const toast = useToast();
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<MasterRow | null>(null);
+  const [loading, setLoading] = useState(false);
   const { data: rows, error, retry } = useLoad(() => listMaster(ds), [ds]);
   // the search text of each row is built once per load, not on every key press (thousands of rows)
   const hay = useMemo(
@@ -96,11 +98,18 @@ export function MasterListPage() {
   return (
     <>
       <PageHead title={t("nav.masterList")} sub={t("page.masterList.sub")}>
+        {editable ? (
+          <button type="button" className="btn" onClick={() => setLoading(true)}>
+            <Icon name="upload" size={14} />
+            {t("listload.open")}
+          </button>
+        ) : null}
         <button type="button" className="btn btn-primary" onClick={() => void download()}>
           <Icon name="download" size={14} />
           {t("ml.export")}
         </button>
       </PageHead>
+      {loading ? <ListLoad onClose={() => setLoading(false)} onLoaded={retry} /> : null}
       {editing ? (
         <PeopleDialog
           row={editing}

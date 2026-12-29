@@ -17,7 +17,7 @@ Admins: see also [ADMIN_GUIDE.md](ADMIN_GUIDE.md).
 - [SAP Monitor](#sap-monitor) - The results of the SAP script: SAP numbers, NEW, UNV, time and what to check.
 - [Check against SAP](#sap-check) - Once a month: are the parts here and in SAP the same? The app only shows it and changes nothing.
 - [Values for SAP: create a part by hand](#sap) - The way out when the SAP script cannot run.
-- [Master spare part list](#master-list) - One row per part created in SAP.
+- [Master spare part list](#master-list) - One row per spare part: your old list and every part created in SAP.
 - [Dashboard](#dashboard) - What is open, what waits and how long it takes; suppliers, numbers and prices.
 - [Reference data](#reference) - Classes, material groups, suppliers, glossary, lines, exchange rates.
 - [Settings (Admin)](#settings) - General, SAP profile, reference data, roles, users, audit log, error log, data.
@@ -181,12 +181,13 @@ _The way out when the SAP script cannot run._
 
 ## Master spare part list
 
-_One row per part created in SAP._
+_One row per spare part: your old list and every part created in SAP._
 
 1. The list is filled in the background and used to find duplicates. It is not in the menu; the Open button of this topic opens it.
 2. A row is added automatically when a part of a master list system (P50) gets its SAP number.
-3. Search the list; people fill Standard designation, storage conditions, comments and the transfer flag (Edit).
-4. Export to Excel writes the layout of Spare_Part_Master_List_HTB3.xlsx with a versioned name (..._v3.xlsx).
+3. Load spare part list: choose your Excel list. You see what is new, changed or strange before you save. Load it again when it has new rows; nothing is deleted.
+4. Search the list; people fill Standard designation, storage conditions, comments and the transfer flag (Edit).
+5. Export to Excel writes the layout of Spare_Part_Master_List_HTB3.xlsx with a versioned name (..._v3.xlsx).
 
 <a id="dashboard"></a>
 
@@ -195,13 +196,14 @@ _One row per part created in SAP._
 _What is open, what waits and how long it takes; suppliers, numbers and prices._
 
 1. Today: the tiles and lists below. The other tabs have the figures for one year and one SAP system; Tables to Excel saves all tables of the tab.
-2. Time per part: days from the quote to the SAP number, per step and month, and the open parts that wait more than 5 days.
-3. Suppliers: quotes, new parts, share and quoted value. Number of parts: created in SAP per month, tool line, type and manufacturer.
-4. Prices: quoted value per month and supplier, and part numbers offered more than once with the lowest and highest price.
-5. Tiles: open parts (and how many still miss key fields), waiting for SAP, created this month, median days from quote to SAP number.
-6. New parts and created in SAP per week or month: switch Weeks / Months; Show table lists the numbers.
-7. Missing and waiting lists the open parts that wait longest, with the key fields still empty.
-8. Quotes with parts to check: quote parts with Check / Error that are not in an Excel yet. Archived quotes do not count.
+2. All parts and costs: every spare part, old ones too. First click Load spare part list and choose your Excel list; parts created in P50 are added by themselves. It shows costs, parts and delivery time per supplier, minimum stock, long delivery times, MOQ above the quantity, costs per machine manufacturer and missing data. Click a figure to see its parts.
+3. Time per part: days from the quote to the SAP number, per step and month, and the open parts that wait more than 5 days.
+4. Suppliers: quotes, new parts, share and quoted value. Number of parts: created in SAP per month, tool line, type and manufacturer.
+5. Prices: quoted value per month and supplier, and part numbers offered more than once with the lowest and highest price.
+6. Tiles: open parts (and how many still miss key fields), waiting for SAP, created this month, median days from quote to SAP number.
+7. New parts and created in SAP per week or month: switch Weeks / Months; Show table lists the numbers.
+8. Missing and waiting lists the open parts that wait longest, with the key fields still empty.
+9. Quotes with parts to check: quote parts with Check / Error that are not in an Excel yet. Archived quotes do not count.
 
 <a id="reference"></a>
 

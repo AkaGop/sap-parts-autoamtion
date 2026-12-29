@@ -19,18 +19,34 @@ export function BarList({
   label,
   testId,
   format = String,
+  wide,
+  onPick,
 }: {
   rows: readonly BarRow[];
   label: string;
   testId?: string;
   format?: (v: number) => string;
+  /** room for amounts of money */
+  wide?: boolean;
+  /** rows without a link become buttons */
+  onPick?: (key: string) => void;
 }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
-    <ul className="bar-list" aria-label={label} data-testid={testId}>
+    <ul className={wide ? "bar-list wide-values" : "bar-list"} aria-label={label} data-testid={testId}>
       {rows.map((r) => (
         <li key={r.key} title={`${r.label}: ${format(r.value)}`}>
-          <span className="bar-label">{r.href ? <a href={r.href}>{r.label}</a> : r.label}</span>
+          <span className="bar-label">
+            {r.href ? (
+              <a href={r.href}>{r.label}</a>
+            ) : onPick ? (
+              <button type="button" className="link-btn" onClick={() => onPick(r.key)}>
+                {r.label}
+              </button>
+            ) : (
+              r.label
+            )}
+          </span>
           <span className="bar-track" aria-hidden="true">
             <span className="bar-fill" style={{ width: `${(r.value / max) * 100}%` }} />
           </span>

@@ -115,3 +115,5 @@ after go-live.
 29. **Purchase order text was not saved** (user, 2026-12-29). Corrected in script 2026-12-29. Please try **one new part in C48** and send
     the results file: its log says for English and German whether SAP took the text.
 30. **SAP robot through the synced folder: IT should know and agree** before it is used for more than C48 (decision 126).
+31. **Money spent per supplier** (user, 2026-12-29): the spare part list has no orders. Needed: an SAP export of the purchase orders (ME2L:
+    supplier, material, date, quantity, price, currency). The user has no access yet; perhaps purchasing can export it.

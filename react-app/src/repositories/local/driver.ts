@@ -48,7 +48,7 @@ export interface StorageDriver {
   get(table: string, id: string): Promise<Row | null>;
   put(table: string, row: Row): Promise<void>;
   /** Many rows in one transaction. `added`: all of them are new, nothing stored needs to be looked up. */
-  putMany(table: string, rows: Row[], options?: { added?: boolean }): Promise<void>;
+  putMany(table: string, rows: Row[], options?: { added?: boolean; anyOrder?: boolean }): Promise<void>;
   /**
    * Returns the row that was there (a storage that keeps files apart: without them). `check` sees it first and
    * throws when it must not be deleted.

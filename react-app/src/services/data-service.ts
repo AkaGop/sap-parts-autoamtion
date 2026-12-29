@@ -177,9 +177,9 @@ class AuditedRepository<E extends EntityName> implements Repository<E> {
     });
     return row;
   }
-  async bulkCreate(data: NewRecord<E>[]) {
+  async bulkCreate(data: NewRecord<E>[], options?: { anyOrder?: boolean }) {
     this.allowed();
-    const n = await this.inner.bulkCreate(data);
+    const n = await this.inner.bulkCreate(data, options);
     await this.write({
       entity: this.entity,
       record_id: "*",

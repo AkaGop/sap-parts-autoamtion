@@ -6,6 +6,7 @@
  */
 import { getClient } from "@microsoft/power-apps/data";
 import { dataSourcesInfo } from "../../../.power/schemas/appschemas/dataSourcesInfo";
+import { AT_ONCE, inTurns } from "./in-turns";
 import { SharePointError } from "./sharepoint-error";
 
 export { SharePointError };
@@ -89,23 +90,8 @@ interface PageQuery {
   onlyFirst?: boolean;
 }
 
-/** Ranges of IDs read at the same time, and at most this many of them (IDs may have large gaps). */
-const AT_ONCE = 5;
+/** At most this many ranges of IDs (IDs may have large gaps); AT_ONCE of them are read at the same time. */
 const MAX_RANGES = 60;
-
-/** Runs `job` for every item, `n` at a time; the answers in the order of the items. */
-async function inTurns<T, R>(n: number, items: readonly T[], job: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = [];
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await job(items[i]!);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
-  return out;
-}
 
 /** An error page instead of rows must never look like an empty list. */
 function mustBeRows(rows: unknown, list: string): asserts rows is ListItem[] {
