@@ -1,0 +1,1488 @@
+{
+  "source": "Spare_Part_Creator.DuplicateChecker.check with a fake F4 search",
+  "materials": [
+    ["40001234", "6205-2RSH", "365006", "Deep groove ball bearing 6205-2RS"],
+    ["40001235", "6205-2RSH/C3", "365006", "Deep groove ball bearing 6205-2RS C3"],
+    ["40001236", "320-A247-M01-108", "360286", "Gripper finger left"],
+    ["40001237", "320A272M04101", "360286", "Gripper finger right"],
+    ["40001238", "6005ZZ-C3", "", "Ball bearing 6005ZZ C3"],
+    ["40001239", "", "", "SPRING BUY12-55"],
+    ["40001240", "", "", "BEARING 6201ZZ-C3"],
+    ["40001241", "DSBC-32-100-PPVA-N3", "300100", "Pneumatic cylinder DSBC-32-100"],
+    ["40001242", "162-674", "301234", "M12 Inductive Sensor"],
+    ["40001243", "IGS-12", "301234", "M12 inductive sensor PNP"],
+    ["40001244", "", "", "Inductive Sensor M18"],
+    ["40001245", "XS612B1PAL2", "", "Inductive proximity sensor M12"],
+    ["40001246", "TS-100", "", "Timing belt HTD 5M-450"],
+    ["40001247", "TS-101", "", "Timing belt HTD 5M-500"],
+    ["40001248", "TS-102", "", "Timing belt HTD 8M-800"],
+    ["40001249", "TS-103", "", "Timing belt HTD 3M-201"],
+    ["40001250", "TS-104", "", "Timing belt HTD 5M-1000"],
+    ["40001251", "TS-105", "", "Timing belt HTD 5M-600"],
+    ["40001252", "TS-106", "", "Timing belt HTD 5M-700"],
+    ["40001253", "AW20-02BG", "302000", "Pressure regulator AW20"],
+    ["40001254", "aw20-02bg", "", "pressure regulator aw20  "],
+    ["40001255", "ABC", "", "Cover plate"]
+  ],
+  "helpers": {
+    "alnum": {
+      "6205-2rsh": "62052RSH",
+      "": "",
+      "a b/c": "ABC",
+      "Äb1": "B1"
+    },
+    "chunks": {
+      "320-A247-M01-108": ["320", "A", "247", "M", "01", "108"],
+      "6005ZZ": ["6005", "ZZ"],
+      "": [],
+      "--": []
+    },
+    "part_patterns": {
+      "320-A247-M01-108": ["320-A247-M01-108", "320*A*247*M*01*108"],
+      "6005ZZ": ["6005ZZ", "6005*ZZ"],
+      "ABC": ["ABC"],
+      "  x-1 ": ["x-1", "x*1"],
+      "": []
+    },
+    "desc_pattern": {
+      "M12 Inductive Sensor": "*M12*Inductive*",
+      "Ab cd": null,
+      "Kühler groß x": "*Kühler*groß*",
+      "": null,
+      "a1b2c3 x yz9": "*a1b2c3*yz9*"
+    }
+  },
+  "cases": [
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "6205-2RSH",
+        "manufacturer_no": "365006",
+        "desc_en": "Deep groove ball bearing 6205-2RS"
+      },
+      "stop": ["40001234 (same Mfr Part Number + same supplier)"],
+      "warn": ["40001235 similar: Deep groove ball bearing 6205-2RS C3"],
+      "searches": [
+        ["mfr", "6205-2RSH"],
+        ["desc", "*6205*2*RSH*"],
+        ["desc", "*Deep*groove*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "6205-2RSH",
+        "manufacturer_no": "0000365006",
+        "desc_en": ""
+      },
+      "stop": ["40001234 (same Mfr Part Number + same supplier)"],
+      "warn": [],
+      "searches": [
+        ["mfr", "6205-2RSH"],
+        ["desc", "*6205*2*RSH*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "6205 2RSH",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": ["40001234 (same Mfr Part Number)"],
+      "warn": [],
+      "searches": [
+        ["mfr", "6205 2RSH"],
+        ["mfr", "6205*2*RSH"],
+        ["desc", "*6205*2*RSH*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "320A247M01108",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [
+        "40001236 (same Mfr Part Number, written differently: 40001236 | 320-A247-M01-108 | 360286 | Gripper finger left)"
+      ],
+      "warn": [],
+      "searches": [
+        ["mfr", "320A247M01108"],
+        ["mfr", "320*A*247*M*01108"],
+        ["mfr", "3*2*0*A*2*4*7*M*0*1*1*0*8"],
+        ["desc", "*320*A*247*M*01108*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "320-A272-M04-101",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": ["40001237 (same Mfr Part Number)"],
+      "warn": [],
+      "searches": [
+        ["mfr", "320-A272-M04-101"],
+        ["mfr", "320*A*272*M*04*101"],
+        ["desc", "*320*A*272*M*04*101*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "6005ZZ",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": ["40001238 similar Mfr Part Number: 40001238 | 6005ZZ-C3 |  | Ball bearing 6005ZZ C3"],
+      "searches": [
+        ["mfr", "6005ZZ"],
+        ["mfr", "6005*ZZ"],
+        ["mfr", "*6005*ZZ*"],
+        ["desc", "*6005*ZZ*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "BUY12-55",
+        "manufacturer_no": "",
+        "desc_en": "Spring"
+      },
+      "stop": ["40001239 (part number BUY12-55 in its description: 40001239 | SPRING BUY12-55)"],
+      "warn": [],
+      "searches": [
+        ["mfr", "BUY12-55"],
+        ["mfr", "BUY*12*55"],
+        ["mfr", "*BUY*12*55*"],
+        ["desc", "*BUY*12*55*"],
+        ["desc", "Spring"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "6201ZZ",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": ["40001240 similar part number in description: 40001240 | BEARING 6201ZZ-C3"],
+      "searches": [
+        ["mfr", "6201ZZ"],
+        ["mfr", "6201*ZZ"],
+        ["mfr", "*6201*ZZ*"],
+        ["desc", "*6201*ZZ*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "M12 Inductive Sensor"
+      },
+      "stop": ["40001242 (same description)"],
+      "warn": ["40001243 similar: M12 inductive sensor PNP"],
+      "searches": [["desc", "*M12*Inductive*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "m12  inductive sensor"
+      },
+      "stop": ["40001242 (same description)"],
+      "warn": ["40001243 similar: M12 inductive sensor PNP"],
+      "searches": [["desc", "*m12*inductive*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "Inductive sensor"
+      },
+      "stop": [],
+      "warn": [
+        "40001242 similar: M12 Inductive Sensor",
+        "40001243 similar: M12 inductive sensor PNP",
+        "40001244 similar: Inductive Sensor M18",
+        "40001245 similar: Inductive proximity sensor M12"
+      ],
+      "searches": [["desc", "*Inductive*sensor*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "Timing belt HTD 5M-450"
+      },
+      "stop": ["40001246 (same description)"],
+      "warn": [
+        "40001247 similar: Timing belt HTD 5M-500",
+        "40001248 similar: Timing belt HTD 8M-800",
+        "40001249 similar: Timing belt HTD 3M-201",
+        "40001250 similar: Timing belt HTD 5M-1000",
+        "40001251 similar: Timing belt HTD 5M-600",
+        "... and 1 more with a similar description"
+      ],
+      "searches": [["desc", "*Timing*belt*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "Timing belt"
+      },
+      "stop": [],
+      "warn": [
+        "40001246 similar: Timing belt HTD 5M-450",
+        "40001247 similar: Timing belt HTD 5M-500",
+        "40001248 similar: Timing belt HTD 8M-800",
+        "40001249 similar: Timing belt HTD 3M-201",
+        "40001250 similar: Timing belt HTD 5M-1000",
+        "... and 2 more with a similar description"
+      ],
+      "searches": [["desc", "*Timing*belt*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "AW20-02BG",
+        "manufacturer_no": "302000",
+        "desc_en": "Pressure regulator AW20"
+      },
+      "stop": ["40001253 (same Mfr Part Number + same supplier)", "40001254 (same Mfr Part Number)"],
+      "warn": [],
+      "searches": [
+        ["mfr", "AW20-02BG"],
+        ["desc", "*AW*20*02*BG*"],
+        ["desc", "*Pressure*regulator*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "DSBC-32-100",
+        "manufacturer_no": "",
+        "desc_en": "Pneumatic cylinder"
+      },
+      "stop": [],
+      "warn": [
+        "40001241 similar Mfr Part Number: 40001241 | DSBC-32-100-PPVA-N3 | 300100 | Pneumatic cylinder DSBC-32-100"
+      ],
+      "searches": [
+        ["mfr", "DSBC-32-100"],
+        ["mfr", "DSBC*32*100"],
+        ["mfr", "D*S*B*C*3*2*1*0*0"],
+        ["mfr", "*DSBC*32*100*"],
+        ["desc", "*DSBC*32*100*"],
+        ["desc", "*Pneumatic*cylinder*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "XYZ-999",
+        "manufacturer_no": "",
+        "desc_en": "Unknown widget holder"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": [
+        ["mfr", "XYZ-999"],
+        ["mfr", "XYZ*999"],
+        ["mfr", "*XYZ*999*"],
+        ["desc", "*XYZ*999*"],
+        ["desc", "*Unknown*widget*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "AB",
+        "manufacturer_no": "",
+        "desc_en": "Cover"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": [
+        ["mfr", "AB"],
+        ["desc", "Cover"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "ABC",
+        "manufacturer_no": "",
+        "desc_en": "Cover plate"
+      },
+      "stop": ["40001255 (same Mfr Part Number)"],
+      "warn": [],
+      "searches": [
+        ["mfr", "ABC"],
+        ["desc", "*Cover*plate*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "162-674",
+        "manufacturer_no": "301234",
+        "desc_en": "Sensor"
+      },
+      "stop": ["40001242 (same Mfr Part Number + same supplier)"],
+      "warn": [],
+      "searches": [
+        ["mfr", "162-674"],
+        ["desc", "*162*674*"],
+        ["desc", "Sensor"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "STOP",
+        "duplicate_check_description": "STOP",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "6205-2RSH",
+        "manufacturer_no": "365006",
+        "desc_en": "Deep groove ball bearing 6205-2RS"
+      },
+      "stop": [],
+      "warn": [
+        "40001234 (same Mfr Part Number + same supplier)",
+        "40001235 similar: Deep groove ball bearing 6205-2RS C3"
+      ],
+      "searches": [
+        ["mfr", "6205-2RSH"],
+        ["desc", "*6205*2*RSH*"],
+        ["desc", "*Deep*groove*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "6205-2RSH",
+        "manufacturer_no": "0000365006",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": ["40001234 (same Mfr Part Number + same supplier)"],
+      "searches": [
+        ["mfr", "6205-2RSH"],
+        ["desc", "*6205*2*RSH*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "6205 2RSH",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": ["40001234 (same Mfr Part Number)"],
+      "searches": [
+        ["mfr", "6205 2RSH"],
+        ["mfr", "6205*2*RSH"],
+        ["desc", "*6205*2*RSH*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "320A247M01108",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": [
+        "40001236 (same Mfr Part Number, written differently: 40001236 | 320-A247-M01-108 | 360286 | Gripper finger left)"
+      ],
+      "searches": [
+        ["mfr", "320A247M01108"],
+        ["mfr", "320*A*247*M*01108"],
+        ["mfr", "3*2*0*A*2*4*7*M*0*1*1*0*8"],
+        ["desc", "*320*A*247*M*01108*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "320-A272-M04-101",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": ["40001237 (same Mfr Part Number)"],
+      "searches": [
+        ["mfr", "320-A272-M04-101"],
+        ["mfr", "320*A*272*M*04*101"],
+        ["desc", "*320*A*272*M*04*101*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "6005ZZ",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": ["40001238 similar Mfr Part Number: 40001238 | 6005ZZ-C3 |  | Ball bearing 6005ZZ C3"],
+      "searches": [
+        ["mfr", "6005ZZ"],
+        ["mfr", "6005*ZZ"],
+        ["mfr", "*6005*ZZ*"],
+        ["desc", "*6005*ZZ*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "BUY12-55",
+        "manufacturer_no": "",
+        "desc_en": "Spring"
+      },
+      "stop": [],
+      "warn": ["40001239 (part number BUY12-55 in its description: 40001239 | SPRING BUY12-55)"],
+      "searches": [
+        ["mfr", "BUY12-55"],
+        ["mfr", "BUY*12*55"],
+        ["mfr", "*BUY*12*55*"],
+        ["desc", "*BUY*12*55*"],
+        ["desc", "Spring"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "6201ZZ",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": ["40001240 similar part number in description: 40001240 | BEARING 6201ZZ-C3"],
+      "searches": [
+        ["mfr", "6201ZZ"],
+        ["mfr", "6201*ZZ"],
+        ["mfr", "*6201*ZZ*"],
+        ["desc", "*6201*ZZ*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "M12 Inductive Sensor"
+      },
+      "stop": [],
+      "warn": ["40001242 (same description)", "40001243 similar: M12 inductive sensor PNP"],
+      "searches": [["desc", "*M12*Inductive*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "m12  inductive sensor"
+      },
+      "stop": [],
+      "warn": ["40001242 (same description)", "40001243 similar: M12 inductive sensor PNP"],
+      "searches": [["desc", "*m12*inductive*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "Inductive sensor"
+      },
+      "stop": [],
+      "warn": [
+        "40001242 similar: M12 Inductive Sensor",
+        "40001243 similar: M12 inductive sensor PNP",
+        "40001244 similar: Inductive Sensor M18",
+        "40001245 similar: Inductive proximity sensor M12"
+      ],
+      "searches": [["desc", "*Inductive*sensor*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "Timing belt HTD 5M-450"
+      },
+      "stop": [],
+      "warn": [
+        "40001246 (same description)",
+        "40001247 similar: Timing belt HTD 5M-500",
+        "40001248 similar: Timing belt HTD 8M-800",
+        "40001249 similar: Timing belt HTD 3M-201",
+        "40001250 similar: Timing belt HTD 5M-1000",
+        "40001251 similar: Timing belt HTD 5M-600",
+        "... and 1 more with a similar description"
+      ],
+      "searches": [["desc", "*Timing*belt*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "Timing belt"
+      },
+      "stop": [],
+      "warn": [
+        "40001246 similar: Timing belt HTD 5M-450",
+        "40001247 similar: Timing belt HTD 5M-500",
+        "40001248 similar: Timing belt HTD 8M-800",
+        "40001249 similar: Timing belt HTD 3M-201",
+        "40001250 similar: Timing belt HTD 5M-1000",
+        "... and 2 more with a similar description"
+      ],
+      "searches": [["desc", "*Timing*belt*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "AW20-02BG",
+        "manufacturer_no": "302000",
+        "desc_en": "Pressure regulator AW20"
+      },
+      "stop": [],
+      "warn": ["40001253 (same Mfr Part Number + same supplier)", "40001254 (same Mfr Part Number)"],
+      "searches": [
+        ["mfr", "AW20-02BG"],
+        ["desc", "*AW*20*02*BG*"],
+        ["desc", "*Pressure*regulator*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "DSBC-32-100",
+        "manufacturer_no": "",
+        "desc_en": "Pneumatic cylinder"
+      },
+      "stop": [],
+      "warn": [
+        "40001241 similar Mfr Part Number: 40001241 | DSBC-32-100-PPVA-N3 | 300100 | Pneumatic cylinder DSBC-32-100"
+      ],
+      "searches": [
+        ["mfr", "DSBC-32-100"],
+        ["mfr", "DSBC*32*100"],
+        ["mfr", "D*S*B*C*3*2*1*0*0"],
+        ["mfr", "*DSBC*32*100*"],
+        ["desc", "*DSBC*32*100*"],
+        ["desc", "*Pneumatic*cylinder*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "XYZ-999",
+        "manufacturer_no": "",
+        "desc_en": "Unknown widget holder"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": [
+        ["mfr", "XYZ-999"],
+        ["mfr", "XYZ*999"],
+        ["mfr", "*XYZ*999*"],
+        ["desc", "*XYZ*999*"],
+        ["desc", "*Unknown*widget*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "AB",
+        "manufacturer_no": "",
+        "desc_en": "Cover"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": [
+        ["mfr", "AB"],
+        ["desc", "Cover"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "ABC",
+        "manufacturer_no": "",
+        "desc_en": "Cover plate"
+      },
+      "stop": [],
+      "warn": ["40001255 (same Mfr Part Number)"],
+      "searches": [
+        ["mfr", "ABC"],
+        ["desc", "*Cover*plate*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "162-674",
+        "manufacturer_no": "301234",
+        "desc_en": "Sensor"
+      },
+      "stop": [],
+      "warn": ["40001242 (same Mfr Part Number + same supplier)"],
+      "searches": [
+        ["mfr", "162-674"],
+        ["desc", "*162*674*"],
+        ["desc", "Sensor"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "WARN"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "6205-2RSH",
+        "manufacturer_no": "365006",
+        "desc_en": "Deep groove ball bearing 6205-2RS"
+      },
+      "stop": [],
+      "warn": ["40001234 (same description)"],
+      "searches": [["desc", "*Deep*groove*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "6205-2RSH",
+        "manufacturer_no": "0000365006",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "6205 2RSH",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "320A247M01108",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "320-A272-M04-101",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "6005ZZ",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "BUY12-55",
+        "manufacturer_no": "",
+        "desc_en": "Spring"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": [["desc", "Spring"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "6201ZZ",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "M12 Inductive Sensor"
+      },
+      "stop": [],
+      "warn": ["40001242 (same description)"],
+      "searches": [["desc", "*M12*Inductive*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "m12  inductive sensor"
+      },
+      "stop": [],
+      "warn": ["40001242 (same description)"],
+      "searches": [["desc", "*m12*inductive*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "Inductive sensor"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": [["desc", "*Inductive*sensor*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "Timing belt HTD 5M-450"
+      },
+      "stop": [],
+      "warn": ["40001246 (same description)"],
+      "searches": [["desc", "*Timing*belt*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "Timing belt"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": [["desc", "*Timing*belt*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "AW20-02BG",
+        "manufacturer_no": "302000",
+        "desc_en": "Pressure regulator AW20"
+      },
+      "stop": [],
+      "warn": ["40001253 (same description)", "40001254 (same description)"],
+      "searches": [["desc", "*Pressure*regulator*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "DSBC-32-100",
+        "manufacturer_no": "",
+        "desc_en": "Pneumatic cylinder"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": [["desc", "*Pneumatic*cylinder*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "XYZ-999",
+        "manufacturer_no": "",
+        "desc_en": "Unknown widget holder"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": [["desc", "*Unknown*widget*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "AB",
+        "manufacturer_no": "",
+        "desc_en": "Cover"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": [["desc", "Cover"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "ABC",
+        "manufacturer_no": "",
+        "desc_en": "Cover plate"
+      },
+      "stop": [],
+      "warn": ["40001255 (same description)"],
+      "searches": [["desc", "*Cover*plate*"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "162-674",
+        "manufacturer_no": "301234",
+        "desc_en": "Sensor"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": [["desc", "Sensor"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "OFF",
+        "duplicate_check_description": "WARN",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "6205-2RSH",
+        "manufacturer_no": "365006",
+        "desc_en": "Deep groove ball bearing 6205-2RS"
+      },
+      "stop": [],
+      "warn": ["40001234 (same Mfr Part Number + same supplier)"],
+      "searches": [
+        ["mfr", "6205-2RSH"],
+        ["desc", "*6205*2*RSH*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "6205-2RSH",
+        "manufacturer_no": "0000365006",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": ["40001234 (same Mfr Part Number + same supplier)"],
+      "searches": [
+        ["mfr", "6205-2RSH"],
+        ["desc", "*6205*2*RSH*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "6205 2RSH",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": ["40001234 (same Mfr Part Number)"],
+      "searches": [
+        ["mfr", "6205 2RSH"],
+        ["mfr", "6205*2*RSH"],
+        ["desc", "*6205*2*RSH*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "320A247M01108",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": [
+        "40001236 (same Mfr Part Number, written differently: 40001236 | 320-A247-M01-108 | 360286 | Gripper finger left)"
+      ],
+      "searches": [
+        ["mfr", "320A247M01108"],
+        ["mfr", "320*A*247*M*01108"],
+        ["mfr", "3*2*0*A*2*4*7*M*0*1*1*0*8"],
+        ["desc", "*320*A*247*M*01108*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "320-A272-M04-101",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": ["40001237 (same Mfr Part Number)"],
+      "searches": [
+        ["mfr", "320-A272-M04-101"],
+        ["mfr", "320*A*272*M*04*101"],
+        ["desc", "*320*A*272*M*04*101*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "6005ZZ",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": ["40001238 similar Mfr Part Number: 40001238 | 6005ZZ-C3 |  | Ball bearing 6005ZZ C3"],
+      "searches": [
+        ["mfr", "6005ZZ"],
+        ["mfr", "6005*ZZ"],
+        ["mfr", "*6005*ZZ*"],
+        ["desc", "*6005*ZZ*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "BUY12-55",
+        "manufacturer_no": "",
+        "desc_en": "Spring"
+      },
+      "stop": [],
+      "warn": ["40001239 (part number BUY12-55 in its description: 40001239 | SPRING BUY12-55)"],
+      "searches": [
+        ["mfr", "BUY12-55"],
+        ["mfr", "BUY*12*55"],
+        ["mfr", "*BUY*12*55*"],
+        ["desc", "*BUY*12*55*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "6201ZZ",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": ["40001240 similar part number in description: 40001240 | BEARING 6201ZZ-C3"],
+      "searches": [
+        ["mfr", "6201ZZ"],
+        ["mfr", "6201*ZZ"],
+        ["mfr", "*6201*ZZ*"],
+        ["desc", "*6201*ZZ*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "M12 Inductive Sensor"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "m12  inductive sensor"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "Inductive sensor"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "Timing belt HTD 5M-450"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": "Timing belt"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "AW20-02BG",
+        "manufacturer_no": "302000",
+        "desc_en": "Pressure regulator AW20"
+      },
+      "stop": [],
+      "warn": ["40001253 (same Mfr Part Number + same supplier)", "40001254 (same Mfr Part Number)"],
+      "searches": [
+        ["mfr", "AW20-02BG"],
+        ["desc", "*AW*20*02*BG*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "DSBC-32-100",
+        "manufacturer_no": "",
+        "desc_en": "Pneumatic cylinder"
+      },
+      "stop": [],
+      "warn": [
+        "40001241 similar Mfr Part Number: 40001241 | DSBC-32-100-PPVA-N3 | 300100 | Pneumatic cylinder DSBC-32-100"
+      ],
+      "searches": [
+        ["mfr", "DSBC-32-100"],
+        ["mfr", "DSBC*32*100"],
+        ["mfr", "D*S*B*C*3*2*1*0*0"],
+        ["mfr", "*DSBC*32*100*"],
+        ["desc", "*DSBC*32*100*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "XYZ-999",
+        "manufacturer_no": "",
+        "desc_en": "Unknown widget holder"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": [
+        ["mfr", "XYZ-999"],
+        ["mfr", "XYZ*999"],
+        ["mfr", "*XYZ*999*"],
+        ["desc", "*XYZ*999*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "AB",
+        "manufacturer_no": "",
+        "desc_en": "Cover"
+      },
+      "stop": [],
+      "warn": [],
+      "searches": [["mfr", "AB"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "ABC",
+        "manufacturer_no": "",
+        "desc_en": "Cover plate"
+      },
+      "stop": [],
+      "warn": ["40001255 (same Mfr Part Number)"],
+      "searches": [["mfr", "ABC"]]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "162-674",
+        "manufacturer_no": "301234",
+        "desc_en": "Sensor"
+      },
+      "stop": [],
+      "warn": ["40001242 (same Mfr Part Number + same supplier)"],
+      "searches": [
+        ["mfr", "162-674"],
+        ["desc", "*162*674*"]
+      ]
+    },
+    {
+      "modes": {
+        "duplicate_check_part_no": "WARN",
+        "duplicate_check_description": "OFF",
+        "duplicate_check_similar_description": "OFF"
+      },
+      "part": {
+        "mfr_part_no": "",
+        "manufacturer_no": "",
+        "desc_en": ""
+      },
+      "stop": [],
+      "warn": [],
+      "searches": []
+    }
+  ]
+}

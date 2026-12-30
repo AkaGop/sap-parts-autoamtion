@@ -1,0 +1,489 @@
+{
+  "source": "Spare_Part_Creator.expand_lines + load_tool_lines (Python tool)",
+  "message": "tool line list Tool_lines.xlsx: 110 lines, 5 groups",
+  "lines": {
+    "ETS": "E-Test",
+    "TTT": "Tray to Tray Transfer",
+    "VPK": "Vacuum Packing",
+    "BWP": "Bundle Wrapping",
+    "LPR": "Label Printing",
+    "AVI": "Final Visual Inspect (Automatic)",
+    "FIM": "Final Inspect Manual",
+    "AVR": "AVI Verification",
+    "IMP": "Impedance Test",
+    "FPT": "Flying Probe Test",
+    "UBY": "Microball Attach",
+    "FTM": "Flux Thickness Measurement",
+    "STC": "Stencil Cleaner",
+    "BMA": "Bump AOI",
+    "MBC": "Coining",
+    "DIC": "Dicing",
+    "PDR": "Post Dicing Rinse",
+    "ROU": "Quarter Panel Routing",
+    "HPR": "High Pressure Rinse",
+    "QMK": "Quarter Panel Laser Marking",
+    "OSP": "Organic Surface Protection",
+    "SOY": "Solder on Pad",
+    "DFX": "Deflux",
+    "FPW": "FOUP Wash",
+    "TCT": "Tray Cleaning Tool",
+    "ACY": "Acid Pre Clean & Dry Film Lamination",
+    "LXP": "Dry Film Exposing",
+    "DDY": "Dry Film Developing",
+    "SDY": "Solder Resist Developing",
+    "SXP": "Solder Resist Exposing",
+    "AOI": "Pattern AOI",
+    "VRS": "AOI Verification",
+    "AOS": "Automatic Optical Shaping",
+    "PEC": "Post Eless Curing",
+    "LAC": "CO2 - Laser Drilling",
+    "VIN": "Via Inspection",
+    "LTM": "L-Rack to Magazine",
+    "BLY": "BuildUp Film Lamination",
+    "SLY": "Solder Resist Film Lamination",
+    "FPF": "Panel Flip",
+    "LTR": "Laser Trimming",
+    "OVC": "Core Baking",
+    "MTM": "Magazine to Magazine",
+    "BFC": "BuildUp Film Curing",
+    "PFC": "Post Flash Etch Curing",
+    "ADP": "Adhesion Promotion",
+    "PAR": "Post Adhesion Promotion Rinse",
+    "BPE": "PET Film Peeling",
+    "AOP": "Organic Adhesion Promotion",
+    "PAC": "Post AOP Cleaning",
+    "APC": "Adhesion Promotion Curing",
+    "VVR": "Via Verification",
+    "UMM": "Unpack/Map/Match",
+    "COR": "Start Core",
+    "QVM": "XY Alignment (Frontend)",
+    "NAN": "Profiler",
+    "XRF": "Metro Ni, Pd, Au Thickness",
+    "XRT": "Solder Resist Color Measurement",
+    "BMV": "Bump Void",
+    "CAG": "Contact angle measurement",
+    "CQV": "XY Alignment (Backend)",
+    "QCB": "FOUP Stocker",
+    "FCB": "Magazine Buffer",
+    "MAG": "Magazine",
+    "FUP": "FOUP",
+    "AGV": "AGV",
+    "MTR": "Magazine Carts",
+    "DPM": "Dry Film Plasma",
+    "SPM": "Solder Resist Plasma",
+    "OET": "Outline Soft Etching",
+    "ECP": "Electrolytic Copper Plating",
+    "TAP": "Taping",
+    "FMK": "Full Panel UV Laser Marking",
+    "ENY": "Electroless Nickel Electroless Palladium Immersion Gold (ENEPIG)",
+    "PDS": "Palladium Stripping",
+    "ELP": "Electroless Copper Plating",
+    "CMI": "Thickness Measurement",
+    "DFS": "Dry Film Stripping",
+    "DSM": "Desmear",
+    "FET": "Flash Etching",
+    "FQA": "Final Quality Assurance",
+    "TQA": "Tray Quality Assurance",
+    "DEY901": "R&D Desmear/Eless",
+    "NCC901": "R&D Non Contact Cleaner",
+    "ACY901": "R&D Acid Pre Clean & Dry Film Laminating",
+    "PNP901": "R&D Assembly (Pick n Place)",
+    "TLA901": "R&D Tape Lam (Pick n Place)",
+    "TPO901": "R&D Vacuum Table - Tape peeling (Peel off)",
+    "DPM901": "R&D Plasma",
+    "OVC901": "R&D Baking",
+    "QVM901": "R&D Litho Alignment Check R&D",
+    "PRF901": "R&D PRF",
+    "BLY901": "R&D BuildUp Film Lamination",
+    "LAC901": "R&D CO2 - Laser Drilling",
+    "LUV901": "R&D UV - Laser Drilling",
+    "CPM901": "R&D C+ Multitool (Infinity Line)",
+    "LXP901": "R&D Dry Film Exposing",
+    "DFS901": "R&D Dry Film Stripping",
+    "EXC901": "R&D Mylar Peeler",
+    "AOI901": "R&D AOI + VRS",
+    "AOP901": "R&D Organic Adhesion Promotion",
+    "ECP901": "R&D Cu/Ni/Sn Electrolytic Plating",
+    "FIB901": "R&D FIB",
+    "HRM901": "R&D Microscope HR",
+    "HIRATA": "Manual Loadport/Automatic Loadport",
+    "HIRATA MAG": "Hirata Magazine - several lines",
+    "TECHSENSE": "Techsense - several lines",
+    "TCM": "TCM - several lines",
+    "MIRLE": "Mirle - several lines",
+    "N/A": "nothing fits (typed on purpose, only alone)"
+  },
+  "groups": {
+    "buffer (dfx,uby)": ["Buffer (DFX,UBY)", ["DFX", "UBY"]],
+    "efem loader/unloader": ["EFEM Loader/Unloader", ["UBY", "QMK", "MBC", "ETS", "DFX", "DIC", "HPR"]],
+    "efem loader": ["EFEM Loader/Unloader", ["UBY", "QMK", "MBC", "ETS", "DFX", "DIC", "HPR"]],
+    "jig loader": ["Jig Loader/Unloader", ["DFX", "UBY"]],
+    "jig loader/unloader": ["Jig Loader/Unloader", ["DFX", "UBY"]],
+    "manual basket loader/unloader": ["Manual Basket Loader/Unloader", ["DSM", "ELP", "ENY"]],
+    "manual basket loader": ["Manual Basket Loader/Unloader", ["DSM", "ELP", "ENY"]],
+    "automatic basket loader": ["Automatic Basket Loader/Unloader", ["DSM", "ELP", "ENY"]],
+    "automatic basket loader/unloader": ["Automatic Basket Loader/Unloader", ["DSM", "ELP", "ENY"]]
+  },
+  "cases": [
+    {
+      "input": "",
+      "output": []
+    },
+    {
+      "input": "dsm",
+      "output": ["DSM"]
+    },
+    {
+      "input": "DSM; ECP",
+      "output": ["DSM", "ECP"]
+    },
+    {
+      "input": "ecp, dsm, DSM",
+      "output": ["DSM", "ECP"]
+    },
+    {
+      "input": "dsm ecp fet",
+      "output": ["DSM", "ECP", "FET"]
+    },
+    {
+      "input": "N/A",
+      "output": ["N/A"]
+    },
+    {
+      "input": "n/a",
+      "output": ["N/A"]
+    },
+    {
+      "input": "NA",
+      "output": ["N/A"]
+    },
+    {
+      "input": "N.A.",
+      "output": ["N/A"]
+    },
+    {
+      "input": "na; dsm",
+      "output": ["DSM", "N/A"]
+    },
+    {
+      "input": "HIRATA",
+      "output": ["HIRATA"]
+    },
+    {
+      "input": "hirata mag",
+      "output": ["HIRATA MAG"]
+    },
+    {
+      "input": "HIRATA MAG; DSM",
+      "output": ["DSM", "HIRATA MAG"]
+    },
+    {
+      "input": "DSM HIRATA MAG ECP",
+      "output": ["DSM", "ECP", "HIRATA MAG"]
+    },
+    {
+      "input": "Techsense",
+      "output": ["TECHSENSE"]
+    },
+    {
+      "input": "TCM, MIRLE",
+      "output": ["MIRLE", "TCM"]
+    },
+    {
+      "input": "DSM/ECP",
+      "output": ["DSM", "ECP"]
+    },
+    {
+      "input": "dsm/ecp/fet",
+      "output": ["DSM", "ECP", "FET"]
+    },
+    {
+      "input": "unknown line",
+      "output": ["LINE", "UNKNOWN"]
+    },
+    {
+      "input": "XYZ123",
+      "output": ["XYZ123"]
+    },
+    {
+      "input": "  dsm  ;  ;  ecp  ",
+      "output": ["DSM", "ECP"]
+    },
+    {
+      "input": "dsm\necp",
+      "output": ["DSM", "ECP"]
+    },
+    {
+      "input": "Automatic Basket Loader/Unloader",
+      "output": ["DSM", "ELP", "ENY"]
+    },
+    {
+      "input": "automatic basket loader",
+      "output": ["DSM", "ELP", "ENY"]
+    },
+    {
+      "input": "Automatic Basket Loader/Unloader; DSM",
+      "output": ["DSM", "ELP", "ENY"]
+    },
+    {
+      "input": "AUTOMATIC BASKET LOADER",
+      "output": ["DSM", "ELP", "ENY"]
+    },
+    {
+      "input": "automatic basket loader/unloader",
+      "output": ["DSM", "ELP", "ENY"]
+    },
+    {
+      "input": "AUTOMATIC BASKET LOADER/UNLOADER",
+      "output": ["DSM", "ELP", "ENY"]
+    },
+    {
+      "input": "Buffer (DFX,UBY)",
+      "output": ["(DFX", "BUFFER", "UBY)"]
+    },
+    {
+      "input": "buffer (dfx,uby)",
+      "output": ["(DFX", "BUFFER", "UBY)"]
+    },
+    {
+      "input": "Buffer (DFX,UBY); DSM",
+      "output": ["(DFX", "BUFFER", "DSM", "UBY)"]
+    },
+    {
+      "input": "BUFFER (DFX,UBY)",
+      "output": ["(DFX", "BUFFER", "UBY)"]
+    },
+    {
+      "input": "EFEM Loader/Unloader",
+      "output": ["DFX", "DIC", "ETS", "HPR", "MBC", "QMK", "UBY"]
+    },
+    {
+      "input": "efem loader",
+      "output": ["DFX", "DIC", "ETS", "HPR", "MBC", "QMK", "UBY"]
+    },
+    {
+      "input": "EFEM Loader/Unloader; DSM",
+      "output": ["DFX", "DIC", "DSM", "ETS", "HPR", "MBC", "QMK", "UBY"]
+    },
+    {
+      "input": "EFEM LOADER",
+      "output": ["DFX", "DIC", "ETS", "HPR", "MBC", "QMK", "UBY"]
+    },
+    {
+      "input": "efem loader/unloader",
+      "output": ["DFX", "DIC", "ETS", "HPR", "MBC", "QMK", "UBY"]
+    },
+    {
+      "input": "EFEM LOADER/UNLOADER",
+      "output": ["DFX", "DIC", "ETS", "HPR", "MBC", "QMK", "UBY"]
+    },
+    {
+      "input": "Jig Loader/Unloader",
+      "output": ["DFX", "UBY"]
+    },
+    {
+      "input": "jig loader",
+      "output": ["DFX", "UBY"]
+    },
+    {
+      "input": "Jig Loader/Unloader; DSM",
+      "output": ["DFX", "DSM", "UBY"]
+    },
+    {
+      "input": "JIG LOADER",
+      "output": ["DFX", "UBY"]
+    },
+    {
+      "input": "jig loader/unloader",
+      "output": ["DFX", "UBY"]
+    },
+    {
+      "input": "JIG LOADER/UNLOADER",
+      "output": ["DFX", "UBY"]
+    },
+    {
+      "input": "Manual Basket Loader/Unloader",
+      "output": ["DSM", "ELP", "ENY"]
+    },
+    {
+      "input": "manual basket loader",
+      "output": ["DSM", "ELP", "ENY"]
+    },
+    {
+      "input": "Manual Basket Loader/Unloader; DSM",
+      "output": ["DSM", "ELP", "ENY"]
+    },
+    {
+      "input": "MANUAL BASKET LOADER",
+      "output": ["DSM", "ELP", "ENY"]
+    },
+    {
+      "input": "manual basket loader/unloader",
+      "output": ["DSM", "ELP", "ENY"]
+    },
+    {
+      "input": "MANUAL BASKET LOADER/UNLOADER",
+      "output": ["DSM", "ELP", "ENY"]
+    },
+    {
+      "input": "ets",
+      "output": ["ETS"]
+    },
+    {
+      "input": "ttt",
+      "output": ["TTT"]
+    },
+    {
+      "input": "vpk",
+      "output": ["VPK"]
+    },
+    {
+      "input": "bwp",
+      "output": ["BWP"]
+    },
+    {
+      "input": "lpr",
+      "output": ["LPR"]
+    },
+    {
+      "input": "avi",
+      "output": ["AVI"]
+    },
+    {
+      "input": "fim",
+      "output": ["FIM"]
+    },
+    {
+      "input": "avr",
+      "output": ["AVR"]
+    },
+    {
+      "input": "imp",
+      "output": ["IMP"]
+    },
+    {
+      "input": "fpt",
+      "output": ["FPT"]
+    },
+    {
+      "input": "uby",
+      "output": ["UBY"]
+    },
+    {
+      "input": "ftm",
+      "output": ["FTM"]
+    },
+    {
+      "input": "stc",
+      "output": ["STC"]
+    },
+    {
+      "input": "bma",
+      "output": ["BMA"]
+    },
+    {
+      "input": "mbc",
+      "output": ["MBC"]
+    },
+    {
+      "input": "dic",
+      "output": ["DIC"]
+    },
+    {
+      "input": "pdr",
+      "output": ["PDR"]
+    },
+    {
+      "input": "rou",
+      "output": ["ROU"]
+    },
+    {
+      "input": "hpr",
+      "output": ["HPR"]
+    },
+    {
+      "input": "qmk",
+      "output": ["QMK"]
+    },
+    {
+      "input": "osp",
+      "output": ["OSP"]
+    },
+    {
+      "input": "soy",
+      "output": ["SOY"]
+    },
+    {
+      "input": "dfx",
+      "output": ["DFX"]
+    },
+    {
+      "input": "fpw",
+      "output": ["FPW"]
+    },
+    {
+      "input": "tct",
+      "output": ["TCT"]
+    },
+    {
+      "input": "acy",
+      "output": ["ACY"]
+    },
+    {
+      "input": "lxp",
+      "output": ["LXP"]
+    },
+    {
+      "input": "ddy",
+      "output": ["DDY"]
+    },
+    {
+      "input": "sdy",
+      "output": ["SDY"]
+    },
+    {
+      "input": "sxp",
+      "output": ["SXP"]
+    },
+    {
+      "input": "aoi",
+      "output": ["AOI"]
+    },
+    {
+      "input": "vrs",
+      "output": ["VRS"]
+    },
+    {
+      "input": "aos",
+      "output": ["AOS"]
+    },
+    {
+      "input": "pec",
+      "output": ["PEC"]
+    },
+    {
+      "input": "lac",
+      "output": ["LAC"]
+    },
+    {
+      "input": "vin",
+      "output": ["VIN"]
+    },
+    {
+      "input": "ltm",
+      "output": ["LTM"]
+    },
+    {
+      "input": "bly",
+      "output": ["BLY"]
+    },
+    {
+      "input": "sly",
+      "output": ["SLY"]
+    },
+    {
+      "input": "fpf",
+      "output": ["FPF"]
+    }
+  ]
+}

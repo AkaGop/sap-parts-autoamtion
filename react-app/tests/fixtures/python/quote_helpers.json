@@ -1,0 +1,894 @@
+{
+  "num_de": {
+    "1.930,00": 1930.0,
+    "43,400": 43.4,
+    "0,13": 0.13,
+    "962,90": 962.9,
+    "1.155,48": 1155.48,
+    "10,00": 10.0,
+    "96,29": 96.29,
+    "": null,
+    "abc": null,
+    "12-": 12.0,
+    "1.5*": 15.0,
+    " 7 ": 7.0,
+    "1,002.00": 1.002,
+    "721,44": 721.44,
+    "721.44": 72144.0,
+    "1'002.00": null,
+    "1.002": 1002.0,
+    "1,002": 1.002,
+    "12,5": 12.5,
+    "EUR 12,50": null,
+    "€5": null,
+    "-3,20": -3.2,
+    "1.234.567": 1234567.0,
+    "0.5": 5.0,
+    "100": 100.0,
+    "1,234,567.89": null,
+    "3.000,5": 3000.5,
+    "$1,200": null,
+    "1,23": 1.23,
+    "123,456": 123.456,
+    "1234,567": 1234.567
+  },
+  "num_en": {
+    "1.930,00": 1.93,
+    "43,400": 43400.0,
+    "0,13": 13.0,
+    "962,90": 96290.0,
+    "1.155,48": 1.15548,
+    "10,00": 1000.0,
+    "96,29": 9629.0,
+    "": null,
+    "abc": null,
+    "12-": 12.0,
+    "1.5*": 1.5,
+    " 7 ": 7.0,
+    "1,002.00": 1002.0,
+    "721,44": 72144.0,
+    "721.44": 721.44,
+    "1'002.00": null,
+    "1.002": 1.002,
+    "1,002": 1002.0,
+    "12,5": 125.0,
+    "EUR 12,50": null,
+    "€5": null,
+    "-3,20": -320.0,
+    "1.234.567": null,
+    "0.5": 0.5,
+    "100": 100.0,
+    "1,234,567.89": 1234567.89,
+    "3.000,5": 3.0005,
+    "$1,200": null,
+    "1,23": 123.0,
+    "123,456": 123456.0,
+    "1234,567": 1234567.0
+  },
+  "num_auto": {
+    "1.930,00": 1930.0,
+    "43,400": 43400.0,
+    "0,13": 0.13,
+    "962,90": 962.9,
+    "1.155,48": 1155.48,
+    "10,00": 10.0,
+    "96,29": 96.29,
+    "": null,
+    "abc": null,
+    "12-": 12.0,
+    "1.5*": 1.5,
+    " 7 ": 7.0,
+    "1,002.00": 1002.0,
+    "721,44": 721.44,
+    "721.44": 721.44,
+    "1'002.00": 1002.0,
+    "1.002": 1002.0,
+    "1,002": 1002.0,
+    "12,5": 12.5,
+    "EUR 12,50": 12.5,
+    "€5": 5.0,
+    "-3,20": -3.2,
+    "1.234.567": 1234567.0,
+    "0.5": 0.5,
+    "100": 100.0,
+    "1,234,567.89": 1234567.89,
+    "3.000,5": 3000.5,
+    "$1,200": 1200.0,
+    "1,23": 1.23,
+    "123,456": 123456.0,
+    "1234,567": 1234.567
+  },
+  "is_num": {
+    "962,90": true,
+    "10,00": true,
+    "pcs.": false,
+    "1.155,48": true,
+    "12": true,
+    "-5": true,
+    "1 234": true,
+    "Art.No.": false,
+    "12a": false,
+    "1,2345": true,
+    "3-": true,
+    "1.930,00": true,
+    "43,400": true,
+    "0,13": true,
+    "96,29": true,
+    "": false,
+    "abc": false,
+    "12-": true,
+    "1.5*": false,
+    " 7 ": true,
+    "1,002.00": true,
+    "721,44": true,
+    "721.44": true,
+    "1'002.00": true,
+    "1.002": true,
+    "1,002": true,
+    "12,5": true,
+    "EUR 12,50": false,
+    "€5": false,
+    "-3,20": true,
+    "1.234.567": true,
+    "0.5": true,
+    "100": true,
+    "1,234,567.89": true,
+    "3.000,5": true,
+    "$1,200": false,
+    "1,23": true,
+    "123,456": true,
+    "1234,567": true
+  },
+  "delivery": {
+    "4 weeks": 28,
+    "2-3 Wochen": 21,
+    "10 days": 10,
+    "15 working days": 21,
+    "3 months": 90,
+    "30 Days": 30,
+    "ab Lager": null,
+    "": null,
+    "1 Monat": 30,
+    "6 Arbeitstage": 8,
+    "approx. 8 wks": 56,
+    "5 Tage": 5
+  },
+  "unit": {
+    "pcs.": "PC",
+    "Stück": "PC",
+    "stk": "PC",
+    "ST": "PC",
+    "pc": "PC",
+    "piece": "PC",
+    "ea": "PC",
+    "set": "SET",
+    "Satz": "SET",
+    "m": "M",
+    "kg": "KG",
+    "Paar": "PAA",
+    "l": "L",
+    "Rolle": "ROL",
+    "": "",
+    "box": "BOX",
+    "PCE": "PCE",
+    " each ": "PC"
+  },
+  "norm_date": {
+    "30.09.2026": "30.09.2026",
+    "1/2/26": "01.02.2026",
+    "2026-10-30": "30.10.2026",
+    "2026/01/05": "05.01.2026",
+    "31.02.2026": "31.02.2026",
+    "5.6.2026": "05.06.2026"
+  },
+  "rows": [
+    ["."],
+    [".."],
+    ["Stepan", "GmbH", "Industry", "Representation", "Münichreiterstrasse", "7", "1130", "Vienna", "Austria"],
+    ["Phone", "+43", "(1)", "877", "94", "88", "office@stepan.at", "www.stepan.at"],
+    ["Offer", "16621-1"],
+    ["Vienna,", "30.09.2026"],
+    ["Customer", "no.", "100022"],
+    ["AT&S", "Austria", "Technologie", "&", "Systemtechnik", "AG", "Customer", "VAT:", "ATU29743506"],
+    ["Fabriksgasse", "13", "Your", "inquiry:", "Service", "//", "23.09.2026"],
+    ["Contact", "person:", "AnandGopal"],
+    ["8700", "Leoben"],
+    ["Phone:", "+43", "(3842)", "200-0"],
+    ["AUSTRIA"],
+    ["E-Mail:", "a.gopal@ats.net"],
+    ["Project:", "1"],
+    ["Contact", "person:", "Ferdinand", "Pfleger"],
+    ["Phone:", "+43", "(1)", "8779488-23"],
+    ["Dear", "Mr.Gopal,", "Page1of1"],
+    [
+      "Thank",
+      "you",
+      "for",
+      "your",
+      "inquiry!",
+      "We",
+      "are",
+      "pleased",
+      "to",
+      "quote",
+      "you",
+      "as",
+      "follows.",
+      "Our",
+      "quotation",
+      "is",
+      "based",
+      "on",
+      "the",
+      "general"
+    ],
+    [
+      "terms",
+      "and",
+      "conditions",
+      "of",
+      "the",
+      "Stepan",
+      "GmbH",
+      "which",
+      "can",
+      "be",
+      "downloaded",
+      "at",
+      "www.stepan.at/en/terms-and-conditions/"
+    ],
+    ["Item", "Art.No.", "Description", "Quantity", "EUR", "Amount"],
+    ["1", "10018994", "Edelstahl-Einschraubwinkel", "360°", "10,00", "pcs.", "96,29", "962,90"],
+    ["schwenkbar"],
+    ["KQG2L12-02S"],
+    ["Push-in", "Dm12,", "Gewinde", "R1/4,", "komplett", "aus"],
+    ["Edelstahl", "SUS316", "und", "abgedichtet", "(PTFE)"],
+    ["Net", "962,90"],
+    ["+", "20", "%", "VAT", "192,58"],
+    ["Shipment:Delivery", "Offer", "amount", "EUR", "1.155,48"],
+    ["Terms", "of", "delivery:", "DDP", "-", "Delivered", "Duty", "Paid"],
+    ["Payment", "terms:", "60", "days", "net"],
+    ["Offer", "validity:", "30", "Days"],
+    ["**", "Please", "note", "that", "our", "minimum", "order", "amount", "is", "EUR", "150,00", "**"],
+    [
+      "The",
+      "goods",
+      "remain",
+      "our",
+      "property",
+      "until",
+      "the",
+      "invoice",
+      "has",
+      "been",
+      "UniCredit",
+      "Bank",
+      "Austria",
+      "AG",
+      "Raiffeisen",
+      "Bank",
+      "Comm.Reg.No.",
+      "FN97059i"
+    ],
+    [
+      "paid",
+      "in",
+      "full.",
+      "Complaints",
+      "are",
+      "only",
+      "considered",
+      "within",
+      "8",
+      "days.",
+      "Acc.No.",
+      "08643371100",
+      "Acc.No.",
+      "20.925",
+      "Industrial",
+      "Court",
+      "Vienna"
+    ],
+    [
+      "The",
+      "general",
+      "terms",
+      "and",
+      "conditions",
+      "of",
+      "Stepan",
+      "GmbH",
+      "apply.",
+      "BLZ",
+      "12000",
+      "BLZ",
+      "38402",
+      "DVR-No.",
+      "0351725"
+    ],
+    [
+      "Place",
+      "of",
+      "fulfillment",
+      "and",
+      "payment:",
+      "Vienna,",
+      "court",
+      "IBAN:",
+      "AT85",
+      "1100",
+      "0086",
+      "4337",
+      "1100",
+      "IBAN:",
+      "AT60",
+      "3840",
+      "2000",
+      "0002",
+      "0925",
+      "VAT-No.",
+      "ATU14736507"
+    ],
+    [
+      "of",
+      "jurisdiction",
+      "Vienna.",
+      "BIC:",
+      "BKAUATWW",
+      "BIC:",
+      "RZSTAT2G402",
+      "EORI-No.",
+      "ATEOS1000003412"
+    ]
+  ],
+  "headers": [
+    {
+      "row": ["Item", "Art.No.", "Description", "Quantity", "EUR", "Amount"],
+      "cols": [
+        ["item", 32.64, 52.36],
+        ["part", 65.76, 97.5],
+        ["desc", 116.16, 164.83],
+        ["qty", 345.6, 383.4],
+        ["total", 529.92, 564.4]
+      ]
+    }
+  ],
+  "assigned": [
+    {
+      "row": ["."],
+      "a": {
+        "item": ["."]
+      }
+    },
+    {
+      "row": [".."],
+      "a": {
+        "item": [".."]
+      }
+    },
+    {
+      "row": [
+        "Stepan",
+        "GmbH",
+        "Industry",
+        "Representation",
+        "Münichreiterstrasse",
+        "7",
+        "1130",
+        "Vienna",
+        "Austria"
+      ],
+      "a": {
+        "part": ["Stepan"],
+        "desc": ["GmbH", "Industry", "Representation", "Münichreiterstrasse"],
+        "qty": ["7", "1130", "Vienna", "Austria"]
+      }
+    },
+    {
+      "row": ["Phone", "+43", "(1)", "877", "94", "88", "office@stepan.at", "www.stepan.at"],
+      "a": {
+        "desc": ["Phone", "+43", "(1)", "877", "94", "88", "office@stepan.at"],
+        "qty": ["www.stepan.at"]
+      }
+    },
+    {
+      "row": ["Offer", "16621-1"],
+      "a": {
+        "qty": ["Offer", "16621-1"]
+      }
+    },
+    {
+      "row": ["Vienna,", "30.09.2026"],
+      "a": {
+        "qty": ["Vienna,", "30.09.2026"]
+      }
+    },
+    {
+      "row": ["Customer", "no.", "100022"],
+      "a": {
+        "qty": ["Customer", "no."],
+        "total": ["100022"]
+      }
+    },
+    {
+      "row": [
+        "AT&S",
+        "Austria",
+        "Technologie",
+        "&",
+        "Systemtechnik",
+        "AG",
+        "Customer",
+        "VAT:",
+        "ATU29743506"
+      ],
+      "a": {
+        "item": ["AT&S"],
+        "part": ["Austria"],
+        "desc": ["Technologie", "&", "Systemtechnik", "AG"],
+        "qty": ["Customer", "VAT:", "ATU29743506"]
+      }
+    },
+    {
+      "row": ["Fabriksgasse", "13", "Your", "inquiry:", "Service", "//", "23.09.2026"],
+      "a": {
+        "item": ["Fabriksgasse"],
+        "desc": ["13"],
+        "qty": ["Your", "inquiry:", "Service", "//", "23.09.2026"]
+      }
+    },
+    {
+      "row": ["Contact", "person:", "AnandGopal"],
+      "a": {
+        "qty": ["Contact", "person:", "AnandGopal"]
+      }
+    },
+    {
+      "row": ["8700", "Leoben"],
+      "a": {
+        "qty": ["8700"],
+        "part": ["Leoben"]
+      }
+    },
+    {
+      "row": ["Phone:", "+43", "(3842)", "200-0"],
+      "a": {
+        "qty": ["Phone:", "+43", "(3842)"],
+        "desc": ["200-0"]
+      }
+    },
+    {
+      "row": ["AUSTRIA"],
+      "a": {
+        "item": ["AUSTRIA"]
+      }
+    },
+    {
+      "row": ["E-Mail:", "a.gopal@ats.net"],
+      "a": {
+        "qty": ["E-Mail:", "a.gopal@ats.net"]
+      }
+    },
+    {
+      "row": ["Project:", "1"],
+      "a": {
+        "qty": ["Project:"],
+        "total": ["1"]
+      }
+    },
+    {
+      "row": ["Contact", "person:", "Ferdinand", "Pfleger"],
+      "a": {
+        "qty": ["Contact", "person:", "Ferdinand"],
+        "desc": ["Pfleger"]
+      }
+    },
+    {
+      "row": ["Phone:", "+43", "(1)", "8779488-23"],
+      "a": {
+        "qty": ["Phone:", "+43", "(1)", "8779488-23"]
+      }
+    },
+    {
+      "row": ["Dear", "Mr.Gopal,", "Page1of1"],
+      "a": {
+        "item": ["Dear", "Mr.Gopal,"],
+        "desc": ["Page1of1"]
+      }
+    },
+    {
+      "row": [
+        "Thank",
+        "you",
+        "for",
+        "your",
+        "inquiry!",
+        "We",
+        "are",
+        "pleased",
+        "to",
+        "quote",
+        "you",
+        "as",
+        "follows.",
+        "Our",
+        "quotation",
+        "is",
+        "based",
+        "on",
+        "the",
+        "general"
+      ],
+      "a": {
+        "item": ["Thank", "you"],
+        "part": ["for", "your", "inquiry!"],
+        "desc": ["We", "are", "pleased", "to", "quote", "you", "as", "follows.", "Our", "quotation"],
+        "qty": ["is", "based", "on", "the", "general"]
+      }
+    },
+    {
+      "row": [
+        "terms",
+        "and",
+        "conditions",
+        "of",
+        "the",
+        "Stepan",
+        "GmbH",
+        "which",
+        "can",
+        "be",
+        "downloaded",
+        "at",
+        "www.stepan.at/en/terms-and-conditions/"
+      ],
+      "a": {
+        "item": ["terms", "and"],
+        "part": ["conditions"],
+        "desc": [
+          "of",
+          "the",
+          "Stepan",
+          "GmbH",
+          "which",
+          "can",
+          "be",
+          "downloaded",
+          "at",
+          "www.stepan.at/en/terms-and-conditions/"
+        ]
+      }
+    },
+    {
+      "row": ["Item", "Art.No.", "Description", "Quantity", "EUR", "Amount"],
+      "a": {
+        "item": ["Item"],
+        "part": ["Art.No."],
+        "desc": ["Description"],
+        "qty": ["Quantity", "EUR"],
+        "unit": ["Amount"]
+      }
+    },
+    {
+      "row": ["1", "10018994", "Edelstahl-Einschraubwinkel", "360°", "10,00", "pcs.", "96,29", "962,90"],
+      "a": {
+        "item": ["1"],
+        "qty": ["10018994", "10,00", "pcs."],
+        "desc": ["Edelstahl-Einschraubwinkel", "360°", "96,29"],
+        "total": ["962,90"]
+      }
+    },
+    {
+      "row": ["schwenkbar"],
+      "a": {
+        "desc": ["schwenkbar"]
+      }
+    },
+    {
+      "row": ["KQG2L12-02S"],
+      "a": {
+        "desc": ["KQG2L12-02S"]
+      }
+    },
+    {
+      "row": ["Push-in", "Dm12,", "Gewinde", "R1/4,", "komplett", "aus"],
+      "a": {
+        "desc": ["Push-in", "Dm12,", "Gewinde", "R1/4,", "komplett", "aus"]
+      }
+    },
+    {
+      "row": ["Edelstahl", "SUS316", "und", "abgedichtet", "(PTFE)"],
+      "a": {
+        "desc": ["Edelstahl", "SUS316", "und", "abgedichtet", "(PTFE)"]
+      }
+    },
+    {
+      "row": ["Net", "962,90"],
+      "a": {
+        "qty": ["Net"],
+        "total": ["962,90"]
+      }
+    },
+    {
+      "row": ["+", "20", "%", "VAT", "192,58"],
+      "a": {
+        "qty": ["+", "20", "%", "VAT"],
+        "total": ["192,58"]
+      }
+    },
+    {
+      "row": ["Shipment:Delivery", "Offer", "amount", "EUR", "1.155,48"],
+      "a": {
+        "item": ["Shipment:Delivery"],
+        "qty": ["Offer", "amount", "EUR"],
+        "total": ["1.155,48"]
+      }
+    },
+    {
+      "row": ["Terms", "of", "delivery:", "DDP", "-", "Delivered", "Duty", "Paid"],
+      "a": {
+        "item": ["Terms", "of"],
+        "part": ["delivery:", "DDP"],
+        "desc": ["-", "Delivered", "Duty", "Paid"]
+      }
+    },
+    {
+      "row": ["Payment", "terms:", "60", "days", "net"],
+      "a": {
+        "item": ["Payment"],
+        "part": ["terms:", "60", "days"],
+        "desc": ["net"]
+      }
+    },
+    {
+      "row": ["Offer", "validity:", "30", "Days"],
+      "a": {
+        "item": ["Offer", "validity:"],
+        "part": ["30", "Days"]
+      }
+    },
+    {
+      "row": [
+        "**",
+        "Please",
+        "note",
+        "that",
+        "our",
+        "minimum",
+        "order",
+        "amount",
+        "is",
+        "EUR",
+        "150,00",
+        "**"
+      ],
+      "a": {
+        "desc": ["**", "Please", "note", "that", "our", "minimum", "order", "amount"],
+        "qty": ["is", "EUR", "150,00", "**"]
+      }
+    },
+    {
+      "row": [
+        "The",
+        "goods",
+        "remain",
+        "our",
+        "property",
+        "until",
+        "the",
+        "invoice",
+        "has",
+        "been",
+        "UniCredit",
+        "Bank",
+        "Austria",
+        "AG",
+        "Raiffeisen",
+        "Bank",
+        "Comm.Reg.No.",
+        "FN97059i"
+      ],
+      "a": {
+        "item": ["The", "goods"],
+        "part": ["remain", "our", "property"],
+        "desc": [
+          "until",
+          "the",
+          "invoice",
+          "has",
+          "been",
+          "UniCredit",
+          "Bank",
+          "Austria",
+          "AG",
+          "Raiffeisen"
+        ],
+        "qty": ["Bank", "Comm.Reg.No.", "FN97059i"]
+      }
+    },
+    {
+      "row": [
+        "paid",
+        "in",
+        "full.",
+        "Complaints",
+        "are",
+        "only",
+        "considered",
+        "within",
+        "8",
+        "days.",
+        "Acc.No.",
+        "08643371100",
+        "Acc.No.",
+        "20.925",
+        "Industrial",
+        "Court",
+        "Vienna"
+      ],
+      "a": {
+        "item": ["paid", "in", "full."],
+        "part": ["Complaints", "are"],
+        "desc": ["only", "considered", "within", "8", "days.", "Acc.No.", "08643371100", "Acc.No."],
+        "qty": ["20.925", "Industrial", "Court", "Vienna"]
+      }
+    },
+    {
+      "row": [
+        "The",
+        "general",
+        "terms",
+        "and",
+        "conditions",
+        "of",
+        "Stepan",
+        "GmbH",
+        "apply.",
+        "BLZ",
+        "12000",
+        "BLZ",
+        "38402",
+        "DVR-No.",
+        "0351725"
+      ],
+      "a": {
+        "item": ["The", "general"],
+        "part": ["terms", "and", "conditions"],
+        "desc": ["of", "Stepan", "GmbH", "apply.", "BLZ", "12000", "BLZ"],
+        "qty": ["38402", "DVR-No."],
+        "total": ["0351725"]
+      }
+    },
+    {
+      "row": [
+        "Place",
+        "of",
+        "fulfillment",
+        "and",
+        "payment:",
+        "Vienna,",
+        "court",
+        "IBAN:",
+        "AT85",
+        "1100",
+        "0086",
+        "4337",
+        "1100",
+        "IBAN:",
+        "AT60",
+        "3840",
+        "2000",
+        "0002",
+        "0925",
+        "VAT-No.",
+        "ATU14736507"
+      ],
+      "a": {
+        "item": ["Place", "of", "fulfillment"],
+        "part": ["and", "payment:"],
+        "desc": ["Vienna,", "court", "IBAN:", "AT85", "1100", "0086", "4337", "IBAN:"],
+        "qty": ["1100", "AT60", "3840", "2000", "0002", "0925", "VAT-No.", "ATU14736507"]
+      }
+    },
+    {
+      "row": [
+        "of",
+        "jurisdiction",
+        "Vienna.",
+        "BIC:",
+        "BKAUATWW",
+        "BIC:",
+        "RZSTAT2G402",
+        "EORI-No.",
+        "ATEOS1000003412"
+      ],
+      "a": {
+        "item": ["of", "jurisdiction"],
+        "part": ["Vienna."],
+        "desc": ["BIC:", "BKAUATWW", "BIC:"],
+        "qty": ["RZSTAT2G402", "EORI-No.", "ATEOS1000003412"]
+      }
+    }
+  ],
+  "synthetic": [
+    {
+      "row": [
+        ["Pos", 30],
+        ["Menge", 60],
+        ["Art.-Nr.", 110],
+        ["Bezeichnung", 180],
+        ["Einzelpreis", 400],
+        ["Gesamtpreis", 480]
+      ],
+      "cols": [
+        ["item", 30, 48],
+        ["qty", 60, 90],
+        ["part", 110, 158],
+        ["desc", 180, 246],
+        ["price", 400, 466],
+        ["total", 480, 546]
+      ]
+    },
+    {
+      "row": [
+        ["Item", 30],
+        ["Part", 70],
+        ["No.", 92],
+        ["Description", 150],
+        ["Qty", 330],
+        ["Unit", 370],
+        ["Price", 400],
+        ["Total", 480]
+      ],
+      "cols": [
+        ["item", 30, 54],
+        ["part", 70, 110],
+        ["desc", 150, 216],
+        ["qty", 330, 348],
+        ["price", 370, 430],
+        ["total", 480, 510]
+      ]
+    },
+    {
+      "row": [
+        ["Pos.", 30],
+        ["Description", 80],
+        ["Unit", 300],
+        ["price", 330],
+        ["Amount", 450]
+      ],
+      "cols": [
+        ["item", 30, 54],
+        ["desc", 80, 146],
+        ["price", 300, 360],
+        ["total", 450, 486]
+      ]
+    },
+    {
+      "row": [
+        ["Pos", 30],
+        ["Text", 80],
+        ["Menge", 300]
+      ],
+      "cols": null
+    },
+    {
+      "row": [
+        ["Nr.", 30],
+        ["Material", 70],
+        ["Text", 160],
+        ["Preis", 380],
+        ["Rabatt", 430],
+        ["Netto", 480]
+      ],
+      "cols": [
+        ["item", 30, 48],
+        ["part", 70, 118],
+        ["desc", 160, 184],
+        ["price", 380, 410],
+        ["disc", 430, 466],
+        ["total", 480, 510]
+      ]
+    }
+  ]
+}
